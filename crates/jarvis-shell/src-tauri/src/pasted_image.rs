@@ -116,7 +116,7 @@ fn written(path: &Path, bytes: &[u8]) -> anyhow::Result<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Kind, written};
 
     const PNG: &[u8] = b"\x89PNG\r\n\x1a\nimage";
 

@@ -43,7 +43,7 @@ fn same_but_spaces(written: &str, said: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Lang, question, said_whole};
 
     #[test]
     fn a_question_said_whole_is_asked_as_written() {

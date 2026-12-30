@@ -159,7 +159,7 @@ fn fold(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{FolderKey, Folders, Path, Place, fold};
 
     const DATA: &str = "Jarvis's data folder";
     const MODELS: &str = "Jarvis's models folder";

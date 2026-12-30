@@ -19,7 +19,6 @@ function plugin(id: string, tools: string[], page: string | null = "window/index
       engine: {
         mcp: [],
         skills: null,
-        hooks: [],
         tools: tools.map((name) => ({
           name,
           confirm: null,
@@ -36,8 +35,7 @@ function plugin(id: string, tools: string[], page: string | null = "window/index
           opens: [],
         })),
       },
-      front: { widgets: [], popups: [], ...(page === null ? {} : { window: { page } }) },
-      interface: null,
+      front: { ...(page === null ? {} : { window: { page } }) },
       settings: [],
     },
     state: { status: "running" },

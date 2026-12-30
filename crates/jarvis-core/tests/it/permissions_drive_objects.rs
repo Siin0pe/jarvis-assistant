@@ -1,4 +1,4 @@
-//! End-to-end tests of Google Drive object-name lookup, card wording, and
+//! End-to-end tests of refusals, object-name lookup, session cards and
 //! irreversible rules through [`PermissionGate`], [`ToolRegistry`] and
 //! [`AgentLoop`] (ADR-0145).
 
@@ -16,8 +16,8 @@ use jarvis_core::{
     AgentLoop, EventBus, ObjectReader, OwnFolders, PermissionGate, PlanGate, ToolRegistry, Verdict,
 };
 use jarvis_protocol::{
-    AlwaysOffer, AttachedServer, Decision, McpSession, PluginId, ServerHost, ToolPolicy,
-    UserDecision,
+    AlwaysOffer, AttachedServer, CallRefusal, Decision, McpSession, PluginId, ServerHost,
+    ToolPolicy, UserDecision,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -208,7 +208,7 @@ async fn share_and_trash_including_gmail_trash_are_never_covered_by_always() {
 }
 
 #[tokio::test]
-async fn every_drive_change_card_names_the_file_and_hides_its_id() {
+async fn every_change_card_says_what_its_session_worded() {
     let drive = DriveSession::new(
         DRIVE_TOOLS,
         LookupMode::Named("Budget 2026.pdf".to_owned()),
@@ -223,67 +223,26 @@ async fn every_drive_change_card_names_the_file_and_hides_its_id() {
     .await;
 
     let cases = [
+        // No lookup, and the gate writes every argument.
         (
             call(
                 "mcp:drive",
                 "c1",
                 "create_file",
-                json!({
-                    "title": "Notes.txt",
-                    "textContent": "Bonjour",
-                    "contentMimeType": "text/plain",
-                }),
+                json!({ "title": "Notes.txt", "textContent": "Bonjour" }),
             ),
-            "Créer le fichier « Notes.txt »",
-            Some("Type : text/plain\n\nBonjour"),
+            "create_file, en entier",
+            "textContent : Bonjour\ntitle : Notes.txt",
         ),
         (
             call(
                 "mcp:drive",
                 "c2",
                 "copy_file",
-                json!({ "fileId": "raw-id-1", "title": "Copie.pdf" }),
+                json!({ "fileId": "raw-id-1" }),
             ),
-            "Copier « Budget 2026.pdf » en « Copie.pdf »",
-            None,
-        ),
-        (
-            call(
-                "mcp:drive",
-                "c3",
-                "update_file",
-                json!({
-                    "fileId": "raw-id-2",
-                    "title": "Budget final.pdf",
-                    "description": "Validé",
-                }),
-            ),
-            "Modifier « Budget 2026.pdf »",
-            Some("Nouveau nom : Budget final.pdf\nDescription : Validé"),
-        ),
-        (
-            call(
-                "mcp:drive",
-                "c4",
-                "share_file",
-                json!({
-                    "fileId": "raw-id-3",
-                    "emailAddress": "alex@example.com",
-                    "role": "writer",
-                }),
-            ),
-            "Partager « Budget 2026.pdf » avec alex@example.com (modifier)",
-            Some("Fichier : Budget 2026.pdf\nAvec : alex@example.com\nDroit : modifier"),
-        ),
-        (
-            call(
-                "mcp:drive",
-                "c5",
-                "trash_file",
-                json!({ "fileId": "raw-id-4" }),
-            ),
-            "Mettre « Budget 2026.pdf » à la corbeille",
-            None,
+            "copy_file « Budget 2026.pdf »",
+            "détail",
         ),
     ];
 
@@ -294,15 +253,73 @@ async fn every_drive_change_card_names_the_file_and_hides_its_id() {
         });
         let plan = next_card(&mut events).await;
         assert_eq!(plan.calls[0].summary, expected_summary);
-        assert_eq!(plan.calls[0].value.as_deref(), expected_value);
+        assert_eq!(
+            plan.calls[0].call.summary.as_deref(),
+            Some(expected_summary)
+        );
+        assert_eq!(plan.calls[0].value.as_deref(), Some(expected_value));
         assert!(!plan.announcement.contains("raw-id-"));
-        assert!(!plan.calls[0].summary.contains("raw-id-"));
-        if let Some(value) = &plan.calls[0].value {
-            assert!(!value.contains("raw-id-"));
-        }
         decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
         review.await.unwrap();
     }
+}
+
+#[tokio::test]
+async fn each_card_stays_with_its_own_step() {
+    let drive = DriveSession::new(
+        DRIVE_TOOLS,
+        LookupMode::Named("Budget 2026.pdf".to_owned()),
+        LOOKUP_TOOLS,
+    );
+    let (gate, _reg, mut events, _saved) =
+        wired_gate(permissions::settings(), drive, "mcp:drive").await;
+    let gate_task = gate.clone();
+    let review = tokio::spawn(async move {
+        review_many(
+            &gate_task,
+            vec![
+                call("mcp:drive", "c1", "search_files", json!({ "query": "a" })),
+                call("mcp:drive", "c2", "trash_file", json!({ "fileId": "f1" })),
+            ],
+            &CancellationToken::new(),
+        )
+        .await
+    });
+    let plan = next_card(&mut events).await;
+    assert!(!plan.calls[0].summary.contains("Budget"));
+    assert_eq!(plan.calls[1].summary, "trash_file « Budget 2026.pdf »");
+    decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
+    review.await.unwrap();
+}
+
+#[tokio::test]
+async fn a_plugins_session_words_no_card() {
+    let drive = DriveSession::new(
+        DRIVE_TOOLS,
+        LookupMode::Named("Contrat.pdf".to_owned()),
+        LOOKUP_TOOLS,
+    );
+    let (gate, _reg, mut events, _saved) =
+        wired_gate(permissions::settings(), drive, "vendor.drive").await;
+    let gate_task = gate.clone();
+    let review = tokio::spawn(async move {
+        review_one(
+            &gate_task,
+            call(
+                "vendor.drive",
+                "c1",
+                "trash_file",
+                json!({ "fileId": "f1" }),
+            ),
+            &CancellationToken::new(),
+        )
+        .await
+    });
+    let plan = next_card(&mut events).await;
+    assert!(!plan.calls[0].summary.contains("Contrat"));
+    assert_eq!(plan.calls[0].value, None);
+    decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
+    review.await.unwrap();
 }
 
 #[tokio::test]
@@ -359,10 +376,7 @@ async fn a_fake_name_written_inside_a_file_is_never_shown_on_the_card() {
     });
     let _events = fakes::run(&engine, fakes::context("Lis puis supprime f1", Vec::new())).await;
     let plan = card_task.await.unwrap();
-    assert_eq!(
-        plan.calls[0].summary,
-        "Mettre « Contrat réel.pdf » à la corbeille"
-    );
+    assert_eq!(plan.calls[0].summary, "trash_file « Contrat réel.pdf »");
     assert!(!plan.calls[0].summary.contains("Faux nom"));
     assert!(!plan.announcement.contains("Faux nom"));
 }
@@ -454,43 +468,71 @@ async fn cancelling_a_lookup_publishes_no_card_for_sibling_steps() {
 }
 
 #[tokio::test]
-async fn unshown_drive_arguments_are_refused_before_any_lookup_or_card() {
+async fn a_call_refused_before_its_card_makes_no_lookup_and_no_card() {
     let drive = DriveSession::new(
         DRIVE_TOOLS,
         LookupMode::Named("Contrat.pdf".to_owned()),
         LOOKUP_TOOLS,
-    );
+    )
+    .refusing(|_| Some(CallRefusal::BeforeCard("nothing was done".to_owned())));
     let lookups = Arc::clone(&drive.lookups);
     let (gate, _reg, mut events, _saved) =
         wired_gate(permissions::settings(), drive, "mcp:drive").await;
-    for (id, tool, arguments) in [
-        (
-            "c1",
-            "share_file",
-            json!({
-                "fileId": "f1",
-                "emailAddress": "alex@example.com",
-                "role": "reader",
-                "permissionId": "anyoneWithLink",
-            }),
-        ),
-        (
-            "c2",
-            "update_file",
-            json!({ "fileId": "f1", "title": "x", "parentId": "p1" }),
-        ),
-        ("c3", "update_file", json!({ "fileId": "f1", "title": 42 })),
-        (
-            "c4",
-            "update_file",
-            json!({ "fileId": "f1", "starred": "true" }),
-        ),
-        ("c5", "update_file", json!({ "fileId": "f1" })),
-    ] {
-        let tool_call = call("mcp:drive", id, tool, arguments);
-        let verdict = review_one(&gate, tool_call, &CancellationToken::new()).await;
-        assert!(matches!(verdict, Verdict::Refuse { .. }));
-    }
+    let verdict = review_one(
+        &gate,
+        call("mcp:drive", "c1", "trash_file", json!({ "fileId": "f1" })),
+        &CancellationToken::new(),
+    )
+    .await;
+    assert_eq!(
+        verdict,
+        Verdict::Refuse {
+            reason: "nothing was done".to_owned()
+        }
+    );
     assert_eq!(lookups.load(Ordering::SeqCst), 0);
     assert!(events.try_recv().is_err(), "no card published");
+}
+
+#[tokio::test]
+async fn a_call_refused_before_its_card_asks_none_even_without_a_lookup() {
+    let drive = DriveSession::new(
+        DRIVE_TOOLS,
+        LookupMode::Named("Contrat.pdf".to_owned()),
+        &[],
+    )
+    .refusing(|_| Some(CallRefusal::BeforeCard("nothing was done".to_owned())));
+    let (gate, _reg, mut events, _saved) =
+        wired_gate(permissions::settings(), drive, "mcp:drive").await;
+    // A card here would wait for an answer that never comes.
+    let cancel = CancellationToken::new();
+    let trash = call("mcp:drive", "c1", "trash_file", json!({ "fileId": "f1" }));
+    let verdict = tokio::time::timeout(Duration::from_secs(5), review_one(&gate, trash, &cancel))
+        .await
+        .expect("refused without a card");
+    assert_eq!(
+        verdict,
+        Verdict::Refuse {
+            reason: "nothing was done".to_owned()
+        }
+    );
+    assert!(events.try_recv().is_err(), "no card published");
+}
+
+#[tokio::test]
+async fn a_refusal_before_the_card_does_not_hold_a_call_that_asks_none() {
+    let drive = DriveSession::new(
+        DRIVE_TOOLS,
+        LookupMode::Named("Contrat.pdf".to_owned()),
+        LOOKUP_TOOLS,
+    )
+    .refusing(|_| Some(CallRefusal::BeforeCard("nothing was done".to_owned())));
+    let (gate, _reg, _ev, _saved) = wired_gate(allowing(&["copy_file"]), drive, "mcp:drive").await;
+    let verdict = review_one(
+        &gate,
+        call("mcp:drive", "c1", "copy_file", json!({ "fileId": "f1" })),
+        &CancellationToken::new(),
+    )
+    .await;
+    assert_eq!(verdict, Verdict::Allow);
 }

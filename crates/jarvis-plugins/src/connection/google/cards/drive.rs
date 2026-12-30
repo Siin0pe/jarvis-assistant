@@ -1,0 +1,397 @@
+//! Cards for Google Drive changes (ADR-0145): one clear sentence per tool
+//! (`create_file`, `copy_file`, `update_file`, `share_file`, `trash_file`),
+//! naming the file from the title Google gave and never showing a raw
+//! `fileId`. Lookup tools parse their arguments into typed structs with
+//! unknown fields refused so nothing sent to Google is hidden from the card.
+
+use jarvis_protocol::{CallCard, CallRefusal, CardDetail, Lang, ToolCall};
+use serde::de::{Error as _, Visitor};
+use serde::{Deserialize, Deserializer};
+use serde_json::Value;
+
+use super::messages;
+
+/// Keys recognised on a Drive `create_file` call; any other key marks another
+/// server's tool, which this card leaves untouched.
+const CREATE_FILE_KEYS: [&str; 3] = ["title", "textContent", "contentMimeType"];
+
+/// A Google Drive sharing role (ADR-0145).
+#[derive(Clone, Copy)]
+enum ShareRole {
+    Reader,
+    Commenter,
+    Writer,
+}
+
+impl ShareRole {
+    fn parse(raw: &str) -> Option<Self> {
+        if raw.eq_ignore_ascii_case("reader") || raw.eq_ignore_ascii_case("viewer") {
+            Some(Self::Reader)
+        } else if raw.eq_ignore_ascii_case("commenter") {
+            Some(Self::Commenter)
+        } else if raw.eq_ignore_ascii_case("writer") || raw.eq_ignore_ascii_case("editor") {
+            Some(Self::Writer)
+        } else {
+            None
+        }
+    }
+
+    fn words(self, lang: Lang) -> String {
+        match self {
+            Self::Reader => messages::role_view(lang),
+            Self::Commenter => messages::role_comment(lang),
+            Self::Writer => messages::role_edit(lang),
+        }
+    }
+}
+
+/// Borrows a JSON string from `&Value`, saying `"a string"` on another type.
+struct BorrowedStr;
+
+impl<'de> Visitor<'de> for BorrowedStr {
+    type Value = &'de str;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("a string")
+    }
+
+    fn visit_borrowed_str<E>(self, value: &'de str) -> Result<Self::Value, E> {
+        Ok(value)
+    }
+}
+
+fn raw_str<'de, D>(deserializer: D, field: &str) -> Result<&'de str, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    deserializer
+        .deserialize_str(BorrowedStr)
+        .map_err(|err| D::Error::custom(format!("`{field}`: {err}")))
+}
+
+fn non_empty_str<'de, D>(deserializer: D, field: &str) -> Result<&'de str, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let text = raw_str(deserializer, field)?.trim();
+    if text.is_empty() {
+        return Err(D::Error::custom(format!("`{field}` must not be empty")));
+    }
+    Ok(text)
+}
+
+fn file_id<'de, D>(deserializer: D) -> Result<(), D::Error>
+where
+    D: Deserializer<'de>,
+{
+    non_empty_str(deserializer, "fileId").map(|_| ())
+}
+
+fn non_empty_title<'de, D>(deserializer: D) -> Result<&'de str, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    non_empty_str(deserializer, "title")
+}
+
+fn some_title<'de, D>(deserializer: D) -> Result<Option<&'de str>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    non_empty_str(deserializer, "title").map(Some)
+}
+
+fn some_description<'de, D>(deserializer: D) -> Result<Option<&'de str>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    raw_str(deserializer, "description").map(Some)
+}
+
+fn some_starred<'de, D>(deserializer: D) -> Result<Option<bool>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    bool::deserialize(deserializer)
+        .map(Some)
+        .map_err(|err| D::Error::custom(format!("`starred`: {err}")))
+}
+
+fn some_text_content<'de, D>(deserializer: D) -> Result<Option<&'de str>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    raw_str(deserializer, "textContent").map(Some)
+}
+
+fn some_mime_type<'de, D>(deserializer: D) -> Result<Option<&'de str>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    raw_str(deserializer, "contentMimeType").map(Some)
+}
+
+fn email_address<'de, D>(deserializer: D) -> Result<&'de str, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    non_empty_str(deserializer, "emailAddress")
+        .map_err(|err| D::Error::custom(format!("{err} (public link sharing is not offered)")))
+}
+
+fn share_role<'de, D>(deserializer: D) -> Result<ShareRole, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let raw = raw_str(deserializer, "role")?.trim();
+    ShareRole::parse(raw)
+        .ok_or_else(|| D::Error::custom("`role` must be `reader`, `commenter` or `writer`"))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CreateFile<'a> {
+    #[serde(borrow, deserialize_with = "non_empty_title")]
+    title: &'a str,
+    #[serde(
+        rename = "textContent",
+        default,
+        borrow,
+        deserialize_with = "some_text_content"
+    )]
+    text_content: Option<&'a str>,
+    #[serde(
+        rename = "contentMimeType",
+        default,
+        borrow,
+        deserialize_with = "some_mime_type"
+    )]
+    content_mime_type: Option<&'a str>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CopyFile<'a> {
+    #[serde(rename = "fileId", deserialize_with = "file_id")]
+    _file_id: (),
+    #[serde(default, borrow, deserialize_with = "some_title")]
+    title: Option<&'a str>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UpdateFile<'a> {
+    #[serde(rename = "fileId", deserialize_with = "file_id")]
+    _file_id: (),
+    #[serde(default, borrow, deserialize_with = "some_title")]
+    title: Option<&'a str>,
+    #[serde(default, borrow, deserialize_with = "some_description")]
+    description: Option<&'a str>,
+    #[serde(default, deserialize_with = "some_starred")]
+    starred: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShareFile<'a> {
+    #[serde(rename = "fileId", deserialize_with = "file_id")]
+    _file_id: (),
+    #[serde(rename = "emailAddress", borrow, deserialize_with = "email_address")]
+    email_address: &'a str,
+    #[serde(deserialize_with = "share_role")]
+    role: ShareRole,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TrashFile {
+    #[serde(rename = "fileId", deserialize_with = "file_id")]
+    _file_id: (),
+}
+
+/// A Drive lookup change whose arguments are all known and valid (ADR-0145).
+enum LookupChange<'a> {
+    Copy {
+        title: Option<&'a str>,
+    },
+    Update {
+        title: Option<&'a str>,
+        description: Option<&'a str>,
+        starred: Option<bool>,
+    },
+    Share {
+        email: &'a str,
+        role: ShareRole,
+    },
+    Trash,
+}
+
+/// Parses a Drive lookup call (`copy_file`, `update_file`, `share_file`,
+/// `trash_file`), or returns why it cannot be shown honestly; `None` for any
+/// other tool (`create_file` included).
+fn parse_lookup(call: &ToolCall) -> Option<Result<LookupChange<'_>, String>> {
+    let arguments = &call.arguments;
+    let parsed = match call.tool.as_str() {
+        "copy_file" => parse_object(arguments, |args| {
+            let read = CopyFile::deserialize(args).map_err(|err| err.to_string())?;
+            Ok(LookupChange::Copy { title: read.title })
+        }),
+        "update_file" => parse_object(arguments, |args| {
+            let read = UpdateFile::deserialize(args).map_err(|err| err.to_string())?;
+            if read.title.is_none() && read.description.is_none() && read.starred.is_none() {
+                return Err("needs at least one of `title`, `description` or `starred`".to_owned());
+            }
+            Ok(LookupChange::Update {
+                title: read.title,
+                description: read.description,
+                starred: read.starred,
+            })
+        }),
+        "share_file" => parse_object(arguments, |args| {
+            let read = ShareFile::deserialize(args).map_err(|err| err.to_string())?;
+            Ok(LookupChange::Share {
+                email: read.email_address,
+                role: read.role,
+            })
+        }),
+        "trash_file" => parse_object(arguments, |args| {
+            TrashFile::deserialize(args)
+                .map(|_| LookupChange::Trash)
+                .map_err(|err| err.to_string())
+        }),
+        _ => return None,
+    };
+    Some(parsed.map_err(|reason| format!("nothing was done by `{}`: {reason}", call.tool)))
+}
+
+fn parse_object<'a, T>(
+    arguments: &'a Value,
+    parse: impl FnOnce(&'a Value) -> Result<T, String>,
+) -> Result<T, String> {
+    if !arguments.is_object() {
+        return Err("arguments must be a JSON object".to_owned());
+    }
+    parse(arguments)
+}
+
+/// Why a Drive lookup call cannot be described honestly on a card, `None` when
+/// every argument it carries is shown and valid (ADR-0145).
+fn invalid_call(call: &ToolCall) -> Option<String> {
+    parse_lookup(call)?.err()
+}
+
+/// Why a call is refused where a card would ask.
+pub(super) fn refusal(call: &ToolCall) -> Option<CallRefusal> {
+    invalid_call(call).map(CallRefusal::BeforeCard)
+}
+
+/// The card of a Drive change, `file` the title read from Google; `None` for
+/// another tool, and for a change of a file that has no title.
+pub(super) fn card(call: &ToolCall, file: Option<&str>, lang: Lang) -> Option<CallCard> {
+    if call.tool == "create_file" {
+        return create_file(&call.arguments, lang);
+    }
+    let file = file?;
+    let change = parse_lookup(call)?.ok()?;
+    let (title, detail) = lookup_wording(&change, file, lang);
+    let detail = detail.map_or(CardDetail::Empty, CardDetail::Text);
+    Some(CallCard { title, detail })
+}
+
+fn create_file(arguments: &Value, lang: Lang) -> Option<CallCard> {
+    let map = arguments.as_object()?;
+    if map.is_empty()
+        || !map
+            .keys()
+            .all(|key| CREATE_FILE_KEYS.contains(&key.as_str()))
+    {
+        return None;
+    }
+    let Ok(read) = CreateFile::deserialize(arguments) else {
+        return Some(CallCard {
+            title: messages::file_create(lang),
+            detail: CardDetail::EveryArgument,
+        });
+    };
+    let title = messages::file_create_named(lang, read.title);
+    let mime = read
+        .content_mime_type
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let text = read.text_content.filter(|value| !value.is_empty());
+    let typed = mime.map(|mime| messages::file_type(lang, mime));
+    let detail = match (typed, text) {
+        (Some(typed), Some(text)) => CardDetail::Text(format!("{typed}\n\n{text}")),
+        (None, Some(text)) => CardDetail::Text(text.to_owned()),
+        (typed, None) => typed.map_or(CardDetail::Empty, CardDetail::Text),
+    };
+    Some(CallCard { title, detail })
+}
+
+fn lookup_wording(change: &LookupChange<'_>, file: &str, lang: Lang) -> (String, Option<String>) {
+    match *change {
+        LookupChange::Copy { title } => copy_file(file, title, lang),
+        LookupChange::Update {
+            title,
+            description,
+            starred,
+        } => update_file(file, title, description, starred, lang),
+        LookupChange::Share { email, role } => share_file(file, email, role, lang),
+        LookupChange::Trash => (trash_file(file, lang), None),
+    }
+}
+
+fn copy_file(file: &str, new_title: Option<&str>, lang: Lang) -> (String, Option<String>) {
+    let title = match new_title {
+        Some(new_title) => messages::file_copy_as(lang, file, new_title),
+        None => messages::file_copy(lang, file),
+    };
+    (title, None)
+}
+
+fn update_file(
+    file: &str,
+    new_title: Option<&str>,
+    description: Option<&str>,
+    starred: Option<bool>,
+    lang: Lang,
+) -> (String, Option<String>) {
+    if let (Some(new_title), None, None) = (new_title, description, starred) {
+        let sentence = messages::file_rename(lang, file, new_title);
+        return (sentence, None);
+    }
+    let sentence = messages::file_update(lang, file);
+    let mut lines = Vec::new();
+    if let Some(new_title) = new_title {
+        lines.push(messages::file_new_name(lang, new_title));
+    }
+    if let Some(description) = description {
+        lines.push(if description.is_empty() {
+            messages::file_description_cleared(lang)
+        } else {
+            messages::file_description(lang, description)
+        });
+    }
+    if let Some(starred) = starred {
+        lines.push(if starred {
+            messages::file_starred(lang)
+        } else {
+            messages::file_unstarred(lang)
+        });
+    }
+    (sentence, Some(lines.join("\n")))
+}
+
+fn share_file(file: &str, email: &str, role: ShareRole, lang: Lang) -> (String, Option<String>) {
+    let role = role.words(lang);
+    let title = messages::file_share(lang, file, email, &role);
+    let detail = messages::file_share_detail(lang, file, email, &role);
+    (title, Some(detail))
+}
+
+fn trash_file(file: &str, lang: Lang) -> String {
+    messages::file_trash(lang, file)
+}
+
+#[cfg(test)]
+mod tests;

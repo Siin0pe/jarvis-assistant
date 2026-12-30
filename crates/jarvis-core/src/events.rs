@@ -10,7 +10,6 @@ use tokio::sync::broadcast;
 use uuid::Uuid;
 
 mod current;
-mod popups;
 
 pub(crate) use current::Current;
 

@@ -80,7 +80,7 @@ pub(super) fn quiet_limit(settings: &EndpointSettings) -> Duration {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Duration, READ_EVERY, detector_settings};
 
     #[test]
     fn the_thread_reads_once_a_frame() {

@@ -1,6 +1,6 @@
 # ADR-0062: A manifest that names a turn hook is refused until something calls it
 
-- Status: Proposed
+- Status: Abandoned (JAR-620): the `hooks` field, `HookTopic` and `HooksNotCalled` are removed; a manifest that declares `[engine].hooks` is refused with its section named (`ManifestError::RetiredSurface`).
 - Date: 2026-12-08
 - Ticket: JAR-207
 

@@ -172,7 +172,7 @@ impl From<Duration> for Millis {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Bytes, Duration, Gib, Mib, Millis, Timestamp};
 
     #[test]
     fn a_quantity_is_a_plain_number_on_the_wire() {

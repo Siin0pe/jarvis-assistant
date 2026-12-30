@@ -61,6 +61,10 @@ mod tests {
             client.graph.join("me/messages").unwrap().as_str(),
             jarvis_protocol::connection::outlook::MAILBOX_URL
         );
+        assert_eq!(
+            client.graph.join("me/events").unwrap().as_str(),
+            jarvis_protocol::connection::outlook::CALENDAR_URL
+        );
         assert_eq!(MicrosoftClient::new(Some("")).unwrap().id, None);
         assert_eq!(MicrosoftClient::new(None).unwrap().id, None);
     }

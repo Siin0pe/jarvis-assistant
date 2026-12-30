@@ -1,7 +1,7 @@
 //! The policy of the core's own tools, which no manifest describes.
 
 use jarvis_protocol::{
-    CORE_PLUGIN, CoreToolName, Lang, Localized, ToolCall, ToolEffect, ToolRules,
+    CORE_PLUGIN, CoreToolName, Lang, Localized, PathLookup, ToolCall, ToolEffect, ToolRules,
 };
 
 use crate::core_label::core_label;
@@ -14,6 +14,7 @@ fn reads(tool: CoreToolName) -> ToolRules {
         effect: ToolEffect::Reads { slow: None },
         summary: None,
         paths: Vec::new(),
+        path_lookup: PathLookup::Exact,
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
@@ -98,7 +99,7 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolRules> {
             ..reads(name)
         },
         // `listen.pause` and `turn.stop` only take a capability away, as
-        // the direct commands « pause » and « stop » do with no card:
+        // the short intent request's pause and « stop » do with no card:
         // nothing to announce or confirm, even after text from outside
         // asked for it.
         CoreToolName::UiShow

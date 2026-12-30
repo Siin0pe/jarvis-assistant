@@ -191,10 +191,10 @@ pub(super) async fn say_words(
 }
 
 /// Ends a turn after `listen.pause` or `turn.stop`, without asking the
-/// model again. A pause ends with the direct command's phrase, in the
-/// turn's language, unless the step that called it said something
-/// (`said`): the user hears the same words as for « pause ». A stop ends the turn interrupted,
-/// as « stop » does: nothing more is said.
+/// model again. A pause ends with the ready-made phrase, in the turn's
+/// language, unless the step that called it said something (`said`): the
+/// user hears the same words as for a pause. A stop ends the turn
+/// interrupted, as « stop » does: nothing more is said.
 pub(super) async fn end_quietly(
     quiet: Quiet,
     context: &TurnContext,

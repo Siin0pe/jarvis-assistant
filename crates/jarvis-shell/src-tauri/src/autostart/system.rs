@@ -71,7 +71,7 @@ impl LoginItem for SystemLoginItem {
 // which a test does not touch.
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
-    use super::*;
+    use super::{LoginItem, PathBuf, SystemLoginItem};
 
     /// Set in the child process that runs the entry's checks in a home of
     /// its own.

@@ -96,9 +96,9 @@ async fn the_transcript_of_a_stop_heard_stays_a_request_with_its_whole_text() {
     // The last is no word that takes a request back: only the cut as by hand
     // keeps it from being joined to the stopped one.
     for words in [
-        "Arrête le minuteur.",
+        "Stop la musique.",
         "Stop le minuteur.",
-        "Silence, donne l'heure.",
+        "Stop, donne l'heure.",
     ] {
         let mut s = listening(vec![thinking(), says(&["Arrêté."])]).await;
         let turn = thinks(&mut s).await;
@@ -132,9 +132,9 @@ async fn a_stop_heard_past_the_last_follow_up_window_still_has_its_request_heard
 
     s.voice.emit(stop_heard(&turn, NOW_MS));
     until_ended(&mut s.events, &turn).await;
-    s.voice.emit(said("Arrête le minuteur.", Lang::Fr));
+    s.voice.emit(said("Stop le minuteur.", Lang::Fr));
     let (next_turn, input) = started(&mut s).await;
-    assert_eq!(input, voice("Arrête le minuteur."));
+    assert_eq!(input, voice("Stop le minuteur."));
     until_ended(&mut s.events, &next_turn).await;
 }
 

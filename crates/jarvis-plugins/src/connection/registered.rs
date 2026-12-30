@@ -6,7 +6,7 @@
 use jarvis_protocol::ConnectionUrl;
 use reqwest::Url;
 
-use crate::object_lookup::ObjectLookup;
+use crate::object_lookup::{ObjectCards, ObjectLookup};
 use crate::offered::Offered;
 use crate::session::NextEventReader;
 
@@ -44,6 +44,8 @@ pub struct RegisteredServer {
     pub offered: Offered,
     /// How to read the name of an object before the permission card shows.
     pub object_lookup: Option<ObjectLookup>,
+    /// How to word the cards of its changes.
+    pub cards: Option<ObjectCards>,
     /// How to read the nearest upcoming item without the model.
     pub next_event: Option<NextEventReader>,
     /// Where its provider gives the address of the account signed in to.
@@ -67,7 +69,7 @@ impl RegisteredServer {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{ConnectionUrl, Offered, RegisteredClient, RegisteredServer, Url};
 
     fn server() -> RegisteredServer {
         RegisteredServer {
@@ -80,6 +82,7 @@ mod tests {
             parameters: vec![("access_type", "offline")],
             offered: Offered::default(),
             object_lookup: None,
+            cards: None,
             next_event: None,
             account: None,
         }

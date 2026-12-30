@@ -1,7 +1,9 @@
 //! The tests of the bindings.
 
 use super::super::fake::{FakeKeys, recording};
-use super::*;
+use super::{
+    Bindings, Command, CommandError, ShortcutAction, ShortcutState, Shortcuts, keys, slot,
+};
 
 fn shortcuts(wake: &str, pause: &str, stop: &str) -> Shortcuts {
     Shortcuts {

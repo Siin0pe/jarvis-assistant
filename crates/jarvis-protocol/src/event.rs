@@ -6,15 +6,12 @@ use ts_rs::TS;
 
 use crate::connection::ConnectionState;
 use crate::history::Exchange;
-use crate::ids::{
-    ConnectionId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, ToolCallId, TurnId,
-};
+use crate::ids::{ConnectionId, ModelProfileId, NoticeId, PlanId, PluginId, ToolCallId, TurnId};
 use crate::model::ModelHealth;
 use crate::model_install::ModelInstall;
 use crate::notice::Notice;
 use crate::permission::{PermissionRequest, ToolPlan, UserDecision};
 use crate::plugin::PluginState;
-use crate::popup::{PopupSurface, PrivacyNote};
 use crate::settings::CoreSettings;
 use crate::shortcut::ShortcutStatus;
 use crate::theme::Theme;
@@ -25,7 +22,7 @@ use crate::update::UpdateState;
 use crate::voice::{Lang, ListenState, VoiceHealth, VoiceMode, WakeSource};
 use crate::weather::WeatherReading;
 
-/// The `type` of every [`Event`], for checks such as the widgets' event lists.
+/// The `type` of every [`Event`].
 pub const EVENT_TYPES: &[&str] = &[
     "turn.started",
     "turn.delta",
@@ -64,8 +61,6 @@ pub const EVENT_TYPES: &[&str] = &[
     "shortcuts.state",
     "models.state",
     "modelsFolder.state",
-    "popup.shown",
-    "popup.closed",
     "connection.state",
     "connection.removed",
 ];
@@ -107,9 +102,10 @@ pub enum Event {
         text: String,
     },
     /// The turn takes time: no answer text for 1.5 s, or a tool called. The
-    /// orb shows « je m'en occupe », silently, until the next `turn.delta`
-    /// or `turn.ended`. If the wait goes on, a spoken `notice` follows once,
-    /// closed (`notice.closed`) when the answer comes or the turn ends.
+    /// orb shows it thinking, silently, until the next `turn.delta` or
+    /// `turn.ended`. A slow tool's sentence may follow once, as a spoken
+    /// `notice`, closed (`notice.closed`) when its call returns, the answer
+    /// comes or the turn ends.
     /// An open `permission.request` card comes first: the turn
     /// then waits for the user.
     #[serde(rename = "turn.working")]
@@ -331,7 +327,6 @@ pub enum Event {
     /// reopened after a failed delete): carries the new session's most
     /// recent answered exchanges, at most
     /// [`RECENT_EXCHANGES_MAX`](crate::RECENT_EXCHANGES_MAX), oldest first.
-    /// Never forwarded to plugin widgets.
     #[serde(rename = "session.changed")]
     SessionChanged {
         /// The new open conversation's recent answered exchanges, empty
@@ -418,26 +413,6 @@ pub enum Event {
         /// The current folder and the move's state.
         state: crate::ModelsFolderState,
     },
-    /// A plugin shows a popup (ADR-0067): a surface it declares in
-    /// `[[front.popups]]`, its data checked by the core. It stays open until
-    /// `popup.closed`.
-    #[serde(rename = "popup.shown")]
-    PopupShown {
-        /// The popup, to close it.
-        popup_id: PopupId,
-        /// The plugin that shows it.
-        plugin_id: PluginId,
-        /// What to draw.
-        surface: PopupSurface,
-        /// What the HUD says about what left the computer.
-        privacy: PrivacyNote,
-    },
-    /// A popup is closed, by the user (`popup.close`) or by the core.
-    #[serde(rename = "popup.closed")]
-    PopupClosed {
-        /// The popup.
-        popup_id: PopupId,
-    },
 }
 
 /// A view of the HUD that Jarvis can open (`ui.show`), for example on
@@ -467,13 +442,6 @@ pub enum HudView {
     /// Closes the settings or the history: back to the full screen or the
     /// orb, the one they were opened from; nothing on another screen.
     Back,
-    /// A plugin's widget.
-    Widget {
-        /// The plugin.
-        plugin_id: PluginId,
-        /// The widget.
-        widget_id: String,
-    },
 }
 
 #[cfg(test)]
@@ -481,19 +449,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_hud_view_opens_a_plugin_widget_or_a_settings_page() {
-        let widget = HudView::Widget {
-            plugin_id: PluginId::new("jarvis.mail"),
-            widget_id: "inbox".into(),
-        };
-        assert_eq!(
-            serde_json::to_value(&widget).unwrap(),
-            serde_json::json!({
-                "view": "widget",
-                "pluginId": "jarvis.mail",
-                "widgetId": "inbox",
-            })
-        );
+    fn a_hud_view_opens_a_settings_page() {
         let settings = HudView::Settings {
             page: Some("model".into()),
         };

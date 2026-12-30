@@ -62,7 +62,7 @@ pub const PLUGIN_WEATHER_METHOD: &str = "notifications/jarvis/weather";
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{PLUGIN_WEATHER_METHOD, PluginWeather};
 
     #[test]
     fn a_pushed_reading_is_camel_case_and_refuses_unknown_fields() {

@@ -104,6 +104,7 @@ async fn linking_ends_once_the_user_signed_in_and_the_tools_are_there() {
             CatalogueId::GoogleDocs,
             CatalogueId::GoogleSlides,
             CatalogueId::Outlook,
+            CatalogueId::OutlookCalendar,
         ]
     );
     let waiting = tokio::spawn({
@@ -140,6 +141,7 @@ async fn linking_ends_once_the_user_signed_in_and_the_tools_are_there() {
             CatalogueId::GoogleDocs,
             CatalogueId::GoogleSlides,
             CatalogueId::Outlook,
+            CatalogueId::OutlookCalendar,
         ]
     );
 }
@@ -218,6 +220,7 @@ async fn an_account_is_not_linked_without_the_users_yes_nor_a_client() {
             CatalogueId::GoogleDocs,
             CatalogueId::GoogleSlides,
             CatalogueId::Outlook,
+            CatalogueId::OutlookCalendar,
         ]
     );
     assert!(link_gmail(&link).await.is_err(), "no client for Gmail");
@@ -273,4 +276,27 @@ async fn the_turn_does_not_wait_forever_for_a_sign_in_that_never_ends() {
         .unwrap_err();
     assert!(said.contains("not linked yet"), "{said}");
     assert_eq!(started.elapsed().as_secs(), 11 * 60);
+}
+
+#[tokio::test]
+async fn google_agenda_and_outlook_calendar_link_side_by_side() {
+    let setup = setup(asks_sign_in(), Vec::new());
+    let link = bound(&setup);
+    let google = run(&link, &link_call("google_calendar", Decision::Ask))
+        .await
+        .unwrap();
+    let outlook = run(&link, &link_call("outlook_calendar", Decision::Ask))
+        .await
+        .unwrap();
+    assert!(google.contains("Google Agenda is linked"), "{google}");
+    assert!(outlook.contains("Agenda Outlook is linked"), "{outlook}");
+    let listed = setup.host.list();
+    assert_eq!(listed.len(), 2);
+    assert!(
+        listed
+            .iter()
+            .all(|info| matches!(info.state, ConnectionState::Connected { .. }))
+    );
+    assert!(!linkable(&link).contains(&CatalogueId::GoogleCalendar));
+    assert!(!linkable(&link).contains(&CatalogueId::OutlookCalendar));
 }

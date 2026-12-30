@@ -15,7 +15,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use fakes::{FakeTools, calls, context, returns, run, says};
-use jarvis_core::{AgentLoop, EventBus, OwnFolders, PathResolver, PermissionGate};
+use jarvis_core::{AgentLoop, EventBus, OwnFolders, PathLookup, PathResolver, PermissionGate};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Engine, PermissionSettings, PermissionStore,
     PluginEngineSpec, PluginId, StoreError,
@@ -83,12 +83,12 @@ async fn a_slow_save_holds_no_lock_and_no_async_thread() {
 struct SlowPaths(std::sync::mpsc::SyncSender<()>);
 
 impl PathResolver for SlowPaths {
-    fn canonicalize(&self, path: &str) -> io::Result<String> {
+    fn canonicalize(&self, path: &str, lookup: PathLookup) -> io::Result<String> {
         if path.contains("slow") {
             self.0.send(()).unwrap();
             std::thread::sleep(SLOW);
         }
-        Paths.canonicalize(path)
+        Paths.canonicalize(path, lookup)
     }
 
     fn holds_entries(&self, path: &str) -> io::Result<bool> {

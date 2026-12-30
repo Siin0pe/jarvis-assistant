@@ -13,7 +13,7 @@ pub(super) const fn refuses(_text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::refuses;
 
     #[test]
     fn a_colon_is_an_ordinary_character() {

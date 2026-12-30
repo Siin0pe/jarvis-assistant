@@ -338,7 +338,7 @@ fn millis(seconds: f64) -> u64 {
 mod tests {
     use std::time::Duration;
 
-    use super::*;
+    use super::Speed;
 
     /// Feeds one tick a second, `received` being the run's total at each.
     async fn ticks(speed: &mut Speed, received: &[u64], left: u64) -> Option<u64> {

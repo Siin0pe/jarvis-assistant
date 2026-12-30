@@ -48,7 +48,7 @@ impl Default for ListenTimeouts {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CoreSettings, Duration, ListenTimeouts, SESSION_END};
 
     #[test]
     fn the_defaults_are_the_settings_defaults() {

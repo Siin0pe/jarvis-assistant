@@ -70,7 +70,7 @@ fn one_way(number: &str, lang: Lang) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Lang, plain};
 
     #[test]
     fn a_number_that_reads_two_ways_is_written_one_way() {

@@ -17,7 +17,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Listening after Jarvis spoke, without the wake word | 20 s (`followUpMs`) | project default, ADR-0083 | confirmed |
 | Journey's « Dis Jarvis » wait before offering retry or pass | 8 s (`WAKE_WAIT_MS`), then « Réessayer » and « Passer » | `idleTimeoutMs` (§6.1) | proposed |
 | Requests in a row heard without the wake word, after the one said with it | 3 (`FOLLOW_UPS_WITHOUT_WAKE`), then « Jarvis » is needed again | unsourced, unmeasured: bounds turns a television starts | proposed |
-| A follow-up heard as a reply | 200 characters at most (`FLOW_CHARS`); cue logged: 4 words or fewer (`REPLY_WORDS`), a word shared with the last exchange on its first 5 letters (`STEM_CHARS`) | 200: call rule's longest request without the name first; 4, 5: no source, ADR-0097; to measure | proposed |
+| A follow-up heard as a reply | 200 characters at most (`FLOW_CHARS`); asked-again: 4 words (`REPLY_WORDS`), 5-letter shared stem (`STEM_CHARS`) | 200: call rule's longest request without the name first; 4, 5: no source, ADR-0097/0193; to measure | proposed |
 | A step's announcement said whole | 200 characters at most (`ANNOUNCEMENT_CHARS`, `FLOW_CHARS`); past it, Jarvis names the steps | ADR-0106 | confirmed |
 | A yes that may be a card's question heard back (`RINGS_FOR`, `NEW_PHRASES`) | ignored until 500 ms after the question; two accepting phrases he did not say count at once | living-room reverberation 0.5 s, unmeasured, ADR-0157 | proposed |
 | Back to rest without an exchange | 1 min (`autoPauseMs`) | EF-28 | confirmed |
@@ -26,7 +26,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Same call with the same result | 4 times in a row, then one last request without tools (`SAME_RESULT`) | [OpenHands stuck detector](https://docs.openhands.dev/sdk/guides/agent-stuck-detector), `action_observation = 4` | proposed |
 | Same call failing | 3 times in a row, then the same (`SAME_FAILURE`) | OpenHands stuck detector, `action_error = 3` | proposed |
 | Second try of an answer that claimed an action and called no tool | once per turn, before any tool ran, thinking capped at 32 tokens (`thinking_budget_tokens`) | tools bench on Qwen3.5-9B: 32 tokens as right as 64, first token ~245 ms median, [core-and-model.md](../research/core-and-model.md) | confirmed |
-| Arguments, ids or names (ADR-0180, ADR-0184) of a past call (`MAX_ARGUMENTS`, `agent/prompt/past_turn.rs`) | 1,000 bytes of JSON (whole pairs for names) | project default, about 330 estimated tokens; unsourced | proposed |
+| Arguments, ids or names (ADR-0180/0184/0190) of a past call (`MAX_ARGUMENTS`, `agent/prompt/past_turn.rs`) | 1,000 bytes of JSON (whole pairs for names) | project default, about 330 estimated tokens; unsourced | proposed |
 | The answer a plugin waits for (`ToolResult.awaits`) | arguments 1,000 bytes of JSON, question 300 characters, tool name 1–128 characters (128 bytes) at most; one second try, never two reminders in a row | as arguments above; former quiz question bound; MCP tool name guidance; ADR-0155 | proposed |
 | System prompt | ≤ 2,500 tokens | §6.2's 2,000 raised to 2,500 by the user (2026-12-14) so core tools fit (`connections.add`, ADR-0105) | confirmed |
 | Token count of the system prompt budget test | 1 token per 3 bytes of UTF-8, no tokenizer | conservative estimate needing no tokenizer in tests | confirmed |
@@ -38,6 +38,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Connection tools before « Fonctions » warns | more than 40 not set to « Jamais » (`MANY_TOOLS`) | Anthropic tool-search docs: choice drops past 30–50 tools, ADR-0111 | proposed |
 | Model cold start | < 60 s | §6.3 | confirmed |
 | Model server start | `/health` every 500 ms, 120 s at most, `starting` shown | ADR-0013 | confirmed |
+| Server slots | 4 (`--parallel 4`), `--kv-unified`, full `--ctx-size` | ADR-0195 | confirmed |
 | Model server's device list | 10 s at most for `llama-server --list-devices`; past it launch leaves the card to llama-server (`Timings::device_listing`) | project default: it loads backends, no model, ADR-0125 | proposed |
 | Card's counters on Windows | read again when 5 s old (`gpu/latest.rs`) | WMI slower than a tick; PR review | proposed |
 | Model server health | `/health` every 10 s; 3 failed checks in a row or a crash: restart; 3 restarts, then `down`; count reset after 10 min clear | ADR-0013 | confirmed |
@@ -56,6 +57,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Connection texts | address 2,048 bytes; name or publisher 1–80 chars on one line | RFC 9110 §4.1; label bound | proposed |
 | Local program | command and args 2,048 bytes; 32 variables, value 1,280 characters; 3 restarts then `failed { lost }` | connection bound; Windows vault 2,560 bytes = 1,280 UTF-16 chars; §6.4, ADR-0013/0181 | proposed |
 | Search for a service's server (`connection.search`) | registry asked once, 8 s, 2 MiB, 100 entries; 10 servers asked at once (`CHECKED_MAX`), 3 given; 20 s to answer (`VERIFY_TIMEOUT`), 1 s to close (`STOP_TIMEOUT`) | web search bounds below; registry page size; ten not measured; under a 30 s tool (§6.2), ADR-0140 | proposed |
+| Outlook events (`DEFAULT_EVENTS`, `MAX_EVENTS`, `SEVEN_DAYS_MS`) | 10, 25 max, 7 days | 25: no source, ADR-0189 | proposed |
 | Sign-in redirect | request head 8 KiB, 10 s to send, 8 connections at once | nginx `large_client_header_buffers`; round bounds | proposed |
 | `jarvis.files` limits | text write/compare 256 KiB, file opened 8 MiB; 1,000 entries listed; 100 search results; 100,000 entries visited | round bounds, ADR-0063 | proposed |
 | Files attached to a request | 10, of which 4 images; opened again for 3 exchanges; a long one: 24,000-byte parts, 256 KiB a turn | ADR-0126, ADR-0179 | proposed |
@@ -67,7 +69,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | `jarvis.notes` limits | 500 notes (`MAX_NOTES`) of 4,000 characters (`TEXT_MAX_CHARS`), 50 listed per call (`MAX_LISTED`), extract 80 characters (`EXTRACT_CHARS`) | mail template 4,000; revision cards 50; rest round bounds, ADR-0139 | proposed |
 | `jarvis.study` revision cards | 5 Leitner boxes, due again 1, 2, 4, 7 and 14 days by box (`INTERVAL_DAYS`), unknown back to first box; 2,000 cards (`MAX_CARDS`) in 50 decks (`MAX_DECKS`), deck name 80 (`DECK_MAX_CHARS`), side 500 (`SIDE_MAX_CHARS`), 50 cards listed (`MAX_DUE_LISTED`) | boxes/days: five-box [Leitner schedule](https://www.savemyexams.com/learning-hub/revision-tips/what-is-the-leitner-system/); name: mail templates 80; rest round | proposed |
 | HUD animation | ≤ 30 fps, frozen when hidden | §6.5 | confirmed |
-| HUD transitions | 0.2–0.5 s; popups, panels, card, notices, orb menu arrive in 0.4 s (`--duration-enter`); fades and leaves take 0.25 s (`--duration-word`); notices and orb menu leave at once | JAR-574 | confirmed |
+| HUD transitions | 0.2–0.5 s; panels, card, notices, orb menu arrive in 0.4 s (`--duration-enter`); fades and leaves take 0.25 s (`--duration-word`); notices and orb menu leave at once | JAR-574 | confirmed |
 | Telemetry tick | every 1 s, only while HUD visible | §6.7 | confirmed |
 | Indicators' curves (CPU, GPU, tokens/s) | ticks of the last 60 s | project default: one minute of telemetry ticks | confirmed |
 | A hole in an indicator's curve | ticks more than 2 s apart not joined (`HOLE_MS`) | twice the tick, so one late tick joins | proposed |
@@ -80,7 +82,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Events kept for a lagging subscriber | 1,024, then `Lagged(n)` | NATS .NET default, ADR-0027 | confirmed |
 | A turn's engine events waiting for the orchestrator | 32, then loop waits raced with cancel | Tokio bounded channels tutorial, ADR-0029 (`ENGINE_EVENTS_KEPT`) | confirmed |
 | Shortcut presses waiting for the core | 1,024, then new press dropped and logged | QEMU keyboard queue limit, CVE-2017-8379 (`PRESSES_KEPT`) | confirmed |
-| Wait announcement of a slow turn | `turn.working` (silent) at 1.5 s without answer text, or at once on a tool call; one spoken notice at 6 s, never during an answer | 1.5 s: ENF-01 median; 6 s: twice its 90th percentile, ADR-0031 | confirmed |
+| Wait announcement of a slow turn | `turn.working` (silent) at 1.5 s without answer text, or at once on a tool call | 1.5 s: ENF-01 median, ADR-0031; no spoken one, ADR-0192 | confirmed |
 | Warning threshold for a GGUF file the user brings (`profile.add`) | card video memory less 1,024 MiB, file size rounded up to MiB; none when memory unknown (`policy::brought_model_max_mib`) | llama-server `--fit` free margin (`--fit-target`), ADR-0088; past it, flagged `exceedsCard` | proposed |
 | Model download | 30 s to connect, 60 s without a byte; no limit on whole download; no automatic retry after timeout (next run resumes) | project default, ADR-0047 | confirmed |
 | Models' installation progress (`models.state`) | bytes at most once per second; a model starting, ending or failing at once; one model at a time in `models.lock` order | telemetry tick (§6.7, 1 s), ADR-0047 | proposed |
@@ -90,7 +92,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Echo cancellation's tail after last reference sample | 1.1 s | ADR-0036: AEC3 delay reach 608 ms + room reverberation 0.5 s | proposed |
 | Audio kept before a detected start (`pre_speech`) | 1.2 s | ADR-0033: longest start delay of v6 measured 1.09 s, rounded up | confirmed |
 | Speech engine | Kyutai Pocket TTS: `french` voice estelle, `english` (2026-10) voice azelma, predefined states, via Kyutai code in `vendor/`; int8 only with AVX2 build and CPU, fp32 otherwise (RTF 1.11 vs 1.51 on the i5-3470); never native-CPU build on AVX without AVX2 (int8 dies of `Illegal instruction` on the i5); built in `jarvis-voice`, frame by frame as computed, one thread per processor (never `set_num_threads`), debug stack optimized, short sentence at once | ADR-0042; short sentences ADR-0144; threads ADR-0032, to measure again with Pocket | confirmed |
-| Echo filter on transcripts | 3+ word phrase is Jarvis's echo if 0.7 of its words are in what it said; 2 words or fewer: all; possible while speaking and 6 s after; current turn kept whole, earlier turns' latest 600 characters | 0.7 from 0.65–0.8 range on `crates/jarvis-voice/tests/echo.rs` corpus; 6 s, 600: no measure yet | proposed |
+| Echo filter on transcripts | 3+ word phrase is Jarvis's echo if 0.7 of its words are in what it said; 2 words or fewer: all; possible while speaking and 6 s after; current turn kept whole, earlier turns' latest 600 characters | 0.7 from 0.65–0.8 range on `crates/jarvis-voice/tests/it/echo.rs` corpus; 6 s, 600: no measure yet | proposed |
 | Jarvis's echo taken out of a user transcript | run of 3+ words in a row of Jarvis's speech, in order (`ECHO_RUN_WORDS`) | two shared words common; three make a piece; no measure yet | proposed |
 | Silence given to recognizer when push-to-talk cuts audio (`CLOSING_SILENCE`) | 1.25 s of zeros, not waited for: one or two chunks to decode, 0.35–1.2 s on 4-core cloud | Nemotron chunk 1.12 s decoded when full; 3 CI sentences cut on last word at 8 chunk places: lost before, 24/24 kept | proposed |
 | Silence that ends a request stopping mid-sentence | 2 s (`UNFINISHED_SILENCE`) after hesitation or a dangling word, else 800 ms | 19 of 30 synthetic requests whole, against 2 ([stt-bench.md](../research/stt-bench.md)); spontaneous speech unmeasured | proposed |
@@ -130,9 +132,9 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Sounds of microphone button (`fullscreen/microphone/tones.ts`) | two notes 70 ms, 660 then 440 Hz when cut, 440 then 660 Hz when opens, 8 % full scale, 10 ms rise/fall | no source: a fifth told apart by direction; judge by ear | proposed |
 | Wait for an open window to come to front (`FRONT_WAIT`) | 500 ms polled every 10 ms (`FRONT_POLL`); 1 s if minimized, half to restore; else reported not come | no source: writing plugin's own window, ADR-0147 | proposed |
 | Wait for an open window to leave taskbar after `WM_CLOSE` (`CLOSE_WAIT`) | 2 s polled every 10 ms (`FRONT_POLL`), then reported still open | same 2 s as capture first frame, ADR-0147, ADR-0149 | proposed |
-| Title of what comes next (`TITLE_CHARS`) | 300 characters, longer cut | reminder text holds 250 (`MAX_TEXT_CHARS`), so none cut, ADR-0151 | proposed |
-| Longest a lost « what comes next » stays wrong | 60 s: scheduler sends it each turn and sleeps `MAX_SLEEP` at most | scheduler's existing turn after clock change, ADR-0151 | proposed |
-| Calendar calls watched for their result (`PENDING_CALLS_KEPT`) | 64, then oldest dropped; 5 min refresh still reads change | turn runs changes one at a time and adjacent reads together (ADR-0168); notice queue capacity (ADR-0151) | proposed |
-| Background calendar refresh for « what comes next » (`UPCOMING_REFRESH_EVERY`, `SEVEN_DAYS_MS`) | every 5 min when nothing triggers a read, 30 s per read at most, timed events in next 7 days | 5 min: ADR-0086 precedent; 30 s: tool timeout (§6.2); 7 days: Google `list_events` default endTime, ADR-0151 | proposed |
+| Title of what comes next (`TITLE_CHARS`) | 300 characters, longer cut | reminders hold 250 (`MAX_TEXT_CHARS`), ADR-0151 | proposed |
+| Longest a lost « what comes next » stays wrong | 60 s: sent each scheduler turn, `MAX_SLEEP` apart at most | existing turn after clock change, ADR-0151 | proposed |
+| Calendar calls watched for their result (`PENDING_CALLS_KEPT`) | 64, then oldest dropped; 5 min refresh reads it | changes one at a time, adjacent reads together (ADR-0168); notice queue (ADR-0151) | proposed |
+| Background calendar refresh for « what comes next » (`UPCOMING_REFRESH_EVERY`, `SEVEN_DAYS_MS`) | every 5 min with no trigger, 30 s a read, timed events of next 7 days | 5 min: ADR-0086 precedent; 30 s: tool timeout (§6.2); 7 days: Google `list_events` default endTime, ADR-0151 | proposed |
 | Recent exchanges on right of full screen (`RECENT_EXCHANGES_MAX`, `IDLE_HIDE_MS`) | 5 answered exchanges at most; faded after 1 min without turn or voice | 5: [LangChain `ConversationBufferWindowMemory`](https://reference.langchain.com/python/langchain-classic/memory/buffer_window/ConversationBufferWindowMemory/k) `k = 5`; 1 min: EF-28 `autoPauseMs`, ADR-0154 | proposed |
-| Request suggestions at rest on full screen (`SUGGESTIONS_MAX`, `SUGGESTION_MAX_CHARS`) | 3 at most, connected accounts first (one per tool with a catalogue phrase), then one per plugin; phrase 32 characters at most | three 32-character buttons fit 840 px bottom; no source, ADR-0167 | proposed |
+| Request suggestions at rest on full screen (`SUGGESTIONS_MAX`, `SUGGESTION_MAX_CHARS`) | 3 at most, connected accounts first (one per tool with a catalogue phrase), then one per plugin; phrase 32 characters at most | three fit 840 px; no source, ADR-0167 | proposed |

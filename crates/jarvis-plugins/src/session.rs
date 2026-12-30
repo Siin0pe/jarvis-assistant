@@ -4,8 +4,9 @@
 use async_trait::async_trait;
 use jarvis_process::Child;
 use jarvis_protocol::{
-    AccountAddress, CallObject, Lang, McpSession, NextEventRequest, PluginId, ProcessExit,
-    SaidResult, SaidTurn, Timestamp, ToolCall, ToolResult, ToolSpec, TurnId, UpcomingItem,
+    AccountAddress, CallCard, CallObject, CallRefusal, Lang, McpSession, NextEventRequest,
+    ObjectTool, PluginId, ProcessExit, SaidResult, SaidTurn, Timestamp, ToolCall, ToolResult,
+    ToolSpec, TurnId, UpcomingItem,
 };
 use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult};
 use rmcp::service::{RoleClient, RunningService, ServiceError};
@@ -13,7 +14,7 @@ use rmcp::{ClientHandler, Peer};
 use tokio::sync::watch;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
-use crate::object_lookup::ObjectLookup;
+use crate::object_lookup::{ObjectCards, ObjectLookup};
 use crate::offered::Offered;
 use crate::{approval, convert, describe};
 
@@ -51,6 +52,8 @@ pub(crate) struct RmcpSession {
     offered: Offered,
     /// How to read an object's name from the server before showing a card.
     object_lookup: Option<ObjectLookup>,
+    /// How to word and refuse the server's changes on their cards.
+    cards: Option<ObjectCards>,
     /// How to read the server's nearest upcoming item without the model.
     next_event: Option<NextEventReader>,
     /// The address of the account the server acts for, when known.
@@ -98,6 +101,7 @@ impl RmcpSession {
             tools,
             offered: Offered::default(),
             object_lookup: None,
+            cards: None,
             next_event: None,
             account: None,
             approval: true,
@@ -117,6 +121,12 @@ impl RmcpSession {
     /// Reads the name of an object before the permission card shows.
     pub(crate) fn with_object_lookup(mut self, lookup: Option<ObjectLookup>) -> Self {
         self.object_lookup = lookup;
+        self
+    }
+
+    /// Words the cards of the server's changes.
+    pub(crate) fn with_cards(mut self, cards: Option<ObjectCards>) -> Self {
+        self.cards = cards;
         self
     }
 
@@ -263,8 +273,21 @@ impl McpSession for RmcpSession {
         self.account.as_ref()
     }
 
-    fn object_tool(&self, call: &ToolCall) -> Option<&'static str> {
-        self.object_lookup?.lookup_tool_for(&call.tool)
+    fn object_tool(&self, call: &ToolCall) -> Option<ObjectTool> {
+        let lookup = self.object_lookup?;
+        let name = lookup.lookup_tool_for(&call.tool)?;
+        Some(ObjectTool {
+            name,
+            kind: lookup.kind,
+        })
+    }
+
+    fn refusal(&self, call: &ToolCall) -> Option<CallRefusal> {
+        (self.cards?.refusal)(call)
+    }
+
+    fn card(&self, call: &ToolCall, object: Option<&str>, lang: Lang) -> Option<CallCard> {
+        (self.cards?.card)(call, object, lang)
     }
 
     async fn object(

@@ -24,7 +24,6 @@ voice-cannot-speak = This voice cannot speak right now.
 voices-unreadable = The installed voices cannot be read.
 theme-not-recorded = The theme applies, but it will be lost at the next start.
 model-down = The model is down. Restart it in the settings.
-working-on-it = I'm on it.
 part-not-read = Part of it isn't read out: answer on screen.
 voice-on-not-recorded = My voice is back on, but it will be off at the next start.
 voice-off-not-recorded = My voice is off, but it will be back at the next start.
@@ -92,6 +91,7 @@ turn-on-named-plugin = Turn on the { $name } plugin
 account-linked = Account linked: { $name }
 account-link = Link { $name }
 account-google-calendar = Google Calendar
+account-outlook-calendar = Outlook Calendar
 account-awaited = Waiting for you to sign in to { $name } in your browser. To stop waiting, say « Jarvis, stop ».
 connection-card = Add the { $host } connection. It can read and change what your account gives it access to.
 connection-added = Connection added: { $host }
@@ -100,6 +100,8 @@ link-gmail-title = Link your Gmail mailbox
 link-gmail-gives = I will be able to read and sort your e-mails, write drafts, and send an e-mail with your approval each time. If Google asks, its page opens in your browser, then I go on with your request.
 link-outlook-title = Link your Outlook mailbox
 link-outlook-gives = I will be able to read your e-mails, write drafts, and send an e-mail with your approval each time. Microsoft's page opens in your browser, then I go on with your request.
+link-outlook-calendar-title = Link your Outlook calendar
+link-outlook-calendar-gives = I will be able to read your events, create and change them. Microsoft's page opens in your browser, then I go on with your request.
 link-calendar-title = Link your Google Calendar
 link-calendar-gives = I will be able to read your events, create and change them, and answer invitations. If Google asks, its page opens in your browser, then I go on with your request.
 link-drive-title = Link your Google Drive
@@ -137,58 +139,6 @@ field-cc = Cc
 field-bcc = Bcc
 field-subject = Subject
 field-reply = In reply to the mail
-replacement =
-    Replace: { $find }
-    With: { $replace }
-replacement-empty =
-    Replace: { $find }
-    With: (empty)
-doc-append = Add text to the end of “{ $name }” (first tab)
-doc-replace = Replace every occurrence in “{ $name }”
-slide-replace = Replace every occurrence in “{ $name }”, matching case
-slide-add = Add a slide at the end of “{ $name }”
-slide-added-text =
-    Title: { $title }
-    Text: { $text }
-role-view = view
-role-comment = comment
-role-edit = edit
-file-create = Create a file
-file-create-named = Create the file “{ $title }”
-file-type = Type: { $mime }
-file-copy-as = Copy “{ $file }” as “{ $title }”
-file-copy = Copy “{ $file }”
-file-rename = Rename “{ $file }” to “{ $title }”
-file-update = Update “{ $file }”
-file-new-name = New name: { $title }
-file-description-cleared = Description: (cleared)
-file-description = Description: { $description }
-file-starred = Starred: yes
-file-unstarred = Starred: no
-file-share = Share “{ $file }” with { $email } ({ $role })
-file-share-detail =
-    File: { $file }
-    With: { $email }
-    Access: { $role }
-file-trash = Move “{ $file }” to the trash
-cells-clear =
-    { $count ->
-        [1] Clear cells of “{ $name }” (range { $ranges })
-       *[other] Clear cells of “{ $name }” (ranges { $ranges })
-    }
-rows-append =
-    { $count ->
-        [1] Add a row to “{ $name }” (range { $range })
-       *[other] Add { $count } rows to “{ $name }” (range { $range })
-    }
-cells-write = Write cells of “{ $name }” (range { $range })
-formulas-write =
-    { $count ->
-        [1] Write a formula in “{ $name }” (range { $range })
-       *[other] Write formulas in “{ $name }” (range { $range })
-    }
-cell-unchanged = (unchanged)
-cell-empty = (empty)
 step-set-setting = set the { $name } to { $value }
 value-on = on
 value-off = off

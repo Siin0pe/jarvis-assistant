@@ -1,6 +1,6 @@
 # ADR-0088: The language model whole on the GPU: vision on the processor, one slot, llama-server's placement in the log
 
-- Status: Proposed
+- Status: Proposed; point 3 (one slot) superseded by [ADR-0195](ADR-0195-four-slots-and-a-short-intent-request.md)
 - Date: 2026-12-13
 - Ticket: JAR-356
 - Supersedes: the consequence of [ADR-0013](ADR-0013-model-server-supervision.md) that llama-server's output is never logged

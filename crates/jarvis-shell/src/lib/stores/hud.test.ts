@@ -1,18 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { frameMotion, LEAVE } from "../popups/motion";
 import type { Event } from "../protocol/Event";
 import type { EventEnvelope } from "../protocol/EventEnvelope";
 import type { Feed } from "../protocol/Feed";
 import type { ModelsFolderState } from "../protocol/ModelsFolderState";
 import type { OnboardingState } from "../protocol/OnboardingState";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
-import type { PopupSurface } from "../protocol/PopupSurface";
-import type { PrivacyNote } from "../protocol/PrivacyNote";
 import {
   apply,
   HISTORY_MS,
   initialState,
-  POPUPS_KEPT,
   RECENT_EXCHANGES_MAX,
   visibleExchanges,
 } from "./hud";
@@ -464,59 +460,6 @@ describe("listen.partial", () => {
   });
 });
 
-describe("the popups a plugin shows", () => {
-  const surface: PopupSurface = {
-    kind: "sources",
-    question: "q",
-    query: "q",
-    answer: [],
-    sources: [],
-  };
-
-  function shown(seq: number, id: string, privacy: PrivacyNote = "only_query_sent"): EventEnvelope {
-    return envelope(
-      seq,
-      {
-        type: "popup.shown",
-        popupId: id,
-        pluginId: "jarvis.websearch",
-        surface,
-        privacy,
-      },
-      null,
-    );
-  }
-
-  it("keeps a popup from its shown event until the core closes it", () => {
-    const state = initialState();
-    apply(state, shown(1, "popup-1"));
-    expect(state.popups).toHaveLength(1);
-    expect(state.popups[0]?.id).toBe("popup-1");
-    expect(state.popups[0]?.surface.kind).toBe("sources");
-    expect(state.popups[0]?.privacy).toBe("only_query_sent");
-    expect(state.popups[0]?.shownAtMs).toBe(1_001);
-    expect(state.popups[0]?.closedAtMs).toBeNull();
-
-    apply(state, envelope(2, { type: "popup.closed", popupId: "popup-1" }, null));
-    expect(state.popups[0]?.closedAtMs).toBe(1_002);
-  });
-
-  it("ignores the close of a popup it does not hold", () => {
-    const state = initialState();
-    apply(state, shown(1, "popup-1"));
-    apply(state, envelope(2, { type: "popup.closed", popupId: "popup-2" }, null));
-    expect(state.popups[0]?.closedAtMs).toBeNull();
-  });
-
-  it("keeps the oldest popups from growing without end", () => {
-    const state = initialState();
-    for (let n = 1; n <= POPUPS_KEPT + 1; n++) apply(state, shown(n, `popup-${n}`));
-    expect(state.popups).toHaveLength(POPUPS_KEPT);
-    expect(state.popups[0]?.id).toBe("popup-2");
-    expect(state.popups.at(-1)?.id).toBe(`popup-${POPUPS_KEPT + 1}`);
-  });
-});
-
 describe("the snapshot a HUD starts from", () => {
   it("carries the first-launch journey, so the window opens on it", () => {
     const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
@@ -566,20 +509,16 @@ describe("the snapshot a HUD starts from", () => {
     expect(state.modelRestarts).toBe(1);
   });
 
-  it("closes open popups and clears event-only maps when events were lost", () => {
+  it("clears event-only maps when events were lost", () => {
     const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
     const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
     if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
     const state = initialState();
-    const surface: PopupSurface = { kind: "sources", question: "q", query: "q", answer: [], sources: [] };
     const folder: ModelsFolderState = {
       folder: { folder: "/data/models", sizeBytes: 100, freeBytes: 500, present: true, isDefault: true },
       moving: { phase: "idle" },
     };
 
-    apply(state, envelope(1, { type: "popup.shown", popupId: "p-closed", pluginId: "jarvis.websearch", surface, privacy: "only_query_sent" }, null));
-    apply(state, envelope(2, { type: "popup.closed", popupId: "p-closed" }, null));
-    apply(state, envelope(3, { type: "popup.shown", popupId: "p-open", pluginId: "jarvis.websearch", surface, privacy: "only_query_sent" }, null));
     apply(state, envelope(4, { type: "plugin.state", pluginId: "jarvis.files", state: { status: "running" } }, null));
     apply(state, envelope(5, { type: "connection.state", connectionId: "c1", state: { status: "connected", tools: [] } }, null));
     apply(state, envelope(6, { type: "modelsFolder.state", state: folder }, null));
@@ -587,11 +526,6 @@ describe("the snapshot a HUD starts from", () => {
 
     reload(state, feed);
 
-    // The popup already closed keeps its first close time; the open one closes at the snapshot's time.
-    expect(state.popups[0]?.closedAtMs).toBe(1_002);
-    expect(state.popups[1]?.closedAtMs).toBe(feed.tsMs);
-    expect(frameMotion({ openedAtMs: state.popups[1]!.shownAtMs, closedAtMs: state.popups[1]!.closedAtMs }, feed.tsMs, true).present).toBe(false);
-    expect(frameMotion({ openedAtMs: state.popups[1]!.shownAtMs, closedAtMs: state.popups[1]!.closedAtMs }, feed.tsMs + LEAVE.durationMs, false).present).toBe(false);
     expect(state.plugins).toEqual({});
     expect(state.connections).toEqual({});
     expect(state.modelsFolder).toBeNull();
@@ -605,18 +539,16 @@ describe("the snapshot a HUD starts from", () => {
     expect(state.reloaded).not.toBe(first);
   });
 
-  it("keeps popups, plugins, connections and the models folder when no event was lost", () => {
+  it("keeps plugins, connections and the models folder when no event was lost", () => {
     const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
     const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
     if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
     const state = initialState();
-    const surface: PopupSurface = { kind: "sources", question: "q", query: "q", answer: [], sources: [] };
     const folder: ModelsFolderState = {
       folder: { folder: "/data/models", sizeBytes: 100, freeBytes: 500, present: true, isDefault: true },
       moving: { phase: "idle" },
     };
 
-    apply(state, envelope(1, { type: "popup.shown", popupId: "p-open", pluginId: "jarvis.websearch", surface, privacy: "only_query_sent" }, null));
     apply(state, envelope(2, { type: "plugin.state", pluginId: "jarvis.files", state: { status: "running" } }, null));
     apply(state, envelope(3, { type: "connection.state", connectionId: "c1", state: { status: "connected", tools: [] } }, null));
     apply(state, envelope(4, { type: "modelsFolder.state", state: folder }, null));
@@ -624,7 +556,6 @@ describe("the snapshot a HUD starts from", () => {
     reload(state, { ...feed, missed: 0 });
 
     expect(state.reloaded).toBeNull();
-    expect(state.popups[0]?.closedAtMs).toBeNull();
     expect(state.plugins).toEqual({ "jarvis.files": { status: "running" } });
     expect(state.connections).toEqual({ c1: { status: "connected", tools: [] } });
     expect(state.modelsFolder).toEqual(folder);

@@ -96,7 +96,10 @@ fn command_line(command: &ConnectionCommand, args: &[ConnectionArgument]) -> Str
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Arc, ConnectionArgument, ConnectionCommand, ConnectionConsent, Lang, NativeConsent,
+        command_line,
+    };
 
     #[test]
     fn the_dialog_shows_the_whole_command_and_its_arguments() {

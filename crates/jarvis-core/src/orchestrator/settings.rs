@@ -258,7 +258,9 @@ mod tests {
         TurnId, UserDecision,
     };
 
-    use super::*;
+    use super::{
+        Arc, CommandError, CommandOutcome, CoreSettings, Lang, Orchestrator, voice_refused,
+    };
     use crate::WakeSource;
     use crate::clock::Clock;
     use crate::events::EventBus;
@@ -349,6 +351,7 @@ mod tests {
         Arc::new(Orchestrator::new(
             OrchestratorPorts {
                 engine: Arc::new(MockEngine::answering("ok", Duration::ZERO)),
+                judge: Arc::new(jarvis_protocol::mock::MockSpeechJudge::new(Vec::new())),
                 voice: Arc::new(MockVoiceLink::default()),
                 profiles: Arc::new(OneProfile),
                 cards: Arc::new(NoCards),

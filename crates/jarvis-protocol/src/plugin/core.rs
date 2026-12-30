@@ -110,7 +110,7 @@ pub const CORE_TOOLS: [&str; 13] = {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CORE_PLUGIN, CORE_TOOLS, CoreToolName};
 
     #[test]
     fn a_core_tool_name_is_read_back_and_no_other_is_a_core_tool() {

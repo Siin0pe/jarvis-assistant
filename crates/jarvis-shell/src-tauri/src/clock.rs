@@ -21,7 +21,7 @@ impl Clock for SystemClock {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Clock, SystemClock};
 
     #[test]
     fn the_system_clock_reads_the_wall_clock() {

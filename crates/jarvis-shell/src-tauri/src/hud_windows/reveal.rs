@@ -81,7 +81,7 @@ impl Progress {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{AtStart, Reveal};
 
     #[test]
     fn a_page_loaded_before_the_decision_shows_at_the_decision() {

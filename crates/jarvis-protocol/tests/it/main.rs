@@ -18,16 +18,14 @@ mod contract_paging;
 mod contract_screens;
 mod contract_settings;
 mod manifest;
-mod manifest_hooks;
 mod manifest_meta;
 mod manifest_names;
-mod manifest_popups;
+mod manifest_retired;
 mod manifest_tools;
 mod manifest_window;
 mod mocks;
 mod mocks_stores;
 mod plugins;
-mod popups;
 mod support;
 
 /// A file of this folder left out of the list above would never run, and a

@@ -7,9 +7,9 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures::future::{self, Either};
 use jarvis_protocol::{
-    CORE_TOOLS, CallObject, EngineError, Lang, McpLauncher, McpSession, NextEventRequest,
-    PluginEngineSpec, PluginId, PluginNoticeMessage, ProcessExit, SaidResult, SaidTurn, Timestamp,
-    ToolCall, ToolResult, TurnId, UpcomingItem,
+    CORE_TOOLS, EngineError, Lang, McpLauncher, McpSession, NextEventRequest, PluginEngineSpec,
+    PluginId, PluginNoticeMessage, ProcessExit, SaidResult, SaidTurn, Timestamp, ToolCall,
+    ToolResult, TurnId, UpcomingItem,
 };
 use parking_lot::{Mutex, RwLock};
 use tokio::sync::mpsc;
@@ -318,32 +318,12 @@ impl ToolExecutor for ToolRegistry {
     }
 }
 
-#[async_trait]
 impl ObjectReader for ToolRegistry {
-    fn lookup_tool(&self, call: &ToolCall) -> Option<&'static str> {
+    fn session(&self, call: &ToolCall) -> Option<Arc<dyn McpSession>> {
         let plugins = self.plugins.read();
         let hosted = plugins.get(&call.plugin_id)?;
         let &index = hosted.tools.get(&call.tool)?;
-        hosted.sessions[index].object_tool(call)
-    }
-
-    async fn object(
-        &self,
-        turn_id: &TurnId,
-        call: &ToolCall,
-        cancel: CancellationToken,
-    ) -> CallObject {
-        let session = {
-            let plugins = self.plugins.read();
-            let Some(hosted) = plugins.get(&call.plugin_id) else {
-                return CallObject::Unneeded;
-            };
-            let Some(&index) = hosted.tools.get(&call.tool) else {
-                return CallObject::Unneeded;
-            };
-            Arc::clone(&hosted.sessions[index])
-        };
-        session.object(turn_id, call, cancel).await
+        Some(Arc::clone(&hosted.sessions[index]))
     }
 }
 

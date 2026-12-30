@@ -53,7 +53,7 @@ pub enum UserInput {
         /// The language it was said in.
         lang: Lang,
     },
-    /// A plugin's widget button or radial menu entry (`tool.run`).
+    /// A plugin's window button (`tool.run`).
     Action {
         /// The plugin.
         plugin_id: PluginId,
@@ -243,7 +243,10 @@ pub struct Session {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        AttachedFiles, HISTORY_PREVIEW_CHARS, LatencyStats, PluginId, SessionId, Timestamp, Turn,
+        TurnError, TurnId, TurnStatus, UserInput,
+    };
     use crate::voice::Lang;
 
     fn running() -> Turn {

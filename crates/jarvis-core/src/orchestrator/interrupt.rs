@@ -47,9 +47,9 @@ impl Orchestrator {
     }
 
     /// Silences the current answer without stopping the turn
-    /// (`speech.stop`): the voice (§6.1, 100 ms), and the spoken wait
-    /// announcement of the turn that was speaking, which stays unsaid. A
-    /// card's question cut so was not heard whole (ADR-0106).
+    /// (`speech.stop`): the voice (§6.1, 100 ms), and a slow tool's
+    /// sentence of the turn that was speaking, which stays unsaid. A card's
+    /// question cut so was not heard whole (ADR-0106).
     pub async fn stop_speech(&self) {
         let hush = self.hush.lock().clone();
         self.cut_voice().await;

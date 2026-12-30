@@ -176,7 +176,10 @@ impl Tap {
 mod tests {
     use std::sync::mpsc;
 
-    use super::*;
+    use super::{
+        Arc, CancellationToken, Clock, DRAIN, Duration, Failures, Feed, Ordering, OutputError, Tap,
+        WAIT, channel,
+    };
     use crate::clock::{SteppedClock, SystemClock};
 
     /// A ring on the system's clock: short audio fits, nothing waits.

@@ -91,7 +91,7 @@ mod tests {
     use tauri::PhysicalPosition;
 
     use super::super::screen::Area;
-    use super::*;
+    use super::{PhysicalSize, PixelSize, SMALLEST_PAGE, Screen, ScreenInfo, describe};
 
     fn screen(id: &str, (width, height): (u32, u32), bar: u32, scale: f64) -> Screen {
         let position = PhysicalPosition::new(0, 0);

@@ -172,7 +172,7 @@ pub enum ChatError {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::ChatError;
 
     #[test]
     fn a_chat_error_says_what_went_wrong() {

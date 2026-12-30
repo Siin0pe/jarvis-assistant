@@ -139,9 +139,7 @@ pub(crate) fn result(view: &HudView, mode: Option<DisplayMode>) -> String {
             let (name, holds) = page(asked.as_deref());
             format!("Shown: the settings page {name}, which holds {holds}.")
         }
-        HudView::Orb | HudView::History | HudView::Back | HudView::Widget { .. } => {
-            "Shown.".to_owned()
-        }
+        HudView::Orb | HudView::History | HudView::Back => "Shown.".to_owned(),
     }
 }
 
@@ -175,11 +173,14 @@ pub(crate) fn view(call: &ToolCall) -> Result<HudView, serde_json::Error> {
 #[cfg(test)]
 mod tests {
     use jarvis_protocol::{PluginId, ToolCallId};
-    use proptest::prelude::*;
+    use proptest::prelude::{Just, Strategy, any, prop, prop_assert_eq, prop_oneof, proptest};
     use proptest::sample::select;
     use serde_json::{Map, Value};
 
-    use super::*;
+    use super::{
+        CORE_PLUGIN, DisplayMode, HudView, MODEL_PAGE, PAGES, ToolCall, UI_SHOW, is_ui_show, json,
+        result, spec, view,
+    };
 
     fn call(arguments: Value) -> ToolCall {
         ToolCall {
@@ -351,13 +352,6 @@ mod tests {
     fn refuses_an_unknown_view_or_field() {
         assert!(view(&call(json!({ "view": "kitchen" }))).is_err());
         assert!(view(&call(json!({}))).is_err());
-        // A widget belongs to its plugin: the model does not open one.
-        assert!(
-            view(&call(
-                json!({ "view": "widget", "pluginId": "a", "widgetId": "b" })
-            ))
-            .is_err()
-        );
         let err = view(&call(json!({ "view": "orb", "size": 2 }))).unwrap_err();
         assert!(err.to_string().contains("unknown field `size`"), "{err}");
         let err = view(&call(json!({ "view": "large", "page": "x" }))).unwrap_err();
@@ -381,7 +375,6 @@ mod tests {
                 "settings",
                 "history",
                 "back",
-                "widget",
                 "Orb",
                 ""
             ])
@@ -398,7 +391,7 @@ mod tests {
     /// Arguments the model could send: an object with known and unknown
     /// fields, or not an object at all.
     fn arguments() -> impl Strategy<Value = Value> {
-        let key = select(vec!["view", "page", "pluginId", "widgetId", "type", "View"]);
+        let key = select(vec!["view", "page", "type", "View"]);
         prop_oneof![
             4 => prop::collection::btree_map(key, field_value(), 0..4).prop_map(|fields| {
                 Value::Object(

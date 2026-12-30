@@ -198,7 +198,10 @@ impl Snapshots for Jarvis {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Arc, Command, CommandError, CommandOutcome, Handler, ShortcutService, async_trait,
+        log_refusal, route,
+    };
     use jarvis_core::EventBus;
     use jarvis_protocol::mock::MockSettingsStore;
     use jarvis_protocol::{ShortcutAction, ShortcutState, Shortcuts};

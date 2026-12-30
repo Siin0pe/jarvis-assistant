@@ -36,7 +36,7 @@ mod tool_ids;
 
 pub(crate) use attached::is_image;
 pub(crate) use calls::error_result;
-pub(crate) use prompt::IMAGES_MAX;
+pub(crate) use prompt::{IMAGES_MAX, MAX_ARGUMENTS};
 pub(crate) use run::TOOL_TIMEOUT;
 mod skills;
 

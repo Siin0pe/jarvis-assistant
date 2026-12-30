@@ -19,7 +19,7 @@ pub struct Autostart {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::Autostart;
 
     #[test]
     fn an_autostart_answer_carries_whether_to_ask() {

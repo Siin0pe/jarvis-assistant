@@ -73,6 +73,7 @@ export const connectionTexts = {
         get google_docs() { return msg("functions-connections-dialog-summary-google_docs"); },
         get google_slides() { return msg("functions-connections-dialog-summary-google_slides"); },
         get outlook() { return msg("functions-connections-dialog-summary-outlook"); },
+        get outlook_calendar() { return msg("functions-connections-dialog-summary-outlook_calendar"); },
       } satisfies Record<CatalogueId, string>,
       /** What each known program does, and what it needs to run. */
       programs: {
@@ -142,6 +143,7 @@ export const connectionTexts = {
         get google_docs() { return msg("functions-connections-dialog-examples-google_docs"); },
         get google_slides() { return msg("functions-connections-dialog-examples-google_slides"); },
         get outlook() { return msg("functions-connections-dialog-examples-outlook"); },
+        get outlook_calendar() { return msg("functions-connections-dialog-examples-outlook_calendar"); },
       } satisfies Record<CatalogueId, string>,
       quoted: (request: string) => msg("functions-connections-dialog-quoted", { request }),
       askAnything: (name: string) => msg("functions-connections-dialog-askAnything", { name }),

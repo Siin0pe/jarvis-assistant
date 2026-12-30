@@ -647,7 +647,7 @@ async function once(scenario, thinking, started = performance.now()) {
 // (`calls.rs`), a second link's is `declined.rs`'s; other calls succeed.
 const LINK = "connections.link";
 const REFUSED = "Error: refused: the user refused\nTell the user once what failed and what they can do, in a calm and even tone.";
-const DECLINED = "Not run: the user already said « not now » to linking this account. Do not offer it again: say in one short sentence that it is not linked, and that they can ask you to link it whenever they want.";
+const DECLINED = "Not run: the user already said « not now » to linking this account. Do not offer it again: say in one short sentence that it is not linked, and that they can link it from Fonctions or in a new conversation.";
 const STEPS = 4;
 async function refusedRun({ request, expect }) {
   const after = [];

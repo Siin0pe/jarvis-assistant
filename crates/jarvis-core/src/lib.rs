@@ -69,7 +69,7 @@ pub use direct_command::{DirectCommand, StepVerb};
 pub use events::{Delivery, EVENTS_KEPT, EventBus};
 pub use jarvis_protocol::PROTOCOL_VERSION;
 pub use jarvis_protocol::WakeSource;
-pub use listen::{Cue, FollowUp, ListenController, ListenTimeouts, SESSION_END, Said};
+pub use listen::{FollowUp, ListenController, ListenTimeouts, SESSION_END, Said};
 pub use memory::Memory;
 pub use memory_tool::MemoryLink;
 pub use model_install::{ListeningReady, ModelInstaller, ModelReady, PROGRESS_TICK};
@@ -83,7 +83,7 @@ pub use orchestrator::{
     AddedProfile, BetweenAnswers, Cards, Orchestrator, OrchestratorConfig, OrchestratorPorts,
     Profiles, SpokenAnswer, TurnMeasures,
 };
-pub use permissions::{ObjectReader, OwnFolders, PathResolver, PermissionGate};
+pub use permissions::{ObjectReader, OwnFolders, PathLookup, PathResolver, PermissionGate};
 pub use plugins::{
     BuiltinPlugin, PLUGIN_NOTICES_KEPT, PLUGIN_START_LIMIT, PluginHost, ToolRegistry, VoiceOutput,
 };

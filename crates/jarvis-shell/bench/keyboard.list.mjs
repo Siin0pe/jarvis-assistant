@@ -171,8 +171,4 @@ export default [
   ),
   screen("function_window_top", 0),
   screen("function_window_right", 0),
-
-  // Popups.
-  screen("popup_web", 2600),
-  screen("popup_office", 4000),
 ];

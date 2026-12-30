@@ -517,7 +517,7 @@ fn cut(text: &str, most: usize) -> Vec<Range<usize>> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::cut;
 
     #[test]
     fn the_parts_put_together_are_the_text_whatever_its_lines_and_characters() {

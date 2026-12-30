@@ -3,12 +3,11 @@
 //! drops any cancellable wait announcement that became stale before its first
 //! sample played (ADR-0118).
 
-use std::sync::mpsc::Receiver;
-
 use jarvis_protocol::{TurnId, VoiceEvent};
 use tokio_util::sync::CancellationToken;
 
 use super::super::ports::{AudioOutput, Speech};
+use crate::channel::Receiver;
 
 pub(super) enum ToPlayback {
     Speech {
@@ -60,7 +59,7 @@ pub(super) fn play(
     // A wait announcement dropped before its first sample played: skip any
     // remaining parts of that same sentence.
     let mut dropped: Option<(TurnId, u32)> = None;
-    for message in from_synthesis {
+    for message in from_synthesis.iter() {
         // A stop ends the turn now, not once the synthesis thread, maybe
         // busy with the next sentence, sends something.
         if speaking

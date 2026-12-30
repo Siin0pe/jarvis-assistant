@@ -238,7 +238,7 @@ fn stem(word: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{MemoryCursor, MemoryId, MemoryItem, MemoryKind, same_task, task_words_match};
 
     #[test]
     fn a_memory_kind_name_is_what_serde_writes_and_reads_back() {

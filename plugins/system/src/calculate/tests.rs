@@ -1,4 +1,4 @@
-use super::*;
+use super::{calculate, words};
 
 #[test]
 fn a_calculation_is_given_with_its_result() {

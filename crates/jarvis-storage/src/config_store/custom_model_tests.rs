@@ -6,7 +6,7 @@ use std::fs;
 
 use jarvis_protocol::ProfileStore;
 
-use super::*;
+use super::{Config, ConfigStore};
 use crate::config_store::test_files::write;
 
 #[test]

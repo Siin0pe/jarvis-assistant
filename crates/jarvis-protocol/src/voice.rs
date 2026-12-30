@@ -28,7 +28,7 @@ pub enum ListenState {
 pub enum WakeSource {
     /// The wake word « Jarvis » (`voice.wake`).
     WakeWord,
-    /// The activation shortcut, or `listen.wake` from the HUD or a widget.
+    /// The activation shortcut, or `listen.wake` from the HUD.
     Shortcut,
 }
 
@@ -279,7 +279,7 @@ pub enum VoiceEvent {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Lang, ListenState, VoiceEvent, VoiceHealth, VoiceLevels};
 
     #[test]
     fn a_language_code_and_a_listen_state_name_are_what_serde_writes() {

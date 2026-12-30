@@ -67,7 +67,7 @@ impl RecognitionSelection for RecognitionChoice {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{RecognitionChoice, RecognitionModel, RecognitionSelection};
 
     #[test]
     fn only_another_model_is_a_change() {

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use jarvis_core::Verdict;
-use jarvis_protocol::{Decision, UserDecision};
+use jarvis_protocol::{CallRefusal, Decision, ObjectKind, UserDecision};
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 
@@ -22,7 +22,7 @@ const TOOLS: &[&str] = &[
 const CHANGES: &[&str] = &["replace_in_slides", "add_slide"];
 
 fn slides(mode: LookupMode) -> DriveSession {
-    DriveSession::new(TOOLS, mode, CHANGES).read_by("read_presentation")
+    DriveSession::new(TOOLS, mode, CHANGES).read_by("read_presentation", ObjectKind::Presentation)
 }
 
 #[tokio::test]
@@ -59,8 +59,9 @@ async fn an_unnamed_presentation_refuses_each_change_and_says_how_to_name_it() {
 }
 
 #[tokio::test]
-async fn a_slide_with_hidden_text_is_refused_even_when_set_to_always() {
-    let session = slides(LookupMode::Named("Bilan".to_owned()));
+async fn a_slide_its_session_refuses_is_refused_even_when_set_to_always() {
+    let session = slides(LookupMode::Named("Bilan".to_owned()))
+        .refusing(|_| Some(CallRefusal::Always("nothing was done".to_owned())));
     let lookups = Arc::clone(&session.lookups);
     let (gate, _reg, mut events, _saved) = wired_gate(
         with_rules(vec![whole("add_slide", Decision::Allow)]),
@@ -74,7 +75,7 @@ async fn a_slide_with_hidden_text_is_refused_even_when_set_to_always() {
             "mcp:slides",
             "c1",
             "add_slide",
-            json!({ "presentationId": "p1", "title": "a", "text": "b\u{202e}c" }),
+            json!({ "presentationId": "p1", "title": "a", "text": "c" }),
         ),
         &CancellationToken::new(),
     )
@@ -104,14 +105,8 @@ async fn replacing_asks_even_when_set_to_always_on_a_card_that_names_the_present
             async move { review_one(&gate_task, tool_call, &CancellationToken::new()).await },
         );
     let plan = next_card(&mut events).await;
-    assert_eq!(
-        plan.calls[0].summary,
-        "Remplacer toutes les occurrences dans « Bilan », en respectant la casse"
-    );
-    assert_eq!(
-        plan.calls[0].value.as_deref(),
-        Some("Remplacer : 2025\nPar : 2026")
-    );
+    assert_eq!(plan.calls[0].summary, "replace_in_slides « Bilan »");
+    assert_eq!(plan.calls[0].value.as_deref(), Some("détail"));
     assert!(!plan.announcement.contains("raw-id"));
     decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
     assert_eq!(review.await.unwrap(), Verdict::Allow);

@@ -250,6 +250,7 @@ fn confirm_when_asks_only_when_its_argument_is_given() {
         access: ToolAccess::Changes,
         summary: Some(summary("Create {/title}", "Créer {/title}")),
         paths: Vec::new(),
+        path_lookup: None,
         ids: Vec::new(),
         always_allow_by: None,
         content_by: None,

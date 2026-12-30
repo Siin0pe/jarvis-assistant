@@ -187,7 +187,10 @@ fn is_id(id: &str) -> bool {
 mod tests {
     use jarvis_protocol::{Lang, SessionId, ToolCall, TurnId, TurnStatus, UserInput};
 
-    use super::*;
+    use super::{
+        Arc, BTreeMap, CallNames, EARLIER, EARLIER_NAMED, Map, PluginId, ToolCallId, Turn, Value,
+        are_in, are_named_in, given, given_named, has_named_id,
+    };
 
     const MAILS: &str = r#"{"threads":[
         {"id":"1a2b","messages":[{"id":"1a2b","subject":"Facture","sender":"a@example.com"}]},

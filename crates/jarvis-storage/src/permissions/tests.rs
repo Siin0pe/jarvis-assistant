@@ -6,7 +6,10 @@ use std::collections::BTreeSet;
 
 use jarvis_protocol::{Decision, PermissionRule};
 
-use super::*;
+use super::{
+    ConfigPermissions, PermissionSettings, PermissionStore, Result, StorageError, StoreError,
+    StoredPermissions, ValueRules, load_permissions,
+};
 
 fn settings(revision: u32) -> PermissionSettings {
     PermissionSettings {

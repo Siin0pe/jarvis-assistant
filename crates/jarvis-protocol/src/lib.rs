@@ -55,7 +55,6 @@ pub mod onboarding;
 pub mod permission;
 pub mod pipe;
 pub mod plugin;
-pub mod popup;
 pub mod process;
 mod required;
 pub mod said;
@@ -114,11 +113,12 @@ pub use i18n::{
     MessageArgs, PluginCatalogues,
 };
 pub use ids::{
-    ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId,
-    ToolCallId, TurnId,
+    ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId,
+    TurnId,
 };
 pub use mcp::{
-    AttachedServer, CallObject, McpLauncher, McpSession, NextEventRequest, NoticeSender, ServerHost,
+    AttachedServer, CallCard, CallObject, CallRefusal, CardDetail, McpLauncher, McpSession,
+    NextEventRequest, NoticeSender, ObjectKind, ObjectTool, ServerHost,
 };
 pub use memory::{
     MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite,
@@ -153,18 +153,11 @@ pub use permission::{
 };
 pub use pipe::{Hello, PipeFrame, check_version};
 pub use plugin::{
-    CORE_PLUGIN, CORE_TOOLS, CoreToolName, DuplicateKind, EngineSurface, EventScope, FileOpener,
-    FrontSurface, HookTopic, InterfaceSurface, MailUse, ManifestError, McpServerDecl, PLUGIN_API,
-    PluginIcon, PluginInfo, PluginManifest, PluginMeta, PluginPermission, PluginState,
-    PluginWindow, RadialAction, RadialEntry, RequirementError, Requirements, SUGGESTION_MAX_CHARS,
-    SettingDecl, SettingKind, SettingValue, Shortcut, THEME_TOKENS, ToolAccess, ToolConfirmation,
-    ToolEffect, ToolPolicy, ToolRules, WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
-};
-pub use popup::{
-    AnswerPart, ChangeStatus, DiffLine, FileChangePopup, LookMode, LookRect, OfficeApp,
-    OfficeChangesPopup, PopupAction, PopupActionRole, PopupDecl, PopupError, PopupSurface,
-    PopupSurfaceKind, PrivacyNote, ScreenExchange, ScreenLookPopup, SlideRender, SourcesPopup,
-    WebSource,
+    CORE_PLUGIN, CORE_TOOLS, CoreToolName, DuplicateKind, EngineSurface, FileOpener, FrontSurface,
+    MailUse, ManifestError, McpServerDecl, PLUGIN_API, PathLookup, PluginIcon, PluginInfo,
+    PluginManifest, PluginMeta, PluginPermission, PluginState, PluginWindow, RequirementError,
+    Requirements, SUGGESTION_MAX_CHARS, SettingDecl, SettingKind, SettingValue, ToolAccess,
+    ToolConfirmation, ToolEffect, ToolPolicy, ToolRules,
 };
 pub use process::ProcessExit;
 pub use said::{SaidResult, SaidTurn};
@@ -181,7 +174,8 @@ pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, LaunchSettings, McpServerSpec,
     ModelEndpoint, ModelError, ModelServer, PermissionStore, PluginEngineSpec, PluginNoticeMessage,
     PluginStore, ProfileStore, RecordedSettings, RequestedAction, SecretValues, SessionStore,
-    SettingsStore, SkillDoc, StoreError, TokenUsage, TurnContext, VoiceError, VoiceLink,
+    SettingsStore, SkillDoc, SpeechJudge, SpokenIntent, StoreError, TokenUsage, TurnContext,
+    VoiceError, VoiceLink,
 };
 pub use turn::{LatencyStats, Session, TURN_SPAN, Turn, TurnError, TurnStatus, UserInput};
 pub use units::{Bytes, Gib, Mib, Millis, Timestamp};
@@ -200,4 +194,4 @@ pub use weather::{PLUGIN_WEATHER_METHOD, PluginWeather, Sky, WeatherReading};
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 94;
+pub const PROTOCOL_VERSION: u32 = 96;

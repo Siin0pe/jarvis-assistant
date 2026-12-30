@@ -6,7 +6,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use jarvis_protocol::{
     CommandError, Engine, ModelProfile, ModelProfileId, PermissionRequest, PlanId, SettingsStore,
-    TurnId, UserDecision, VoiceLink,
+    SpeechJudge, TurnId, UserDecision, VoiceLink,
 };
 use tokio::sync::watch;
 
@@ -31,6 +31,9 @@ pub trait BetweenAnswers: Send + Sync {
 pub struct OrchestratorPorts {
     /// Runs the turns: the agent loop.
     pub engine: Arc<dyn Engine>,
+    /// Judges a sentence heard while Jarvis thinks or speaks, in parallel
+    /// with the turn.
+    pub judge: Arc<dyn SpeechJudge>,
     /// Speaks the answers and reports what it hears.
     pub voice: Arc<dyn VoiceLink>,
     /// The model profiles.

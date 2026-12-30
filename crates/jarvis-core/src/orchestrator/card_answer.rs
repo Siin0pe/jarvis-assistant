@@ -8,9 +8,54 @@ use super::confirmation::Confirmation;
 use super::ports::SpokenAnswer;
 use super::spoken::Spoken;
 use crate::DirectCommand;
+use crate::agent::MAX_ARGUMENTS;
 use crate::direct_command::{Refusal, StepVerb, only_does};
 
+/// Introduces, to the model, the calls of the card its request closed: no
+/// history holds them, as none ran.
+const CARD_LEFT: &str = "A confirmation card was waiting for the user's answer when they said \
+     or typed this. It is closed and none of its calls ran. Only if they ask to change one, make \
+     it again with the change: Jarvis asks them to confirm it. The card's calls:";
+
+/// Follows a call of [`CARD_LEFT`] whose arguments are left out.
+const NOT_SHOWN: &str = " (arguments not shown: never guess them)";
+
+/// What the model reads with a request that closes the card of `plan`:
+/// [`CARD_LEFT`], then the calls that asked. `None` for a plan that follows
+/// text from outside (ADR-0030): made again in a turn that read none of it,
+/// a step could run without the card it had. A call's arguments are left out
+/// past [`MAX_ARGUMENTS`] in all, or when they hold an « @ »: an address read
+/// here would count as given by the user (`agent/given/people.rs`).
+fn card_left(plan: &ToolPlan) -> Option<String> {
+    if !plan.untrusted_sources.is_empty() {
+        return None;
+    }
+    let mut left = MAX_ARGUMENTS;
+    let mut context = CARD_LEFT.to_owned();
+    for planned in plan.calls.iter().filter(|planned| planned.needs_validation) {
+        context.extend(["\n- ", planned.call.tool.as_str()]);
+        let arguments = planned.call.arguments.to_string();
+        match left.checked_sub(arguments.len()) {
+            Some(rest) if !arguments.contains('@') => {
+                left = rest;
+                context.extend([" ", arguments.as_str()]);
+            }
+            _ => context.push_str(NOT_SHOWN),
+        }
+    }
+    Some(context)
+}
+
 impl Orchestrator {
+    /// [`card_left`] of the open card, read before its turn is stopped,
+    /// which closes it.
+    pub(super) fn closing_card(&self) -> Option<String> {
+        self.cards
+            .pending()
+            .first()
+            .and_then(|open| card_left(&open.plan))
+    }
+
     /// The plan of the card the running turn waits on, if any. The cards
     /// come first: asked for while a turn is being ended, the running turn
     /// makes its caller wait, and the voice's next events behind it.
@@ -131,7 +176,6 @@ impl Orchestrator {
             DirectCommand::ConfirmStep(verb) => (UserDecision::AllowOnce, Some(verb)),
             DirectCommand::Interrupt
             | DirectCommand::CloseFollowUp
-            | DirectCommand::Pause
             | DirectCommand::EndSession
             | DirectCommand::Repeat
             | DirectCommand::Shorter

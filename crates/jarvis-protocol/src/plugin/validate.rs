@@ -8,10 +8,7 @@ use std::collections::HashSet;
 // dependency too »), importing the siblings that declare it, never its
 // parent.
 use super::core::CORE_PLUGIN;
-use super::interface::{
-    EventScope, InterfaceSurface, PluginWindow, RadialAction, THEME_TOKENS, WIDGET_COMMANDS,
-    event_scope,
-};
+use super::interface::PluginWindow;
 use super::manifest::{
     EngineSurface, PLUGIN_API, PluginManifest, PluginPermission, SUGGESTION_MAX_CHARS, ToolPolicy,
 };
@@ -20,15 +17,33 @@ use super::rules::ToolRules;
 use super::settings::SettingKind;
 use crate::PermissionReason;
 use crate::connection::is_invisible;
-use crate::event::EVENT_TYPES;
 use crate::ids::PluginId;
 use crate::tool::Localized;
 
 mod syntax;
 
-use self::syntax::{
-    Dots, is_hex_color, is_host, is_shortcut, is_slug, is_template, name_check, relative,
-};
+use self::syntax::{Dots, is_host, is_slug, is_template, name_check, relative};
+
+/// A section of the manifest that Jarvis no longer reads: refused with its
+/// path, so a plugin author sees what to remove.
+fn retired_surface(table: &toml::Table) -> Option<&'static str> {
+    if table.contains_key("interface") {
+        return Some("interface");
+    }
+    if let Some(toml::Value::Table(engine)) = table.get("engine")
+        && engine.contains_key("hooks")
+    {
+        return Some("engine.hooks");
+    }
+    if let Some(toml::Value::Table(front)) = table.get("front") {
+        for (key, surface) in [("popups", "front.popups"), ("widgets", "front.widgets")] {
+            if front.contains_key(key) {
+                return Some(surface);
+            }
+        }
+    }
+    None
+}
 
 /// A window's page stays inside the plugin, is an HTML file, and sits in a
 /// folder of its own: the HUD serves that folder, so a page at the plugin's
@@ -54,9 +69,14 @@ impl PluginManifest {
     ///
     /// # Errors
     ///
-    /// [`ManifestError::Parse`] for invalid TOML, a missing or an unknown
-    /// field; otherwise the errors of [`PluginManifest::validate`].
+    /// [`ManifestError::RetiredSurface`] for a section Jarvis no longer
+    /// reads, [`ManifestError::Parse`] for invalid TOML, a missing or an
+    /// unknown field; otherwise the errors of [`PluginManifest::validate`].
     pub fn from_toml(text: &str) -> Result<Self, ManifestError> {
+        let table: toml::Table = toml::from_str(text)?;
+        if let Some(surface) = retired_surface(&table) {
+            return Err(ManifestError::RetiredSurface(surface.to_owned()));
+        }
         let manifest: Self = toml::from_str(text)?;
         manifest.validate()?;
         Ok(manifest)
@@ -67,8 +87,7 @@ impl PluginManifest {
     /// # Errors
     ///
     /// The first rule the manifest breaks, as a [`ManifestError`]: API
-    /// line, id, version, names, paths, events, widget commands, theme,
-    /// radial entries, settings, tool policies, or a turn hook (ADR-0062).
+    /// line, id, version, names, paths, settings or tool policies.
     pub fn validate(&self) -> Result<(), ManifestError> {
         let meta = &self.plugin;
         if meta.api != PLUGIN_API {
@@ -106,74 +125,25 @@ impl PluginManifest {
         if semver::Version::parse(&meta.version).is_err() {
             return Err(ManifestError::BadVersion(meta.version.clone()));
         }
-        // Before the surfaces, so a hook alone is not told it contributes
-        // nothing.
-        self.refuse_hooks()?;
         let engine = self
             .engine
             .as_ref()
             .filter(|e| !e.mcp.is_empty() || e.skills.is_some());
-        let front = self
-            .front
-            .as_ref()
-            .filter(|f| !f.widgets.is_empty() || !f.popups.is_empty() || f.window.is_some());
-        let interface = self
-            .interface
-            .as_ref()
-            .filter(|i| !i.tokens.is_empty() || !i.radial.is_empty() || !i.shortcuts.is_empty());
+        let front = self.front.as_ref().filter(|f| f.window.is_some());
         // Settings alone are not a contribution.
-        if engine.is_none() && front.is_none() && interface.is_none() {
+        if engine.is_none() && front.is_none() {
             return Err(ManifestError::NoSurface(meta.id.to_string()));
         }
         if let Some(engine) = &self.engine {
             validate_engine(&meta.id, engine)?;
         }
-        if let Some(front) = &self.front {
-            if let Some(window) = &front.window {
-                window_page(window)?;
-                if meta.icon.is_none() {
-                    return Err(ManifestError::WindowWithoutIcon);
-                }
+        if let Some(front) = &self.front
+            && let Some(window) = &front.window
+        {
+            window_page(window)?;
+            if meta.icon.is_none() {
+                return Err(ManifestError::WindowWithoutIcon);
             }
-            unique(
-                DuplicateKind::Popup,
-                front.popups.iter().map(|p| p.id.as_str()),
-            )?;
-            for popup in &front.popups {
-                name_check("popup", &popup.id, Dots::Refused)?;
-            }
-            unique(
-                DuplicateKind::Widget,
-                front.widgets.iter().map(|w| w.id.as_str()),
-            )?;
-            for widget in &front.widgets {
-                name_check("widget", &widget.id, Dots::Refused)?;
-                relative(&widget.entry)?;
-                for event in &widget.events {
-                    // `ui.show` has no scope: it is for the HUD only.
-                    if !EVENT_TYPES.contains(&event.as_str()) || event_scope(event).is_none() {
-                        return Err(ManifestError::UnknownEvent(event.clone()));
-                    }
-                    if event_scope(event) == Some(EventScope::Conversation)
-                        && !meta.permissions.contains(&PluginPermission::Conversation)
-                    {
-                        return Err(ManifestError::MissingPermission {
-                            event: event.clone(),
-                            permission: PluginPermission::Conversation,
-                        });
-                    }
-                }
-                if let Some(bad) = widget
-                    .commands
-                    .iter()
-                    .find(|c| !WIDGET_COMMANDS.contains(&c.as_str()))
-                {
-                    return Err(ManifestError::ForbiddenCommand(bad.clone()));
-                }
-            }
-        }
-        if let Some(interface) = &self.interface {
-            self.validate_interface(interface)?;
         }
         self.validate_settings()
     }
@@ -197,84 +167,6 @@ impl PluginManifest {
                 .is_some_and(is_slug);
             if !well_formed || required.as_str() == CORE_PLUGIN {
                 return Err(ManifestError::BadRequirement(required.to_string()));
-            }
-        }
-        Ok(())
-    }
-
-    /// Nothing calls the turn hooks yet: a plugin must not believe it is
-    /// told about the turns (ADR-0062).
-    fn refuse_hooks(&self) -> Result<(), ManifestError> {
-        if self.engine.as_ref().is_some_and(|e| !e.hooks.is_empty()) {
-            return Err(ManifestError::HooksNotCalled(self.plugin.id.to_string()));
-        }
-        Ok(())
-    }
-
-    fn validate_interface(&self, interface: &InterfaceSurface) -> Result<(), ManifestError> {
-        for (name, value) in &interface.tokens {
-            if !THEME_TOKENS.contains(&name.as_str()) || !is_hex_color(value) {
-                return Err(ManifestError::BadToken {
-                    name: name.clone(),
-                    value: value.clone(),
-                });
-            }
-        }
-        unique(
-            DuplicateKind::Radial,
-            interface.radial.iter().map(|r| r.id.as_str()),
-        )?;
-        unique(
-            DuplicateKind::Shortcut,
-            interface.shortcuts.iter().map(|s| s.id.as_str()),
-        )?;
-        for shortcut in &interface.shortcuts {
-            if !is_shortcut(&shortcut.keys) {
-                return Err(ManifestError::BadShortcut(shortcut.keys.clone()));
-            }
-        }
-        let entries = interface
-            .radial
-            .iter()
-            .map(|r| ("radial", &r.id, &r.label, &r.action))
-            .chain(
-                interface
-                    .shortcuts
-                    .iter()
-                    .map(|s| ("shortcut", &s.id, &s.label, &s.action)),
-            );
-        for (what, id, label, action) in entries {
-            name_check(what, id, Dots::Refused)?;
-            if label.trim().is_empty() {
-                return Err(ManifestError::EmptyLabel(id.clone()));
-            }
-            let (kind, name, known) = match action {
-                RadialAction::Prompt(text) => {
-                    if text.trim().is_empty() {
-                        return Err(ManifestError::EmptyLabel(id.clone()));
-                    }
-                    continue;
-                }
-                RadialAction::Tool(tool) => (
-                    "tool",
-                    tool,
-                    self.engine
-                        .as_ref()
-                        .is_some_and(|e| e.tools.iter().any(|t| &t.name == tool)),
-                ),
-                RadialAction::Widget(widget) => (
-                    "widget",
-                    widget,
-                    self.front
-                        .as_ref()
-                        .is_some_and(|f| f.widgets.iter().any(|w| &w.id == widget)),
-                ),
-            };
-            if !known {
-                return Err(ManifestError::UnknownTarget {
-                    kind,
-                    name: name.clone(),
-                });
             }
         }
         Ok(())
@@ -439,70 +331,22 @@ fn writable_by_the_gate(tool: &ToolPolicy, pointer: &String) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{DuplicateKind, ManifestError, PluginManifest, SUGGESTION_MAX_CHARS};
 
     const BASE: &str = "[plugin]\nid = \"jarvis.x\"\nname = \"X\"\ndescription = \"D\"\nversion = \"0.1.0\"\napi = \"1\"\n";
 
-    fn manifest(
-        engine: &str,
-        front: &str,
-        interface: &str,
-    ) -> Result<PluginManifest, ManifestError> {
-        PluginManifest::from_toml(&format!("{BASE}{engine}{front}{interface}"))
+    fn manifest(engine: &str) -> Result<PluginManifest, ManifestError> {
+        PluginManifest::from_toml(&format!("{BASE}{engine}"))
     }
 
     #[test]
     fn two_tools_of_one_name_are_refused() {
         let result = manifest(
             "[engine]\nskills = \"skills/\"\ntools = [{ name = \"x.do\" }, { name = \"x.do\" }]\n",
-            "",
-            "",
         );
         assert!(matches!(
             result,
             Err(ManifestError::Duplicate { kind: DuplicateKind::Tool, name }) if name == "x.do"
-        ));
-    }
-
-    #[test]
-    fn two_widgets_of_one_name_are_refused() {
-        let result = manifest(
-            "",
-            "[front]\nwidgets = [{ id = \"w\", entry = \"a.js\", slot = \"panel.left\" }, { id = \"w\", entry = \"b.js\", slot = \"panel.right\" }]\n",
-            "",
-        );
-        assert!(matches!(
-            result,
-            Err(ManifestError::Duplicate { kind: DuplicateKind::Widget, name }) if name == "w"
-        ));
-    }
-
-    #[test]
-    fn two_shortcuts_of_one_name_are_refused() {
-        let result = manifest(
-            "",
-            "",
-            "[interface]\nshortcuts = [{ id = \"s\", label = \"L\", keys = \"Ctrl+Shift+S\", action = { prompt = \"x\" } }, { id = \"s\", label = \"M\", keys = \"Ctrl+Shift+T\", action = { prompt = \"y\" } }]\n",
-        );
-        assert!(matches!(
-            result,
-            Err(ManifestError::Duplicate { kind: DuplicateKind::Shortcut, name }) if name == "s"
-        ));
-    }
-
-    #[test]
-    fn a_radial_id_is_one_slug() {
-        let result = manifest(
-            "",
-            "",
-            "[interface]\nradial = [{ id = \"a.b\", label = \"L\", action = { prompt = \"x\" } }]\n",
-        );
-        assert!(matches!(
-            result,
-            Err(ManifestError::BadName {
-                field: "radial",
-                ..
-            })
         ));
     }
 
@@ -551,13 +395,9 @@ mod tests {
     #[test]
     fn a_suggestion_is_a_short_phrase_in_both_languages() {
         let valid = |en: &str, fr: &str| {
-            manifest(
-                &format!(
-                    "[engine]\nskills = \"skills/\"\ntools = [{{ name = \"x.do\", suggestion = {{ en = \"{en}\", fr = \"{fr}\" }} }}]\n"
-                ),
-                "",
-                "",
-            )
+            manifest(&format!(
+                "[engine]\nskills = \"skills/\"\ntools = [{{ name = \"x.do\", suggestion = {{ en = \"{en}\", fr = \"{fr}\" }} }}]\n"
+            ))
         };
         assert!(valid("What time is it?", "Quelle heure est-il ?").is_ok());
         let long_en = "a".repeat(SUGGESTION_MAX_CHARS);

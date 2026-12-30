@@ -5,9 +5,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    ClientRegistration, ConnectError, Connection, ConnectionAuthorization, ConnectionFailure,
-    ConnectionMetadata, ConnectionUrl, Lang, McpConnector, McpSession, ProcessExit, ToolCall,
-    ToolResult, ToolSpec, TurnId,
+    CallCard, CallRefusal, ClientRegistration, ConnectError, Connection, ConnectionAuthorization,
+    ConnectionFailure, ConnectionMetadata, ConnectionUrl, Lang, McpConnector, McpSession,
+    ProcessExit, ToolCall, ToolResult, ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
 use tokio::sync::Notify;
@@ -47,6 +47,14 @@ struct Session(CancellationToken);
 impl McpSession for Session {
     fn tools(&self) -> &[ToolSpec] {
         &[]
+    }
+
+    fn refusal(&self, _call: &ToolCall) -> Option<CallRefusal> {
+        None
+    }
+
+    fn card(&self, _call: &ToolCall, _object: Option<&str>, _lang: Lang) -> Option<CallCard> {
+        None
     }
 
     async fn call(

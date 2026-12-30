@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use jarvis_core::Verdict;
-use jarvis_protocol::{AlwaysOffer, Decision, UserDecision};
+use jarvis_protocol::{AlwaysOffer, CallRefusal, Decision, ObjectKind, UserDecision};
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 
@@ -29,7 +29,8 @@ const CHANGES: &[&str] = &[
 ];
 
 fn sheets(mode: LookupMode) -> DriveSession {
-    DriveSession::new(SHEETS_TOOLS, mode, CHANGES).read_by("get_spreadsheet")
+    DriveSession::new(SHEETS_TOOLS, mode, CHANGES)
+        .read_by("get_spreadsheet", ObjectKind::Spreadsheet)
 }
 
 #[tokio::test]
@@ -60,7 +61,8 @@ async fn an_unnamed_spreadsheet_refuses_the_step_and_says_how_to_name_it() {
 
 #[tokio::test]
 async fn always_allowed_simple_writes_still_refuse_a_formula_and_an_empty_value() {
-    let sheets = sheets(LookupMode::Named("Dépenses".to_owned()));
+    let sheets = sheets(LookupMode::Named("Dépenses".to_owned()))
+        .refusing(|_| Some(CallRefusal::Always("nothing was done".to_owned())));
     let lookups = Arc::clone(&sheets.lookups);
     let (gate, _reg, mut events, _saved) = wired_gate(
         allowing(&["append_values", "update_values"]),
@@ -101,12 +103,12 @@ async fn clearing_and_formulas_ask_each_time_whatever_toujours_says() {
         (
             "update_formulas",
             json!({ "spreadsheetId": "raw-id", "range": "C1", "formulas": [["=A1"]] }),
-            "Écrire une formule dans « Dépenses » (plage C1)",
+            "update_formulas « Dépenses »",
         ),
         (
             "batch_clear_values",
             json!({ "spreadsheetId": "raw-id", "ranges": ["A2:C2"] }),
-            "Vider des cellules de « Dépenses » (plage A2:C2)",
+            "batch_clear_values « Dépenses »",
         ),
     ] {
         let gate_task = gate.clone();

@@ -19,14 +19,11 @@ mod rules;
 mod settings;
 mod validate;
 
-pub use access::{MailUse, ToolAccess};
+pub use access::{MailUse, PathLookup, ToolAccess};
 pub use core::{CORE_PLUGIN, CORE_TOOLS, CoreToolName};
-pub use interface::{
-    EventScope, FrontSurface, InterfaceSurface, PluginWindow, RadialAction, RadialEntry, Shortcut,
-    THEME_TOKENS, WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
-};
+pub use interface::{FrontSurface, PluginWindow};
 pub use manifest::{
-    EngineSurface, HookTopic, McpServerDecl, PLUGIN_API, PluginIcon, PluginManifest, PluginMeta,
+    EngineSurface, McpServerDecl, PLUGIN_API, PluginIcon, PluginManifest, PluginMeta,
     PluginPermission, SUGGESTION_MAX_CHARS, ToolPolicy,
 };
 pub use manifest_error::{DuplicateKind, ManifestError};

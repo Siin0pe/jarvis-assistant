@@ -28,7 +28,6 @@ fn files(count: usize) -> AttachedFiles {
 #[tokio::test]
 async fn a_text_sent_with_files_is_a_request_even_when_it_reads_as_a_command() {
     let mut s = setup(vec![says(&["ok"])], FakeTools::new(&[]), false);
-    // Alone, this text pauses listening without the model.
     let text = "Laisse-moi tranquille".to_owned();
     let submit = Command::TurnSubmit {
         text: text.clone(),

@@ -13,8 +13,6 @@ import EdgesDemo from "./EdgesDemo.svelte";
 import HistoryDemo from "./HistoryDemo.svelte";
 import JourneyDemo from "./JourneyDemo.svelte";
 import NavigationDemo from "./NavigationDemo.svelte";
-import OfficeDemo from "./OfficeDemo.svelte";
-import PopupsDemo from "./PopupsDemo.svelte";
 import OrbDemo from "./orb/OrbDemo.svelte";
 import OrbStatesDemo from "./orb/OrbStatesDemo.svelte";
 import ReducedDemo from "./ReducedDemo.svelte";
@@ -96,8 +94,6 @@ export const demoPages: Partial<Record<string, Component>> = {
   notices_fullscreen: ReducedDemo,
   // The base components, in each state.
   components: ComponentsPage,
-  // The web search's popup.
-  popup_web: PopupsDemo,
   // The approval card: by the orb, with text from outside, a
   // deletion with the voice off, and in the full screen.
   card_orb: ApprovalDemo,
@@ -108,8 +104,6 @@ export const demoPages: Partial<Record<string, Component>> = {
   history: HistoryDemo,
   history_empty: HistoryDemo,
   history_unavailable: HistoryDemo,
-  // The Office cards.
-  popup_office: OfficeDemo,
   // Resuming and deleting a conversation.
   history_resume: HistoryDemo,
   history_delete: HistoryDemo,

@@ -46,7 +46,7 @@ impl Orchestrator {
     pub async fn try_handle(&self, command: Command) -> Result<CommandOutcome, Command> {
         let outcome = match command {
             // Typed text and paths only: the core alone builds the other
-            // sources. A pause, or a « oui » or « non » while a turn runs, is handled
+            // sources. A « oui » or « non » while a turn runs is handled
             // first, with or without a model.
             Command::TurnSubmit { text, attachments } => self.submit_typed(text, attachments).await,
             Command::TurnInterrupt { turn_id } => accepted(self.interrupt(&turn_id).await),

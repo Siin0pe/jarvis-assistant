@@ -111,7 +111,7 @@ pub(super) fn request(err: &ServiceError) -> ConnectError {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{AuthError, AuthRequiredError, ConnectError, ConnectionFailure, auth, transport};
 
     #[test]
     fn a_refused_or_missing_token_asks_for_a_sign_in() {

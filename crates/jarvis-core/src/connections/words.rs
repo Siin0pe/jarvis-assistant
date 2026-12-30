@@ -290,6 +290,23 @@ const OUTLOOK: [Change; 2] = [
     },
 ];
 
+/// Outlook Calendar's lookups.
+const OUTLOOK_CALENDAR_LOOKUPS: [&str; 2] = [outlook::LIST_EVENTS, outlook::GET_EVENT];
+
+/// Outlook Calendar's changes.
+const OUTLOOK_CALENDAR: [Change; 2] = [
+    Change {
+        tool: outlook::CREATE_EVENT,
+        step: messages::calendar_create_event_step,
+        done: messages::calendar_create_event_done,
+    },
+    Change {
+        tool: outlook::UPDATE_EVENT,
+        step: messages::calendar_update_event_step,
+        done: messages::calendar_update_event_done,
+    },
+];
+
 /// What the user reads of a connection's tool.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Words {
@@ -309,6 +326,7 @@ fn known(server: Option<CatalogueId>) -> (&'static [&'static str], &'static [Cha
         Some(CatalogueId::GoogleDocs) => (&DOCS_LOOKUPS, &DOCS),
         Some(CatalogueId::GoogleSlides) => (&SLIDES_LOOKUPS, &SLIDES),
         Some(CatalogueId::Outlook) => (&OUTLOOK_LOOKUPS, &OUTLOOK),
+        Some(CatalogueId::OutlookCalendar) => (&OUTLOOK_CALENDAR_LOOKUPS, &OUTLOOK_CALENDAR),
         None => (&[], &[]),
     }
 }
@@ -386,6 +404,14 @@ mod tests {
             receipt(Some(CatalogueId::GoogleSlides), "add_slide").as_deref(),
             Some("Diapo ajoutée à la présentation")
         );
+        assert_eq!(
+            receipt(Some(CatalogueId::OutlookCalendar), outlook::CREATE_EVENT).as_deref(),
+            Some("Événement créé")
+        );
+        assert_eq!(
+            receipt(Some(CatalogueId::OutlookCalendar), outlook::UPDATE_EVENT).as_deref(),
+            Some("Événement modifié")
+        );
         let label = of(agenda, "create_event").label.expect("a label");
         assert_eq!(label.get(Lang::Fr), "Créer un événement");
     }
@@ -396,6 +422,7 @@ mod tests {
             (CatalogueId::GoogleCalendar, agenda::OFFERED),
             (CatalogueId::Gmail, gmail::OFFERED),
             (CatalogueId::Outlook, outlook::OFFERED),
+            (CatalogueId::OutlookCalendar, outlook::CALENDAR_OFFERED),
         ] {
             let (lookups, changes) = known(Some(server));
             for tool in offered {
@@ -422,6 +449,14 @@ mod tests {
         assert_eq!(receipt(Some(CatalogueId::GoogleDocs), "read_doc"), None);
         assert_eq!(
             receipt(Some(CatalogueId::GoogleSlides), "read_slide_page"),
+            None
+        );
+        assert_eq!(
+            receipt(Some(CatalogueId::OutlookCalendar), outlook::LIST_EVENTS),
+            None
+        );
+        assert_eq!(
+            receipt(Some(CatalogueId::OutlookCalendar), outlook::GET_EVENT),
             None
         );
         for (server, tool) in [
@@ -459,6 +494,8 @@ mod tests {
             .chain(&SHEETS)
             .chain(&DOCS)
             .chain(&SLIDES)
+            .chain(&OUTLOOK)
+            .chain(&OUTLOOK_CALENDAR)
         {
             for said in Lang::ALL.map(|lang| [(change.step)(lang), (change.done)(lang)]) {
                 for said in said {

@@ -4,12 +4,17 @@
 use std::convert::Infallible;
 use std::io::Cursor;
 
-use proptest::prelude::*;
+use proptest::prelude::{
+    Just, Strategy, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest,
+};
 use proptest::sample::select;
 use serde_json::{Value, json};
 use sse_stream::SseByteStream;
 
-use super::*;
+use super::{
+    ChatError, ChatEvent, ChatFinish, ChatStream, FinishReason, RequestedToolCall, StreamExt,
+    TokenUsage, finish_reason,
+};
 
 /// An answer whose `body` arrives cut at `cuts`: byte offsets, taken
 /// modulo the length, so a cut may fall inside a UTF-8 character or

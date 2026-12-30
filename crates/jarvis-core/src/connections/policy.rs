@@ -8,6 +8,7 @@
 //! of another server unless its name says it only reads, drafts or labels: a
 //! catalogue server's name can only make a tool asked more, never less.
 
+use jarvis_protocol::connection::{gmail, outlook};
 use jarvis_protocol::{CatalogueId, MailUse, PermissionReason, ToolAccess, ToolPolicy, ToolSpec};
 
 use super::words::{self, Words};
@@ -57,15 +58,32 @@ const WRITES: [&str; 8] = [
     "create", "add", "update", "set", "write", "insert", "upload", "edit",
 ];
 
+/// Whether `tool` of `server` sends a mail to the recipients its arguments
+/// name.
+fn sends_mail(server: Option<CatalogueId>, tool: &str) -> bool {
+    match server {
+        Some(CatalogueId::Gmail) => [gmail::SEND_MESSAGE, gmail::FORWARD].contains(&tool),
+        Some(CatalogueId::Outlook) => tool == outlook::SEND_MESSAGE,
+        _ => false,
+    }
+}
+
 /// Why `tool`, of the catalogue's `server` or of another one, asks. The
 /// catalogue's servers offer a closed list of tools, so a name is enough to
-/// tell which of them cannot be taken back.
+/// tell which of them cannot be taken back, and which of a mailbox's send a mail.
+/// Another server's name does not say what it sends, nor what its `to` is.
 pub(super) fn reason(server: Option<CatalogueId>, tool: &str) -> PermissionReason {
+    if sends_mail(server, tool) {
+        return PermissionReason::SendMail;
+    }
     let name = tool.to_lowercase();
     let holds = |words: &[&str]| words.iter().any(|word| name.contains(word));
     let unknown = server.is_none()
         && (holds(&WRITES) || !REVERSIBLE_VERBS.contains(&first_word(tool).as_str()));
-    if holds(&IRREVERSIBLE) || unknown {
+    // Graph mails the guests itself (ADR-0189): an event is never written unasked.
+    let mails_guests = server == Some(CatalogueId::OutlookCalendar)
+        && matches!(tool, outlook::CREATE_EVENT | outlook::UPDATE_EVENT);
+    if holds(&IRREVERSIBLE) || unknown || mails_guests {
         PermissionReason::OnlineIrreversible
     } else {
         PermissionReason::OnlineService
@@ -112,7 +130,12 @@ const KNOWN_IDS: [&str; 2] = ["calendarId", "colorId"];
 fn given_ids(server: Option<CatalogueId>, spec: &ToolSpec) -> Vec<String> {
     if !matches!(
         server,
-        Some(CatalogueId::Gmail | CatalogueId::GoogleCalendar | CatalogueId::Outlook)
+        Some(
+            CatalogueId::Gmail
+                | CatalogueId::GoogleCalendar
+                | CatalogueId::Outlook
+                | CatalogueId::OutlookCalendar
+        )
     ) {
         return Vec::new();
     }
@@ -140,6 +163,7 @@ pub(super) fn for_tool(server: Option<CatalogueId>, spec: &ToolSpec) -> ToolPoli
         summary: None,
         label,
         paths: Vec::new(),
+        path_lookup: None,
         always_allow_by: None,
         content_by: None,
         untrusted_output: true,
@@ -166,6 +190,7 @@ pub(super) fn for_local_tool(spec: &ToolSpec) -> ToolPolicy {
         summary: None,
         label: None,
         paths: Vec::new(),
+        path_lookup: None,
         always_allow_by: None,
         content_by: None,
         untrusted_output: true,
@@ -258,8 +283,6 @@ mod tests {
 
     #[test]
     fn outlooks_sending_alone_is_asked_each_time_and_its_draft_is_a_draft() {
-        use jarvis_protocol::connection::outlook;
-
         for &tool in outlook::OFFERED {
             assert_eq!(
                 reason(Some(CatalogueId::Outlook), tool).this_time_only(),
@@ -270,6 +293,16 @@ mod tests {
         assert_eq!(mail_use(outlook::SEND_MESSAGE), Some(MailUse::Sends));
         assert_eq!(mail_use(outlook::CREATE_DRAFT), Some(MailUse::Drafts));
         assert_eq!(mail_use(outlook::SEARCH_MESSAGES), None);
+
+        for &tool in outlook::CALENDAR_OFFERED {
+            let writes = [outlook::CREATE_EVENT, outlook::UPDATE_EVENT].contains(&tool);
+            assert_eq!(
+                reason(Some(CatalogueId::OutlookCalendar), tool).this_time_only(),
+                writes,
+                "{tool}"
+            );
+            assert_eq!(mail_use(tool), None, "{tool}");
+        }
     }
 
     #[test]
@@ -301,10 +334,48 @@ mod tests {
             ids(Some(CatalogueId::Outlook), &["messageId"]),
             ["/messageId"]
         );
+        assert_eq!(
+            ids(Some(CatalogueId::OutlookCalendar), &["eventId"]),
+            ["/eventId"]
+        );
         // The user may paste a file's link, and another server's names say
         // nothing sure.
         assert_eq!(ids(Some(CatalogueId::GoogleDrive), &["fileId"]), [""; 0]);
         assert_eq!(ids(None, &["threadId"]), [""; 0]);
+    }
+
+    #[test]
+    fn only_the_mail_servers_own_sending_tools_send_a_mail() {
+        let asks = |server, tool: &str| {
+            let spec = ToolSpec {
+                name: tool.to_owned(),
+                description: String::new(),
+                input_schema: serde_json::json!({ "type": "object" }),
+            };
+            for_tool(server, &spec).confirm
+        };
+        let sending = |server, offered: &[&'static str]| -> Vec<&'static str> {
+            offered
+                .iter()
+                .copied()
+                .filter(|tool| asks(Some(server), tool) == Some(PermissionReason::SendMail))
+                .collect()
+        };
+        let mut names = sending(CatalogueId::Gmail, gmail::OFFERED);
+        assert_eq!(names, [gmail::SEND_MESSAGE, gmail::FORWARD]);
+        let from_outlook = sending(CatalogueId::Outlook, outlook::OFFERED);
+        assert_eq!(from_outlook, [outlook::SEND_MESSAGE]);
+        names.extend(from_outlook);
+        // The same names elsewhere may send anything, or nothing.
+        for server in [None, Some(CatalogueId::GoogleCalendar)] {
+            for tool in names.iter().chain(&["delete_forwarding_rule"]) {
+                assert_eq!(
+                    asks(server, tool),
+                    Some(PermissionReason::OnlineIrreversible),
+                    "{server:?} {tool}"
+                );
+            }
+        }
     }
 
     #[test]

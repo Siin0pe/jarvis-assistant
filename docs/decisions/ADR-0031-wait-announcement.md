@@ -1,7 +1,7 @@
 # ADR-0031: The wait of a slow turn is announced by the turn's relay
 
 - Status: Accepted
-- Amended by: [ADR-0118](ADR-0118-turn-speech-pacing-and-stale-announcements.md): spoken through `VoiceLink::speak_while` (« Je m'en occupe. » / « I'm on it. ») and dropped if stale before playback starts; only plans asking confirmation hush it
+- Amended by: [ADR-0118](ADR-0118-turn-speech-pacing-and-stale-announcements.md): spoken through `VoiceLink::speak_while` (« Je m'en occupe. » / « I'm on it. ») and dropped if stale before playback starts; only plans asking confirmation hush it; [ADR-0192](ADR-0192-no-spoken-wait-sentence.md): the spoken announcement is removed
 - Date: 2026-12-06
 - Tickets: JAR-115 (parent JAR-80)
 

@@ -2,7 +2,7 @@
 // core's `reducedMotion` setting, which the settings screen and the model
 // both change. Every screen that animates reads it through this
 // one function, so the two agree: the docked window, the full screen, the
-// answer's words, the approval card and the popups.
+// answer's words and the approval card.
 
 import { prefersReducedMotion } from "svelte/motion";
 

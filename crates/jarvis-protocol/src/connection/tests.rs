@@ -258,6 +258,15 @@ fn a_catalogue_entry_names_what_it_reads_changes_and_how_it_signs_in() {
 }
 
 #[test]
+fn outlook_calendar_tools_do_not_collide_with_google_agenda_or_outlook_mail() {
+    for tool in outlook::CALENDAR_OFFERED {
+        assert!(tool.starts_with("outlook_"), "{tool}");
+        assert!(!agenda::OFFERED.contains(tool), "{tool}");
+        assert!(!outlook::OFFERED.contains(tool), "{tool}");
+    }
+}
+
+#[test]
 fn only_an_https_domain_name_is_a_public_address() {
     let public = |text: &str| ConnectionUrl::parse(text).unwrap().is_public();
     assert!(public("https://mcp.notion.com/mcp"));

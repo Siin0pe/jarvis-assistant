@@ -264,7 +264,7 @@ impl Jarvis {
         // The profile's files, checked now rather than when the model starts
         // in the background. The key is drawn at each launch: none here.
         journey::check_active_profile(&profiles, program, &models_dir)?;
-        let (engine, links) = agent_loop(&server, &registry, &permissions, &memory)?;
+        let (engine, links, judge) = agent_loop(&server, &registry, &permissions, &memory)?;
         let engine = Arc::new(engine);
         // The agent loop also takes the connections' servers in.
         let servers = Arc::clone(&engine) as Arc<dyn ServerHost>;
@@ -273,6 +273,7 @@ impl Jarvis {
         let orchestrator = Arc::new(Orchestrator::new(
             OrchestratorPorts {
                 engine: Arc::clone(&engine),
+                judge,
                 voice: Arc::clone(&voice) as Arc<dyn VoiceLink>,
                 profiles: Arc::clone(&profiles) as Arc<dyn Profiles>,
                 cards: Arc::new(permissions.clone()),

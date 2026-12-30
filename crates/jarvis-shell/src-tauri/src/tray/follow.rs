@@ -163,7 +163,10 @@ pub(crate) async fn follow(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Actions, Arc, Catalogues, Event, EventEnvelope, Item, Lang, ListenState, Mutex, Seen,
+        Shown, broadcast, follow,
+    };
     use jarvis_protocol::{Command, CoreSettings, HudScreen, UpdateState};
 
     /// The commands sent and the times « Quitter » ran.

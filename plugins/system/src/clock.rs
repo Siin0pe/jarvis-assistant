@@ -36,7 +36,7 @@ fn elsewhere(here: &ZonedDateTime, zone: &str) -> Result<String, SystemError> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{elsewhere, time};
 
     fn told(here: &str, zone: &str) -> String {
         elsewhere(&here.parse().expect("a time"), zone).expect("a zone")

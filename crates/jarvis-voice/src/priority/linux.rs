@@ -114,7 +114,7 @@ fn lowest_allowed_nice() -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{VOICE_NICE, lowest_allowed_nice, within_limit};
 
     #[test]
     fn a_refused_nice_falls_back_on_the_limit_never_lower_than_before() {

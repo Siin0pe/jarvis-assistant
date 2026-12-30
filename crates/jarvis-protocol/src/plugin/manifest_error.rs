@@ -1,18 +1,10 @@
 //! Why a manifest is refused, in words that say what to fix.
 
-use super::manifest::{PLUGIN_API, PluginPermission};
+use super::manifest::PLUGIN_API;
 
 /// What a manifest declares that two items of may not share a name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DuplicateKind {
-    /// A popup (`front.popups`).
-    Popup,
-    /// A widget (`front.widgets`).
-    Widget,
-    /// A radial menu entry (`interface.radial`).
-    Radial,
-    /// A shortcut (`interface.shortcuts`).
-    Shortcut,
     /// A setting (`settings`).
     Setting,
     /// An MCP server (`engine.mcp`).
@@ -28,10 +20,6 @@ impl DuplicateKind {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::Popup => "popup",
-            Self::Widget => "widget",
-            Self::Radial => "radial",
-            Self::Shortcut => "shortcut",
             Self::Setting => "setting",
             Self::Mcp => "mcp",
             Self::Tool => "tool",
@@ -87,15 +75,13 @@ pub enum ManifestError {
         /// The value.
         value: String,
     },
-    /// Turn hooks, which Jarvis does not call yet (ADR-0062).
-    #[error("plugin {0} subscribes to turn hooks, which Jarvis does not call yet")]
-    HooksNotCalled(String),
+    /// A manifest section Jarvis no longer reads (`interface`, `engine.hooks`,
+    /// `front.popups` or `front.widgets`).
+    #[error("plugin manifest declares {0}, which Jarvis no longer reads")]
+    RetiredSurface(String),
     /// The plugin contributes nothing: no section, or only empty ones.
     #[error("plugin {0} contributes nothing")]
     NoSurface(String),
-    /// A widget asks for an event the core does not publish.
-    #[error("unknown event {0}")]
-    UnknownEvent(String),
     /// A path or identifier argument that is not a JSON pointer.
     #[error("argument {0} must be a JSON pointer such as /path")]
     BadPointer(String),
@@ -138,34 +124,6 @@ pub enum ManifestError {
     /// A window with no icon in `[plugin]` to open it.
     #[error("a plugin with a window needs an icon in [plugin]")]
     WindowWithoutIcon,
-    /// A widget command outside [`WIDGET_COMMANDS`](crate::WIDGET_COMMANDS).
-    #[error("widgets may not send {0}")]
-    ForbiddenCommand(String),
-    /// A widget event that needs a right the plugin does not declare.
-    #[error("event {event} needs the {permission:?} permission")]
-    MissingPermission {
-        /// The event.
-        event: String,
-        /// The right to declare.
-        permission: PluginPermission,
-    },
-    /// A theme token outside [`THEME_TOKENS`](crate::THEME_TOKENS), or a
-    /// value that is not `#RRGGBB`.
-    #[error("theme token {name} = {value:?} is not allowed")]
-    BadToken {
-        /// Token name.
-        name: String,
-        /// Its value.
-        value: String,
-    },
-    /// A radial entry points to a tool or widget the manifest does not declare.
-    #[error("radial entry targets unknown {kind} {name}")]
-    UnknownTarget {
-        /// `tool` or `widget`.
-        kind: &'static str,
-        /// The target.
-        name: String,
-    },
     /// A label left empty.
     #[error("{0} needs a label")]
     EmptyLabel(String),
@@ -194,9 +152,6 @@ pub enum ManifestError {
     /// A setting whose options or default do not match its kind.
     #[error("setting {0}: options or default do not match its kind")]
     BadSetting(String),
-    /// Keys that are not modifiers then one key, such as `Ctrl+Shift+R`.
-    #[error("shortcut {0} is not modifiers then one key")]
-    BadShortcut(String),
     /// A tool of a plugin not allowed to receive the user's words declares
     /// `hearsRequest` (ADR-0182, ADR-0191).
     #[error("plugin {plugin} tool {tool} may not declare hearsRequest")]
@@ -206,6 +161,12 @@ pub enum ManifestError {
         /// The tool name.
         tool: String,
     },
+    /// A tool that sets `pathLookup` without declaring any `paths`.
+    #[error("tool {0} says pathLookup without paths")]
+    PathLookupWithoutPaths(String),
+    /// A tool that confirms a change and asks to resolve dictated folder names.
+    #[error("tool {0} confirms a change and cannot use pathLookup = \"spokenFolders\"")]
+    SpokenFoldersWithConfirm(String),
 }
 
 #[cfg(test)]
@@ -215,10 +176,6 @@ mod tests {
     #[test]
     fn a_duplicate_names_its_kind_as_it_always_did() {
         for (kind, word) in [
-            (DuplicateKind::Popup, "popup"),
-            (DuplicateKind::Widget, "widget"),
-            (DuplicateKind::Radial, "radial"),
-            (DuplicateKind::Shortcut, "shortcut"),
             (DuplicateKind::Setting, "setting"),
             (DuplicateKind::Mcp, "mcp"),
             (DuplicateKind::Tool, "tool"),

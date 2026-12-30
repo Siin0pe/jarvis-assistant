@@ -20,10 +20,10 @@ use jarvis_core::{
 };
 use jarvis_protocol::mock::{MockChatModel, known_services};
 use jarvis_protocol::{
-    AttachedServer, CatalogueId, ChatMessage, Command, CommandOutcome, ConnectError, Connection,
-    ConnectionId, ConnectionMetadata, ConnectionState, ConnectionStore, ConnectionUrl, EngineError,
-    EngineEvent, Lang, MailUse, McpConnector, McpSession, PluginId, ProcessExit, ServerHost,
-    StoreError, ToolCall, ToolResult, ToolSpec, Turn, TurnId,
+    AttachedServer, CallCard, CallRefusal, CatalogueId, ChatMessage, Command, CommandOutcome,
+    ConnectError, Connection, ConnectionId, ConnectionMetadata, ConnectionState, ConnectionStore,
+    ConnectionUrl, EngineError, EngineEvent, Lang, MailUse, McpConnector, McpSession, PluginId,
+    ProcessExit, ServerHost, StoreError, ToolCall, ToolResult, ToolSpec, Turn, TurnId,
 };
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
@@ -38,6 +38,14 @@ struct Gmail([ToolSpec; 1]);
 impl McpSession for Gmail {
     fn tools(&self) -> &[ToolSpec] {
         &self.0
+    }
+
+    fn refusal(&self, _call: &ToolCall) -> Option<CallRefusal> {
+        None
+    }
+
+    fn card(&self, _call: &ToolCall, _object: Option<&str>, _lang: Lang) -> Option<CallCard> {
+        None
     }
 
     async fn call(&self, _: &TurnId, _: Lang, _: &ToolCall, _: CancellationToken) -> ToolResult {
@@ -224,7 +232,7 @@ async fn the_request_goes_on_in_the_same_turn_once_the_mailbox_is_linked() {
     assert!(system.contains("Gmail (connected)"), "{system}");
     assert!(
         system.contains(
-            "Accounts not connected: Google Agenda, Google Drive, Google Sheets, Google Docs, Google Slides, Outlook. "
+            "Accounts not connected: Google Agenda, Google Drive, Google Sheets, Google Docs, Google Slides, Outlook, Agenda Outlook. "
         ),
         "the prompt no longer says Gmail is to link: {system}"
     );
@@ -346,7 +354,7 @@ fn refusing() -> Arc<FakeGate> {
 #[tokio::test(start_paused = true)]
 async fn after_not_now_the_next_request_about_mail_opens_no_card() {
     let past = refused_turn("Lis mes mails.").await;
-    let answer = "Ta boîte Gmail n'est pas liée. Demande-moi de la lier quand tu veux.";
+    let answer = "Ta boîte Gmail n'est pas liée. Tu peux la lier depuis Fonctions.";
     let model = fakes::model(vec![calls(&[LINK]), says(&[answer])]);
     let gate = FakeGate::allowing();
     let (engine, host, _tools) = unlinked(&model, &gate);
@@ -367,19 +375,21 @@ async fn after_not_now_the_next_request_about_mail_opens_no_card() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn after_not_now_asking_to_link_the_mailbox_opens_the_card() {
+async fn after_not_now_asking_to_link_the_mailbox_opens_no_card_in_the_conversation() {
     let past = refused_turn("Lis mes mails.").await;
-    let model = fakes::model(vec![calls(&[LINK]), says(&["C'est fait."])]);
+    let answer = "Ta boîte Gmail n'est pas liée. Tu peux la lier depuis Fonctions.";
+    let model = fakes::model(vec![calls(&[LINK]), says(&[answer])]);
     let gate = Arc::new(FakeGate {
         confirm: true,
         ..FakeGate::default()
     });
     let (engine, host, _tools) = unlinked(&model, &gate);
 
-    run(&engine, context("Lie ma boîte mail.", vec![past])).await;
+    let events = run(&engine, context("Lie ma boîte mail.", vec![past])).await;
 
-    assert_eq!(gate.plans(), [["connections.link"]]);
-    assert_eq!(host.list().len(), 1);
+    assert_eq!(gate.plans(), Vec::<Vec<String>>::new(), "no card");
+    assert_eq!(host.list(), []);
+    assert_eq!(said(&events), answer);
 }
 
 #[tokio::test(start_paused = true)]

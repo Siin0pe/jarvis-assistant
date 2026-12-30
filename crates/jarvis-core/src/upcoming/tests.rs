@@ -1,8 +1,8 @@
 use jarvis_protocol::{Event, PluginId, Timestamp, UpcomingItem};
 use tokio::sync::broadcast::Receiver;
 
+use super::Upcoming;
 use super::board::LATEST_MS;
-use super::*;
 use crate::events::EventBus;
 
 fn item(at_ms: u64, title: &str) -> UpcomingItem {

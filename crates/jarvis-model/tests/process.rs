@@ -7,7 +7,7 @@ use jarvis_model::{LaunchSpec, Launcher, ProcessExit, SystemLauncher};
 
 #[cfg(windows)]
 mod windows {
-    use super::*;
+    use super::{Duration, LaunchSpec, Launcher, ProcessExit, SystemLauncher};
 
     /// `cmd /C` with one word per argument: a single argument with spaces
     /// gets quoted in a way `cmd` does not read as intended.
@@ -120,7 +120,7 @@ mod windows {
 
 #[cfg(unix)]
 mod unix {
-    use super::*;
+    use super::{Duration, LaunchSpec, Launcher, ProcessExit, SystemLauncher};
     use std::ffi::OsString;
     use std::path::Path;
     use std::process::Stdio;

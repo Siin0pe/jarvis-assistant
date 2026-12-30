@@ -37,7 +37,7 @@ asks for:
 
 - `crates/jarvis-core/src/messages.rs`;
 - `crates/jarvis-shell/src-tauri/src/i18n.rs`;
-- `crates/jarvis-plugins/src/connection/callback.rs`;
+- `crates/jarvis-plugins/src/texts.rs`;
 - `plugins/reminders/src/words.rs`;
 - `plugins/weather/src/words.rs`;
 - `plugins/websearch/src/words.rs`;
@@ -85,7 +85,6 @@ there.
 - `crates/jarvis-core/src/listen/follow_up/lexicon.rs`
 - `crates/jarvis-core/src/agent/claims.rs`
 - `crates/jarvis-core/src/agent/pending.rs`
-- `crates/jarvis-core/src/agent/run/declined.rs`
 - `crates/jarvis-core/src/agent/given/people.rs`
 - `crates/jarvis-voice/src/wake/address/lexicon.rs`
 - `plugins/reminders/src/given/change.rs`

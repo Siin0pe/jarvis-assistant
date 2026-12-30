@@ -23,7 +23,7 @@ const fn source(lang: Lang) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Lang, catalogues};
 
     #[test]
     fn the_shell_catalogues_load_every_language() {

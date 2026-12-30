@@ -8,8 +8,8 @@ import type { PluginId } from "./PluginId";
  */
 export type Theme = { 
 /**
- * The plugin whose `[interface] tokens` apply over the Jarvis colors,
- * `None` for the Jarvis colors alone.
+ * The plugin whose colors apply over the Jarvis ones, `None` for the
+ * Jarvis colors alone.
  */
 pluginId: PluginId | null, 
 /**

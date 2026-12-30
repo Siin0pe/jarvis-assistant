@@ -47,7 +47,7 @@ fn has_extension(path: &str, extensions: &[&str]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{extension, is_image};
 
     #[test]
     fn an_extension_is_what_follows_the_names_last_dot() {

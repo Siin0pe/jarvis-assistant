@@ -486,7 +486,7 @@ async fn the_hosts_commands_are_answered_and_others_given_back() {
         .unwrap();
     assert!(matches!(
         catalogue,
-        CommandOutcome::ConnectionCatalogue { entries } if entries.len() == 7
+        CommandOutcome::ConnectionCatalogue { entries } if entries.len() == 8
     ));
     let inspected = setup
         .host
@@ -580,6 +580,7 @@ async fn a_known_server_this_build_cannot_sign_in_to_is_not_offered() {
             CatalogueId::GoogleDocs,
             CatalogueId::GoogleSlides,
             CatalogueId::Outlook,
+            CatalogueId::OutlookCalendar,
         ]
     );
 }
@@ -592,6 +593,7 @@ fn connection_tool(name: &str) -> ToolPolicy {
         access: ToolAccess::Changes,
         summary: None,
         paths: Vec::new(),
+        path_lookup: None,
         ids: Vec::new(),
         opens: Vec::new(),
         always_allow_by: None,

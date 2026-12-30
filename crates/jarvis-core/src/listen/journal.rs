@@ -184,7 +184,7 @@ fn signed_ms(a: Instant, b: Instant) -> i64 {
 mod tests {
     use std::time::Duration;
 
-    use super::*;
+    use super::{Instant, signed_ms};
 
     #[test]
     fn a_gap_is_signed_in_milliseconds() {

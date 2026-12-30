@@ -32,7 +32,7 @@ pub const PLUGIN_UPCOMING_METHOD: &str = "notifications/jarvis/upcoming";
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{PLUGIN_UPCOMING_METHOD, PluginUpcoming};
 
     #[test]
     fn a_pushed_item_is_camel_case_and_refuses_unknown_fields() {

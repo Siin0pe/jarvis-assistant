@@ -3,8 +3,7 @@
 
 use jarvis_protocol::{Lang, ManifestError, PluginManifest};
 
-/// A valid manifest with one server, one tool and one widget, `from` replaced
-/// by `to`.
+/// A valid manifest with one server and one tool, `from` replaced by `to`.
 fn with(from: &str, to: &str) -> Result<PluginManifest, ManifestError> {
     let text = r#"
 [plugin]
@@ -17,9 +16,6 @@ api = "1"
 [engine]
 mcp = [{ name = "server", bin = "jarvis-x" }]
 tools = [{ name = "x.send", confirm = "send_mail", alwaysAllowBy = "/to" }]
-
-[front]
-widgets = [{ id = "panel", entry = "ui/panel.js", slot = "panel.right" }]
 "#;
     assert!(text.contains(from), "{from}");
     PluginManifest::from_toml(&text.replace(from, to))
@@ -133,16 +129,15 @@ fn a_plugin_name_and_description_are_one_english_string_or_a_text_per_language()
 }
 
 #[test]
-fn a_server_or_widget_name_is_one_slug() {
-    for (field, from) in [("mcp", "name = \"server\""), ("widget", "id = \"panel\"")] {
-        let key = from.split(' ').next().unwrap_or_default();
-        for bad in ["", " ", "a.b"] {
-            let result = with(from, &format!("{key} = \"{bad}\""));
-            assert!(
-                matches!(&result, Err(ManifestError::BadName { field: found, .. }) if *found == field),
-                "{field} {bad:?} gave {result:?}"
-            );
-        }
+fn a_server_name_is_one_slug() {
+    let from = "name = \"server\"";
+    let key = from.split(' ').next().unwrap_or_default();
+    for bad in ["", " ", "a.b"] {
+        let result = with(from, &format!("{key} = \"{bad}\""));
+        assert!(
+            matches!(&result, Err(ManifestError::BadName { field: found, .. }) if *found == "mcp"),
+            "{bad:?} gave {result:?}"
+        );
     }
 }
 

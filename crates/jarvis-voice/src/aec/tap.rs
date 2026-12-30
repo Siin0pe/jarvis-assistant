@@ -109,7 +109,7 @@ impl<O: AudioOutput> AudioOutput for EchoTap<O> {
 mod tests {
     use std::time::Duration;
 
-    use super::*;
+    use super::{AudioOutput, CancellationToken, EchoReference, EchoTap, OutputError, Speech};
     use crate::aec::reference::ReferenceReader;
 
     /// Records what it plays; cancels `stop` halfway when told to.

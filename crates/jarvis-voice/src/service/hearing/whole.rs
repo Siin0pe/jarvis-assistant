@@ -8,12 +8,11 @@
 //! thread too long, and one that began on Jarvis's echo, whose words after
 //! the echo only the stream's text tells apart.
 
-use std::sync::LazyLock;
 use std::time::Duration;
 
 use jarvis_protocol::Lang;
 use jarvis_protocol::spoken_name::is_spoken_name;
-use jarvis_protocol::stop_words::{STOP_PHRASES, nothing_but, opens_on};
+use jarvis_protocol::stop_words::STOP;
 
 use crate::echo::words;
 use crate::stt::{Endpointer, SttEngine};
@@ -32,26 +31,21 @@ pub(super) const SECOND_PASS_LONGEST: Duration = Duration::from_secs(8);
 /// again: « stop », « oui » or « non merci » keep the stream's.
 pub(super) const SECOND_PASS_FEWEST_WORDS: usize = 3;
 
-/// The words of each phrase of [`STOP_PHRASES`], split once.
-static STOPS: LazyLock<Vec<Vec<String>>> = LazyLock::new(|| {
-    STOP_PHRASES
-        .iter()
-        .map(|(phrase, _)| Addressing::keys(phrase))
-        .collect()
-});
-
-/// Whether `text` is nothing but phrases that stop Jarvis and his name, one
-/// stop at least: « Jarvis, stop, tais-toi ».
+/// Whether `text` is nothing but « stop » and Jarvis's name, one stop at
+/// least: « Jarvis, stop, stop ».
 fn only_stops(text: &str) -> bool {
     let said = Addressing::keys(text);
-    !said.iter().all(|word| is_spoken_name(word)) && nothing_but(&said, &*STOPS)
+    said.iter().any(|word| word == STOP)
+        && said.iter().all(|word| word == STOP || is_spoken_name(word))
 }
 
-/// Whether `text` opens on a phrase that stops Jarvis, his name alone
-/// before it: « Jarvis, arrête le minuteur ».
+/// Whether `text` opens on « stop », Jarvis's name alone before it:
+/// « Jarvis, stop le minuteur ».
 #[must_use]
 pub fn opens_on_stop(text: &str) -> bool {
-    opens_on(&Addressing::keys(text), &*STOPS)
+    let said = Addressing::keys(text);
+    let name = said.iter().take_while(|word| is_spoken_name(word)).count();
+    said.get(name).is_some_and(|word| word == STOP)
 }
 
 /// The audio fed to the recognizer since the utterance began.
@@ -142,7 +136,7 @@ impl Whole {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::Whole;
 
     #[test]
     fn audio_past_the_longest_utterance_is_dropped_until_the_next_one() {

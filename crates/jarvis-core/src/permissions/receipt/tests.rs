@@ -1,4 +1,4 @@
-use jarvis_protocol::{CORE_PLUGIN, Localized, PluginManifest, ToolConfirmation};
+use jarvis_protocol::{CORE_PLUGIN, Localized, PathLookup, PluginManifest, ToolConfirmation};
 use serde_json::json;
 
 use super::*;
@@ -16,6 +16,7 @@ fn cancel() -> ToolRules {
         summary: None,
         label: Some(ToolLabel::en_fr("Cancel a reminder", "Annuler un rappel")),
         paths: Vec::new(),
+        path_lookup: PathLookup::Exact,
         ids: vec!["/id".to_owned()],
         always_allow_by: None,
         content_by: None,
@@ -365,7 +366,7 @@ fn a_mail_of_a_known_server_says_to_whom_in_its_own_words() {
     let rules = ToolRules {
         effect: ToolEffect::Changes {
             confirm: Some(ToolConfirmation {
-                reason: PermissionReason::OnlineIrreversible,
+                reason: PermissionReason::SendMail,
                 when: None,
             }),
             receipt: Some(Localized::en_fr("Email forwarded", "Mail transféré")),

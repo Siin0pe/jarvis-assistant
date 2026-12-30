@@ -29,12 +29,9 @@ pub(super) fn receipt(
     };
     let done = outcome == ToolOutcome::Done;
     let online = call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX);
-    let sends = confirm.as_ref().is_some_and(|confirm| {
-        matches!(
-            confirm.reason,
-            PermissionReason::OnlineIrreversible | PermissionReason::SendMail
-        )
-    });
+    let sends = confirm
+        .as_ref()
+        .is_some_and(|confirm| confirm.reason == PermissionReason::SendMail);
     // A lookup of a server Jarvis knows (`connections/words.rs`).
     if online && receipt.is_none() {
         return None;
@@ -45,11 +42,8 @@ pub(super) fn receipt(
     if let Some(said) = own {
         return Some(said);
     }
-    // A mail names who gets it, as its card did. Of a server Jarvis does not
-    // know (no label), a `to` may be anything's: nothing says it is a mail.
-    let mail = (sends && rules.label.is_some())
-        .then(|| sending_card::mail_of(call, lang))
-        .flatten();
+    // A mail names who gets it, as its card did.
+    let mail = sends.then(|| sending_card::mail_of(call, lang)).flatten();
     if let Some(mail) = mail {
         if !done {
             return Some(mail);

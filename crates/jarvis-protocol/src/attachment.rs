@@ -66,7 +66,7 @@ impl TryFrom<Vec<String>> for AttachedFiles {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::AttachedFiles;
 
     #[test]
     fn a_list_holds_at_least_one_path_none_empty_each_once() {

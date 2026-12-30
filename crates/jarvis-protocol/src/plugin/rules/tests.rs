@@ -10,6 +10,7 @@ fn policy(access: ToolAccess) -> ToolPolicy {
         summary: None,
         label: None,
         paths: Vec::new(),
+        path_lookup: None,
         ids: Vec::new(),
         always_allow_by: None,
         content_by: None,
@@ -217,4 +218,60 @@ fn hears_request_is_carried_into_the_parsed_rules() {
             .unwrap()
             .hears_request
     );
+}
+
+#[test]
+fn path_lookup_defaults_by_access_and_checks_manifest_declarations() {
+    for (access, expected) in [
+        (ToolAccess::Reads, PathLookup::SpokenFolders),
+        (ToolAccess::ReadsShallow, PathLookup::SpokenFolders),
+        (ToolAccess::ChangesNothing, PathLookup::SpokenFolders),
+        (ToolAccess::Changes, PathLookup::Exact),
+    ] {
+        assert_eq!(
+            ToolRules::try_from(policy(access)).unwrap().path_lookup,
+            expected,
+            "{access:?}"
+        );
+    }
+
+    let open = ToolPolicy {
+        paths: vec!["/path".to_owned()],
+        path_lookup: Some(PathLookup::SpokenFolders),
+        ..policy(ToolAccess::Changes)
+    };
+    assert_eq!(
+        ToolRules::try_from(open).unwrap().path_lookup,
+        PathLookup::SpokenFolders
+    );
+
+    let exact_read = ToolPolicy {
+        paths: vec!["/path".to_owned()],
+        path_lookup: Some(PathLookup::Exact),
+        ..policy(ToolAccess::Reads)
+    };
+    assert_eq!(
+        ToolRules::try_from(exact_read).unwrap().path_lookup,
+        PathLookup::Exact
+    );
+
+    let without_paths = ToolPolicy {
+        path_lookup: Some(PathLookup::SpokenFolders),
+        ..policy(ToolAccess::Changes)
+    };
+    assert!(matches!(
+        ToolRules::try_from(without_paths),
+        Err(ManifestError::PathLookupWithoutPaths(_))
+    ));
+
+    let confirmed = ToolPolicy {
+        confirm: Some(DeleteFile),
+        paths: vec!["/path".to_owned()],
+        path_lookup: Some(PathLookup::SpokenFolders),
+        ..policy(ToolAccess::Changes)
+    };
+    assert!(matches!(
+        ToolRules::try_from(confirmed),
+        Err(ManifestError::SpokenFoldersWithConfirm(_))
+    ));
 }

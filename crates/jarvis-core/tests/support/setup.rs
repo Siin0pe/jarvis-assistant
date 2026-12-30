@@ -7,7 +7,9 @@ use jarvis_core::{
     AgentLoop, Clock, EventBus, Memory, Orchestrator, OrchestratorConfig, OrchestratorPorts,
     SessionManager,
 };
-use jarvis_protocol::mock::{MockMemoryStore, MockSessionStore, MockSettingsStore, MockVoiceLink};
+use jarvis_protocol::mock::{
+    MockMemoryStore, MockSessionStore, MockSettingsStore, MockSpeechJudge, MockVoiceLink,
+};
 use jarvis_protocol::{CoreSettings, Engine, EventEnvelope, Lang, VoiceLink};
 use tokio::sync::broadcast;
 
@@ -23,6 +25,7 @@ pub(crate) struct Setup<V = MockVoiceLink> {
     pub(crate) events: broadcast::Receiver<EventEnvelope>,
     pub(crate) voice: Arc<V>,
     pub(crate) model: Arc<MockChatModel>,
+    pub(crate) judge: Arc<MockSpeechJudge>,
     pub(crate) tools: Arc<FakeTools>,
     pub(crate) profiles: Arc<FakeProfiles>,
     pub(crate) settings: Arc<MockSettingsStore>,
@@ -77,6 +80,7 @@ pub(crate) fn setup_config<V: VoiceLink + 'static>(
     voice: Arc<V>,
 ) -> Setup<V> {
     let model = fakes::model(answers);
+    let judge = Arc::new(MockSpeechJudge::new(Vec::new()));
     let memory_store = Arc::new(MockMemoryStore::new());
     let memory = Arc::new(Memory::new(memory_store.clone()));
     let engine = AgentLoop::new(model.clone(), tools.clone(), FakeGate::allowing())
@@ -90,6 +94,7 @@ pub(crate) fn setup_config<V: VoiceLink + 'static>(
     let orchestrator = Arc::new(Orchestrator::new(
         OrchestratorPorts {
             engine: Arc::new(engine),
+            judge: judge.clone(),
             voice: voice.clone(),
             profiles: profiles.clone(),
             cards: Arc::new(FakeCards::default()),
@@ -107,6 +112,7 @@ pub(crate) fn setup_config<V: VoiceLink + 'static>(
         events,
         voice,
         model,
+        judge,
         tools,
         profiles,
         settings,
@@ -200,6 +206,7 @@ pub(crate) fn setup_engine_clocked(
     Arc::new(Orchestrator::new(
         OrchestratorPorts {
             engine,
+            judge: Arc::new(jarvis_protocol::mock::MockSpeechJudge::new(Vec::new())),
             voice,
             profiles: Arc::new(FakeProfiles::new()),
             cards,

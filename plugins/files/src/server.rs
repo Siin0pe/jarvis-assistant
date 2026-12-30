@@ -410,7 +410,7 @@ fn answer(done: Result<Content, FilesError>) -> CallToolResponse {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Action, Change, FilesError, FilesServer, PATH, Value, changed, tools};
 
     #[test]
     fn a_change_that_failed_is_not_journaled() {

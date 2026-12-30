@@ -259,8 +259,8 @@ fn a_request_in_a_listening_conversation_is_final_without_a_barge_in() {
 }
 
 #[test]
-fn a_voice_over_jarvis_cuts_him_at_its_first_word_once() {
-    let mut rig = rig("attends une seconde", Lang::Fr);
+fn a_stop_over_jarvis_cuts_him_at_its_first_word_once() {
+    let mut rig = rig("stop", Lang::Fr);
     let turn = TurnId::new("t1");
     rig.hearing
         .said(&turn, "Il fera beau demain matin.", Lang::Fr, rig.now);
@@ -272,6 +272,19 @@ fn a_voice_over_jarvis_cuts_him_at_its_first_word_once() {
     let during = rig.read(1_000, true, false);
     assert_eq!(texts(&during), ["BargeIn"]);
     // Out of a conversation, the transcript is no request (EF-25).
+    assert_eq!(rig.read(3_000, false, false), []);
+}
+
+#[test]
+fn another_voice_over_jarvis_does_not_cut_him_before_the_model() {
+    let mut rig = rig("attends une seconde", Lang::Fr);
+    let turn = TurnId::new("t1");
+    rig.hearing
+        .said(&turn, "Il fera beau demain matin.", Lang::Fr, rig.now);
+    rig.hearing.sounds(turn, rig.now);
+
+    assert_eq!(rig.read(2_000, false, false), []);
+    assert_eq!(rig.read(1_000, true, false), []);
     assert_eq!(rig.read(3_000, false, false), []);
 }
 
@@ -454,7 +467,7 @@ fn jarvis_s_echo_shows_no_partial() {
 
 #[test]
 fn a_partial_comes_once_the_user_cuts_jarvis() {
-    let mut rig = rig("attends une seconde", Lang::Fr);
+    let mut rig = rig("stop", Lang::Fr);
     let turn = TurnId::new("t1");
     rig.hearing
         .said(&turn, "Il fera beau demain matin.", Lang::Fr, rig.now);
@@ -465,9 +478,7 @@ fn a_partial_comes_once_the_user_cuts_jarvis() {
     during.extend(rig.read(3_000, false, true));
     let shown = partials(&during);
     assert!(
-        shown
-            .first()
-            .is_some_and(|text| text.starts_with("attends")),
+        shown.first().is_some_and(|text| text.starts_with("stop")),
         "{during:?}"
     );
     assert_eq!(texts(&during)[0], "BargeIn");

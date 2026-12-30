@@ -158,7 +158,9 @@ pub(crate) async fn tell_core(mut seen: watch::Receiver<bool>, core: &dyn Handle
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Command, CommandOutcome, FromWindow, Handler, HudPresence, async_trait, tell_core,
+    };
 
     #[test]
     fn the_hud_is_hidden_until_a_window_says_it_is_seen() {

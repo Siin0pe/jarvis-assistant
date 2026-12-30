@@ -141,7 +141,7 @@ pub(super) fn chosen<'a>(screens: &'a [Screen], wanted: Option<&str>) -> Option<
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Area, PhysicalPosition, PhysicalSize, Reported, Screen, chosen, identify};
 
     fn rect(x: i32, y: i32, width: u32, height: u32) -> Area {
         Area {

@@ -1,8 +1,8 @@
 //! The catalogue (ADR-0104, ADR-0187): the services online Jarvis knows,
 //! offered in this order: Google Agenda, Gmail, Google Drive, Google Sheets,
-//! Google Docs, Google Slides, then Outlook, which is no MCP server but
-//! Microsoft Graph (ADR-0189), together with the official registry services
-//! (`official.rs`).
+//! Google Docs, Google Slides, then Outlook and Agenda Outlook, which are no
+//! MCP servers but Microsoft Graph (ADR-0189), together with the official
+//! registry services (`official.rs`).
 //!
 //! Each of Google's addresses is its whole endpoint (`/mcp/v1`), whose sending tools
 //! ask an approval: Jarvis's own card gives it (ADR-0122). A connection
@@ -37,7 +37,7 @@ struct Known {
 }
 
 /// The servers, in the order they are offered.
-const KNOWN: [Known; 7] = [
+const KNOWN: [Known; 8] = [
     // https://developers.google.com/workspace/guides/mcp-server-tools:
     // get_event, list_calendars, list_events, search_events, suggest_time;
     // create_event, update_event, respond_to_event.
@@ -183,6 +183,21 @@ const KNOWN: [Known; 7] = [
         sign_in: CatalogueSignIn::ClientOfJarvis,
         suggestion: None,
     },
+    Known {
+        id: CatalogueId::OutlookCalendar,
+        name: "Agenda Outlook",
+        publisher: "Microsoft",
+        url: outlook::CALENDAR_URL,
+        before: None,
+        also: &["outlook-calendar", "calendrier-outlook"],
+        reads: &[ConnectionReading::Events],
+        changes: &[
+            ConnectionChange::CreateEvents,
+            ConnectionChange::UpdateEvents,
+        ],
+        sign_in: CatalogueSignIn::ClientOfJarvis,
+        suggestion: None,
+    },
 ];
 
 /// The catalogue servers and official registry services Jarvis knows
@@ -246,6 +261,7 @@ mod tests {
                 CatalogueId::GoogleDocs,
                 CatalogueId::GoogleSlides,
                 CatalogueId::Outlook,
+                CatalogueId::OutlookCalendar,
             ]
         );
     }
@@ -254,7 +270,10 @@ mod tests {
     fn a_google_server_is_reached_without_elicitation_with_jarviss_client() {
         for entry in known_services().entries() {
             assert_eq!(entry.sign_in, CatalogueSignIn::ClientOfJarvis);
-            if entry.id == CatalogueId::Outlook {
+            if matches!(
+                entry.id,
+                CatalogueId::Outlook | CatalogueId::OutlookCalendar
+            ) {
                 assert_eq!(entry.publisher.as_str(), "Microsoft");
                 continue;
             }
@@ -324,7 +343,12 @@ mod tests {
         // Outlook is Microsoft Graph, no server of Google's (ADR-0189).
         let google: Vec<&CatalogueEntry> = known
             .entries()
-            .filter(|entry| entry.id != CatalogueId::Outlook)
+            .filter(|entry| {
+                !matches!(
+                    entry.id,
+                    CatalogueId::Outlook | CatalogueId::OutlookCalendar
+                )
+            })
             .collect();
         assert_eq!(google.len(), registered.len());
         for entry in google {

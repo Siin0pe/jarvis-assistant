@@ -13,7 +13,7 @@ pub(super) fn refuses(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::refuses;
 
     #[test]
     fn a_colon_makes_a_name_a_path() {

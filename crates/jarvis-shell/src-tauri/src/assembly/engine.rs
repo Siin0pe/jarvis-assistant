@@ -9,7 +9,7 @@ use jarvis_core::{
     ToolRegistry,
 };
 use jarvis_model::{LlamaClient, LlamaServerManager, LocalModel};
-use jarvis_protocol::ModelServer;
+use jarvis_protocol::{ChatModel, ModelServer, SpeechJudge};
 
 /// What gives the model its `settings.get`, `settings.set`,
 /// `memory.remember`, `plugins.enable`, `connections.find`,
@@ -29,14 +29,15 @@ pub(super) fn agent_loop(
     registry: &Arc<ToolRegistry>,
     permissions: &PermissionGate,
     memory: &Arc<Memory>,
-) -> anyhow::Result<(AgentLoop, Links)> {
-    let model = LocalModel::new(
+) -> anyhow::Result<(AgentLoop, Links, Arc<dyn SpeechJudge>)> {
+    let model = Arc::new(LocalModel::new(
         LlamaClient::new().context("model client")?,
         Arc::clone(server) as Arc<dyn ModelServer>,
-    );
+    ));
     let links = Links::default();
+    let chat: Arc<dyn ChatModel> = model.clone();
     let engine = AgentLoop::new(
-        Arc::new(model),
+        chat,
         Arc::clone(registry) as _,
         Arc::new(permissions.clone()),
     )
@@ -45,5 +46,6 @@ pub(super) fn agent_loop(
     .with_memory_tool(links.memory.clone())
     .with_plugins_tool(links.plugins.clone())
     .with_connections_tool(links.connections.clone());
-    Ok((engine, links))
+    let judge: Arc<dyn SpeechJudge> = model;
+    Ok((engine, links, judge))
 }

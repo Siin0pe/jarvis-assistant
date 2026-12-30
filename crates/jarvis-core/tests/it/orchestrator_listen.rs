@@ -1,6 +1,6 @@
 //! The listening states through the orchestrator (EF-25 to EF-27):
 //! the wake word and the shortcut wake Jarvis, other voices are ignored out
-//! of a conversation that listens, « pause » keeps the conversation for the
+//! of a conversation that listens, a pause keeps the conversation for the
 //! next wake, « au revoir » and `listen.stop` close it.
 
 use crate::support::fakes;
@@ -85,7 +85,10 @@ async fn jarvis_pause_then_jarvis_finds_the_same_conversation() {
     spoken_turn(&mut s, "Compte avec moi.", Lang::Fr).await;
     let conversation = s.orchestrator.session().id;
 
-    s.voice.emit(said("Jarvis, pause.", Lang::Fr));
+    s.orchestrator
+        .try_handle(Command::ListenPause)
+        .await
+        .unwrap();
     now(&mut s, ListenState::Paused).await;
     // Paused: another voice is not a request; the wake word resumes.
     s.voice.emit(said("Et le dîner ?", Lang::Fr));
@@ -96,7 +99,7 @@ async fn jarvis_pause_then_jarvis_finds_the_same_conversation() {
     let session = s.orchestrator.session();
     assert_eq!(session.id, conversation);
     assert_eq!(session.turns.len(), 2);
-    // « pause » never reached the model, and the model read the turn before.
+    // The pause never reached the model, and the model read the turn before.
     assert_eq!(s.model.requests().len(), 2);
     let request = s.model.requests().pop().unwrap();
     assert!(

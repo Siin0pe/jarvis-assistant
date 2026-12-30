@@ -1,29 +1,24 @@
 //! An account the user said « Pas maintenant » to is not offered again in the
-//! conversation (ADR-0134): the model is told on every request that the
-//! account can be linked, so without this the card would open at each request
-//! about mail. The user still links it by asking for it in words.
+//! conversation (ADR-0134, ADR-0193): the model is told on every request that
+//! the account can be linked, so without this the card would open at each
+//! request about mail. The user links it from Fonctions or in a new
+//! conversation.
 
 use std::sync::Arc;
 
 use jarvis_protocol::{CatalogueId, ChatMessage, ToolCall, ToolCallId, Turn, TurnContext};
 
 use super::super::calls::{USER_REFUSED, refused_result, result_text};
-use super::super::prompt::input_text;
 use crate::account_tool;
-use crate::direct_command::words;
-
-mod en;
-mod fr;
 
 /// What the model reads in the card's place.
 pub(super) const DECLINED: &str = "Not run: the user already said « not now » to linking this \
      account. Do not offer it again: say in one short sentence that it is not linked, and that \
-     they can ask you to link it whenever they want.";
+     they can link it from Fonctions or in a new conversation.";
 
 /// Splits `calls` into those that may run and the answers to each
-/// `connections.link` the user declined: in this turn (`messages`), whatever
-/// the request, or earlier in the conversation, unless the request asks to
-/// link it.
+/// `connections.link` the user declined, in this turn (`messages`) or earlier
+/// in the conversation.
 pub(super) fn split(
     calls: Vec<(String, ToolCall)>,
     context: &TurnContext,
@@ -49,9 +44,7 @@ fn declined(call: &ToolCall, context: &TurnContext, messages: &[ChatMessage]) ->
     let Ok(account) = account_tool::account(call) else {
         return false;
     };
-    declined_now(messages)
-        || (declined_before(&context.history, account)
-            && !asks_to_link(input_text(&context.turn.input)))
+    declined_now(messages) || declined_before(&context.history, account)
 }
 
 /// Whether the user refused to link an account in the turn under way: its
@@ -97,37 +90,4 @@ fn declined_before(history: &[Arc<Turn>], account: CatalogueId) -> bool {
             }))
         })
         .unwrap_or(false)
-}
-
-/// Whether `request` asks to link an account: it may name none (« lie ma
-/// boîte mail »), and a word too many here only shows a card.
-fn asks_to_link(request: &str) -> bool {
-    words(request).iter().any(|word| {
-        fr::ASKS_TO_LINK.contains(&word.as_str()) || en::ASKS_TO_LINK.contains(&word.as_str())
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_request_that_asks_for_the_link_opens_the_card_again() {
-        for asked in [
-            "Lie ma boîte mail",
-            "Connecte-toi à mon Gmail.",
-            "Oui, vas-y",
-            "link my mailbox",
-        ] {
-            assert!(asks_to_link(asked), "{asked}");
-        }
-        for other in [
-            "Lis mes mails",
-            "Liste mes derniers mails",
-            "Ajoute un rendez-vous demain",
-            "read my mail",
-        ] {
-            assert!(!asks_to_link(other), "{other}");
-        }
-    }
 }

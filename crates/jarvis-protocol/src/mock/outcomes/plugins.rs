@@ -23,6 +23,7 @@ fn tool(name: &str, fr: &str, access: ToolAccess, confirm: Option<PermissionReas
         summary: None,
         label: Some(ToolLabel::en_fr(name, fr)),
         paths: Vec::new(),
+        path_lookup: None,
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
@@ -77,11 +78,9 @@ fn plugin(
                     bin: format!("jarvis-{name}"),
                 }],
                 skills: Some("skills/".to_owned()),
-                hooks: Vec::new(),
                 tools,
             }),
             front: None,
-            interface: None,
             settings: Vec::new(),
         },
         state: PluginState::Running,
@@ -139,8 +138,6 @@ fn files() -> PluginInfo {
 /// The page every window of the demo's plugins names.
 fn window() -> FrontSurface {
     FrontSurface {
-        widgets: Vec::new(),
-        popups: Vec::new(),
         window: Some(PluginWindow {
             page: "window/index.html".to_owned(),
         }),

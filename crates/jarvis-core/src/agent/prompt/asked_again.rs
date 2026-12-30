@@ -5,7 +5,11 @@
 use jarvis_protocol::{ToolOutcome, Turn};
 
 use crate::direct_command::words;
-use crate::listen::{Exchange, REPLY_WORDS};
+use crate::listen::Exchange;
+
+/// Most words of a short follow-up that asks the same of something else
+/// (« Et à New York ? », `docs/rules/numbers.md`).
+const REPLY_WORDS: usize = 4;
 
 /// Follows a request that takes up an earlier turn a tool answered: asked
 /// again, the model repeats its earlier answer instead of reading again

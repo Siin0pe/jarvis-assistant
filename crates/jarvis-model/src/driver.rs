@@ -62,7 +62,7 @@ pub(crate) fn driver_hint(status: &str, last_error_line: Option<&str>) -> Option
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{MIN_DRIVER, driver_hint};
 
     #[test]
     fn the_loader_codes_and_the_driver_lines_are_known() {

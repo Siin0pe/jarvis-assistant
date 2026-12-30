@@ -10,16 +10,16 @@ use tokio_util::sync::CancellationToken;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    AccountAddress, AttachedServer, ClientRegistration, ConnectError, ConnectionArgument,
-    ConnectionAuthorization, ConnectionCommand, ConnectionConsent, ConnectionFailure,
-    ConnectionMetadata, ConnectionSecret, ConnectionVault, EngineError, Lang, McpSession,
-    PermissionSettings, PermissionStore, PluginId, ProcessExit, StoreError, ToolCall, ToolResult,
-    ToolSpec, TurnId,
+    AccountAddress, AttachedServer, CallCard, CallRefusal, ClientRegistration, ConnectError,
+    ConnectionArgument, ConnectionAuthorization, ConnectionCommand, ConnectionConsent,
+    ConnectionFailure, ConnectionMetadata, ConnectionSecret, ConnectionVault, EngineError, Lang,
+    McpSession, PermissionSettings, PermissionStore, PluginId, ProcessExit, StoreError, ToolCall,
+    ToolResult, ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
 
 use super::super::*;
-use crate::permissions::PathResolver;
+use crate::permissions::{PathLookup, PathResolver};
 
 /// A server with one tool, stopped on demand.
 pub(super) struct FakeSession {
@@ -36,6 +36,14 @@ impl McpSession for FakeSession {
 
     fn account(&self) -> Option<&AccountAddress> {
         self.account.as_ref()
+    }
+
+    fn refusal(&self, _call: &ToolCall) -> Option<CallRefusal> {
+        None
+    }
+
+    fn card(&self, _call: &ToolCall, _object: Option<&str>, _lang: Lang) -> Option<CallCard> {
+        None
     }
 
     async fn call(
@@ -223,7 +231,7 @@ impl ServerHost for FakeServers {
 pub(super) struct Paths;
 
 impl PathResolver for Paths {
-    fn canonicalize(&self, path: &str) -> std::io::Result<String> {
+    fn canonicalize(&self, path: &str, _lookup: PathLookup) -> std::io::Result<String> {
         Ok(path.to_owned())
     }
 

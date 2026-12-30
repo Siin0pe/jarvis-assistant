@@ -244,7 +244,10 @@ pub trait ModelStore: Send + Sync {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        InstallPhase, ModelFailure, ModelInstall, ModelItem, ModelItemStatus, ModelPart,
+        ModelStoreError,
+    };
 
     fn item(done_bytes: u64, total_bytes: u64) -> ModelItem {
         ModelItem {

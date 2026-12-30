@@ -100,7 +100,7 @@ fn busiest(luid: &str, engines: &[EngineCounter]) -> Option<f32> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CardUse, EngineCounter, MemoryCounter, Mib, busiest, card_use};
 
     const RADEON: &str = "luid_0x00000000_0x0000D3C4";
     const CHIP: &str = "luid_0x00000000_0x0000E1B2";

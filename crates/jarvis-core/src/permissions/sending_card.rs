@@ -7,6 +7,7 @@
 use std::borrow::Cow;
 
 use crate::messages;
+use jarvis_protocol::connection::{gmail, outlook};
 use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PermissionReason, PlannedCall, ToolCall};
 use serde_json::{Map, Value};
 
@@ -23,48 +24,61 @@ pub(super) fn word(calls: &mut [PlannedCall], said: &mut [String], lang: Lang) {
     for (planned, said) in calls.iter_mut().zip(said) {
         let owner = planned.call.plugin_id.as_str();
         let connected = owner.starts_with(CONNECTION_OWNER_PREFIX);
-        let sends = match planned.reason {
-            Some(PermissionReason::SendMail) => true,
-            Some(PermissionReason::OnlineIrreversible) => connected,
-            _ => false,
+        let title = match planned.reason {
+            Some(PermissionReason::SendMail) => Some(
+                mail_of(&planned.call, lang)
+                    .unwrap_or_else(|| messages::use_tool_online(lang, &planned.call.tool)),
+            ),
+            // Its `to` may be a date, a folder or an account.
+            Some(PermissionReason::OnlineIrreversible) if connected => {
+                Some(title(&planned.call, lang))
+            }
+            _ => None,
         };
-        if !connected && !sends {
+        if !connected && title.is_none() {
             continue;
         }
         let nothing = Map::new();
         let arguments = planned.call.arguments.as_object().unwrap_or(&nothing);
         // An empty block would show on the card of a call with no argument.
         planned.value = (!arguments.is_empty()).then(|| whole(arguments, lang));
-        if !sends {
+        let Some(title) = title else {
             continue;
-        }
-        let title = title(&planned.call.tool, arguments, lang);
+        };
         planned.call.summary = Some(title.clone());
         said.clone_from(&title);
         planned.summary = title;
     }
 }
 
-/// The mail `call` sends and to whom, as its card's title, for its receipt
-/// (ADR-0132); `None` without a recipient.
+/// What a call that cannot be taken back does, on one line.
+fn title(call: &ToolCall, lang: Lang) -> String {
+    let event = [outlook::CREATE_EVENT, outlook::UPDATE_EVENT].contains(&call.tool.as_str());
+    match &call.label {
+        // Jarvis's own tools (ADR-0189): their step is known, asked each time
+        // since Microsoft mails the guests. Only the catalogue gives them a
+        // label: another server's tool of the same name is not one.
+        Some(label) if event => label.get(lang).to_owned(),
+        _ => messages::use_tool_online(lang, &call.tool),
+    }
+}
+
+/// The mail `call` sends and to whom, as its card's title and for its receipt
+/// (ADR-0132); `None` without a recipient. Only for a call whose reason is
+/// `PermissionReason::SendMail`: its name does not say it sends a mail.
 pub(super) fn mail_of(call: &ToolCall, lang: Lang) -> Option<String> {
-    mail(&call.tool, call.arguments.as_object()?, lang)
+    let to = recipients_of(call)?;
+    Some(if call.tool == gmail::FORWARD {
+        messages::mail_forward(lang, &to)
+    } else {
+        messages::mail_send(lang, &to)
+    })
 }
 
 /// Who gets the mail `call` sends, copies included; `None` without a
 /// recipient.
 pub(super) fn recipients_of(call: &ToolCall) -> Option<String> {
-    recipients(call.arguments.as_object()?)
-}
-
-/// What the call does, on one line.
-fn title(tool: &str, arguments: &Map<String, Value>, lang: Lang) -> String {
-    // Another service's tool, whose recipient has another name.
-    mail(tool, arguments, lang).unwrap_or_else(|| messages::use_tool_online(lang, tool))
-}
-
-/// The recipients, the copies and the hidden copies; `None` without any.
-fn recipients(arguments: &Map<String, Value>) -> Option<String> {
+    let arguments = call.arguments.as_object()?;
     let to = ["to", "cc", "bcc"]
         .iter()
         .filter_map(|&name| arguments.get(name))
@@ -73,25 +87,6 @@ fn recipients(arguments: &Map<String, Value>) -> Option<String> {
         .collect::<Vec<_>>()
         .join(", ");
     (!to.is_empty()).then_some(to)
-}
-
-/// The words of a tool that sends a mail: another tool that cannot be taken
-/// back may have a `to` of its own (`move_file`).
-const MAILS: [&str; 3] = ["send", "reply", "forward"];
-
-/// The mail the call sends, and to whom; `None` for a tool whose name sends
-/// none, or without a recipient.
-fn mail(tool: &str, arguments: &Map<String, Value>, lang: Lang) -> Option<String> {
-    let tool = tool.to_lowercase();
-    if !MAILS.iter().any(|word| tool.contains(word)) {
-        return None;
-    }
-    let to = recipients(arguments)?;
-    Some(if tool.contains("forward") {
-        messages::mail_forward(lang, &to)
-    } else {
-        messages::mail_send(lang, &to)
-    })
 }
 
 /// Every argument, each on its line; the text of a mail last, after an
@@ -144,7 +139,7 @@ fn shown(value: &Value) -> String {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{AlwaysOffer, Decision, PluginId, ToolCallId};
+    use jarvis_protocol::{AlwaysOffer, Decision, PluginId, ToolCallId, ToolLabel};
     use serde_json::json;
 
     use super::*;
@@ -188,8 +183,8 @@ mod tests {
     #[test]
     fn a_mail_is_shown_whole_with_its_hidden_recipients() {
         let (call, said) = worded(
-            "send_message",
-            PermissionReason::OnlineIrreversible,
+            gmail::SEND_MESSAGE,
+            PermissionReason::SendMail,
             json!({
                 "body": "Bonjour Paul,\nje serai là.",
                 "bcc": ["cache@example.com"],
@@ -216,7 +211,7 @@ mod tests {
     fn an_outlook_sending_names_who_gets_the_mail_and_shows_it_whole() {
         let (call, said) = worded(
             jarvis_protocol::connection::outlook::SEND_MESSAGE,
-            PermissionReason::OnlineIrreversible,
+            PermissionReason::SendMail,
             json!({ "to": ["paul@example.com"], "subject": "Devis", "body": "Bonjour." }),
         );
         assert_eq!(said, "Envoyer un mail à paul@example.com");
@@ -291,14 +286,35 @@ mod tests {
     }
 
     #[test]
-    fn a_tool_that_sends_nothing_names_no_mail_from_its_to() {
+    fn a_tool_that_sends_no_mail_names_none_from_its_to() {
+        for (tool, to) in [
+            ("delete_events", "2027-01-01"),
+            ("delete_forwarding_rule", "paul@example.com"),
+            ("replace_range", "B4"),
+            ("move_file", "archive"),
+            ("send_money", "paul@example.com"),
+            ("forward_port", "8080"),
+        ] {
+            let (call, said) = worded(
+                tool,
+                PermissionReason::OnlineIrreversible,
+                json!({ "to": to }),
+            );
+            assert_eq!(said, format!("Utiliser « {tool} » en ligne"));
+            assert_eq!(call.summary, said);
+            assert_eq!(call.value, Some(format!("À : {to}")));
+        }
+    }
+
+    #[test]
+    fn a_mail_forwarded_says_so() {
         let (call, said) = worded(
-            "move_file",
-            PermissionReason::OnlineIrreversible,
-            json!({ "to": "archive" }),
+            gmail::FORWARD,
+            PermissionReason::SendMail,
+            json!({ "to": ["paul@example.com"], "messageId": "m1" }),
         );
-        assert_eq!(said, "Utiliser « move_file » en ligne");
-        assert_eq!(call.value.as_deref(), Some("À : archive"));
+        assert_eq!(said, "Transférer un mail à paul@example.com");
+        assert_eq!(call.summary, said);
     }
 
     #[test]
@@ -349,5 +365,19 @@ mod tests {
             json!({ "path": "notes.txt" }),
         );
         assert_eq!((call.value, said.as_str()), (None, "Utiliser un outil"));
+    }
+
+    #[test]
+    fn only_jarviss_outlook_event_is_titled_by_its_step() {
+        let (mut call, said) = worded(
+            outlook::CREATE_EVENT,
+            PermissionReason::OnlineIrreversible,
+            json!({}),
+        );
+        // Another server's tool, which has no label.
+        assert_eq!(said, "Utiliser « outlook_create_event » en ligne");
+
+        call.call.label = Some(ToolLabel::en_fr("Create an event", "Créer un événement"));
+        assert_eq!(title(&call.call, Lang::Fr), "Créer un événement");
     }
 }

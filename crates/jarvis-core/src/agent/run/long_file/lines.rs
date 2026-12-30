@@ -230,7 +230,7 @@ impl Named {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{AFTER_NOTES, Beside, Named, is_ambiguous};
 
     fn given(answered: &str, text: &str, most: usize) -> Option<(String, Option<(usize, usize)>)> {
         let given = Named::parse(answered, answered).expect("lines").of(

@@ -53,7 +53,7 @@ pub(super) fn utf16_len(text: &str) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::AnswerText;
 
     #[test]
     fn the_length_counts_as_javascript_does() {

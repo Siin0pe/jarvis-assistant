@@ -53,7 +53,7 @@ pub(crate) fn samples_in(duration: Duration, rate: u32) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Duration, FRAME_SAMPLES, Frame, SAMPLE_RATE, samples_in};
 
     #[test]
     fn a_frame_is_32_ms_at_16_khz() {

@@ -7,7 +7,7 @@ use crate::support::permissions as support;
 use std::io;
 use std::sync::Arc;
 
-use jarvis_core::{EventBus, OwnFolders, PathResolver, PermissionGate};
+use jarvis_core::{EventBus, OwnFolders, PathLookup, PathResolver, PermissionGate};
 use jarvis_protocol::{Decision, PermissionRule, PermissionSettings};
 use support::{DATA, MODELS, Paths, Saved, settings, whole};
 
@@ -45,7 +45,7 @@ fn a_rule_naming_no_tool_is_refused() {
 struct GoneOnePath;
 
 impl PathResolver for GoneOnePath {
-    fn canonicalize(&self, path: &str) -> io::Result<String> {
+    fn canonicalize(&self, path: &str, _lookup: PathLookup) -> io::Result<String> {
         if path == "/nope" || path.starts_with("/nope/") {
             return Err(io::Error::new(io::ErrorKind::NotFound, "gone"));
         }

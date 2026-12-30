@@ -39,14 +39,14 @@ Type a request, send it, read the answer, stop it, answer a confirmation card: p
 | What is said | Full screen, voice off | Full screen, PC muted | Small bubble | Ticket |
 |---|---|---|---|---|
 | The model's answer | shown as it arrives | shown at the voice's pace | shown in the reply box (`reduced/Reply.svelte`) as it arrives, with the request and « Fermer » | JAR-623 |
-| The wait sentence (« Je m'en occupe. », a slow tool) | notice | notice and spoken | notice | |
+| A slow tool's sentence | notice | notice and spoken | notice | |
 | The card's question, « Je continue ? » included | card | card and spoken | card | |
 | « répète » | the answer again, as a notice | the answer is already on screen, nothing new | voice off: notice; PC muted: reopens the reply box when spoken aloud | JAR-623 |
 | Ready-made phrases (pause, goodbye, « je suis là »…), model down, a plugin's notices and reminders | notice (saying them aloud is [planned](../architecture/core.md)) | notice | notice | |
 | Voice test (« Tester la voix », « Écouter un essai ») | « Essai lancé : Jarvis dit une phrase avec cette voix. » (added by #600 after this reading, which found nothing shown: JAR-625); the sentence itself is not written | same | not there | |
 | « Jarvis » heard (no sound) | ripple, then « Je t'écoute » | same | ripple and the orb's listening state, no text | |
 
-In the settings and the history, the card, the answer and the notices are not mounted until the full screen is back: the card, the answer and the wait sentence are heard and not seen; any other notice, which nothing says aloud, is neither (JAR-624).
+In the settings and the history, the card, the answer and the notices are not mounted until the full screen is back: the card, the answer and a slow tool's sentence are heard and not seen; any other notice, which nothing says aloud, is neither (JAR-624).
 
 ## To try by hand, in the application
 

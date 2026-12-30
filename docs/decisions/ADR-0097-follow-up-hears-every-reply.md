@@ -1,6 +1,6 @@
 # ADR-0097: A follow-up window hears every reply but a flow of speech
 
-- Status: Proposed
+- Status: Proposed; point 4 superseded by [ADR-0193](ADR-0193-remove-follow-up-cues-and-relink-verbs.md)
 - Date: 2026-12-14
 - Tickets: JAR-388, JAR-438
 

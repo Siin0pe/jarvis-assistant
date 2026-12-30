@@ -11,7 +11,10 @@ use serde_json::json;
 
 use super::super::past_turn::RAN;
 use super::super::request::{ATTACHED, FILES_ALONE, UNREAD, opened_earlier_note};
-use super::*;
+use super::{
+    ChatMessage, EARLIER_ANSWERS, HashMap, OpenedFiles, ReplayedNames, Turn, UserInput, assistant,
+    context, conversation, is_attached_paths, past_turn, request_parts, text_part,
+};
 
 const QUESTION: &str = "Résume ce document";
 const COURSE: &str = r"C:\Users\me\Documents\cours.pdf";

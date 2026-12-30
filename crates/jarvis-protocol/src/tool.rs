@@ -482,7 +482,12 @@ pub const MCP_META_UNRUN: &str = "jarvis/unrun";
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        AWAITED_ARGUMENTS_BYTES, AWAITED_QUESTION_CHARS, Awaits, BTreeMap, Config, Lang, Localized,
+        MCP_META_LANG, MCP_META_NAMES, MCP_META_SAID, MCP_META_TURN_ID, MCP_META_UNRUN, TS,
+        ToolCallId, ToolContent, ToolLabel, ToolOutcome, ToolResult, Value, link_line,
+        link_line_len,
+    };
 
     #[test]
     fn tool_content_is_tagged_by_its_kind() {

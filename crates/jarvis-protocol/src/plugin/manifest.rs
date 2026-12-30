@@ -16,8 +16,8 @@ use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
 
-use super::access::{MailUse, ToolAccess};
-use super::interface::{FrontSurface, InterfaceSurface};
+use super::access::{MailUse, PathLookup, ToolAccess};
+use super::interface::FrontSurface;
 use super::settings::SettingDecl;
 use crate::ids::PluginId;
 use crate::tool::{Localized, ToolLabel};
@@ -64,12 +64,10 @@ where
 pub struct PluginManifest {
     /// Identity and rights.
     pub plugin: PluginMeta,
-    /// Engine surface: MCP servers, skills, hooks.
+    /// Engine surface: MCP servers, skills and tool policies.
     pub engine: Option<EngineSurface>,
-    /// Front surface: HUD widgets.
+    /// Front surface: the plugin's window.
     pub front: Option<FrontSurface>,
-    /// Interface surface: theme and radial menu.
-    pub interface: Option<InterfaceSurface>,
     /// Settings the user fills in the HUD (`[[settings]]`).
     #[serde(default)]
     pub settings: Vec<SettingDecl>,
@@ -163,8 +161,7 @@ pub enum PluginPermission {
     Agenda,
     /// The clipboard (selected text).
     Clipboard,
-    /// The conversation: requests and answers, and notices, for
-    /// widgets that show them.
+    /// The conversation: requests and answers, and notices.
     Conversation,
     /// Notices outside a turn ([`crate::notice::PLUGIN_NOTICE_METHOD`]),
     /// for example a new mail; spoken ones obey quiet hours.
@@ -181,10 +178,6 @@ pub struct EngineSurface {
     pub mcp: Vec<McpServerDecl>,
     /// Folder of Markdown skills, relative to the plugin.
     pub skills: Option<String>,
-    /// Turn events the plugin subscribes to. None is called yet, so a
-    /// manifest that names one is refused (ADR-0062).
-    #[serde(default)]
-    pub hooks: Vec<HookTopic>,
     /// What the `PermissionGate` must know about the tools.
     #[serde(default)]
     pub tools: Vec<ToolPolicy>,
@@ -242,6 +235,16 @@ pub struct ToolPolicy {
     /// parent.
     #[serde(default)]
     pub paths: Vec<String>,
+    /// How the gate resolves a missing folder segment in `paths` (ADR-0092):
+    /// `exact` or `spokenFolders`. Without it, reading tools (`reads`,
+    /// `readsShallow`, `changesNothing`) use `spokenFolders` and changing
+    /// tools (`changes`) stay `exact`; a tool that changes state without
+    /// modifying files on disk (for example opening an existing folder)
+    /// declares `pathLookup = "spokenFolders"`. Requires `paths` and no
+    /// `confirm`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub path_lookup: Option<PathLookup>,
     /// JSON pointers of the arguments that name an object by an identifier
     /// a tool gave, for example `/id` for a reminder to cancel. The agent
     /// loop runs the model's call only when each value appeared in a tool
@@ -295,10 +298,9 @@ pub struct ToolPolicy {
     /// The sentence Jarvis says as the tool starts, in each language, when
     /// the tool takes long enough for the user to wonder, for example
     /// `{ en = "I'm looking at your screen.", fr = "Je regarde ton écran." }`.
-    /// It takes the place of the spoken wait announcement, at the call
-    /// rather than seconds later; the core says it, never the model
-    /// (ADR-0108). Only for a tool that only reads (`reads`,
-    /// `readsShallow`): any other has its plan announced already.
+    /// The core says it at the call, never the model (ADR-0108). Only for
+    /// a tool that only reads (`reads`, `readsShallow`): any other has its
+    /// plan announced already.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub slow: Option<Localized>,
@@ -322,19 +324,6 @@ pub struct McpServerDecl {
     pub bin: String,
 }
 
-/// Turn events open to plugins: planned, a manifest that names one is refused
-/// for now (ADR-0062).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub enum HookTopic {
-    /// Before the engine runs: may add context, read-only.
-    #[serde(rename = "turn.before")]
-    TurnBefore,
-    /// After `turn.ended`.
-    #[serde(rename = "turn.after")]
-    TurnAfter,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -349,6 +338,7 @@ mod tests {
         assert!(!policy.access.shallow());
         assert_eq!(policy.summary, None);
         assert_eq!(policy.paths, Vec::<String>::new());
+        assert_eq!(policy.path_lookup, None);
         assert_eq!(policy.always_allow_by, None);
         assert!(!policy.untrusted_output);
         assert!(!policy.hears_request);

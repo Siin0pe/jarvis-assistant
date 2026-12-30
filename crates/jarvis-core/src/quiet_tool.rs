@@ -1,6 +1,6 @@
 //! The core tools that quiet Jarvis when the user asks it in their own
-//! words: `listen.pause` does what the direct command « pause » does
-//! (EF-26), `turn.stop` what « stop » does (EF-05).
+//! words: `listen.pause` pauses listening as the short intent request's
+//! `pause` does (EF-26), `turn.stop` what « stop » does (EF-05).
 //!
 //! A direct command only knows a phrase said alone, so « mets-toi en
 //! pause s'il te plaît » or « arrête de parler, Jarvis » goes to the model,
@@ -118,7 +118,7 @@ mod tests {
     use jarvis_protocol::{PluginId, ToolCallId};
     use serde_json::Value;
 
-    use super::*;
+    use super::{CORE_PLUGIN, LISTEN_PAUSE, Quiet, TURN_STOP, ToolCall, check, json, quiet, specs};
 
     fn call(tool: &str, arguments: Value) -> ToolCall {
         ToolCall {

@@ -29,7 +29,6 @@ fn entry(id: &str, name: &str, state: PluginState) -> (PluginId, Entry) {
             },
             engine: None,
             front: None,
-            interface: None,
             settings: Vec::new(),
         },
         engine: None,

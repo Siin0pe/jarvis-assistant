@@ -42,7 +42,7 @@ fn filter(directives: &str) -> Result<EnvFilter> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::filter;
 
     #[test]
     fn a_bare_rust_log_word_that_is_not_a_level_is_refused() {

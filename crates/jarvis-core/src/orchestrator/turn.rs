@@ -1,7 +1,7 @@
 //! One running turn: relays the engine's events to the bus, keeps the turn
 //! up to date in the session, sends the answer to the voice sentence by
 //! sentence (spec §6.2, steps 3 to 7), says a plan's announcement before its
-//! step runs, and announces a wait that lasts or a slow tool's. Every
+//! step runs, shows a wait that lasts and says a slow tool's. Every
 //! turn ends with `turn.ended`, even when its task panics.
 
 use std::pin::Pin;
@@ -25,7 +25,7 @@ use super::pending_wait::PendingWait;
 use super::tool_names::{ShownNames, ToolNames};
 use super::turn_log::TurnLog;
 use super::turn_speech::TurnSpeech;
-use super::wait::{self, Due, WaitAnnouncer};
+use super::wait::{self, WaitAnnouncer};
 use crate::events::Delivery;
 use crate::plugins_tool::SpokenTool;
 use crate::quiet_tool::{self, Quiet};
@@ -39,7 +39,7 @@ pub(super) struct Relay {
     pub(super) lang: Lang,
     /// The turn's token: once cancelled, nothing more is spoken.
     pub(super) cancel: CancellationToken,
-    /// Cancelled by `speech.stop`: the wait is no longer said aloud.
+    /// Cancelled by `speech.stop`: a slow tool's sentence is no longer said.
     pub(super) hush: CancellationToken,
     /// When the turn started, on tokio's clock: the wait counts from there.
     pub(super) started: tokio::time::Instant,
@@ -59,7 +59,7 @@ enum Wake {
     Cancelled,
     /// The engine's next event; `None` when its stream ended.
     Engine(Option<EngineEvent>),
-    /// The next announcement of the wait is due.
+    /// The silent announcement of the wait is due.
     Due,
     /// An event on the bus.
     Seen(Result<EventEnvelope, RecvError>),
@@ -145,9 +145,9 @@ impl Relay {
             sentences: SentenceSplitter::new(),
         };
         let mut wait = WaitAnnouncer::new(self.started);
-        // The spoken wait announcement on screen and in the voice queue,
-        // dismissed once its slow step ends, the answer starts, a card opens,
-        // or the turn ends (ADR-0118).
+        // The wait sentence on screen and in the voice queue, dismissed once
+        // its slow step ends, the answer starts, a card opens, or the turn
+        // ends (ADR-0118).
         let mut wait_notice: Option<PendingWait> = None;
         let mut last_call: Option<ToolCallId> = None;
         // One timer for the turn, moved to each new deadline.
@@ -175,7 +175,7 @@ impl Relay {
                 Wake::Engine(Some(event)) => event,
                 Wake::Engine(None) => break,
                 Wake::Due => {
-                    self.on_due(&mut wait, &mut speech, &mut wait_notice).await;
+                    self.show_working(&mut wait);
                     continue;
                 }
                 Wake::Seen(envelope) => {
@@ -226,26 +226,6 @@ impl Relay {
             .await;
     }
 
-    async fn on_due(
-        &self,
-        wait: &mut WaitAnnouncer,
-        speech: &mut TurnSpeech,
-        wait_notice: &mut Option<PendingWait>,
-    ) {
-        match wait.next() {
-            Some((_, Due::Silent)) => self.show_working(wait),
-            Some((_, Due::Spoken)) => {
-                if let Some(pending) = self
-                    .announce(wait, speech, &wait::spoken_text(self.lang), None)
-                    .await
-                {
-                    *wait_notice = Some(pending);
-                }
-            }
-            None => {}
-        }
-    }
-
     /// Handles one engine event after its text has been written; returns
     /// whether the turn ended.
     async fn on_engine(
@@ -263,7 +243,7 @@ impl Relay {
             EngineEvent::Speed(speed) => log.shared.lock().timed(&log.turn_id, speed),
             EngineEvent::ToolSlow { call_id, text } => {
                 if wait_notice.is_none() {
-                    *wait_notice = self.announce(wait, speech, &text, Some(call_id)).await;
+                    *wait_notice = self.announce(wait, speech, &text, call_id).await;
                 }
             }
             EngineEvent::ToolAwaitsUser(awaited) => {
@@ -376,7 +356,8 @@ impl Relay {
     }
 
     /// Shows and records a call the engine runs: `ui.show` opens its view,
-    /// `listen.pause` pauses listening as « pause » does, the turn left to
+    /// `listen.pause` pauses listening as the short intent request's `pause`
+    /// does, the turn left to
     /// end with its phrase, and `turn.stop` cuts the voice as « stop » does.
     async fn on_tool_use(&self, wait: &mut WaitAnnouncer, call: ToolCall) {
         let log = &self.log;
@@ -414,10 +395,9 @@ impl Relay {
     }
 
     /// Waits for cancellation, the engine's next event, a plan on the bus or
-    /// the next announcement of the wait, in that order when several are
-    /// ready: a cancellation stops writing at once, an event that came with a
-    /// deadline wins, and a plan already published turns the spoken
-    /// announcement off before it is due.
+    /// the silent announcement of the wait, in that order when several are
+    /// ready: a cancellation stops writing at once, and an event that came
+    /// with a deadline wins.
     async fn wake(
         &self,
         stream: &mut BoxStream<'static, EngineEvent>,
@@ -425,7 +405,7 @@ impl Relay {
         mut timer: Pin<&mut Sleep>,
         seen: &mut Seen,
     ) -> Wake {
-        let due = wait.next().map(|(at, _)| at);
+        let due = wait.due();
         if let Some(at) = due
             && timer.deadline() != at
         {
@@ -440,7 +420,7 @@ impl Relay {
         }
     }
 
-    /// Shows « je m'en occupe » (`turn.working`) unless the orb shows it
+    /// Shows the turn working (`turn.working`) unless the orb shows it
     /// already or the turn was cancelled.
     fn show_working(&self, wait: &mut WaitAnnouncer) {
         if wait.working() && !self.cancel.is_cancelled() {
@@ -448,8 +428,8 @@ impl Relay {
         }
     }
 
-    /// Says the wait in `text`, once per turn and never over an answer
-    /// (`WaitAnnouncer`), unless the turn was cancelled or its speech
+    /// Says a slow tool's wait in `text`, once per turn and never over an
+    /// answer (`WaitAnnouncer`), unless the turn was cancelled or its speech
     /// stopped; only shown while the answers are not spoken (EF-14). The
     /// returned handle cancels the queued voice sentence and closes the
     /// notice as soon as the step or turn moves on (ADR-0118).
@@ -458,7 +438,7 @@ impl Relay {
         wait: &mut WaitAnnouncer,
         speech: &mut TurnSpeech,
         text: &str,
-        for_call: Option<ToolCallId>,
+        for_call: ToolCallId,
     ) -> Option<PendingWait> {
         if !wait.speak_now() || self.cancel.is_cancelled() || self.hush.is_cancelled() {
             return None;
@@ -474,7 +454,7 @@ impl Relay {
         Some(PendingWait {
             notice,
             _cancel_on_drop: still_relevant.drop_guard(),
-            for_call,
+            for_call: Some(for_call),
         })
     }
 
@@ -489,7 +469,7 @@ impl Relay {
 
     /// Follows the bus for a plan of this turn: only a plan asking for the
     /// user's confirmation on a card is spoken aloud (kept as heard for
-    /// ADR-0106) and silences the wait announcement; plans
+    /// ADR-0106) and silences a slow tool's sentence; plans
     /// that run without a card show on the HUD silently (ADR-0118). The
     /// card's answer, said or clicked, closes the window it was awaited in.
     async fn on_seen(

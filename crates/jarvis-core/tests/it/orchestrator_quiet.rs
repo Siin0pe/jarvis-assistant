@@ -1,7 +1,7 @@
 //! Pausing and stopping through the model, and « tu es là ? », with the
 //! mock voice and the scripted model: « pause » said with more words goes to
-//! the model, whose `listen.pause` pauses listening as the direct command
-//! does, the conversation kept; « arrête de parler » worded freely makes it
+//! the model, whose `listen.pause` pauses listening as the short intent
+//! request's `pause` does, the conversation kept; « arrête de parler » worded freely makes it
 //! call `turn.stop`, which cuts the voice and ends the turn interrupted;
 //! « Jarvis, es-tu là ? » is answered « Oui, je suis là. » without the model.
 

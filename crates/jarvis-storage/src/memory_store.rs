@@ -103,7 +103,7 @@ impl MemoryStore for MemoryBank {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{MemoryBank, MemoryId, MemoryItem, MemoryStore, PageSize};
     use jarvis_protocol::{MemoryKind, SessionId};
 
     #[test]

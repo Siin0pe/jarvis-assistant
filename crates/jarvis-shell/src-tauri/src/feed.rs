@@ -124,7 +124,7 @@ mod tests {
     use jarvis_protocol::{Event, Feed};
     use tokio::sync::mpsc;
 
-    use super::*;
+    use super::{Arc, CoreState, End, EventBus, FeedSink, Feeds, SinkClosed, Snapshots};
 
     const WAIT: Duration = Duration::from_secs(5);
 

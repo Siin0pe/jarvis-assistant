@@ -24,7 +24,7 @@ mod tests {
     use jarvis_protocol::{CORE_PLUGIN, PluginId};
     use serde_json::json;
 
-    use super::*;
+    use super::{Decision, PermissionRule, ToolCall, always_allow};
     use crate::permissions::rules::tests::call;
 
     fn core_call(tool: &str, arguments: serde_json::Value) -> ToolCall {

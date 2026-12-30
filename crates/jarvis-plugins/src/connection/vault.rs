@@ -103,7 +103,7 @@ impl CredentialStore for VaultCredentials {
 mod tests {
     use serde_json::json;
 
-    use super::*;
+    use super::{AuthError, StoredCredentials, kept, read};
 
     #[test]
     fn keeps_what_rmcp_reads_back_without_the_id_token() {

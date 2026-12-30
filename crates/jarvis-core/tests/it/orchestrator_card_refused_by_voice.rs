@@ -4,7 +4,7 @@ use crate::support::asked;
 use crate::support::orchestrator as support;
 use crate::support::time;
 
-use asked::{Asked, ended, plan, said_at};
+use asked::{Asked, ended, plan, said_at, said_earlier};
 use jarvis_protocol::{
     Command, CommandOutcome, Event, Lang, PermissionRequest, ToolPlan, VoiceEvent,
 };
@@ -70,6 +70,124 @@ async fn cancel_alone_decides_nothing_on_a_card_that_cancels() {
     );
     s.hears(said("Euh, oui, annule.", Lang::Fr)).await;
     s.accepted();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_request_over_a_card_closes_it_and_reads_what_it_asked() {
+    for (words, typed) in [
+        ("Oui mais change l'heure.", false),
+        ("Yes but change it.", false),
+        ("Non, ne le lance pas.", false),
+        ("oui mais change l'heure", true),
+    ] {
+        let mut s = Asked::start(true).await;
+        s.sounds(500).await;
+        s.is_silent().await;
+        if typed {
+            let outcome = s
+                .orchestrator
+                .try_handle(Command::typed(words.into()))
+                .await;
+            assert!(outcome.is_ok(), "{words}: {outcome:?}");
+            after(0).await;
+        } else {
+            s.hears(said(words, Lang::Fr)).await;
+        }
+        assert_eq!(s.cards.decided(), [], "{words}");
+        let turn_id = s.turn_id.clone();
+        assert!(ended(&s.seen(), &turn_id), "{words}: the model reads it");
+        let extra = s.engine.extra_context().join("\n");
+        assert!(
+            extra.contains(r#"files.delete {"path":"notes.txt"}"#),
+            "{words}: {extra}"
+        );
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_card_left_gives_no_long_arguments_nor_an_address() {
+    for arguments in [
+        serde_json::json!({ "path": "a".repeat(2_000) }),
+        serde_json::json!({ "body": "write to support@example.com" }),
+    ] {
+        let mut plan = plan();
+        plan.calls[0].call.arguments = arguments;
+        let s = Asked::start(true).await;
+        *s.cards.pending.lock() = vec![PermissionRequest::new(plan)];
+        s.sounds(500).await;
+        s.is_silent().await;
+        s.hears(said("Oui mais change l'heure.", Lang::Fr)).await;
+        let extra = s.engine.extra_context().join("\n");
+        assert!(
+            extra.ends_with("\n- files.delete (arguments not shown: never guess them)"),
+            "{extra}"
+        );
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_card_that_follows_text_from_outside_is_not_given() {
+    let mut plan = plan();
+    plan.untrusted_sources = vec!["files.read".into()];
+    let s = Asked::start(true).await;
+    *s.cards.pending.lock() = vec![PermissionRequest::new(plan)];
+    s.sounds(500).await;
+    s.is_silent().await;
+    s.hears(said("Oui mais change l'heure.", Lang::Fr)).await;
+    assert_eq!(s.engine.extra_context(), Vec::<String>::new());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_change_said_in_two_parts_still_reads_the_card() {
+    let mut s = Asked::start(true).await;
+    s.sounds(500).await;
+    s.is_silent().await;
+    s.hears(said("Oui mais change l'heure", Lang::Fr)).await;
+    s.hears(said_at("à dix-huit heures.", 1_000)).await;
+    let seen = s.seen();
+    let started = seen
+        .iter()
+        .filter(|envelope| matches!(envelope.event, Event::TurnStarted { .. }))
+        .count();
+    assert_eq!(started, 2, "the second part replaces the first: {seen:?}");
+    let extra = s.engine.extra_context().join("\n");
+    assert!(extra.contains("files.delete"), "{extra}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_change_taken_back_still_reads_the_card() {
+    let s = Asked::start(true).await;
+    s.sounds(500).await;
+    s.is_silent().await;
+    s.hears(said("Oui mais change l'heure", Lang::Fr)).await;
+    s.hears(said_at("Non, plutôt à dix-neuf heures.", 1_000))
+        .await;
+    let history = s.engine.history();
+    assert!(
+        history.iter().any(|request| request.contains("l'heure")),
+        "taken back, not joined: {history:?}"
+    );
+    let extra = s.engine.extra_context().join("\n");
+    assert!(extra.contains("files.delete"), "{extra}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_request_finished_as_its_card_asked_reads_none() {
+    let mut s = Asked::start(true).await;
+    s.hears(said_earlier("et le brouillon aussi.")).await;
+    let turn_id = s.turn_id.clone();
+    assert!(ended(&s.seen(), &turn_id), "joined to the request");
+    assert_eq!(s.engine.extra_context(), Vec::<String>::new());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_request_with_no_card_open_reads_none() {
+    let s = Asked::start(true).await;
+    s.sounds(500).await;
+    s.is_silent().await;
+    s.cards.pending.lock().clear();
+    s.hears(said("Oui mais change l'heure.", Lang::Fr)).await;
+    assert_eq!(s.engine.extra_context(), Vec::<String>::new());
 }
 
 #[tokio::test(start_paused = true)]

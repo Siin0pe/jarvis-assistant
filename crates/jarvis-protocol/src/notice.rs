@@ -108,7 +108,7 @@ pub const PLUGIN_NOTICE_METHOD: &str = "notifications/jarvis/notice";
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PluginNoticeClear};
 
     #[test]
     fn a_notice_clear_carries_its_tag() {

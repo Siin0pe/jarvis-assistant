@@ -71,7 +71,7 @@ impl Default for ScreenReading {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{PROJECTOR_PLACE, ProjectorPlace, ScreenReading};
 
     #[test]
     fn the_projector_on_the_graphics_card_reads_precisely_by_default() {

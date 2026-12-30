@@ -8,7 +8,7 @@ use tokio::time::{Instant, sleep};
 
 use jarvis_plugins::test_support::{complete, request, text_of};
 
-use super::*;
+use super::{Action, CancellationToken, ErrorData, MusicServer, tools};
 use crate::player::State;
 use crate::players::fake::{Desk, Takes, song};
 

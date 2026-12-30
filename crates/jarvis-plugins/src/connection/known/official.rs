@@ -61,7 +61,7 @@ pub(super) const SERVICES: [OfficialService; 11] = [
 mod tests {
     use jarvis_protocol::KnownServices;
 
-    use super::*;
+    use super::SERVICES;
 
     #[test]
     fn every_line_is_found_by_its_names_and_serves_its_namespaces_domain() {

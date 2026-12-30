@@ -1,6 +1,6 @@
 //! The base URL's rule, tested alone: no profile, no disk.
 
-use super::*;
+use super::{ProfileError, local_port};
 
 #[test]
 fn a_plain_local_url_gives_its_port() {

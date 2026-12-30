@@ -2,7 +2,9 @@
 //! acts on, before the permission gate shows its card (for example a Google
 //! Drive file's title from `get_file_metadata`, ADR-0145).
 
-use jarvis_protocol::{MCP_META_TURN_ID, ToolCall, TurnId};
+use jarvis_protocol::{
+    CallCard, CallRefusal, Lang, MCP_META_TURN_ID, ObjectKind, ToolCall, TurnId,
+};
 use rmcp::model::{CallToolRequestParams, CallToolResult, MetaObject, RequestMetaObject};
 use serde_json::{Map, Value};
 
@@ -14,6 +16,8 @@ pub struct ObjectLookup {
     pub tools: &'static [&'static str],
     /// The read-only tool called on the same server to read its name.
     pub lookup_tool: &'static str,
+    /// What that tool names.
+    pub kind: ObjectKind,
     /// The identifier argument on both the call and the lookup tool.
     pub id_arg: &'static str,
     /// The field mask sent as `fields`, so the server returns the name and
@@ -21,6 +25,21 @@ pub struct ObjectLookup {
     pub fields: &'static [&'static str],
     /// Where the lookup's structured JSON holds the name, as a JSON pointer.
     pub name_pointer: &'static str,
+}
+
+/// How a registered server words the cards of its changes, and what it
+/// refuses because a card could not show it.
+#[derive(Clone, Copy)]
+pub struct ObjectCards {
+    pub(crate) refusal: fn(&ToolCall) -> Option<CallRefusal>,
+    /// The second argument is the object's name, when the server read it.
+    pub(crate) card: fn(&ToolCall, Option<&str>, Lang) -> Option<CallCard>,
+}
+
+impl std::fmt::Debug for ObjectCards {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ObjectCards").finish_non_exhaustive()
+    }
 }
 
 impl ObjectLookup {
@@ -84,11 +103,14 @@ mod tests {
     use jarvis_protocol::{PluginId, ToolCallId};
     use serde_json::json;
 
-    use super::*;
+    use super::{
+        CallToolResult, MCP_META_TURN_ID, ObjectKind, ObjectLookup, ToolCall, TurnId, Value,
+    };
 
     const DRIVE: ObjectLookup = ObjectLookup {
         tools: &["copy_file", "update_file", "share_file", "trash_file"],
         lookup_tool: "get_file_metadata",
+        kind: ObjectKind::File,
         id_arg: "fileId",
         fields: &[],
         name_pointer: "/title",
@@ -97,6 +119,7 @@ mod tests {
     const SHEETS: ObjectLookup = ObjectLookup {
         tools: &["update_values"],
         lookup_tool: "get_spreadsheet",
+        kind: ObjectKind::Spreadsheet,
         id_arg: "spreadsheetId",
         fields: &["properties.title"],
         name_pointer: "/content/properties/title",

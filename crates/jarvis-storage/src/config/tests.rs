@@ -4,7 +4,10 @@
 use std::fs;
 use std::io;
 
-use super::*;
+use super::{
+    Config, CoreSettings, ModelProfile, ModelProfileId, PreviousModelsFolder, SavedProfiles,
+    StorageError, Theme,
+};
 use jarvis_protocol::{Appearance, Lang, ModelsFolder, ProfileOrigin, Shortcuts};
 
 fn profile() -> ModelProfile {

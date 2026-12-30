@@ -309,7 +309,7 @@ impl McpConnector for HttpConnector {
             }
         };
         if Microsoft::serves(url) {
-            return self.microsoft.connect(id, &self.vault).await;
+            return self.microsoft.connect(id, url, &self.vault).await;
         }
         let mut manager = self.manager(connection).await?;
         // Kept tokens configure the client; without any, the requests go
@@ -371,11 +371,13 @@ impl McpConnector for HttpConnector {
         tracing::info!(connection_id = %id, "MCP server online connected");
         let session = RmcpSession::run(id.owner(), id.to_string(), tools, None, service, stop);
         let object_lookup = registered.and_then(|server| server.object_lookup);
+        let cards = registered.and_then(|server| server.cards);
         let next_event = registered.and_then(|server| server.next_event);
         Ok(Box::new(
             session
                 .with_offered(offered)
                 .with_object_lookup(object_lookup)
+                .with_cards(cards)
                 .with_next_event(next_event)
                 .with_account(account),
         ))
@@ -393,6 +395,7 @@ impl McpConnector for HttpConnector {
                 .microsoft
                 .authorize(
                     connection.id(),
+                    url,
                     &self.vault,
                     &self.browser,
                     self.authorization_wait,

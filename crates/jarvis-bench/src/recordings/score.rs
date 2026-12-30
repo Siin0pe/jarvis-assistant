@@ -416,7 +416,7 @@ mod tests {
     #[test]
     fn a_stop_is_missed_on_a_sentence_that_opens_on_one_and_wrong_on_another() {
         let mut tally = Tally::default();
-        let stop = clip(Section::Trap, Some("Arrête le minuteur."), &[]);
+        let stop = clip(Section::Trap, Some("Stop le minuteur."), &[]);
         let other = clip(Section::Trap, Some("Il faut que ça stop."), &[]);
         let room = clip(Section::Ambient, None, &[]);
         let heard = |stop| ClipRun {

@@ -107,7 +107,10 @@ fn sample_count(duration: Duration) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Duration, REPLAY_MAX, Replay, SAMPLE_RATE, TransducerSettings, Utterance, replay_len,
+        sample_count,
+    };
 
     const SECOND: usize = SAMPLE_RATE as usize;
 

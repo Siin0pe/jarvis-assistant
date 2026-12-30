@@ -24,7 +24,6 @@ voice-cannot-speak = Cette voix ne peut pas parler pour l'instant.
 voices-unreadable = Les voix installées ne peuvent pas être lues.
 theme-not-recorded = Le thème est appliqué, mais il sera perdu au prochain démarrage.
 model-down = Le modèle est arrêté. Relance-le dans les réglages.
-working-on-it = Je m'en occupe.
 part-not-read = Une partie n'est pas lue : réponds à l'écran.
 voice-on-not-recorded = Ma voix est rallumée, mais elle sera coupée au prochain démarrage.
 voice-off-not-recorded = Ma voix est coupée, mais elle reviendra au prochain démarrage.
@@ -92,6 +91,7 @@ turn-on-named-plugin = Activer la fonction { $name }
 account-linked = Compte lié : { $name }
 account-link = Lier { $name }
 account-google-calendar = Google Agenda
+account-outlook-calendar = Agenda Outlook
 account-awaited = J'attends que tu te connectes à { $name } dans ton navigateur. Pour ne plus attendre, dis « Jarvis, stop ».
 connection-card = Ajouter la connexion { $host }. Elle pourra lire et modifier ce à quoi ton compte lui donne accès.
 connection-added = Connexion ajoutée : { $host }
@@ -100,6 +100,8 @@ link-gmail-title = Lier ta boîte Gmail
 link-gmail-gives = Je pourrai lire et ranger tes mails, écrire des brouillons, et envoyer un mail avec ton accord à chaque fois. Si Google le demande, sa page s'ouvre dans ton navigateur, puis je reprends ta demande.
 link-outlook-title = Lier ta boîte Outlook
 link-outlook-gives = Je pourrai lire tes mails, écrire des brouillons, et envoyer un mail avec ton accord à chaque fois. La page de Microsoft s'ouvre dans ton navigateur, puis je reprends ta demande.
+link-outlook-calendar-title = Lier ton agenda Outlook
+link-outlook-calendar-gives = Je pourrai lire tes événements, en créer et les modifier. La page de Microsoft s'ouvre dans ton navigateur, puis je reprends ta demande.
 link-calendar-title = Lier ton agenda Google
 link-calendar-gives = Je pourrai lire tes événements, en créer, les modifier et répondre aux invitations. Si Google le demande, sa page s'ouvre dans ton navigateur, puis je reprends ta demande.
 link-drive-title = Lier ton Google Drive
@@ -137,58 +139,6 @@ field-cc = Copie
 field-bcc = Copie cachée
 field-subject = Objet
 field-reply = En réponse au mail
-replacement =
-    Remplacer : { $find }
-    Par : { $replace }
-replacement-empty =
-    Remplacer : { $find }
-    Par : (vide)
-doc-append = Ajouter du texte à la fin de « { $name } » (premier onglet)
-doc-replace = Remplacer toutes les occurrences dans « { $name } »
-slide-replace = Remplacer toutes les occurrences dans « { $name } », en respectant la casse
-slide-add = Ajouter une diapo à la fin de « { $name } »
-slide-added-text =
-    Titre : { $title }
-    Texte : { $text }
-role-view = lire
-role-comment = commenter
-role-edit = modifier
-file-create = Créer un fichier
-file-create-named = Créer le fichier « { $title } »
-file-type = Type : { $mime }
-file-copy-as = Copier « { $file } » en « { $title } »
-file-copy = Copier « { $file } »
-file-rename = Renommer « { $file } » en « { $title } »
-file-update = Modifier « { $file } »
-file-new-name = Nouveau nom : { $title }
-file-description-cleared = Description : (effacée)
-file-description = Description : { $description }
-file-starred = Favori : oui
-file-unstarred = Favori : non
-file-share = Partager « { $file } » avec { $email } ({ $role })
-file-share-detail =
-    Fichier : { $file }
-    Avec : { $email }
-    Droit : { $role }
-file-trash = Mettre « { $file } » à la corbeille
-cells-clear =
-    { $count ->
-        [1] Vider des cellules de « { $name } » (plage { $ranges })
-       *[other] Vider des cellules de « { $name } » (plages { $ranges })
-    }
-rows-append =
-    { $count ->
-        [1] Ajouter une ligne à « { $name } » (plage { $range })
-       *[other] Ajouter { $count } lignes à « { $name } » (plage { $range })
-    }
-cells-write = Écrire des cellules de « { $name } » (plage { $range })
-formulas-write =
-    { $count ->
-        [1] Écrire une formule dans « { $name } » (plage { $range })
-       *[other] Écrire des formules dans « { $name } » (plage { $range })
-    }
-cell-unchanged = (inchangée)
-cell-empty = (vide)
 step-set-setting = passer le réglage { $name } à { $value }
 value-on = activé
 value-off = désactivé

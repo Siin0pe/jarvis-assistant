@@ -9,11 +9,8 @@
 mod always;
 mod assess;
 mod card;
-mod change_card;
 mod connections_card;
 mod content;
-mod docs_card;
-mod drive_card;
 mod named_card;
 mod own;
 mod plugins_card;
@@ -22,9 +19,8 @@ mod receipt;
 mod review;
 mod rules;
 mod sending_card;
+mod session_card;
 mod settings_card;
-mod sheets_card;
-mod slides_card;
 mod spoken;
 mod state;
 #[cfg(test)]
@@ -53,7 +49,7 @@ use crate::orchestrator::{Cards, SpokenAnswer};
 use assess::Assessed;
 use card::{Answer, OpenCards};
 pub use own::OwnFolders;
-pub use ports::{ObjectReader, PathResolver};
+pub use ports::{ObjectReader, PathLookup, PathResolver};
 use rules::Rules;
 use state::{FolderKeys, State};
 
@@ -123,9 +119,9 @@ impl PermissionGate {
         own: OwnFolders<'_>,
         settings: PermissionSettings,
     ) -> std::io::Result<Self> {
-        let data_folder = resolver.canonicalize(own.data)?;
+        let data_folder = resolver.canonicalize(own.data, PathLookup::Exact)?;
         let data_dir = Arc::new(assess::FolderKey::new(Path::new(&data_folder)));
-        let models = match resolver.canonicalize(own.models) {
+        let models = match resolver.canonicalize(own.models, PathLookup::Exact) {
             Ok(canonical) => assess::FolderKey::new(Path::new(&canonical)),
             Err(err) => {
                 tracing::warn!(
@@ -143,7 +139,7 @@ impl PermissionGate {
             .iter()
             .map(|folder| {
                 resolver
-                    .canonicalize(folder)
+                    .canonicalize(folder, PathLookup::Exact)
                     .map(|canonical| assess::FolderKey::new(Path::new(&canonical)))
             })
             .collect::<std::io::Result<Arc<[_]>>>()?;
@@ -175,8 +171,9 @@ impl PermissionGate {
         })
     }
 
-    /// Sets the port that reads an online object's name from its server before
-    /// a card is shown (for example a Google Drive file's title, ADR-0145).
+    /// Sets the port to the server that answers for a call: it refuses what
+    /// a card could not show, names an online object and words its card
+    /// (for example a Google Drive file's title, ADR-0145).
     #[must_use]
     pub fn with_objects(self, objects: Arc<dyn ObjectReader>) -> Self {
         if self.inner.objects.set(objects).is_err() {

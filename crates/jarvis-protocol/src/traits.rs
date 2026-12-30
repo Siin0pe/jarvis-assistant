@@ -49,7 +49,7 @@ pub struct TurnContext {
     pub profile: ModelProfile,
     /// Context the core gives the model with this request only
     /// (« plus court » asks to shorten the last answer), read-only.
-    /// Plugins' `turn.before` context is planned (ADR-0062).
+    /// Plugins receive no turn hook.
     pub extra_context: Vec<String>,
     /// Now, in milliseconds since the Unix epoch, and the IANA time zone:
     /// the model turns "demain à 9 h" into a date with them.
@@ -104,7 +104,7 @@ pub enum EngineEvent {
     /// An allowed call starts whose tool is slow (its manifest's `slow`),
     /// or gave a long file that the core reads in parts (ADR-0179):
     /// the sentence that says the wait, in the turn's language, said by
-    /// the core in place of the spoken wait announcement (ADR-0108).
+    /// the core, never the model (ADR-0108).
     ToolSlow {
         /// The slow call, so its [`EngineEvent::ToolResult`] closes its own
         /// wait notice even when adjacent reads run together.
@@ -402,6 +402,30 @@ pub trait ChatModel: Send + Sync {
     ///
     /// A [`ChatError`] when the model is unavailable or refuses the request.
     async fn chat(&self, request: &ChatRequest) -> Result<Box<dyn AnswerStream>, ChatError>;
+}
+
+/// What a sentence heard while Jarvis thinks or speaks asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SpokenIntent {
+    /// Stop Jarvis now, without the model's own answer.
+    Stop,
+    /// Pause listening and stop the current turn.
+    Pause,
+    /// Nothing addressed to Jarvis: another voice, background speech or an
+    /// empty remark.
+    Nothing,
+    /// A new request for the model.
+    Request,
+}
+
+/// The short model request that judges a sentence heard while Jarvis thinks
+/// or speaks. `jarvis-model` implements it for llama-server's spare slots.
+#[async_trait]
+pub trait SpeechJudge: Send + Sync {
+    /// Judges `text`, said in `lang`, on the model named `model`. `None`
+    /// when the model is not ready or its answer cannot be read: the caller
+    /// leaves the running turn alone.
+    async fn judge(&self, model: &str, text: &str, lang: Lang) -> Option<SpokenIntent>;
 }
 
 /// A streamed answer of the model.

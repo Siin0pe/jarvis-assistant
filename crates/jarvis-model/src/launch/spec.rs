@@ -65,8 +65,12 @@ impl LaunchSpec {
     /// - each image is read in `reading`'s visual tokens at most
     ///   (`--image-max-tokens`, [`ScreenReading::image_max_tokens`]): the
     ///   user's « Lecture de l'écran », fast or precise;
-    /// - one slot (`--parallel 1`): Jarvis runs one turn at a time, and each
-    ///   slot of the default four holds a recurrent state of its own;
+    /// - four slots (`--parallel 4`) with a unified KV cache
+    ///   (`--kv-unified`): the short request that judges a sentence heard
+    ///   while a turn runs shares the server with the turn. Without the
+    ///   unified cache, llama.cpp splits `--ctx-size` across the sequences
+    ///   (`n_ctx_seq = n_ctx / n_seq_max` in `llama-context.cpp`, b13551),
+    ///   and the main turn would lose three quarters of its context.
     /// - the log's line shape that `server_log` reads.
     ///
     /// # Errors
@@ -162,7 +166,8 @@ impl LaunchSpec {
                 "on",
                 "--moe-cache-fit",
                 "--parallel",
-                "1",
+                "4",
+                "--kv-unified",
                 "--no-webui",
             ]
             .map(OsString::from),

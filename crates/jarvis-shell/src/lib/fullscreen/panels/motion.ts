@@ -1,5 +1,5 @@
 // How the full screen's panels and their lines move, as pure functions of
-// the store's clock, the popups' curves and durations (`popups/motion.ts`):
+// the store's clock, the frame's curves and durations (`popups/motion.ts`):
 // a panel slides in with its first step and out when its turn gives way to
 // another, a line grows in from nothing, and what a line's right column
 // says fades in when it changes. The capture bench steps the demo clock,

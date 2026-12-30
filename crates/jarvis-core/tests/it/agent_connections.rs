@@ -15,11 +15,11 @@ use jarvis_core::{
 };
 use jarvis_protocol::mock::{MockChatModel, MockServerRegistry, known_services};
 use jarvis_protocol::{
-    AttachedFiles, AttachedServer, ClientRegistration, ConnectError, Connection,
-    ConnectionAuthorization, ConnectionMetadata, ConnectionStore, ConnectionUrl, Engine as _,
-    EngineError, EngineEvent, Lang, McpConnector, McpSession, PluginId, ProcessExit, RegistryEntry,
-    RegistryRemote, ServerHost, ServerRegistry, StoreError, ToolCall, ToolResult, ToolSpec, TurnId,
-    TurnStatus, UserInput,
+    AttachedFiles, AttachedServer, CallCard, CallRefusal, ClientRegistration, ConnectError,
+    Connection, ConnectionAuthorization, ConnectionMetadata, ConnectionStore, ConnectionUrl,
+    Engine as _, EngineError, EngineEvent, Lang, McpConnector, McpSession, PluginId, ProcessExit,
+    RegistryEntry, RegistryRemote, ServerHost, ServerRegistry, StoreError, ToolCall, ToolResult,
+    ToolSpec, TurnId, TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
 use tokio::sync::Notify;
@@ -38,6 +38,14 @@ struct Session {
 impl McpSession for Session {
     fn tools(&self) -> &[ToolSpec] {
         std::slice::from_ref(&self.tool)
+    }
+
+    fn refusal(&self, _call: &ToolCall) -> Option<CallRefusal> {
+        None
+    }
+
+    fn card(&self, _call: &ToolCall, _object: Option<&str>, _lang: Lang) -> Option<CallCard> {
+        None
     }
 
     async fn call(&self, _: &TurnId, _: Lang, _: &ToolCall, _: CancellationToken) -> ToolResult {

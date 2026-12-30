@@ -107,7 +107,7 @@ impl TextRefusal {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Lang, MemoryKind, PREFERENCE_MAX_CHARS, TextRefusal};
 
     #[test]
     fn a_refusal_is_said_in_the_language_of_the_settings() {

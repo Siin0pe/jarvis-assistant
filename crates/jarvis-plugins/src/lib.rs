@@ -55,6 +55,7 @@ mod offered;
 mod session;
 #[cfg(feature = "test-support")]
 pub mod test_support;
+mod texts;
 
 pub use connection::{
     AUTHORIZATION_WAIT, AccountLookup, Browser, CLIENT_METADATA_URL, CLIENT_NAME, HttpConnector,
@@ -62,7 +63,7 @@ pub use connection::{
     google_agenda_next_event, google_servers, known_services, microsoft_client,
 };
 use notices::Notices;
-pub use object_lookup::ObjectLookup;
+pub use object_lookup::{ObjectCards, ObjectLookup};
 pub use offered::{Kept, Offered, Reworded, Translated};
 use session::RmcpSession;
 pub use session::{NextEventReader, PLUGIN_EXIT_GRACE};

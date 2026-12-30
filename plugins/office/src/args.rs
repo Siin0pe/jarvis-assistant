@@ -547,7 +547,7 @@ fn check_sheet(sheet: &str) -> Result<(), OfficeError> {
 /// Refuses characters the confirmation card cannot show whole: control
 /// characters (line breaks included), Unicode line and paragraph separators,
 /// reading-order overrides and invisible characters, while keeping the emoji
-/// joiners and variation selectors (`sheets_card`).
+/// joiners and variation selectors (the Sheets cards of `jarvis-plugins`).
 fn check_shown(text: &str, field: &str) -> Result<(), OfficeError> {
     let unshown = |ch: char| {
         ch.is_control()
