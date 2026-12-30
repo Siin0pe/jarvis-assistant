@@ -92,6 +92,7 @@ fn a_length_is_read_in_everyday_words() {
         ("dix minutes environ, stp", 600),
         ("10 minutes jarvis", 600),
         ("10 minutes jarvisse", 600),
+        ("10 minutes j'arvis", 600),
         ("10 minutes merci beaucoup", 600),
         ("10 minutes grand max", 600),
         ("euh disons 10 minutes", 600),

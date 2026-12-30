@@ -104,6 +104,13 @@ pub(super) fn words(text: &str) -> Vec<String> {
             // The lists hold one spelling of the name, and a request carries
             // the one heard (ADR-0197).
             name if is_spoken_name(name) => words.push("jarvis".to_owned()),
+            // « J'arvis » comes cut at its apostrophe.
+            rest if words.last().is_some_and(|last| last == "j")
+                && is_spoken_name(&format!("j{rest}")) =>
+            {
+                words.pop();
+                words.push("jarvis".to_owned());
+            }
             // text2num leaves « neuf » alone where it may mean « new ».
             number if number == fr::NINE.0 => words.push(fr::NINE.1.to_owned()),
             _ => {

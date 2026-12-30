@@ -133,6 +133,7 @@ fn recall_searches_past_requests_without_jarvis_s_name() {
         preference.clone(),
         procedure.clone(),
         item("m3", "Jarvis, envoie un mail", 3),
+        item("m4", "J'ai rangé la cave", 4),
     ])
     .unwrap();
     assert_eq!(
