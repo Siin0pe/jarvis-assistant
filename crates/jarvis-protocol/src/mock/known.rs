@@ -6,14 +6,14 @@
 use crate::connection::{
     CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange, ConnectionReading,
     ConnectionText, ConnectionUrl, KnownIds, KnownServer, KnownServices, KnownSuggestion,
-    KnownTool, Localized, OfficialService, ServiceIcon, ServiceLink, ToolLabel, agenda, gmail,
-    outlook,
+    KnownTool, OfficialService, ServiceIcon, ServiceLink, agenda, gmail, outlook,
 };
+use crate::tool::{Localized, ToolLabel};
 
 mod tools;
 
 struct ServerSpec {
-    id: CatalogueId,
+    id: &'static str,
     name: &'static str,
     name_fr: &'static str,
     connection_name: &'static str,
@@ -43,7 +43,7 @@ const SERVERS: [ServerSpec; 8] = [
     // get_event, list_calendars, list_events, search_events, suggest_time;
     // create_event, update_event, respond_to_event.
     ServerSpec {
-        id: CatalogueId::new("google_calendar"),
+        id: "google_calendar",
         name: "Google Calendar",
         publisher: "Google",
         url: "https://calendarmcp.googleapis.com/mcp/v1",
@@ -89,7 +89,7 @@ const SERVERS: [ServerSpec; 8] = [
     // send_message, forward,
     // the label tools, create_filter, the spam tools, the trash tools.
     ServerSpec {
-        id: CatalogueId::new("gmail"),
+        id: "gmail",
         name: "Gmail",
         publisher: "Google",
         url: "https://gmailmcp.googleapis.com/mcp/v1",
@@ -143,7 +143,7 @@ const SERVERS: [ServerSpec; 8] = [
     // get_file_metadata, read_file_content; create_file, copy_file,
     // update_file, share_file, trash_file.
     ServerSpec {
-        id: CatalogueId::new("google_drive"),
+        id: "google_drive",
         name: "Google Drive",
         publisher: "Google",
         url: "https://drivemcp.googleapis.com/mcp/v1",
@@ -183,7 +183,7 @@ const SERVERS: [ServerSpec; 8] = [
     // The same page (ADR-0146): get_spreadsheet, get_values;
     // append_values, update_values, update_formulas, batch_clear_values.
     ServerSpec {
-        id: CatalogueId::new("google_sheets"),
+        id: "google_sheets",
         name: "Google Sheets",
         publisher: "Google",
         url: "https://sheetsmcp.googleapis.com/mcp/v1",
@@ -223,7 +223,7 @@ const SERVERS: [ServerSpec; 8] = [
     // The same page (ADR-0148): read_doc; append_to_doc, replace_in_doc
     // (translated to update_doc right before sending).
     ServerSpec {
-        id: CatalogueId::new("google_docs"),
+        id: "google_docs",
         name: "Google Docs",
         publisher: "Google",
         url: "https://docsmcp.googleapis.com/mcp/v1",
@@ -261,7 +261,7 @@ const SERVERS: [ServerSpec; 8] = [
     // The same page (ADR-0148): read_presentation, read_slide_page;
     // replace_in_slides, add_slide (translated to update_presentation).
     ServerSpec {
-        id: CatalogueId::new("google_slides"),
+        id: "google_slides",
         name: "Google Slides",
         publisher: "Google",
         url: "https://slidesmcp.googleapis.com/mcp/v1",
@@ -298,7 +298,7 @@ const SERVERS: [ServerSpec; 8] = [
     },
     // Microsoft Graph (ADR-0189): the tools are Jarvis's own.
     ServerSpec {
-        id: CatalogueId::new("outlook"),
+        id: "outlook",
         name: "Outlook",
         publisher: "Microsoft",
         url: outlook::MAILBOX_URL,
@@ -333,7 +333,7 @@ const SERVERS: [ServerSpec; 8] = [
         suggestion: None,
     },
     ServerSpec {
-        id: CatalogueId::new("outlook_calendar"),
+        id: "outlook_calendar",
         name: "Outlook Calendar",
         publisher: "Microsoft",
         url: outlook::CALENDAR_URL,
@@ -394,7 +394,7 @@ fn server(spec: &ServerSpec) -> Option<KnownServer> {
     let read = || -> Result<KnownServer, crate::connection::ConnectionInputError> {
         Ok(KnownServer {
             entry: CatalogueEntry {
-                id: spec.id.clone(),
+                id: CatalogueId::new(spec.id),
                 name: Localized::en_fr(spec.name, spec.name_fr),
                 connection_name: ConnectionText::new(spec.connection_name)?,
                 publisher: ConnectionText::new(spec.publisher)?,
