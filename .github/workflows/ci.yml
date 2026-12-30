@@ -306,6 +306,12 @@ jobs:
         # the names and their exceptions are in the script.
         run: node .github/scripts/check-core-names.mjs
 
+      - name: Check that no new word list reads a sentence
+        if: steps.changes.outputs.code == 'true'
+        # docs/rules/code.md: the model decides; the numbers allowed per file
+        # are in check-word-lists/exceptions.mjs.
+        run: node .github/scripts/check-word-lists.mjs
+
       - name: Check the files agents read
         # ADR-0176: runs unconditionally (documentation-only pull requests
         # included) so AGENTS.md, CLAUDE.md and docs/rules/ are always checked.
