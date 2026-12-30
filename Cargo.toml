@@ -169,7 +169,7 @@ jiff-icu = "1"
 # Exact calculations with units, for `system.calculate` (JAR-567): no file
 # nor network, and limits on the length and size of a calculation.
 calculette = "0.2.0"
-# The numbers copied from the user in a calculation. Already compiled for `tauri`.
+# A time added in a calculation, `+ 2:35`. Already compiled for `tauri`.
 regex = "1.13"
 # Plugin versions, parsed as SemVer 2.0.0 (JAR-59).
 semver = "1"

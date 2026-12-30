@@ -38,6 +38,4 @@ export const EXCEPTIONS = {
   "plugins/reminders/src/said/fr.rs": 174,
   "plugins/reminders/src/said_length/en.rs": 517,
   "plugins/reminders/src/said_length/fr.rs": 1125,
-  "plugins/system/src/calculate/words/en.rs": 218,
-  "plugins/system/src/calculate/words/fr.rs": 101,
 };
