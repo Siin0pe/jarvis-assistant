@@ -1,6 +1,6 @@
 # ADR-0133: A request that stops in the middle of a sentence waits longer, and its rest is joined to it
 
-- Status: Proposed
+- Status: Proposed; point 1 superseded by [ADR-0205](ADR-0205-silence-alone-ends-a-sentence.md)
 - Date: 2026-12-24
 - Tickets: JAR-423
 - Completes: [ADR-0034](ADR-0034-voice-models.md) (point 1, the 800 ms that end an utterance), [ADR-0016](ADR-0016-orchestrator-and-event-bus.md) (what `voice.final` starts)

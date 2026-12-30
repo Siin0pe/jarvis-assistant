@@ -95,7 +95,6 @@ fn the_quiet_limit_is_one_frame_after_the_longest_delay() {
     let mut settings = EndpointSettings::with_detector(&vad_settings());
     // Dropping an utterance without text is the longer delay.
     settings.end_silence = Duration::from_millis(700);
-    settings.unfinished_silence = Duration::from_millis(800);
     settings.silence_without_text = Duration::from_millis(1_900);
     settings.detector_silence = Duration::from_millis(400);
     settings.detector_start = Duration::from_millis(250);
@@ -103,10 +102,10 @@ fn the_quiet_limit_is_one_frame_after_the_longest_delay() {
         quiet_limit(&settings),
         Duration::from_millis(1_900 + 400) + READ_EVERY
     );
-    // The end of an unfinished text is: 1,800 ms plus the detector's
+    // The end of an utterance with text is: 1,800 ms plus the detector's
     // start delay, then its silence and one frame.
     settings.silence_without_text = Duration::from_millis(1_000);
-    settings.unfinished_silence = Duration::from_millis(1_800);
+    settings.end_silence = Duration::from_millis(1_800);
     assert_eq!(
         quiet_limit(&settings),
         Duration::from_millis(1_800 + 250 + 400) + READ_EVERY
