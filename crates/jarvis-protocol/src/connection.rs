@@ -37,7 +37,8 @@ pub use address::{
     ConnectionText, ConnectionUrl, validate_local,
 };
 pub use catalogue::{
-    CatalogueEntry, CatalogueSignIn, ConnectionChange, ConnectionReading, ServiceIcon, ServiceLink,
+    CatalogueEntry, CatalogueSignIn, ConnectionChange, ConnectionReading, SERVICE_ICON_MAX_CHARS,
+    ServiceIcon, ServiceLink,
 };
 pub use known::{
     KnownIds, KnownServer, KnownServices, KnownSuggestion, KnownTool, OfficialService,

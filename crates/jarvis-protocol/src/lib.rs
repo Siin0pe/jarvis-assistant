@@ -96,8 +96,8 @@ pub use connection::{
     ConnectionMetadata, ConnectionReading, ConnectionSearch, ConnectionSecret, ConnectionState,
     ConnectionStore, ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, FoundServer,
     KnownIds, KnownServer, KnownServices, KnownSuggestion, KnownTool, McpConnector,
-    OfficialService, RegistryEntry, RegistryError, RegistryRemote, ServerOrigin, ServerRegistry,
-    ServiceIcon, ServiceLink, validate_local,
+    OfficialService, RegistryEntry, RegistryError, RegistryRemote, SERVICE_ICON_MAX_CHARS,
+    ServerOrigin, ServerRegistry, ServiceIcon, ServiceLink, validate_local,
 };
 pub use context_size::ContextSize;
 pub use cpu::{CpuProbe, Hardware};
