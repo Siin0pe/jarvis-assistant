@@ -424,6 +424,36 @@ fn a_past_turn_with_an_answer_reads_both() {
     );
 }
 
+/// The numbers of a request, of this turn or of an earlier one, reach the model
+/// as the user wrote them.
+#[test]
+fn a_request_reaches_the_model_as_it_was_said() {
+    let earlier = "Note 10.000 € et 3.500 pour Alex.";
+    let now = "Convertis 2,500 kilos en grammes.";
+    let typed = |text: &str| UserInput::Text {
+        attachments: None,
+        text: text.to_owned(),
+    };
+    for lang in [Lang::Fr, Lang::En] {
+        let mut context = context();
+        context.turn.lang = lang;
+        context.history = vec![Arc::new(Turn {
+            input: typed(earlier),
+            ..context.turn.clone()
+        })];
+        context.turn.input = typed(now);
+
+        let (read, _) = conversation(&context, &[], &[], &[], &[], &[], &HashMap::new()).unwrap();
+
+        let said: Vec<_> = read
+            .messages
+            .iter()
+            .filter(|message| matches!(message, ChatMessage::User(_)))
+            .collect();
+        assert_eq!(said, [&user(earlier), &user(now)]);
+    }
+}
+
 #[test]
 fn input_text_reads_every_kind_of_request() {
     for (input, text) in [

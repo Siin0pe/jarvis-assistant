@@ -209,8 +209,7 @@ fn the_note_on_opened_files_is_still_not_the_users_words() {
             ..OpenedFiles::default()
         },
     ] {
-        let mut request =
-            request_parts(&with_file(QUESTION, name), jarvis_protocol::Lang::Fr).unwrap();
+        let mut request = request_parts(&with_file(QUESTION, name)).unwrap();
         request.push(text_part("After."));
         opened.put_in(&mut request, vec![image.clone()]).unwrap();
         let [question, ToolContent::Text { text: note }, shown, after] = request.as_slice() else {

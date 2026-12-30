@@ -61,7 +61,6 @@ Understanding and reading aloud are code, one `es.rs` beside each `fr.rs`.
 Where the turn's language picks the module, the compiler asks for the new arm:
 
 - `crates/jarvis-core/src/agent/prompt.rs`
-- `crates/jarvis-core/src/agent/prompt/numbers.rs`
 - `crates/jarvis-core/src/orchestrator/continuation.rs`
 - `crates/jarvis-core/src/settings_tool/wording.rs`
 - `crates/jarvis-voice/src/reading.rs`
