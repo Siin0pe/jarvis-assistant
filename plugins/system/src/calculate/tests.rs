@@ -58,6 +58,7 @@ fn a_calculation_written_in_words_is_refused() {
         let error = calculate(expression).expect_err(expression).to_string();
         let why = format!("unknown word: {word}");
         assert!(error.contains(&why), "{expression}: {error}");
+        assert!(error.contains("unit symbols"), "{expression}: {error}");
     }
 }
 

@@ -16,7 +16,9 @@ pub(super) fn sentence(error: &Error) -> String {
                 worked(other)
             )
         }
-        Error::Unknown(word) => format!("unknown word: {word}"),
+        Error::Unknown(word) => format!(
+            "unknown word: {word}; write figures, signs and unit symbols only, → for a conversion"
+        ),
         Error::Unexpected(sign) => format!("unexpected {sign}"),
         Error::UnexpectedNumber => "a number is there with no sign before it".into(),
         Error::UnexpectedEnd => "its end is missing".into(),

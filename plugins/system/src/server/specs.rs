@@ -208,7 +208,10 @@ pub(super) fn tools() -> Vec<Tool> {
                                         \"3 ft 5 in → cm\", \"437 km / (5 h) → km/h\", \
                                         \"20 °C → °F\", \"sin(30°)\", \"sqrt(16)\", \
                                         \"half a day\" as \"1/2 d\", cups and spoons as \
-                                        cup_us, tbs_us, tsp_us, \"16:45 + 3 h 10 min\" \
+                                        cup_us, tbs_us, tsp_us, gallons, pints and fluid \
+                                        ounces as gal_us, pt_us, foz_us, money as EUR, USD, GBP, \
+                                        miles an hour as mi/h, \"882.03 / 6 → 0.01\" for two \
+                                        decimals, \"0.375 → /\" for a fraction, \"16:45 + 3 h 10 min\" \
                                         a duration later.",
                     } }),
                 ),
