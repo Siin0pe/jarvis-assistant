@@ -28,8 +28,8 @@ pub struct Window {
 pub enum AppName {
     /// Its program names itself so.
     Program(String),
-    /// Only the window's title says it: whoever writes the title, a page or
-    /// the sender of a mail included, may have chosen part of it.
+    /// No program names it, so this is the window's whole title: a page or
+    /// the sender of a mail may have chosen it.
     Title(String),
 }
 
