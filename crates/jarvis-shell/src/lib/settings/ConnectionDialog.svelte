@@ -238,7 +238,7 @@
       service.kind === "known"
         ? {
             type: "connection.add",
-            name: service.entry.connection_name,
+            name: service.entry.connectionName,
             url: service.entry.url,
             publisher: service.entry.publisher,
           }
@@ -267,7 +267,7 @@
         listed?.status === "connections"
           ? listed.connections.find((info) => info.connection.id === twin.connectionId)
           : undefined;
-      added(entry?.id ?? null, found?.connection.name ?? entry?.connection_name ?? name.trim(), twin.connectionId);
+      added(entry?.id ?? null, found?.connection.name ?? entry?.connectionName ?? name.trim(), twin.connectionId);
     } else problem = () => refusalOf(outcome);
   }
 
@@ -516,8 +516,9 @@
     </Actions>
   {:else if view.kind === "added"}
     {@const connectionId = view.connectionId}
+    {@const service = view.service}
     {@const addedIcon =
-      view.service === null ? null : (known.find((entry) => entry.id === view.service)?.icon ?? null)}
+      service === null ? null : (known.find((entry) => entry.id === service)?.icon ?? null)}
     <AddedStep
       icon={addedIcon}
       name={view.name}
