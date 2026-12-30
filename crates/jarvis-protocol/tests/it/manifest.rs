@@ -17,7 +17,7 @@ fn manifest_parts_are_exported_at_the_root() {
 }
 
 /// The example of CDC §6.4, with the optional fields of this design.
-const EXAMPLE: &str = r##"
+const EXAMPLE: &str = r#"
 [plugin]
 id = "jarvis.websearch"
 name = "Recherche web"
@@ -54,7 +54,7 @@ key = "max_results"
 label = { en = "Maximum results", fr = "Résultats maximum" }
 kind = "number"
 default = 5
-"##;
+"#;
 
 const MINIMAL: &str = "[plugin]\nid = \"jarvis.x\"\nname = \"X\"\ndescription = \"Y\"\nversion = \"0.1.0\"\napi = \"1\"\n";
 
