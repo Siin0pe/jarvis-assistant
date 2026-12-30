@@ -8,7 +8,7 @@ import { GAP, KEY_STEP } from "../function-window/place";
 import { STATUS_FADE_MS } from "../fullscreen/panels/motion";
 import { WORD_FADE_MS } from "../fullscreen/answer/reveal";
 import { FADE_MS } from "../orb/motion";
-import { SIZES, sized, unit } from "./scale";
+import { SIZES, followUnit, sized, unit } from "./scale";
 
 const shell = fileURLToPath(new URL("../../..", import.meta.url));
 const plugins = join(shell, "../../plugins");
@@ -77,6 +77,22 @@ describe("the design scale", () => {
     expect(unit(320, 200)).toBe(0.8);
     // The narrower side decides.
     expect(unit(2880, 900)).toBe(1);
+  });
+
+  it("writes the unit on the window's root, then at each resize", () => {
+    const written: string[] = [];
+    let resize = (): void => {};
+    const view = {
+      innerWidth: 1440,
+      innerHeight: 900,
+      document: { documentElement: { style: { setProperty: (name: string, value: string) => written.push(`${name}: ${value}`) } } },
+      addEventListener: (_: string, listener: () => void) => (resize = listener),
+    };
+    followUnit(view as unknown as Window);
+    view.innerWidth = 320;
+    view.innerHeight = 200;
+    resize();
+    expect(written).toEqual(["--p: 1px", "--p: 0.8px"]);
   });
 
   // A function's page gets these values: a size that read the viewport would

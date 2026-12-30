@@ -56,7 +56,7 @@ describe("the unit", () => {
   it("sizes the bottom's boxes with the text they hold", () => {
     expect(chipsFromBottom(900)).toBe(327);
     // 960×600: two lines of the answer, each size at its own floor.
-    expect(chipsFromBottom(600, 5 / 6)).toBe(215);
+    expect(chipsFromBottom(600, 5 / 6)).toBe(213);
   });
 });
 

@@ -180,7 +180,7 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
-    font-size: var(--text-small);
+    font-size: var(--text-body);
     color: var(--color-text-muted);
   }
 </style>

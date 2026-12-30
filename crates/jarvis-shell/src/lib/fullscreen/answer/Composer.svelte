@@ -386,7 +386,7 @@
     background: none;
     color: var(--color-text-muted);
     font-family: var(--font-condensed);
-    font-size: var(--text-small);
+    font-size: var(--text-body);
     letter-spacing: var(--tracking-button);
     cursor: pointer;
   }

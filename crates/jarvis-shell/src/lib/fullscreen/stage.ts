@@ -43,7 +43,7 @@ const GAP = 8;
 
 /**
  * The highest screen y (in px) where Sources and Activity may start: below
- * the clock column and the right corner.s actions and model state.
+ * the clock column and the right corner's actions and model state.
  */
 export const PANEL_MIN_TOP = 181;
 

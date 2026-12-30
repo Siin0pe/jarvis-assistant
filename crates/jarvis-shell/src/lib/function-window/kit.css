@@ -91,7 +91,7 @@ button {
   background: transparent;
   color: var(--color-text);
   font-family: var(--font-condensed);
-  font-size: var(--text-small);
+  font-size: var(--text-body);
   font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-button);
   white-space: nowrap;

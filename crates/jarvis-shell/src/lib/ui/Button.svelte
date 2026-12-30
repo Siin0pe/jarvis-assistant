@@ -95,7 +95,7 @@
   .compact {
     min-height: var(--target-compact);
     padding: 0 var(--space-12);
-    font-size: var(--text-small);
+    font-size: var(--text-body);
   }
 
   .primary {

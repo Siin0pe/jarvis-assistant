@@ -26,7 +26,7 @@
 
 <Panel title={texts.title}>
   <p class="caption text-caption">{texts.caption(sources.length)}</p>
-  <ol class="text-small">
+  <ol class="text-body">
     {#each listed.rows as source (`${source.site}\u0000${source.title}`)}
       {@const motion = lineMotion(source.shownAtMs, nowMs, still)}
       <li

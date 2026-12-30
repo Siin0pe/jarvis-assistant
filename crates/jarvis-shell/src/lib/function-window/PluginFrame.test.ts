@@ -78,6 +78,19 @@ describe("PluginFrame", () => {
     expect(iframe.hasAttribute("aria-busy")).toBe(false);
   });
 
+  it("sends the look again when the window is resized, the sizes having followed it", () => {
+    const iframe = frame();
+    const post = vi.fn();
+    Object.defineProperty(iframe, "contentWindow", { value: { postMessage: post } as unknown as Window });
+    window.dispatchEvent(new Event("resize"));
+    expect(post).not.toHaveBeenCalled();
+    iframe.dispatchEvent(new Event("load"));
+    flushSync();
+    post.mockClear();
+    window.dispatchEvent(new Event("resize"));
+    expect(post.mock.calls.map(([message]) => (message as { type: string }).type)).toEqual(["hello"]);
+  });
+
   it("opens the place a page asks for only while its frame has the focus", () => {
     const onopen = vi.fn();
     const iframe = frame(onopen);

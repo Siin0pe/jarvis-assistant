@@ -58,7 +58,7 @@
   {#if earlier > 0}
     <p class="earlier">{texts.earlier(earlier)}</p>
   {/if}
-  <ol class="rows text-small">
+  <ol class="rows text-body">
     {#each rows as row (row.id)}
       {#snippet box()}
         {@render head(row)}
@@ -96,7 +96,7 @@
     margin-top: var(--space-4);
     padding-left: var(--space-12);
     border-left: var(--stroke-hairline) solid var(--color-line);
-    font-size: var(--text-small);
+    font-size: var(--text-body);
   }
   .steps > li + li > .inner::before {
     content: "";

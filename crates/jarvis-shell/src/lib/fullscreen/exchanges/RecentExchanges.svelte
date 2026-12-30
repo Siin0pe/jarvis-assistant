@@ -325,7 +325,7 @@
 
   .request {
     margin: 0 0 var(--space-4);
-    font-size: var(--text-small);
+    font-size: var(--text-body);
     color: var(--color-text-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -334,7 +334,7 @@
 
   .answer {
     margin: 0;
-    font-size: var(--text-small);
+    font-size: var(--text-body);
     line-height: var(--leading-list);
     color: var(--color-text-soft);
     display: -webkit-box;
