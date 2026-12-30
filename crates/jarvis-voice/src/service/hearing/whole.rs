@@ -17,7 +17,7 @@ use jarvis_protocol::stop_words::STOP;
 use crate::echo::words;
 use crate::stt::{Endpointer, SttEngine};
 use crate::vad::{SAMPLE_RATE, samples_in};
-use crate::wake::Addressing;
+use crate::wake::{keys, names_jarvis};
 
 /// The longest utterance the second pass transcribes again: Canary takes
 /// about 1.2 s for it with two threads on a Ryzen 5 5500X3D, well within
@@ -34,7 +34,7 @@ pub(super) const SECOND_PASS_FEWEST_WORDS: usize = 3;
 /// Whether `text` is nothing but « stop » and Jarvis's name, one stop at
 /// least: « Jarvis, stop, stop ».
 fn only_stops(text: &str) -> bool {
-    let said = Addressing::keys(text);
+    let said = keys(text);
     said.iter().any(|word| word == STOP)
         && said.iter().all(|word| word == STOP || is_spoken_name(word))
 }
@@ -43,7 +43,7 @@ fn only_stops(text: &str) -> bool {
 /// « Jarvis, stop le minuteur ».
 #[must_use]
 pub fn opens_on_stop(text: &str) -> bool {
-    let said = Addressing::keys(text);
+    let said = keys(text);
     let name = said.iter().take_while(|word| is_spoken_name(word)).count();
     said.get(name).is_some_and(|word| word == STOP)
 }
@@ -109,28 +109,18 @@ impl Whole {
         endpointer.retranscribe(&self.audio)
     }
 
-    /// The request of a call whose stream text is `text` and whose request
-    /// the stream read as `request`: the second pass's, when it reads a
-    /// call with a request too, otherwise `request`. A request that is
-    /// only a stop is not read again, whatever greets Jarvis before it.
+    /// The request at rest of `text`, the stream's, which says the name:
+    /// the second pass's text when it says the name too, otherwise `text`.
     pub(super) fn request(
         &self,
         endpointer: &mut Endpointer<Box<dyn SttEngine>>,
         text: &str,
         lang: Lang,
         echo_words: usize,
-        request: String,
     ) -> String {
-        if only_stops(&request) {
-            return request;
-        }
-        match self
-            .again(endpointer, text, lang, echo_words)
-            .map(|again| Addressing::read(&again))
-        {
-            Some(Addressing::Call { request: again }) if !again.is_empty() => again,
-            _ => request,
-        }
+        self.again(endpointer, text, lang, echo_words)
+            .filter(|again| names_jarvis(again))
+            .unwrap_or_else(|| text.to_owned())
     }
 }
 

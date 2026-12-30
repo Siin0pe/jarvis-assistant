@@ -4,7 +4,7 @@
 use std::fmt::Write as _;
 use std::future::Future;
 
-use jarvis_protocol::{Lang, MCP_META_LANG};
+use jarvis_protocol::Lang;
 use jarvis_protocol_derive::WireName;
 use jiff::ZonedDateTime;
 use rmcp::ServerHandler;
@@ -54,13 +54,10 @@ impl WebSearchServer {
         Self { engine }
     }
 
-    async fn search(
-        &self,
-        arguments: &Map<String, Value>,
-        lang: Lang,
-    ) -> Result<CallToolResponse, ErrorData> {
+    async fn search(&self, arguments: &Map<String, Value>) -> Result<CallToolResponse, ErrorData> {
         let arguments: SearchArgs = parse(arguments)?;
         let query = arguments.query.trim();
+        let lang = arguments.language;
         let content = match self.engine.search(query, lang).await {
             Ok(hits) => vec![ContentBlock::text(search_text(query, &hits))],
             Err(Error::Unavailable(failure)) => vec![
@@ -128,7 +125,7 @@ impl ServerHandler for WebSearchServer {
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
-        context: RequestContext<RoleServer>,
+        _context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let arguments = request.arguments.clone().unwrap_or_default();
         let Some(tool) = WebSearchTool::from_name(request.name.as_ref()) else {
@@ -138,23 +135,11 @@ impl ServerHandler for WebSearchServer {
             ));
         };
         match tool {
-            WebSearchTool::Search => {
-                let lang = lang_from_meta(context.meta.get(MCP_META_LANG));
-                self.search(&arguments, lang).await
-            }
+            WebSearchTool::Search => self.search(&arguments).await,
             WebSearchTool::Read => self.read(&arguments).await,
             WebSearchTool::QueryApi => self.query_api(&arguments).await,
         }
     }
-}
-
-/// The language carried in `_meta["jarvis/lang"]` (ADR-0169), defaulting to
-/// French when absent or unreadable (for example from a standalone client).
-fn lang_from_meta(value: Option<&Value>) -> Lang {
-    value
-        .and_then(Value::as_str)
-        .and_then(Lang::from_code)
-        .unwrap_or(Lang::Fr)
 }
 
 /// The arguments of `websearch.search`, from the model.
@@ -162,6 +147,7 @@ fn lang_from_meta(value: Option<&Value>) -> Lang {
 #[serde(deny_unknown_fields)]
 struct SearchArgs {
     query: String,
+    language: Lang,
 }
 
 /// The arguments of `websearch.read`, from the model.
@@ -206,9 +192,14 @@ fn tools() -> Vec<Tool> {
             "query": {
                 "type": "string",
                 "description": "The words to search for."
+            },
+            "language": {
+                "type": "string",
+                "enum": Lang::ALL.map(|lang| lang.code()),
+                "description": "The language of the search: the user's."
             }
         },
-        "required": ["query"],
+        "required": ["query", "language"],
         "additionalProperties": false
     });
     let read = rmcp::object!({

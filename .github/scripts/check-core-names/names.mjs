@@ -58,7 +58,6 @@ export const EXCEPTIONS = [
       "crates/jarvis-protocol/src/connection/catalogue.rs": 5,
       "crates/jarvis-protocol/src/connection/docs.rs": 2,
       "crates/jarvis-protocol/src/connection/gmail.rs": 3,
-      "crates/jarvis-protocol/src/connection/known.rs": 1,
       "crates/jarvis-protocol/src/connection/record.rs": 2,
       "crates/jarvis-protocol/src/connection/sheets.rs": 2,
       "crates/jarvis-protocol/src/connection/slides.rs": 2,

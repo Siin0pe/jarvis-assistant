@@ -87,7 +87,6 @@ there.
 - `crates/jarvis-core/src/agent/claims.rs`
 - `crates/jarvis-core/src/agent/pending.rs`
 - `crates/jarvis-core/src/agent/given/people.rs`
-- `crates/jarvis-voice/src/wake/address/lexicon.rs`
 - `plugins/reminders/src/given/change.rs`
 - `plugins/reminders/src/given/delay.rs`
 - `plugins/reminders/src/given/request.rs`

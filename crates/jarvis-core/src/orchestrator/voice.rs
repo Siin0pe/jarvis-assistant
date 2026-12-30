@@ -26,6 +26,7 @@ use super::said::Speech;
 use super::spoken::SpokenAt;
 use super::voice_replies::is_test_speech;
 use crate::DirectCommand;
+use crate::direct_command::{without_hesitations, without_name};
 use crate::listen::{FollowUp, Heard, Said};
 
 impl Orchestrator {
@@ -157,7 +158,10 @@ impl Orchestrator {
     /// A final transcript: judged while Jarvis is busy, else a rest, a
     /// request or a stop outside a window, then the partial text cleared.
     async fn on_final(self: &Arc<Self>, text: String, lang: Lang, spoken: SpokenAt) {
-        if self.judged_while_busy(&text).await {
+        if self.calls_over_a_card(&text).await {
+            // No answer to the card and no request to take its place.
+            self.await_answer().await;
+        } else if self.judged_while_busy(&text).await {
             self.judge_spoken(text, lang, spoken);
         } else {
             let heard = self.hears(&text, spoken).await;
@@ -183,6 +187,13 @@ impl Orchestrator {
         // A request that closed the window and started nothing
         // leaves nothing to end the listening.
         self.listen.settle().await;
+    }
+
+    /// Whether `text` is Jarvis's name and nothing else, said while a card
+    /// waits: he is called back to it (ADR-0197).
+    async fn calls_over_a_card(&self, text: &str) -> bool {
+        let said = without_hesitations(text);
+        !said.is_empty() && without_name(&said).is_empty() && self.open_card().await.is_some()
     }
 
     /// What `text`, said at `spoken`, is to Jarvis: the rest of the last

@@ -1,11 +1,12 @@
-use jarvis_protocol::{PluginManifest, PluginPermission};
+use jarvis_protocol::{Lang, PluginManifest, PluginPermission, SettingKind};
 use rmcp::service::RoleClient;
 use rmcp::{ClientHandler, ServiceExt as _};
 use tokio::sync::mpsc;
 
 use super::{
     Config, CustomNotification, Duration, NotificationContext, PLUGIN_NOTICE_CLEAR_METHOD,
-    PLUGIN_WEATHER_METHOD, PluginNoticeClear, PluginWeather, UNKNOWN_CITY, WeatherServer,
+    PLUGIN_NOTICE_METHOD, PLUGIN_WEATHER_METHOD, PluginNotice, PluginNoticeClear, PluginWeather,
+    SEVERAL_CITIES, UNKNOWN_CITY, WeatherServer,
 };
 use crate::test_server::Server;
 
@@ -34,24 +35,104 @@ async fn pushes_the_reading_once_the_client_is_there() {
     });
     let client = Client(sender).serve(to_server).await.unwrap();
 
-    // The client may handle the two in either order.
-    let mut sent = Vec::new();
+    // The client may handle the notices in any order.
+    let mut clears = Vec::new();
+    let mut weather = None;
+    for _ in 0..3 {
+        let notification = tokio::time::timeout(Duration::from_secs(10), received.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        if notification.method == PLUGIN_WEATHER_METHOD {
+            weather = Some(notification);
+        } else {
+            clears.push(notification);
+        }
+    }
+    // The notices of an earlier, unknown or shared city go once a place is read.
+    let mut tags = Vec::new();
+    for clear in clears {
+        assert_eq!(clear.method, PLUGIN_NOTICE_CLEAR_METHOD);
+        let cleared: PluginNoticeClear = serde_json::from_value(clear.params.unwrap()).unwrap();
+        tags.push(cleared.tag);
+    }
+    assert!(tags.iter().any(|tag| tag == UNKNOWN_CITY), "{tags:?}");
+    assert!(tags.iter().any(|tag| tag == SEVERAL_CITIES), "{tags:?}");
+    let notification = weather.expect("a reading");
+    let pushed: PluginWeather = serde_json::from_value(notification.params.unwrap()).unwrap();
+    assert_eq!(pushed.reading.place, "Lyon, France");
+    client.cancel().await.unwrap();
+    serving.await.unwrap();
+}
+
+#[tokio::test]
+async fn a_city_shared_by_several_places_sends_their_names_once() {
+    let open_meteo = Server::start().await;
+    open_meteo.find_several();
+    let server = WeatherServer::new("Saint-Denis", open_meteo.config()).unwrap();
+    let (to_server, from_client) = tokio::io::duplex(4096);
+    let (sender, mut received) = mpsc::channel(4);
+    let serving = tokio::spawn(async move {
+        let running = server.serve(from_client).await.unwrap();
+        running.waiting().await.unwrap();
+    });
+    let client = Client(sender).serve(to_server).await.unwrap();
+    // The other city notice is cleared too, in either order of handling.
+    let mut notice = None;
+    let mut cleared = None;
     for _ in 0..2 {
         let notification = tokio::time::timeout(Duration::from_secs(10), received.recv())
             .await
             .unwrap()
             .unwrap();
-        sent.push(notification);
+        let params = notification.params.unwrap();
+        if notification.method == PLUGIN_NOTICE_METHOD {
+            notice = Some(serde_json::from_value::<PluginNotice>(params).unwrap());
+        } else {
+            assert_eq!(notification.method, PLUGIN_NOTICE_CLEAR_METHOD);
+            cleared = Some(serde_json::from_value::<PluginNoticeClear>(params).unwrap());
+        }
     }
-    sent.sort_by_key(|notification| notification.method == PLUGIN_WEATHER_METHOD);
-    let [clear, notification] = <[CustomNotification; 2]>::try_from(sent).unwrap();
-    // The notice of an earlier, unknown city goes once a place is read.
-    assert_eq!(clear.method, PLUGIN_NOTICE_CLEAR_METHOD);
-    let cleared: PluginNoticeClear = serde_json::from_value(clear.params.unwrap()).unwrap();
-    assert_eq!(cleared.tag, UNKNOWN_CITY);
-    assert_eq!(notification.method, PLUGIN_WEATHER_METHOD);
-    let pushed: PluginWeather = serde_json::from_value(notification.params.unwrap()).unwrap();
-    assert_eq!(pushed.reading.place, "Lyon, France");
+    assert_eq!(cleared.expect("a clear").tag, UNKNOWN_CITY);
+    let notice = notice.expect("a notice");
+    assert_eq!(notice.tag.as_deref(), Some(SEVERAL_CITIES));
+    assert!(notice.spoken);
+    let text = notice.text.get(Lang::En);
+    assert!(text.contains("Saint-Denis, La Réunion, France"), "{text}");
+    assert!(
+        text.contains("Saint-Denis, Île-de-France, France"),
+        "{text}"
+    );
+    assert_eq!(open_meteo.requests().len(), 1);
+    client.cancel().await.unwrap();
+    serving.await.unwrap();
+}
+
+#[tokio::test]
+async fn an_unknown_city_clears_the_shared_city_notice() {
+    let open_meteo = Server::start().await;
+    open_meteo.find_no_place();
+    let server = WeatherServer::new("Nulle-Part", open_meteo.config()).unwrap();
+    let (to_server, from_client) = tokio::io::duplex(4096);
+    let (sender, mut received) = mpsc::channel(4);
+    let serving = tokio::spawn(async move {
+        let running = server.serve(from_client).await.unwrap();
+        running.waiting().await.unwrap();
+    });
+    let client = Client(sender).serve(to_server).await.unwrap();
+    let mut tags = Vec::new();
+    for _ in 0..2 {
+        let notification = tokio::time::timeout(Duration::from_secs(10), received.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        if notification.method == PLUGIN_NOTICE_CLEAR_METHOD {
+            let params = notification.params.unwrap();
+            let cleared: PluginNoticeClear = serde_json::from_value(params).unwrap();
+            tags.push(cleared.tag);
+        }
+    }
+    assert_eq!(tags, [SEVERAL_CITIES.to_owned()]);
     client.cancel().await.unwrap();
     serving.await.unwrap();
 }
@@ -70,6 +151,7 @@ fn the_manifest_asks_nothing_before_the_user_chose() {
         panic!("one setting")
     };
     assert_eq!((city.key.as_str(), city.required), ("city", true));
+    assert_eq!(city.kind, SettingKind::Text);
     assert_eq!(city.default, None);
     let config = Config::default();
     assert!(config.https_only);

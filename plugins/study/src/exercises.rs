@@ -8,7 +8,7 @@ use jarvis_protocol::Lang;
 use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
-use crate::document::{CodeExample, DEFAULT_LANGUAGE, Document, Format, Labels, Part};
+use crate::document::{CodeExample, Document, Format, Labels, Part};
 use crate::error::StudyError;
 use crate::output;
 use crate::sheet::{self, Budget, ExampleArgs, check_count, checked_title, paragraphs};
@@ -33,8 +33,7 @@ pub(crate) struct ExercisesArgs {
     #[serde(default = "sheet::opens")]
     pub(crate) open: bool,
     /// The language of the labels the plugin adds.
-    #[serde(default)]
-    pub(crate) language: Option<Lang>,
+    pub(crate) language: Lang,
     /// The exercises' title.
     pub(crate) title: String,
     /// The course they come from.
@@ -104,7 +103,7 @@ impl ExercisesArgs {
     /// or an answer is empty, or when a document is past
     /// [`MAX_EXERCISES_BYTES`].
     pub(crate) fn documents(&self) -> Result<(Document, Document), StudyError> {
-        let language = self.language.unwrap_or(DEFAULT_LANGUAGE);
+        let language = self.language;
         let labels = Labels::new(language);
         let title = checked_title(&self.title, "exercises")?;
         if self.exercises.is_empty() {
@@ -314,6 +313,7 @@ mod tests {
     fn args(path: &str, exercises: &serde_json::Value) -> ExercisesArgs {
         serde_json::from_value(json!({
             "path": path,
+            "language": "fr",
             "format": "md",
             "open": false,
             "title": "Pointeurs",

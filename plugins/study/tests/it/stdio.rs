@@ -55,6 +55,7 @@ async fn a_docx_course_reads_page_by_page_and_the_sheet_is_written() {
             "path": sheet,
             "format": "docx",
             "open": false,
+            "language": "fr",
             "title": "Fiche de révision",
             "sections": [{ "heading": "Notions", "points": ["Une notion"], "pages": "page 1" }]
         }),
@@ -74,11 +75,11 @@ async fn a_docx_course_reads_page_by_page_and_the_sheet_is_written() {
 }
 
 #[tokio::test]
-async fn a_sheet_without_a_language_takes_the_requests() {
+async fn a_sheet_without_a_language_is_refused_and_its_labels_follow_the_given_one() {
     let dir = tempfile::tempdir().expect("a folder");
     let sheet = dir.path().join("sheet.docx").to_string_lossy().into_owned();
     let session = start().await;
-    let write = run_in(
+    let missing = run_in(
         session.as_ref(),
         Lang::En,
         "study.write_sheet",
@@ -86,6 +87,23 @@ async fn a_sheet_without_a_language_takes_the_requests() {
             "path": sheet,
             "format": "docx",
             "open": false,
+            "title": "Pointers",
+            "sections": [{ "heading": "Declaring", "points": ["A star."], "pages": "page 1" }],
+            "pitfalls": ["NULL."]
+        }),
+    )
+    .await;
+    assert_eq!(missing.outcome, ToolOutcome::Failed, "{missing:?}");
+    assert!(text(&missing).contains("language"), "{missing:?}");
+    assert!(!std::path::Path::new(&sheet).exists());
+    let write = run(
+        session.as_ref(),
+        "study.write_sheet",
+        json!({
+            "path": sheet,
+            "format": "docx",
+            "open": false,
+            "language": "en",
             "title": "Pointers",
             "sections": [{ "heading": "Declaring", "points": ["A star."], "pages": "page 1" }],
             "pitfalls": ["NULL."]
@@ -100,11 +118,11 @@ async fn a_sheet_without_a_language_takes_the_requests() {
 }
 
 #[tokio::test]
-async fn exercises_without_a_language_take_the_requests() {
+async fn exercises_without_a_language_are_refused_and_take_the_given_one() {
     let dir = tempfile::tempdir().expect("a folder");
     let path = dir.path().join("set.docx").to_string_lossy().into_owned();
     let session = start().await;
-    let write = run_in(
+    let missing = run_in(
         session.as_ref(),
         Lang::En,
         "study.write_exercises",
@@ -112,6 +130,22 @@ async fn exercises_without_a_language_take_the_requests() {
             "path": path,
             "format": "docx",
             "open": false,
+            "title": "Pointers",
+            "exercises": [{ "level": "easy", "statement": "What is a star?", "answer": "A pointer." }]
+        }),
+    )
+    .await;
+    assert_eq!(missing.outcome, ToolOutcome::Failed, "{missing:?}");
+    assert!(text(&missing).contains("language"), "{missing:?}");
+    assert!(!std::path::Path::new(&path).exists());
+    let write = run(
+        session.as_ref(),
+        "study.write_exercises",
+        json!({
+            "path": path,
+            "format": "docx",
+            "open": false,
+            "language": "en",
             "title": "Pointers",
             "exercises": [{ "level": "easy", "statement": "What is a star?", "answer": "A pointer." }]
         }),
@@ -196,6 +230,7 @@ async fn a_sheet_is_laid_out_as_a_pdf_the_course_reader_reads_back() {
         json!({
             "path": sheet,
             "open": false,
+            "language": "fr",
             "title": "Pointers in C",
             "course": "TP Pointeurs",
             "keyPoints": ["A pointer holds an address."],
@@ -244,6 +279,7 @@ async fn a_sheet_whose_path_does_not_suit_its_format_writes_nothing() {
         json!({
             "path": sheet,
             "open": false,
+            "language": "fr",
             "title": "Fiche",
             "sections": [{ "heading": "Notions", "points": ["Une notion"] }]
         }),

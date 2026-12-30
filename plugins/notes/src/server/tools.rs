@@ -36,7 +36,7 @@ pub(crate) fn list() -> Vec<Tool> {
             rmcp::object!({
                 "type": "object",
                 "properties": {
-                    "query": { "type": "string", "description": "Words to search for: only the notes holding all of them are listed." }
+                    "query": { "type": "string", "description": "A text to search for: only the notes that contain it are listed, whatever the case and the accents." }
                 },
                 "additionalProperties": false
             }),

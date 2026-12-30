@@ -18,8 +18,7 @@ use lexicon::{COMMON, SOUNDS};
 use crate::direct_command::words;
 
 /// Longest transcript, in characters, still a reply: past it, the text is a
-/// flow of speech (a video, a group conversation), as for the call rule's
-/// request whose name does not open the sentence (`docs/rules/numbers.md`).
+/// flow of speech (a video, a group conversation) (`docs/rules/numbers.md`).
 pub(crate) const FLOW_CHARS: usize = 200;
 
 /// Letters two words share at their start to be the same word in a

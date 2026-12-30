@@ -53,7 +53,13 @@ fn text_of(result: &CallToolResult) -> &str {
 fn a_look_returns_the_zone_as_a_png_image() {
     let capturer = FakeScreens::one(4, 3);
     let result = look_at(
-        &serde_json::json!({ "x": 1, "y": 1, "width": 2, "height": 2 }),
+        &serde_json::json!({
+            "target": { "kind": "active_window" },
+            "x": 1,
+            "y": 1,
+            "width": 2,
+            "height": 2
+        }),
         &capturer,
     );
     assert_eq!(result.is_error, Some(false), "{result:?}");
@@ -73,21 +79,30 @@ fn a_screen_jarvis_hides_shows_and_names_the_window_behind() {
     let capturer = FakeScreens::one(4, 3).hidden_by_jarvis("Bro\nwser");
     let text = |arguments| text_of(&look_at(&arguments, &capturer)).to_owned();
     assert_eq!(
-        text(serde_json::json!({})),
+        text(serde_json::json!({ "target": { "kind": "active_window" } })),
         "Screen 1 (Screen): Jarvis's own window hides it, so this is the window behind, \
          Browser: the whole window, 4x3 pixels."
     );
     assert_eq!(
-        text(serde_json::json!({ "x": 1, "y": 1, "width": 2, "height": 2 })),
+        text(serde_json::json!({
+            "target": { "kind": "active_window" },
+            "x": 1,
+            "y": 1,
+            "width": 2,
+            "height": 2
+        })),
         "Screen 1 (Screen): Jarvis's own window hides it, so this is the window behind, \
          Browser: a 2x2 pixel zone at (1, 1)."
     );
 }
 
 #[test]
-fn no_argument_is_the_whole_screen_of_the_active_window() {
+fn the_active_window_target_is_the_whole_screen_of_the_active_window() {
     let capturer = FakeScreens::desk();
-    let result = look_at(&serde_json::json!({}), &capturer);
+    let result = look_at(
+        &serde_json::json!({ "target": { "kind": "active_window" } }),
+        &capturer,
+    );
     assert_eq!(result.is_error, Some(false), "{result:?}");
     let images = images(&result);
     assert_eq!(images.len(), 1);
@@ -105,7 +120,10 @@ fn no_argument_is_the_whole_screen_of_the_active_window() {
 #[test]
 fn a_screen_is_chosen_by_its_number() {
     let capturer = FakeScreens::desk();
-    let result = look_at(&serde_json::json!({ "screen": 1 }), &capturer);
+    let result = look_at(
+        &serde_json::json!({ "target": { "kind": "screen", "number": 1 } }),
+        &capturer,
+    );
     assert_eq!(result.is_error, Some(false), "{result:?}");
     let images = images(&result);
     let (width, height, pixels) = &images[0];
@@ -121,7 +139,13 @@ fn a_screen_is_chosen_by_its_number() {
 fn a_zone_is_in_the_chosen_screens_pixels() {
     let capturer = FakeScreens::desk();
     let result = look_at(
-        &serde_json::json!({ "screen": 2, "x": 60, "y": 40, "width": 4, "height": 8 }),
+        &serde_json::json!({
+            "target": { "kind": "screen", "number": 2 },
+            "x": 60,
+            "y": 40,
+            "width": 4,
+            "height": 8
+        }),
         &capturer,
     );
     assert_eq!(result.is_error, Some(false), "{result:?}");
@@ -130,7 +154,13 @@ fn a_zone_is_in_the_chosen_screens_pixels() {
     assert_eq!(pixels[..4], FakeScreens::pixel(0, 60, 40));
     // The same zone leaves the smaller right screen.
     let result = look_at(
-        &serde_json::json!({ "screen": 3, "x": 60, "y": 40, "width": 4, "height": 8 }),
+        &serde_json::json!({
+            "target": { "kind": "screen", "number": 3 },
+            "x": 60,
+            "y": 40,
+            "width": 4,
+            "height": 8
+        }),
         &capturer,
     );
     assert_eq!(result.is_error, Some(true));
@@ -143,7 +173,10 @@ fn a_zone_is_in_the_chosen_screens_pixels() {
 #[test]
 fn all_captures_every_screen_in_order() {
     let capturer = FakeScreens::desk();
-    let result = look_at(&serde_json::json!({ "screen": "all" }), &capturer);
+    let result = look_at(
+        &serde_json::json!({ "target": { "kind": "all" } }),
+        &capturer,
+    );
     assert_eq!(result.is_error, Some(false), "{result:?}");
     let sizes: Vec<(u32, u32)> = images(&result)
         .iter()
@@ -168,7 +201,10 @@ fn three_full_hd_screens_together_stay_within_one_looks_tokens() {
         (display.width, display.height) = (1920, 1080);
     }
     let capturer = FakeScreens::new(displays);
-    let result = look_at(&serde_json::json!({ "screen": "all" }), &capturer);
+    let result = look_at(
+        &serde_json::json!({ "target": { "kind": "all" } }),
+        &capturer,
+    );
     assert_eq!(result.is_error, Some(false), "{result:?}");
     let images = images(&result);
     assert_eq!(images.len(), 3);
@@ -190,7 +226,10 @@ fn three_full_hd_screens_together_stay_within_one_looks_tokens() {
 #[test]
 fn one_full_hd_screen_is_sent_smaller() {
     let capturer = FakeScreens::one(1920, 1080);
-    let result = look_at(&serde_json::json!({}), &capturer);
+    let result = look_at(
+        &serde_json::json!({ "target": { "kind": "active_window" } }),
+        &capturer,
+    );
     let (width, height, _pixels) = &images(&result)[0];
     assert_eq!((*width, *height), (1504, 832));
     assert_eq!(
@@ -203,7 +242,13 @@ fn one_full_hd_screen_is_sent_smaller() {
 fn a_zone_on_every_screen_is_refused_before_any_capture() {
     let capturer = FakeScreens::desk();
     let result = look_at(
-        &serde_json::json!({ "screen": "all", "x": 0, "y": 0, "width": 4, "height": 4 }),
+        &serde_json::json!({
+            "target": { "kind": "all" },
+            "x": 0,
+            "y": 0,
+            "width": 4,
+            "height": 4
+        }),
         &capturer,
     );
     assert_eq!(result.is_error, Some(true));
@@ -217,15 +262,37 @@ fn a_zone_on_every_screen_is_refused_before_any_capture() {
 #[test]
 fn an_unknown_screen_is_a_tool_error() {
     let capturer = FakeScreens::desk();
-    for (screen, reason) in [
-        (serde_json::json!(4), "there is no screen 4: 3 screens"),
-        (serde_json::json!(0), "a number from screen.list"),
-        (serde_json::json!("left"), "a number from screen.list"),
+    let result = look_at(
+        &serde_json::json!({ "target": { "kind": "screen", "number": 4 } }),
+        &capturer,
+    );
+    assert_eq!(result.is_error, Some(true));
+    assert!(
+        text_of(&result).contains("there is no screen 4: 3 screens"),
+        "{result:?}"
+    );
+    for target in [
+        serde_json::json!({ "kind": "screen" }),
+        serde_json::json!({ "kind": "screen", "number": 0 }),
+        serde_json::json!({ "kind": "active_window", "number": 1 }),
+        serde_json::json!({ "kind": "all", "number": 1 }),
+        serde_json::json!({ "kind": "left" }),
     ] {
-        let result = look_at(&serde_json::json!({ "screen": screen }), &capturer);
-        assert_eq!(result.is_error, Some(true));
-        assert!(text_of(&result).contains(reason), "{result:?}");
+        let result = look_at(&serde_json::json!({ "target": target }), &capturer);
+        assert_eq!(result.is_error, Some(true), "{result:?}");
     }
+    assert_eq!(capturer.captures().load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_look_without_a_target_is_refused() {
+    let capturer = FakeScreens::desk();
+    let result = look_at(&serde_json::json!({}), &capturer);
+    assert_eq!(result.is_error, Some(true));
+    assert!(text_of(&result).contains("target"), "{result:?}");
+    let result = look(&capturer, None, &CancellationToken::new());
+    assert_eq!(result.is_error, Some(true));
+    assert!(text_of(&result).contains("target"), "{result:?}");
     assert_eq!(capturer.captures().load(Ordering::SeqCst), 0);
 }
 
@@ -233,7 +300,13 @@ fn an_unknown_screen_is_a_tool_error() {
 fn a_zone_outside_the_screen_is_a_tool_error() {
     let capturer = FakeScreens::one(10, 10);
     let result = look_at(
-        &serde_json::json!({ "x": 9, "y": 0, "width": 2, "height": 1 }),
+        &serde_json::json!({
+            "target": { "kind": "active_window" },
+            "x": 9,
+            "y": 0,
+            "width": 2,
+            "height": 1
+        }),
         &capturer,
     );
     assert_eq!(result.is_error, Some(true));
@@ -243,7 +316,16 @@ fn a_zone_outside_the_screen_is_a_tool_error() {
 #[test]
 fn an_unknown_argument_is_a_tool_error() {
     let capturer = FakeScreens::one(10, 10);
-    let result = look_at(&serde_json::json!({ "monitor": 2 }), &capturer);
+    let result = look_at(
+        &serde_json::json!({ "target": { "kind": "active_window" }, "monitor": 2 }),
+        &capturer,
+    );
+    assert_eq!(result.is_error, Some(true));
+    assert!(text_of(&result).contains("unknown field"), "{result:?}");
+    let result = look_at(
+        &serde_json::json!({ "target": { "kind": "active_window", "screen": 1 } }),
+        &capturer,
+    );
     assert_eq!(result.is_error, Some(true));
     assert!(text_of(&result).contains("unknown field"), "{result:?}");
 }
@@ -252,7 +334,10 @@ fn an_unknown_argument_is_a_tool_error() {
 fn a_capture_that_fails_is_a_tool_error() {
     let capturer =
         FakeScreens::one(10, 10).failing(CaptureError::Capture("the screen is locked".to_owned()));
-    let result = look_at(&serde_json::json!({}), &capturer);
+    let result = look_at(
+        &serde_json::json!({ "target": { "kind": "active_window" } }),
+        &capturer,
+    );
     assert_eq!(result.is_error, Some(true));
     assert!(
         text_of(&result).contains("the screen is locked"),

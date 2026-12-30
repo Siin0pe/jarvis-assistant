@@ -1,13 +1,12 @@
-//! Unit tests for the MCP tools, their descriptions, browser links and
-//! language metadata parsing.
+//! Unit tests for the MCP tools, their descriptions, schemas and browser
+//! links.
 
 use jarvis_protocol::Lang;
 use rmcp::model::ContentBlock;
 use serde_json::json;
 
 use super::{
-    QUERY_API, READ_FIGURES, READ_NEXT, WebSearchTool, api_text, browser_link, lang_from_meta,
-    search_text, tools,
+    QUERY_API, READ_FIGURES, READ_NEXT, WebSearchTool, api_text, browser_link, search_text, tools,
 };
 use crate::ApiAnswer;
 use crate::report::SearchHit;
@@ -17,6 +16,15 @@ fn the_tools_served_are_every_name_in_order() {
     let served: Vec<String> = tools().into_iter().map(|tool| tool.name.into()).collect();
     let named: Vec<&str> = WebSearchTool::ALL.iter().map(WebSearchTool::name).collect();
     assert_eq!(served, named);
+    let tools = tools();
+    assert_eq!(
+        tools[0].input_schema["required"],
+        json!(["query", "language"])
+    );
+    assert_eq!(
+        tools[0].input_schema["properties"]["language"]["enum"],
+        json!(["fr", "en"])
+    );
 }
 
 /// A search whose snippets hold no answer is followed by a page read:
@@ -94,15 +102,6 @@ fn results_end_with_what_to_do_next_and_no_result_does_not() {
     };
     assert!(search_text("actus", &[hit]).ends_with(READ_NEXT));
     assert!(!search_text("actus", &[]).contains(READ_NEXT));
-}
-
-#[test]
-fn lang_meta_reads_known_codes_and_defaults_to_french() {
-    assert_eq!(lang_from_meta(Some(&json!("en"))), Lang::En);
-    assert_eq!(lang_from_meta(Some(&json!("fr"))), Lang::Fr);
-    assert_eq!(lang_from_meta(Some(&json!("de"))), Lang::Fr);
-    assert_eq!(lang_from_meta(Some(&json!(42))), Lang::Fr);
-    assert_eq!(lang_from_meta(None), Lang::Fr);
 }
 
 #[test]

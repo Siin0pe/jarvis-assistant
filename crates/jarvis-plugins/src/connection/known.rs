@@ -30,9 +30,6 @@ struct Known {
     url: &'static str,
     /// Its address before (ADR-0104), which a recorded connection may have.
     before: Option<&'static str>,
-    /// Other names a search matches for this server, lowercase with words
-    /// joined by a hyphen.
-    also: &'static [&'static str],
     reads: &'static [ConnectionReading],
     changes: &'static [ConnectionChange],
     sign_in: CatalogueSignIn,
@@ -61,7 +58,6 @@ const KNOWN: [Known; 8] = [
         publisher: "Google",
         url: "https://calendarmcp.googleapis.com/mcp/v1",
         before: Some("https://calendarmcp.googleapis.com/mcp/v1self"),
-        also: &["google-calendar"],
         reads: &[
             ConnectionReading::Events,
             ConnectionReading::Calendars,
@@ -107,7 +103,6 @@ const KNOWN: [Known; 8] = [
         publisher: "Google",
         url: "https://gmailmcp.googleapis.com/mcp/v1",
         before: Some("https://gmailmcp.googleapis.com/mcp/v1self"),
-        also: &["google-mail"],
         reads: &[
             ConnectionReading::Mail,
             ConnectionReading::Drafts,
@@ -161,7 +156,6 @@ const KNOWN: [Known; 8] = [
         publisher: "Google",
         url: "https://drivemcp.googleapis.com/mcp/v1",
         before: None,
-        also: &["drive"],
         reads: &[ConnectionReading::Files],
         changes: &[
             ConnectionChange::CreateFiles,
@@ -201,7 +195,6 @@ const KNOWN: [Known; 8] = [
         publisher: "Google",
         url: "https://sheetsmcp.googleapis.com/mcp/v1",
         before: None,
-        also: &["sheets"],
         reads: &[ConnectionReading::Spreadsheets],
         changes: &[
             ConnectionChange::AppendRows,
@@ -241,7 +234,6 @@ const KNOWN: [Known; 8] = [
         publisher: "Google",
         url: "https://docsmcp.googleapis.com/mcp/v1",
         before: None,
-        also: &["docs"],
         reads: &[ConnectionReading::Documents],
         changes: &[
             ConnectionChange::AppendToDocuments,
@@ -279,7 +271,6 @@ const KNOWN: [Known; 8] = [
         publisher: "Google",
         url: "https://slidesmcp.googleapis.com/mcp/v1",
         before: None,
-        also: &["slides"],
         reads: &[ConnectionReading::Presentations],
         changes: &[
             ConnectionChange::ReplaceInPresentations,
@@ -316,7 +307,6 @@ const KNOWN: [Known; 8] = [
         publisher: "Microsoft",
         url: outlook::MAILBOX_URL,
         before: None,
-        also: &["hotmail", "outlook.com"],
         reads: &[ConnectionReading::Mail, ConnectionReading::Drafts],
         changes: &[ConnectionChange::WriteDrafts, ConnectionChange::SendMail],
         name_fr: "Outlook",
@@ -351,7 +341,6 @@ const KNOWN: [Known; 8] = [
         publisher: "Microsoft",
         url: outlook::CALENDAR_URL,
         before: None,
-        also: &["outlook-calendar", "calendrier-outlook"],
         reads: &[ConnectionReading::Events],
         changes: &[
             ConnectionChange::CreateEvents,
@@ -414,7 +403,6 @@ fn server(known: &Known) -> Option<KnownServer> {
                 },
             },
             before: known.before.map(ConnectionUrl::parse).transpose()?,
-            also: known.also,
             suggestion: known.suggestion,
             tools: known
                 .tools

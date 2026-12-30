@@ -20,7 +20,6 @@ struct ServerSpec {
     publisher: &'static str,
     url: &'static str,
     before: Option<&'static str>,
-    also: &'static [&'static str],
     reads: &'static [ConnectionReading],
     changes: &'static [ConnectionChange],
     sign_in: CatalogueSignIn,
@@ -48,7 +47,6 @@ const SERVERS: [ServerSpec; 8] = [
         publisher: "Google",
         url: "https://calendarmcp.googleapis.com/mcp/v1",
         before: Some("https://calendarmcp.googleapis.com/mcp/v1self"),
-        also: &["google-calendar"],
         reads: &[
             ConnectionReading::Events,
             ConnectionReading::Calendars,
@@ -94,7 +92,6 @@ const SERVERS: [ServerSpec; 8] = [
         publisher: "Google",
         url: "https://gmailmcp.googleapis.com/mcp/v1",
         before: Some("https://gmailmcp.googleapis.com/mcp/v1self"),
-        also: &["google-mail"],
         reads: &[
             ConnectionReading::Mail,
             ConnectionReading::Drafts,
@@ -148,7 +145,6 @@ const SERVERS: [ServerSpec; 8] = [
         publisher: "Google",
         url: "https://drivemcp.googleapis.com/mcp/v1",
         before: None,
-        also: &["drive"],
         reads: &[ConnectionReading::Files],
         changes: &[
             ConnectionChange::CreateFiles,
@@ -188,7 +184,6 @@ const SERVERS: [ServerSpec; 8] = [
         publisher: "Google",
         url: "https://sheetsmcp.googleapis.com/mcp/v1",
         before: None,
-        also: &["sheets"],
         reads: &[ConnectionReading::Spreadsheets],
         changes: &[
             ConnectionChange::AppendRows,
@@ -228,7 +223,6 @@ const SERVERS: [ServerSpec; 8] = [
         publisher: "Google",
         url: "https://docsmcp.googleapis.com/mcp/v1",
         before: None,
-        also: &["docs"],
         reads: &[ConnectionReading::Documents],
         changes: &[
             ConnectionChange::AppendToDocuments,
@@ -266,7 +260,6 @@ const SERVERS: [ServerSpec; 8] = [
         publisher: "Google",
         url: "https://slidesmcp.googleapis.com/mcp/v1",
         before: None,
-        also: &["slides"],
         reads: &[ConnectionReading::Presentations],
         changes: &[
             ConnectionChange::ReplaceInPresentations,
@@ -303,7 +296,6 @@ const SERVERS: [ServerSpec; 8] = [
         publisher: "Microsoft",
         url: outlook::MAILBOX_URL,
         before: None,
-        also: &["hotmail", "outlook.com"],
         reads: &[ConnectionReading::Mail, ConnectionReading::Drafts],
         changes: &[ConnectionChange::WriteDrafts, ConnectionChange::SendMail],
         name_fr: "Outlook",
@@ -338,7 +330,6 @@ const SERVERS: [ServerSpec; 8] = [
         publisher: "Microsoft",
         url: outlook::CALENDAR_URL,
         before: None,
-        also: &["outlook-calendar", "calendrier-outlook"],
         reads: &[ConnectionReading::Events],
         changes: &[
             ConnectionChange::CreateEvents,
@@ -412,7 +403,6 @@ fn server(spec: &ServerSpec) -> Option<KnownServer> {
                 },
             },
             before: spec.before.map(ConnectionUrl::parse).transpose()?,
-            also: spec.also,
             suggestion: spec.suggestion,
             tools: spec
                 .tools

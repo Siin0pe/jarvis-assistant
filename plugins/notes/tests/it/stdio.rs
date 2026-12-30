@@ -113,7 +113,7 @@ async fn a_note_is_found_again_after_a_restart_and_its_id_is_never_given_twice()
     let found = done(
         session.as_ref(),
         "notes.list",
-        json!({ "query": "CHANGE local" }),
+        json!({ "query": "LOCAL a CHANGE" }),
     )
     .await;
     assert!(

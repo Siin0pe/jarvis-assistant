@@ -89,6 +89,22 @@ impl ServerSearch {
             .unwrap_or(ConnectionSearch::Cancelled)
     }
 
+    /// The identifiers of the services a search knows: the catalogue's ids
+    /// and the official services' names.
+    #[must_use]
+    pub fn service_ids(&self) -> Vec<String> {
+        let catalogue = self
+            .known
+            .entries()
+            .map(|entry| entry.id.as_str().to_owned());
+        let official = self
+            .known
+            .official
+            .iter()
+            .flat_map(|line| line.names.iter().map(|name| (*name).to_owned()));
+        catalogue.chain(official).collect()
+    }
+
     /// Handles `connection.search` and `connection.search_cancel`; gives any
     /// other command back.
     ///
@@ -174,7 +190,8 @@ impl ServerSearch {
         )
     }
 
-    /// The catalogue's servers for `service`, `None` when it has none. One
+    /// The catalogue's servers for `service`, `None` when it has none. The
+    /// service is its catalogue id or one of its names, never an alias. One
     /// this build cannot sign in to is left out, and the registry is not
     /// asked: anyone else's server of that name is not a substitute.
     fn known(&self, service: &str) -> Option<Vec<FoundServer>> {
@@ -184,12 +201,12 @@ impl ServerSearch {
             .servers
             .iter()
             .filter(|known| {
-                known
-                    .entry
-                    .name
-                    .values()
-                    .any(|text| name_shaped(text) == wanted)
-                    || known.also.contains(&wanted.as_str())
+                name_shaped(known.entry.id.as_str()) == wanted
+                    || known
+                        .entry
+                        .name
+                        .values()
+                        .any(|text| name_shaped(text) == wanted)
             })
             .peekable();
         servers.peek()?;
@@ -275,6 +292,10 @@ impl ConnectionFinder for ServerSearch {
         cancel: &CancellationToken,
     ) -> ConnectionSearch {
         self.search(service, cancel).await
+    }
+
+    fn known_service_ids(&self) -> Vec<String> {
+        ServerSearch::service_ids(self)
     }
 }
 

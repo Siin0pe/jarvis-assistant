@@ -14,8 +14,7 @@ use crate::ids::CatalogueId;
 use crate::tool::{Localized, ToolLabel};
 use crate::verdict::PermissionReason;
 
-/// One MCP server of the catalogue, with its previous address and the other
-/// names a search matches for it.
+/// One MCP server of the catalogue, with its previous address.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KnownServer {
     /// The server as `connection.catalogue` offers it.
@@ -23,9 +22,6 @@ pub struct KnownServer {
     /// Its previous address (ADR-0104), which a recorded connection may hold
     /// and [`KnownServices::moved`] updates to `entry.url`.
     pub before: Option<ConnectionUrl>,
-    /// Other names a search matches for this server, lowercase with words
-    /// joined by a hyphen (for example `"drive"`, `"google-mail"`).
-    pub also: &'static [&'static str],
     /// The request the full screen offers at rest for this server (ADR-0167).
     pub suggestion: Option<KnownSuggestion>,
     /// The tools of the service whose words and reasons Jarvis knows.
@@ -219,7 +215,6 @@ mod tests {
                     ConnectionUrl::parse("https://gmailmcp.googleapis.com/mcp/v1self")
                         .expect("a previous address"),
                 ),
-                also: &["google-mail"],
                 suggestion: Some(KnownSuggestion {
                     tool: "search_threads",
                     en: "Search my e-mails",

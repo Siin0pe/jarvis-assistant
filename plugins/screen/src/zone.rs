@@ -166,15 +166,20 @@ pub(crate) enum ZoneError {
 mod tests {
     use super::{Rect, Zone, ZoneError};
 
+    fn target() -> serde_json::Value {
+        serde_json::json!({ "kind": "active_window" })
+    }
+
     fn zone(value: &serde_json::Value) -> Result<Zone, String> {
-        let arguments = value.as_object().expect("an object");
-        crate::look::parse(Some(arguments))
+        let mut arguments = value.as_object().expect("an object").clone();
+        arguments.insert("target".to_owned(), target());
+        crate::look::parse(Some(&arguments))
             .map(|request| request.zone)
             .map_err(|err| err.to_string())
     }
 
     #[test]
-    fn no_arguments_is_the_whole_screen() {
+    fn no_zone_is_the_whole_screen() {
         assert_eq!(zone(&serde_json::json!({})).unwrap(), Zone::Whole);
     }
 

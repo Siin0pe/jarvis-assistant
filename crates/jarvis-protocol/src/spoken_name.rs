@@ -1,5 +1,5 @@
 //! The name « Jarvis » as speech recognition writes it: the one list of its
-//! spellings, read by the wake's call rule in `jarvis-voice` and by the
+//! spellings, read by the wake in `jarvis-voice` and by the
 //! direct commands in `jarvis-core`, so both hear the same name.
 //!
 //! Words are compared case folded and without accents, as each caller folds

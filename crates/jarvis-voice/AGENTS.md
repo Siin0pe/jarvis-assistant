@@ -13,7 +13,7 @@ Rules for work on the voice chain: capture, echo cancellation, wake word, recogn
 - **Judge only the words after those already judged Jarvis's echo** (`hearing/over_voice.rs`): the residue keeps the detector in one utterance while he speaks, so one « stop » among ten of his words reads as echo; the request and the call are those words too.
 - **An utterance cuts only the turn it is heard over** (`Hearing::over`: the one sounding when it began, or the first during it; a card's question is of its turn): a « stop » read seconds after its speech never cuts the answer started meanwhile (`a_stop_read_once_the_next_answer_sounds_never_cuts_it`).
 - **Build an engine that is not `Send` inside its own thread's closure**: a `Box<dyn SttEngine>` stored in a struct moved there would otherwise make the whole thread state non-`Send`.
-- **Decide from the events of the block, never from a state read after the whole block is consumed**: a block pushed into the speech detector can both end the speech and carry the wake word's score, so `is_speaking()` read afterwards finds it silent, and a mention (« Jarvis a dit… ») would open a turn unread (EF-25). A guard with nothing to read opens nothing, never the action it guards; test each path with a fake that fires on it.
+- **Decide from the events of the block, never from a state read after the whole block is consumed**: a block pushed into the speech detector can both end the speech and carry the wake word's score, so `is_speaking()` read afterwards finds it silent, and speech without the name would open a turn unread (EF-25). A guard with nothing to read opens nothing, never the action it guards; test each path with a fake that fires on it.
 
 ## Recognition and speech detection
 

@@ -17,20 +17,29 @@ fn at_rest(text: &str) -> Rig {
 }
 
 #[test]
-fn a_call_at_rest_sends_the_wake_then_its_request() {
+fn the_name_at_rest_sends_the_wake_then_the_whole_sentence() {
     let mut rig = at_rest("Jarvis, quelle heure est-il ?");
     let events = rig.utterance(false);
-    assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
+    assert_eq!(
+        texts(&events),
+        ["Wake", "final: Jarvis, quelle heure est-il ?"]
+    );
     assert_eq!(speech_ms(&events), [Some(SPOKEN_MS)]);
 }
 
 #[test]
-fn a_call_with_the_name_at_the_end_wakes_jarvis_too() {
-    let mut rig = at_rest("Tu en penses quoi, Jarvis ?");
-    assert_eq!(
-        texts(&rig.utterance(false)),
-        ["Wake", "final: Tu en penses quoi ?"]
-    );
+fn the_name_anywhere_in_a_sentence_wakes_jarvis() {
+    for text in [
+        "Tu en penses quoi, Jarvis ?",
+        "Jarvis quelle heure est-il",
+        "Jarvis a dit qu'il pleuvrait",
+    ] {
+        let mut rig = at_rest(text);
+        assert_eq!(
+            texts(&rig.utterance(false)),
+            ["Wake".to_owned(), format!("final: {text}")]
+        );
+    }
 }
 
 #[test]
@@ -41,17 +50,9 @@ fn a_name_heard_with_another_first_sound_opens_nothing() {
 }
 
 #[test]
-fn the_name_alone_at_rest_wakes_jarvis_with_no_request() {
+fn the_name_alone_at_rest_is_a_request_too() {
     let mut rig = at_rest("Jarvis.");
-    assert_eq!(texts(&rig.utterance(false)), ["Wake"]);
-}
-
-#[test]
-fn a_mention_at_rest_opens_nothing() {
-    let mut rig = at_rest("Jarvis a dit qu'il pleuvrait");
-    assert_eq!(rig.utterance(false), []);
-    // Transcribed to be read, then forgotten.
-    assert!(rig.accepted.load(Ordering::SeqCst) > 0);
+    assert_eq!(texts(&rig.utterance(false)), ["Wake", "final: Jarvis."]);
 }
 
 #[test]
@@ -60,6 +61,8 @@ fn a_sentence_without_the_name_at_rest_opens_nothing() {
     for text in ["J'arrive dans cinq minutes.", "Il fait beau aujourd'hui."] {
         let mut rig = at_rest(text);
         assert_eq!(rig.utterance(false), [], "{text}");
+        // Transcribed to be read, then forgotten.
+        assert!(rig.accepted.load(Ordering::SeqCst) > 0, "{text}");
     }
 }
 
@@ -72,7 +75,7 @@ fn at_rest_with_the_name_not_listened_for_nothing_is_transcribed() {
 
 #[test]
 fn jarvis_saying_his_own_name_never_wakes_him() {
-    // EchoFilter before Addressing: his voice heard back at rest.
+    // EchoFilter before the name: his voice heard back at rest.
     let mut rig = at_rest("Jarvis, à ton service");
     let turn = TurnId::new("t1");
     rig.hearing.said(
@@ -93,11 +96,14 @@ fn a_call_whose_whole_speech_comes_in_one_long_block_is_still_heard() {
     let mut rig = at_rest("Jarvis, quelle heure est-il ?");
     let mut events = rig.block(&[(2_000, false), (3_000, true), (512, false)], false);
     events.extend(rig.read(3_000, false, false));
-    assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
+    assert_eq!(
+        texts(&events),
+        ["Wake", "final: Jarvis, quelle heure est-il ?"]
+    );
 }
 
 #[test]
-fn talk_without_the_name_then_a_call_wakes_once() {
+fn talk_without_the_name_then_the_name_wakes_once() {
     let utterance = |text: &str, silence_before_ms: u64| ScriptedUtterance {
         text: text.to_owned(),
         lang: Some(Lang::Fr),
@@ -119,7 +125,7 @@ fn talk_without_the_name_then_a_call_wakes_once() {
     events.extend(rig.read(2_000, false, false));
     events.extend(rig.read(5_000, true, false));
     events.extend(rig.read(3_000, false, false));
-    assert_eq!(texts(&events), ["Wake", "final: musique"]);
+    assert_eq!(texts(&events), ["Wake", "final: Jarvis, musique."]);
 }
 
 #[test]
@@ -153,7 +159,7 @@ fn the_name_said_alone_with_no_text_from_the_stream_wakes_jarvis() {
     let mut events = rig.read(2_000, false, false);
     events.extend(rig.read(600, true, false));
     events.extend(rig.read(6_000, false, false));
-    assert_eq!(texts(&events), ["Wake"]);
+    assert_eq!(texts(&events), ["Wake", "final: Jarvis"]);
 }
 
 #[test]
