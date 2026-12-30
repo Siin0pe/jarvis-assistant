@@ -55,11 +55,11 @@ test("a provider name is found in camel case and around a name, not inside anoth
 });
 
 test("a provider name is found inside a camel-case identifier and under its other spellings", () => {
-  const source = "fn connectGmail() {} enum P { SignInGoogle } mod open_meteo; struct OpenMeteo;";
+  const source = "fn connectGmail() {} enum P { SignInGoogle } mod open_meteo; struct OpenMeteo; struct MSGoogle;";
   const names = { providers: ["gmail", "google", "open-meteo"], pluginIds: [] };
   assert.deepEqual(
     occurrencesIn("crates/jarvis-core/src/a.rs", source, names).map(({ name }) => name),
-    ["gmail", "google", "open-meteo", "open-meteo"],
+    ["gmail", "google", "google", "open-meteo", "open-meteo"],
   );
 });
 
@@ -78,7 +78,13 @@ test("only what a test build alone compiles is left out", () => {
 });
 
 test("a cfg(test) field or variant does not hide the code after it", () => {
-  for (const holder of ["struct S { #[cfg(test)] probe: u8, }", "enum E { A, #[cfg(test)] Probe }"]) {
+  for (const holder of [
+    "struct S { #[cfg(test)] probe: u8, }",
+    "struct S { #[cfg(test)] union: u8, a: u8 }",
+    "enum E { A, #[cfg(test)] Probe }",
+    "fn f(a: u8, #[cfg(test)] probe: u8) {}",
+    "struct T(u8, #[cfg(test)] u8);",
+  ]) {
     const source = `${holder}\nfn production() { let _ = "Google"; }`;
     assert.deepEqual(namesIn("crates/jarvis-core/src/a.rs", source), [[2, "google", "provider"]], holder);
   }

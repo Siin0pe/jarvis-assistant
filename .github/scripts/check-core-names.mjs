@@ -154,12 +154,12 @@ function matching(text, from, open, close) {
 
 /** The keywords that start an item or a statement, whose commas do not end it. */
 const ITEM =
-  /^(?:pub(?:\s*\([^)]*\))?\s+)?(?:(?:async|unsafe|default)\s+)*(?:fn|mod|struct|enum|union|impl|trait|type|use|static|const|let|extern|macro_rules)\b/;
+  /^(?:pub(?:\s*\([^)]*\))?\s+)?(?:(?:async|unsafe|default)\s+)*(?:fn|mod|struct|enum|union|impl|trait|type|use|static|const|let|extern|macro_rules)\b(?!\s*:(?!:))/;
 
 /**
  * The end of what an attribute gates from `start` in `masked`, or -1: an item
- * ends at its block or `;`; a field, variant or arm also at its `,` or at the
- * brace that closes what holds it.
+ * ends at its block or `;`; a field, variant, parameter or arm also at its `,`
+ * or at what closes its holder.
  */
 function itemEnd(masked, start) {
   const item = ITEM.test(masked.slice(start, start + 80));
@@ -168,9 +168,14 @@ function itemEnd(masked, start) {
   for (let index = start; index < masked.length; index++) {
     const char = masked[index];
     if (char === "(") parens++;
-    else if (char === ")") parens--;
-    else if (char === "[") brackets++;
-    else if (char === "]") brackets--;
+    else if (char === ")") {
+      if (!item && parens === 0) return index;
+      parens--;
+    } else if (char === "[") brackets++;
+    else if (char === "]") {
+      if (!item && brackets === 0) return index;
+      brackets--;
+    }
     else if (parens === 0 && brackets === 0) {
       if (char === "{") {
         const close = matching(masked, index, "{", "}");
@@ -282,8 +287,8 @@ export function nameMatchers({ providers = PROVIDERS, pluginIds = [] } = {}) {
       providerList.length === 0
         ? null
         : new RegExp(
-            // A name starts a word, or a camel-case part (`connectGmail`).
-            `(?:(?<![A-Za-z])|(?<=[a-z])(?=[A-Z]))(?:${providerList.map(providerPattern).join("|")})(?![a-z])`,
+            // A name starts a word, or a camel-case part (`connectGmail`, `MSGoogle`).
+            `(?:(?<![A-Za-z])|(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z]))(?:${providerList.map(providerPattern).join("|")})(?![a-z])`,
             "g",
           ),
     plugins:
