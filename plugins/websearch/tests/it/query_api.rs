@@ -51,18 +51,17 @@ async fn a_wrong_field_gives_the_whole_answer_to_read_the_right_one() {
     assert_eq!(answer.missing, ["/bitcoin/usd"]);
 }
 
-/// The dates are past ones, so that neither is « today » or « tomorrow ».
 #[tokio::test]
-async fn a_field_is_read_in_the_answer_as_the_model_sees_it() {
-    let forecast = r#"{"daily":{"rain":[0.0,5.7],"time":["2020-01-03","2020-01-04"]}}"#;
-    let answer = ask(json(forecast), &["/daily/1/rain", "/daily/1/time"], 1_000)
+async fn an_answer_comes_as_it_arrived() {
+    let forecast =
+        "{\"daily\": {\"time\": [\"2020-01-03\", \"2020-01-04\"],\n  \"rain\": [0.0, 5.7]}}\n";
+    let answer = ask(json(forecast), &[], 1_000).await.expect("an answer");
+    assert_eq!(answer.text, forecast);
+
+    let answer = ask(json(forecast), &["/daily/time/1"], 1_000)
         .await
         .expect("an answer");
-    assert_eq!(
-        answer.text,
-        "/daily/1/rain = 5.7\n/daily/1/time = \"2020-01-04 (Saturday)\""
-    );
-    assert_eq!(answer.missing, Vec::<String>::new());
+    assert_eq!(answer.text, "/daily/time/1 = \"2020-01-04\"");
 }
 
 #[tokio::test]

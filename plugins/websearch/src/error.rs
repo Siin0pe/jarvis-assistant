@@ -53,20 +53,12 @@ pub enum Error {
     /// The query is past the call rule's longest request.
     #[error("the query is longer than {MAX_QUERY_CHARS} characters")]
     QueryTooLong,
-    /// The search API's answer is not the JSON it documents.
-    #[error("the search answer could not be read: {0}")]
-    BadAnswer(String),
     /// No time is left in the search's budget for another request.
     #[error("the search ran out of time")]
     OutOfTime,
-    /// Neither engine gave results.
-    #[error("the search could not be done: {first}; the fallback: {fallback}")]
-    Unavailable {
-        /// Why `DuckDuckGo` gave none.
-        first: SearchFailure,
-        /// Why the fallback gave none.
-        fallback: SearchFailure,
-    },
+    /// The search engine gave no results.
+    #[error("the search could not be done: {0}")]
+    Unavailable(SearchFailure),
 }
 
 impl Error {
@@ -78,7 +70,7 @@ impl Error {
             Self::OutOfTime => SearchFailure::Slow,
             Self::Request(error) => request_failure(error),
             Self::Status(status) => SearchFailure::Status(*status),
-            Self::Unavailable { first, .. } => *first,
+            Self::Unavailable(failure) => *failure,
             _ => SearchFailure::Unreadable,
         }
     }
@@ -95,7 +87,7 @@ fn request_failure(error: &reqwest::Error) -> SearchFailure {
     }
 }
 
-/// Why an engine gave no results, in the few kinds the model is told about.
+/// Why the engine gave no results, in the few kinds the model is told about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum SearchFailure {
     /// The engine took the search for automated traffic and refused it.
