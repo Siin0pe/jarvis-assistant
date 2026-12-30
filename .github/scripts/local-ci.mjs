@@ -48,6 +48,7 @@ export const STEPS = [
   { name: "script tests", cmd: ["node", "--test", ".github/scripts/**/*.test.mjs"] },
   { name: "i18n catalogues", cmd: ["node", ".github/scripts/check-i18n.mjs"] },
   { name: "core names", cmd: ["node", ".github/scripts/check-core-names.mjs"] },
+  { name: "word lists", cmd: ["node", ".github/scripts/check-word-lists.mjs"] },
   {
     name: "module cycles",
     cmd: ["node", ".github/scripts/check-module-cycles.mjs"],

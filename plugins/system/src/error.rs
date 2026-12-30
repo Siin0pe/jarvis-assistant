@@ -37,14 +37,13 @@ pub enum SystemError {
     /// A volume outside 0 to 100.
     #[error("the volume is a whole number from 0 to 100, not {0}")]
     BadLevel(u32),
-    /// No application of the system's menu has this name; `near` holds the
-    /// closest ones.
-    #[error("no application is named {name:?}{}", near_list(near))]
+    /// No application of the system's menu has this name.
+    #[error("no application is named {name:?}. The applications are: {}", apps.join(", "))]
     NoApp {
         /// The name asked for.
         name: String,
-        /// The closest names, best first.
-        near: Vec<String>,
+        /// The name of every application of the menu, sorted.
+        apps: Vec<String>,
     },
     /// No time zone has this name.
     #[error("{0:?} is not a time zone: give its IANA name, like \"Asia/Tokyo\"")]

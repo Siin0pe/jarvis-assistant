@@ -16,9 +16,6 @@ use crate::error::DesktopError;
 /// levels deep.
 const DEPTH_MAX: usize = 4;
 
-/// Words of a shortcut that removes its program: never offered.
-const REMOVERS: [&str; 3] = ["uninstall", "désinstall", "desinstall"];
-
 /// The system's applications.
 pub(crate) struct SystemApps;
 
@@ -92,12 +89,29 @@ fn gather(folder: &Path, depth: usize, apps: &mut Vec<App>) {
         else {
             continue;
         };
-        let lower = name.to_lowercase();
-        if kind.is_file() && is_shortcut && !REMOVERS.iter().any(|word| lower.contains(word)) {
+        if kind.is_file() && is_shortcut {
             apps.push(App {
                 name,
                 shortcut: path,
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::gather;
+
+    #[test]
+    fn every_shortcut_is_listed_an_uninstaller_included() {
+        let menu = tempfile::tempdir().expect("a folder");
+        for file in ["Notes.lnk", "Uninstall Notes.LNK", "readme.txt"] {
+            std::fs::write(menu.path().join(file), "").expect("written");
+        }
+        let mut apps = Vec::new();
+        gather(menu.path(), 0, &mut apps);
+        let mut names: Vec<_> = apps.into_iter().map(|app| app.name).collect();
+        names.sort();
+        assert_eq!(names, ["Notes", "Uninstall Notes"]);
     }
 }

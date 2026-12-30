@@ -57,9 +57,10 @@ const MAX_NESTING = 1024;
 
 /**
  * `source` with every comment and string literal replaced by spaces, its line
- * breaks kept, so indices in the result are indices in the source.
+ * breaks kept, so indices in the result are indices in the source. `onString`
+ * is given each string literal's start and the text between its quotes.
  */
-export function maskNonCode(source) {
+export function maskNonCode(source, onString = () => {}) {
   const out = source.split("");
   const length = source.length;
   const blank = (from, to) => {
@@ -102,24 +103,29 @@ export function maskNonCode(source) {
       const start = index;
       const end = source.indexOf(terminator, index + raw[0].length);
       const stop = end === -1 ? length : end + terminator.length;
+      onString(start, source.slice(start + raw[0].length, end === -1 ? length : end));
       blank(start, stop);
       index = stop;
       continue;
     }
     if (char === '"' || ((char === "b" || char === "c") && next === '"')) {
       const start = index;
-      let end = char === '"' ? index + 1 : index + 2;
+      const from = char === '"' ? index + 1 : index + 2;
+      let end = from;
+      let closed = false;
       while (end < length) {
         if (source[end] === "\\") {
           end += 2;
           continue;
         }
         if (source[end] === '"') {
+          closed = true;
           end++;
           break;
         }
         end++;
       }
+      onString(start, source.slice(from, closed ? end - 1 : end));
       blank(start, end);
       index = end;
       continue;
