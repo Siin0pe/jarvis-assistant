@@ -3,8 +3,9 @@
 
 use std::collections::BTreeMap;
 
-use jarvis_desktop::{App, AppName, Place, Window};
-use jarvis_spoken::spoken;
+use jarvis_desktop::{App, Place, Window};
+
+use crate::names::folded;
 
 /// Windows listed at most, proposed: as many as the programs, more than a
 /// taskbar shows at once.
@@ -82,80 +83,38 @@ fn one_line(text: &str) -> String {
 }
 
 /// The front window of the application the user calls `name`, `chosen` among
-/// the `apps` of the menu, if any is. A window says its program's own name,
-/// which is not always the menu's (« Microsoft Word » for « Word », « Nova
-/// Internet Browser » for « Navigateur Nova »). The window is the
-/// application's when both names are heard the same, else when its name holds
-/// `name` in whole words, no other application of the menu is closer to it,
-/// and no window of another application does as well. A name read in a title
-/// is only ever compared whole: a mail about « Music » is not that
-/// application. A window of the Store has the menu's name, and is also known
-/// by what its program says, unless its name is another application's of the
-/// menu than the `chosen` one.
+/// the `apps` of the menu, if any is: one that has that application's whole
+/// name, case ignored. A window of the Store has the menu's name, and is also
+/// known by what its program says, unless its name is another application's of
+/// the menu than the `chosen` one.
 pub(crate) fn window_of<'a>(
     windows: &'a [Window],
     apps: &[App],
     chosen: Option<&App>,
     name: &str,
 ) -> Option<&'a Window> {
-    let wanted = spoken(name);
-    if wanted.is_empty() {
-        return None;
-    }
-    let menu = chosen.map(|app| spoken(&app.name));
+    let wanted = folded(chosen.map_or(name, |app| &app.name));
     let of_the_menu = |window: &Window| {
-        let name = spoken(window.app.as_str());
-        apps.iter().any(|app| spoken(&app.name) == name)
+        let name = folded(window.app.as_str());
+        apps.iter().any(|app| folded(&app.name) == name)
     };
-    let named: Vec<(&Window, String)> = windows
-        .iter()
-        .flat_map(|window| {
-            let described = window
-                .described
-                .as_deref()
-                .filter(|_| chosen.is_none() || !of_the_menu(window));
-            std::iter::once(window.app.as_str())
-                .chain(described)
-                .map(move |name| (window, spoken(name)))
-        })
-        .collect();
-    let same = named
-        .iter()
-        .find(|(_, app)| menu.as_ref().unwrap_or(&wanted) == app);
-    if let Some((window, _)) = same {
-        return Some(window);
-    }
-    let mut close = named.iter().filter(|(window, app)| {
-        matches!(window.app, AppName::Program(_))
-            && format!(" {app} ").contains(&format!(" {wanted} "))
-            && menu.as_ref().is_none_or(|menu| {
-                let shared = shared_words(menu, app);
-                apps.iter()
-                    .all(|other| shared_words(&spoken(&other.name), app) <= shared)
+    windows.iter().find(|window| {
+        folded(window.app.as_str()) == wanted
+            || window.described.as_deref().is_some_and(|described| {
+                folded(described) == wanted && (chosen.is_none() || !of_the_menu(window))
             })
-    });
-    let (window, _) = close.next()?;
-    close
-        .all(|(other, _)| other.app == window.app)
-        .then_some(*window)
-}
-
-/// How many words of `a` are in `b`.
-fn shared_words(a: &str, b: &str) -> usize {
-    a.split(' ')
-        .filter(|word| b.split(' ').any(|other| other == *word))
-        .count()
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
 
+    use jarvis_desktop::AppName;
     use jarvis_protocol::{PermissionRequest, PlanId, ToolPlan};
 
     use super::{
-        App, AppName, LISTED_MAX, Place, TITLE_MAX, Window, listed, one_line, parse_window_id,
-        window_of,
+        App, LISTED_MAX, Place, TITLE_MAX, Window, listed, one_line, parse_window_id, window_of,
     };
 
     fn window(app: &str, title: &str) -> Window {
@@ -192,28 +151,25 @@ mod tests {
     }
 
     #[test]
-    fn an_open_application_is_found_by_its_menu_s_or_its_program_s_name() {
+    fn an_open_application_is_found_by_its_whole_name_only() {
         let windows = [
-            window("Nova Internet Browser", "Inbox"),
+            window("Navigateur Nova", "Inbox"),
             window("Music", "A song"),
             window("Microsoft Word", "Letter"),
-            window("Nova Internet Browser", "News"),
+            window("Navigateur Nova", "News"),
         ];
-        let apps = [
-            app("Navigateur Nova"),
-            app("Music"),
-            app("Word"),
-            app("Microsoft Edge"),
-        ];
+        let apps = [app("Navigateur Nova"), app("Music"), app("Word")];
         let named = |chosen, name| meant(&windows, &apps, chosen, name);
-        assert_eq!(named(Some("Music"), "musi"), Some("A song"));
+        assert_eq!(named(Some("Music"), "music"), Some("A song"));
         // Of two windows, the front one.
-        assert_eq!(named(Some("Navigateur Nova"), "nova"), Some("Inbox"));
-        assert_eq!(named(Some("Word"), "word"), Some("Letter"));
+        let nova = Some("Navigateur Nova");
+        assert_eq!(named(nova, "navigateur nova"), Some("Inbox"));
+        // A window that only holds the menu's name is another's.
+        assert_eq!(named(Some("Word"), "word"), None);
         // Not in the menu: known by its window alone.
-        assert_eq!(meant(&windows, &[], None, "Music"), Some("A song"));
-        assert_eq!(named(Some("Microsoft Edge"), "edge"), None);
-        assert_eq!(named(None, "-"), None);
+        assert_eq!(meant(&windows, &[], None, "MUSIC"), Some("A song"));
+        assert_eq!(meant(&windows, &[], None, "musi"), None);
+        assert_eq!(meant(&windows, &[], None, "word"), None);
     }
 
     /// The window of an application of the Store, named `menu` there.
@@ -239,21 +195,17 @@ mod tests {
         let apps = [app("Paint"), app("Bloc-notes"), app("Terminal")];
         for (menu, name) in [
             ("Paint", "paint"),
-            ("Bloc-notes", "bloc notes"),
+            ("Bloc-notes", "bloc-notes"),
             ("Terminal", "terminal"),
         ] {
             assert_eq!(meant(&windows, &apps, Some(menu), name), Some(menu));
         }
         // Not a name of the menu: known by what the program says.
-        let said = meant(&windows, &apps, None, "windows terminal");
+        let said = meant(&windows, &apps, None, "windows terminal host");
         assert_eq!(said, Some("Terminal"));
         let told = listed(&windows);
         assert!(told.text.starts_with("- w1: « Paint »"), "{}", told.text);
         assert_eq!(told.names.get("w1").map(String::as_str), Some("Paint"));
-        // Both names hold the word: one application, not two.
-        let preview = [stored("Terminal Preview", "Windows Terminal Host")];
-        let said = meant(&preview, &[], None, "terminal");
-        assert_eq!(said, Some("Terminal Preview"));
     }
 
     #[test]
@@ -273,9 +225,6 @@ mod tests {
         // « Word » is not a word of « WordPad ».
         let pad = [window("WordPad", "Notes")];
         assert_eq!(meant(&pad, &[app("Word")], Some("Word"), "word"), None);
-        // Two programs hold the name: neither is guessed.
-        let two = [window("Studio One", "a"), window("Visual Studio", "b")];
-        assert_eq!(meant(&two, &[], None, "studio"), None);
     }
 
     #[test]
