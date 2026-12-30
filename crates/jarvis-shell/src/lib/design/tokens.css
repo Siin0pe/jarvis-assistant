@@ -22,7 +22,7 @@
   /* The full screen's backdrop: a glow behind the core. */
   --color-bg-glow-center: #08202c;
   --color-bg-glow-mid: #04111a;
-  /* The ground of cards and messages over the HUD, and behind a dialog. */
+  /* The ground of cards and messages over the HUD. */
   --color-scrim: rgb(3 10 16 / 0.92);
 
   /* Text */
@@ -83,6 +83,8 @@
  */
 :root,
 [data-theme] {
+  /* The veil behind a centred window. */
+  --color-backdrop: color-mix(in srgb, var(--color-bg) 82%, transparent);
   /* Lines and rings: the accent at its strengths. */
   --color-line-faint: rgb(var(--color-accent-rgb) / 0.16);
   --color-line-soft: rgb(var(--color-accent-rgb) / 0.2);

@@ -65,6 +65,21 @@ describe("the design scale", () => {
     expect(THEME_TOKENS.filter((token) => !declared.has(token))).toEqual([]);
   });
 
+  // A fixed veil stays dark in the light theme.
+  it("veils every dialog in the colour of the theme", () => {
+    expect(tokens.match(/--color-backdrop:[^;]+;/g)).toEqual([
+      "--color-backdrop: color-mix(in srgb, var(--color-bg) 82%, transparent);",
+    ]);
+    const veils = sources.flatMap(({ name, css }) =>
+      [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/::backdrop\s*\{([^}]*)\}/g)].map((m) => ({
+        name,
+        background: /background(?:-color)?:\s*([^;]+);/.exec(m[1])?.[1],
+      })),
+    );
+    expect(veils.length).toBeGreaterThan(0);
+    expect(veils.filter((veil) => veil.background !== "var(--color-backdrop)")).toEqual([]);
+  });
+
   it("reads every named value somewhere in the HUD or in a function's sheet", () => {
     const declared = new Set([...tokens.matchAll(/(--[a-z0-9-]+):/g)].map((m) => m[1]));
     const stripped = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "");

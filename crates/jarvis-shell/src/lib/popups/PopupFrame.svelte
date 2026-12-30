@@ -273,12 +273,11 @@
 
   .popup::backdrop {
     /*
-     * A modal (center) popup dims the HUD behind it, as `PopupEcran` dims
-     * what lies outside its selection. It fades with the card where
-     * `::backdrop` inherits from its dialog (Chromium 122+); elsewhere it
-     * shows and goes at once.
+     * A modal (center) popup veils the HUD behind it. `::backdrop` inherits
+     * the theme's colour and the card's fade from its dialog (Chromium 122+,
+     * Safari 17.4+).
      */
-    background: rgb(0 0 0 / 0.32);
+    background: var(--color-backdrop);
     opacity: var(--popup-opacity, 1);
   }
 
