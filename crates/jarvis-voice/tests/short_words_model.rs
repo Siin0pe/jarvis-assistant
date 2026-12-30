@@ -203,11 +203,8 @@ fn short_words_alone_are_recognized_and_short_noises_ignored() {
             recovered += usize::from(outcome.stream.is_none() && got == want);
         }
         match (got, want) {
-            (got, want) if got == want => {
-                if let Some(got) = got {
-                    recognized.push(got);
-                }
-            }
+            (Some(got), Some(want)) if got == want => recognized.push(got),
+            (None, None) => {}
             (None, Some(_)) => missed.push(name),
             (Some(got), None) => opened.push(format!("{name}: {got}")),
             (got, Some(want)) => wrong.push(format!("{name}: {got:?} for {want:?}")),
