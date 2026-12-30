@@ -98,7 +98,7 @@ pub(super) enum Opener {
     /// Jarvis's answer: only a reply to the conversation is heard.
     Answer,
     /// A card's question: heard as after an answer, then only a direct
-    /// command is (« oui », « non », « supprime-le »).
+    /// command is (« oui », « non »).
     Question,
 }
 

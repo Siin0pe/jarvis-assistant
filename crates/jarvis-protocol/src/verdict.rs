@@ -124,8 +124,8 @@ impl PermissionReason {
         }
     }
 
-    /// Whether the call deletes something: « oui, supprime-le » answers its
-    /// card, as « oui » does (ADR-0157).
+    /// Whether the call deletes something: deleting a filled folder takes
+    /// its own confirmation (ADR-0130).
     #[must_use]
     pub const fn deletes(self) -> bool {
         match self {

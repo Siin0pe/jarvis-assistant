@@ -189,10 +189,10 @@ impl Orchestrator {
     /// request, or one the listening window hears.
     pub(super) async fn hears(&self, text: &str, spoken: SpokenAt) -> Heard {
         match DirectCommand::recognize(text) {
+            Some(_) => self.close_request(),
             // « Le fichier notes.txt… tu peux le supprimer »: with no card
             // to answer, these words are for the model, joined or not. What is
             // begun once a card asked is never joined (`opens_card`).
-            Some(_) => self.close_request(),
             None => {}
         }
         let said = self.said(text).await;
