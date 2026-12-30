@@ -10,6 +10,7 @@
     "--duration-fade",
     "--duration-enter",
     "--duration-caret",
+    "--duration-turn",
     "--duration-beat",
     "--ease-out",
     "--ease-fade",

@@ -114,7 +114,7 @@
   --space-48: 48px;
   --space-64: 64px;
 
-  /* The answer's fade uses only this mask's alpha, never its colour. */
+  /* The fades of the answer and of the history use only this mask's alpha, never its colour. */
   --color-mask: #000;
 
   /* Layers: the chamfers' own ground, the HUD's raised parts, their popovers,
@@ -131,6 +131,8 @@
   --chamfer-md: 8px;
   --stroke-hairline: 1px;
   --stroke-mark: 2px;
+  /* The line icons. */
+  --stroke-icon: 1.5px;
   --focus-offset: 2px;
   /* The full screen's and the cards' chamfered controls sit 3 px from their ring. */
   --focus-offset-chamfer: 3px;
@@ -195,6 +197,7 @@
   --duration-fade: 0.6s;
   --duration-enter: 0.4s;
   --duration-caret: 1s;
+  --duration-turn: 1s;
   --duration-beat: 1.6s;
   --duration-shine: 1.8s;
 

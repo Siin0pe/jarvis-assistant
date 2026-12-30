@@ -20,7 +20,7 @@
   path {
     fill: none;
     stroke: var(--color-accent);
-    stroke-width: 1;
+    stroke-width: var(--stroke-hairline);
     stroke-linecap: round;
     stroke-linejoin: round;
   }

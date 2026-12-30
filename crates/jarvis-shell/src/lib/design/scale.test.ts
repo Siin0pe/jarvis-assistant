@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { THEME_TOKENS } from "../function-window/host";
@@ -15,12 +15,13 @@ function files(dir: string): string[] {
 
 const tokensFile = join(shell, "src/lib/design/tokens.css");
 const tokens = readFileSync(tokensFile, "utf8");
+// Named with `/` on every system: the tests match folders by name.
 const sources = [
   ...files(join(shell, "src")),
   ...readdirSync(plugins, { withFileTypes: true })
     .filter((plugin) => plugin.isDirectory() && existsSync(join(plugins, plugin.name, "window")))
     .flatMap((plugin) => files(join(plugins, plugin.name, "window"))),
-].map((file) => ({ file, name: relative(shell, file), css: readFileSync(file, "utf8") }));
+].map((file) => ({ file, name: relative(shell, file).split(sep).join("/"), css: readFileSync(file, "utf8") }));
 
 /** The values of the tokens `--<family>-*`, by the end of their name. */
 function scale(family: string): Record<string, string> {

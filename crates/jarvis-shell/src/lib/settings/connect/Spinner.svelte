@@ -29,7 +29,7 @@
     border: var(--stroke-mark) solid var(--color-line-faint);
     border-top-color: var(--color-accent);
     border-radius: 50%;
-    animation: turn var(--duration-caret) linear infinite;
+    animation: turn var(--duration-turn) linear infinite;
   }
 
   .still {
