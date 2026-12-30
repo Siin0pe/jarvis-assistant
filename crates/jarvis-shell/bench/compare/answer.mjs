@@ -8,7 +8,8 @@ const SUGGESTION = pair(
   "suggestions.item",
   "#main .sugg .btn",
   ".fullscreen .bottom .suggestions .button",
-  [...RECT, "font-size", "font-weight", "color"],
+  // The labels differ, so their width and left edge do too.
+  ["top", "height", "font-size", "font-weight", "color"],
 );
 const REQUEST = pair("request.box", "#main .req", ".fullscreen .bottom .conversation .request", [...RECT, "font-size", "color"]);
 const ANSWER_BOX = pair("answer.box", "#main .ans", ".fullscreen .bottom .conversation .answer", RECT);

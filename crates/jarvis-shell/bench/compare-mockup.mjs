@@ -10,8 +10,12 @@
 // - `~selector` right-clicks an element;
 // - any other string clicks a Simuler button with that `data-arg`.
 
-/** The fixed instant of the mockup's clock, so dates and timers match each run. */
-export const MOCKUP_TIME = new Date("2026-12-30T17:33:00Z");
+/**
+ * The fixed instant of the mockup's clock: the Tuesday, 1 December 2026, 09:42
+ * in Paris that the HUD demos show (`EdgesDemo.svelte`), so clocks and dates
+ * hold the same text on both sides.
+ */
+export const MOCKUP_TIME = new Date("2026-12-01T08:42:00Z");
 
 /** Every mockup state the zones ask for. */
 export const MOCKUP_STATES = Object.freeze({
