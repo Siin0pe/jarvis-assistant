@@ -140,6 +140,10 @@ fn recall_searches_past_requests_without_jarvis_s_name() {
         std::slice::from_ref(&preference)
     );
     assert_eq!(
+        db.recall("J'arvis, mets du jazz", 4).unwrap(),
+        std::slice::from_ref(&preference)
+    );
+    assert_eq!(
         db.recall("Jarvis.", 4).unwrap(),
         std::slice::from_ref(&preference)
     );

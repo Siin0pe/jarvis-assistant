@@ -388,17 +388,21 @@ fn remember_procedure(
 /// does. The name alone gives the empty phrase, which matches no item and
 /// still lets the preferences through.
 fn match_any_word(query: &str) -> Option<String> {
-    let words: Vec<String> = query
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .map(|word| format!("\"{word}\""))
+    // Apostrophes stay until the name is left out: « J'arvis » is one word.
+    let apostrophe = |c: char| matches!(c, '\'' | '\u{2019}');
+    let said: Vec<&str> = query
+        .split(|c: char| !c.is_alphanumeric() && !apostrophe(c))
+        .filter(|word| word.contains(char::is_alphanumeric))
         .collect();
-    if words.is_empty() {
+    if said.is_empty() {
         return None;
     }
-    let asked: Vec<String> = words
+    let asked: Vec<String> = said
         .into_iter()
-        .filter(|word| !is_spoken_name(&word.trim_matches('"').to_lowercase()))
+        .filter(|word| !is_spoken_name(&word.to_lowercase().replace('\u{2019}', "'")))
+        .flat_map(|word| word.split(apostrophe))
+        .filter(|word| !word.is_empty())
+        .map(|word| format!("\"{word}\""))
         .collect();
     Some(if asked.is_empty() {
         "\"\"".to_owned()
