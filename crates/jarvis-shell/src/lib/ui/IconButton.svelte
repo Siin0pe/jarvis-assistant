@@ -93,7 +93,9 @@
     height: var(--icon-small);
   }
 
-  .action.warning {
+  .action.warning,
+  .action.warning:hover,
+  .action.warning:focus-visible {
     color: var(--color-warning);
   }
 
