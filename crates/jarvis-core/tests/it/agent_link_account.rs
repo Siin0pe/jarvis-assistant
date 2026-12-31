@@ -228,7 +228,7 @@ async fn the_request_goes_on_in_the_same_turn_once_the_mailbox_is_linked() {
     assert!(system.contains("Gmail (connected)"), "{system}");
     assert!(
         system.contains(
-            "Accounts not connected: Google Agenda, Google Drive, Google Sheets, Google Docs, Google Slides, Outlook, Agenda Outlook. "
+            "Accounts not connected: Google Agenda, Google Drive, Google Sheets, Google Docs, Google Slides, Outlook, Agenda Outlook.\n"
         ),
         "the prompt no longer says Gmail is to link: {system}"
     );
