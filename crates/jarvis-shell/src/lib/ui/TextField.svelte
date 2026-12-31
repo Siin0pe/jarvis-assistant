@@ -29,6 +29,7 @@
     ref = $bindable(),
     id: givenId,
     "aria-describedby": describedBy,
+    "aria-invalid": ariaInvalid,
     ...rest
   }: Props = $props();
   const ownId = $props.id();
@@ -48,7 +49,7 @@
     {type}
     class="hud-field-box"
     class:line={variant === "line"}
-    aria-invalid={error || invalid ? true : undefined}
+    aria-invalid={error || invalid ? true : ariaInvalid}
     aria-describedby={describers}
     bind:this={ref}
     bind:value

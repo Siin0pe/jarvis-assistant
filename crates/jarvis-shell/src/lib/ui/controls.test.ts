@@ -198,7 +198,14 @@ describe("TextArea", () => {
     const root = render(TextArea, { label: "Arguments", rows: 3, "aria-describedby": "help" });
     const area = find<HTMLTextAreaElement>(root, "textarea");
     expect(area.labels?.[0]?.textContent).toBe("Arguments");
-    expect([area.rows, area.getAttribute("aria-describedby")]).toEqual([3, "help"]);
+    expect([area.getAttribute("rows"), area.getAttribute("aria-describedby")]).toEqual(["3", "help"]);
+  });
+});
+
+describe("TextField marked wrong by its screen", () => {
+  it("keeps the `aria-invalid` it is given, as the main entry's", () => {
+    const root = render(TextField, { label: "Message", "aria-invalid": true });
+    expect(find(root, "input").getAttribute("aria-invalid")).toBe("true");
   });
 });
 
