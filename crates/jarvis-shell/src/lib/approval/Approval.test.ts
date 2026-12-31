@@ -14,7 +14,7 @@ import { texts } from "../texts";
 import { find, render, text } from "../ui/test/mount";
 import { AT_REST } from "../popups/motion";
 import PopupFrame from "../popups/PopupFrame.svelte";
-import frameSource from "../popups/PopupFrame.svelte?raw";
+import dialogSource from "../ui/Dialog.svelte?raw";
 import fullscreenSource from "../screens/Fullscreen.svelte?raw";
 import waitingSource from "../screens/Waiting.svelte?raw";
 import tokens from "../design/tokens.css?raw";
@@ -449,7 +449,7 @@ describe("the approval card", () => {
       const token = source.split(`\n  ${selector} {`)[1]?.split("}")[0].match(/z-index: var\((--[a-z-]+)\);/)?.[1];
       return token === undefined ? NaN : value(token.slice(2));
     };
-    const popup = layer(frameSource, ".center");
+    const popup = layer(dialogSource, ":where(.modal)");
     expect(popup).toBeGreaterThan(0);
     expect(layer(fullscreenSource, ".approval")).toBeGreaterThan(popup);
     // Same layer, later in the page: the notices are drawn over the card.

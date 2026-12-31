@@ -12,9 +12,8 @@
   // known program fills (`connect/programs.ts`); after its
   // failure, « Changer le programme » removes it and shows the form again.
   // Each step is a
-  // component of `connect/`. Mounted while open: it opens modal,
-  // and gives the focus back when it goes.
-  import { tick, untrack } from "svelte";
+  // component of `connect/`. Mounted while open, in a modal `ui/Dialog`.
+  import { onDestroy, tick, untrack } from "svelte";
   import type { Send } from "../bridge/send";
   import { refusal as submitRefusal } from "../fullscreen/answer/entry";
   import type { CatalogueEntry } from "../protocol/CatalogueEntry";
@@ -26,6 +25,8 @@
   import type { FoundServer } from "../protocol/FoundServer";
   import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
+  import Dialog from "../ui/Dialog.svelte";
+  import WindowHeader from "../ui/WindowHeader.svelte";
   import Actions from "./connect/Actions.svelte";
   import AddedStep from "./connect/AddedStep.svelte";
   import AlertBox from "./connect/AlertBox.svelte";
@@ -43,7 +44,6 @@
   import Trail from "./connect/Trail.svelte";
   import WaitingStep from "./connect/WaitingStep.svelte";
   import { createLookup, heading } from "./connect/lookup";
-  import { presentModal } from "./connect/present";
   import type { View } from "./connect/view";
   import {
     addedAt,
@@ -122,6 +122,8 @@
   const step = $derived(
     view.kind === "rights" ? 1 : view.kind === "unsupported" ? 2 : shown === null ? 0 : shown.kind === "connected" ? 3 : 2,
   );
+  // Rights and program forms: nothing closes them while the connection is added.
+  const adding = $derived((view.kind === "rights" || view.kind === "local") && working);
   const screen = $derived(`${view.kind} ${refusal === null ? (shown?.kind ?? "") : "refused"}`);
 
   // Each new screen takes the focus: its field, else its main button. The
@@ -130,34 +132,27 @@
   $effect(() => {
     const waiting = screen === "follow waiting";
     void tick().then(() => {
+      // A card that waits keeps the focus it took.
+      if (document.activeElement?.closest("[data-approval-card]")) return;
       const next =
         (waiting ? box?.querySelector<HTMLElement>("h2") : null) ??
         box?.querySelector<HTMLElement>("input") ??
         box?.querySelector<HTMLElement>("button.primary") ??
-        box?.querySelector<HTMLElement>("button");
+        box?.querySelector<HTMLElement>("button:not(.close)");
       untrack(() => next?.focus());
     });
   });
 
-  function leaving(): void {
+  onDestroy(() => {
     lookup.abandon();
     gone = true;
-  }
+  });
 
-  /** Escape: as « Annuler » while the connection is under way, else it closes, but not while adding. */
-  function oncancel(event: Event): void {
-    event.preventDefault();
-    if ((view.kind === "rights" || view.kind === "local") && working) return;
+  /** Escape or the cross: as « Annuler » while the connection is under way, else it closes, but not while adding. */
+  function dismiss(): void {
+    if (adding) return;
     if (shown?.kind === "waiting" && refusal === null) void cancel();
     else onclose();
-  }
-
-  /**
-   * The browser closes a modal at a second Escape in a row, whatever
-   * `oncancel` refused: a window the page still mounts opens again.
-   */
-  function closed(): void {
-    if (!gone && box !== undefined && !box.open) box.showModal();
   }
 
   /** Sends `command`; `null` when it never reached the core. */
@@ -401,9 +396,14 @@
   }
 </script>
 
-<dialog bind:this={box} class="window frame-window" aria-labelledby="{id}-title" use:presentModal={leaving} {oncancel} onclose={closed}>
+<Dialog modal bind:element={box} class="window frame-window" aria-labelledby="{id}-title" onclose={dismiss}>
   <div class="content">
-    <h2 id="{id}-title" class="text-section" tabindex="-1">{dialog.title}</h2>
+    <WindowHeader
+      title={dialog.title}
+      titleId="{id}-title"
+      eyebrow={texts.connections.dialog.eyebrow}
+      close={{ label: dialog.close, onclick: dismiss, disabled: adding }}
+    />
     <Trail {step} />
 
     {#if view.kind === "rights"}
@@ -488,7 +488,7 @@
       {/if}
     {/if}
   </div>
-</dialog>
+</Dialog>
 
 {#snippet came()}
   {#if view.kind === "reading"}
@@ -531,23 +531,9 @@
 
 <style>
   /* The frame stays still: what it holds scrolls inside it. */
-  .window {
-    position: fixed;
-    box-sizing: border-box;
+  :global(dialog.window) {
     width: min(520px, calc(100vw - 2 * var(--space-24)));
     max-height: calc(100vh - 2 * var(--space-24));
-    padding: 0;
-    border: 0;
-    color: var(--color-text);
-  }
-
-  .window::backdrop {
-    background: var(--color-backdrop);
-  }
-
-  .window[open] {
-    display: flex;
-    flex-direction: column;
   }
 
   .content {
@@ -557,10 +543,5 @@
     min-height: 0;
     overflow: auto;
     padding: var(--space-24);
-  }
-
-  h2 {
-    margin: 0;
-    line-height: var(--leading-title);
   }
 </style>

@@ -678,11 +678,35 @@ describe("the window that adds a connection", () => {
     expect(root.querySelector("dialog")).toBeNull();
   });
 
+  it("closes from its cross", async () => {
+    const { root, dialog } = await open();
+    find<HTMLButtonElement>(dialog(), "button.close").click();
+    flushSync();
+    expect(root.querySelector("dialog")).toBeNull();
+  });
+
+  it("leaves the focus on an approval card when its screen changes", async () => {
+    const { dialog, store } = await signingIn();
+    const card = document.createElement("button");
+    card.setAttribute("data-approval-card", "");
+    document.body.append(card);
+    card.focus();
+    publish(store, { status: "connected", tools: [] });
+    await settle();
+    expect(dialog().textContent).toContain(texts.connections.dialog.eyebrow);
+    expect(document.activeElement).toBe(card);
+    card.remove();
+  });
+
   it("opens again when the browser closes it while the connection is being added", async () => {
     const { dialog } = await open({ "connection.add": () => new Promise<CommandOutcome>(() => {}) });
     await enter(dialog(), "gmail");
     button(dialog(), "Se connecter").click();
     await settle();
+    const cross = find<HTMLButtonElement>(dialog(), "button.close");
+    expect(cross.getAttribute("aria-disabled")).toBe("true");
+    cross.click();
+    flushSync();
     dialog().removeAttribute("open");
     dialog().dispatchEvent(new Event("close"));
     expect(dialog().hasAttribute("open")).toBe(true);
@@ -742,8 +766,8 @@ describe("the window that adds a connection", () => {
     ]);
   });
 
-  it.each(["the field", "body"])("keeps Escape from the page, its default kept, from %s", async (from) => {
-    const { dialog } = await open();
+  it.each(["the field", "body"])("keeps Escape from the page and closes, from %s", async (from) => {
+    const { root, dialog } = await open();
     const page = vi.fn();
     window.addEventListener("keydown", page);
     const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
@@ -751,7 +775,9 @@ describe("the window that adds a connection", () => {
     target.dispatchEvent(escape);
     window.removeEventListener("keydown", page);
     expect(page).not.toHaveBeenCalled();
-    expect(escape.defaultPrevented).toBe(false);
+    expect(escape.defaultPrevented).toBe(true);
+    flushSync();
+    expect(root.querySelector("dialog")).toBeNull();
   });
 
   it("keeps the focus on a button while the page opens again", async () => {
