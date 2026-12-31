@@ -34,6 +34,8 @@ struct Tokens {
     access: String,
     refresh: Option<String>,
     lasts: Option<Duration>,
+    /// The scopes the token endpoint named, `None` when it named none.
+    granted: Option<Vec<String>>,
 }
 
 impl From<oauth2::basic::BasicTokenResponse> for Tokens {
@@ -44,7 +46,22 @@ impl From<oauth2::basic::BasicTokenResponse> for Tokens {
                 .refresh_token()
                 .map(|token| token.secret().to_owned()),
             lasts: answer.expires_in(),
+            granted: answer.scopes().map(|scopes| {
+                scopes
+                    .iter()
+                    .map(|scope| scope.as_str().to_owned())
+                    .collect()
+            }),
         }
+    }
+}
+
+/// Whether the token endpoint honoured every scope `asked`: a service that
+/// names none is taken at its word (RFC 6749 §5.1).
+fn honoured(tokens: &Tokens, asked: &[String]) -> bool {
+    match &tokens.granted {
+        Some(granted) => covers(granted, asked),
+        None => true,
     }
 }
 
@@ -472,6 +489,9 @@ impl AccountConnector for HttpConnector {
         }
         let http = http_client()?;
         let tokens = exchange(account, &http, redirect, answer.code, page.verifier).await?;
+        if !honoured(&tokens, &account.scopes) {
+            return Err(refused("the service granted fewer scopes than asked"));
+        }
         let Some(refresh) = tokens.refresh.clone() else {
             return Err(refused("the service gave no long token"));
         };
@@ -531,6 +551,11 @@ impl AccountConnector for HttpConnector {
             }
             Err(err) => return Err(err),
         };
+        if !honoured(&tokens, &account.scopes) {
+            clear_grant(Arc::clone(&self.vault), key.clone()).await?;
+            self.account_tokens.lock().remove(&key);
+            return Ok(None);
+        }
         if let Some(refresh) = tokens.refresh.clone() {
             save_grant(Arc::clone(&self.vault), key.clone(), refresh, scopes).await?;
         }
@@ -572,11 +597,37 @@ mod tests {
     }
 
     #[test]
+    fn a_token_answer_that_names_fewer_scopes_is_not_honoured() {
+        let asked = vec!["read".to_owned(), "write".to_owned()];
+        let named: oauth2::basic::BasicTokenResponse = serde_json::from_value(serde_json::json!({
+            "access_token": "short-secret",
+            "token_type": "Bearer",
+            "expires_in": 30,
+            "refresh_token": "long-secret",
+            "scope": "read"
+        }))
+        .unwrap();
+        let tokens = Tokens::from(named);
+        assert_eq!(tokens.granted, Some(vec!["read".to_owned()]));
+        assert!(!honoured(&tokens, &asked));
+
+        let silent: oauth2::basic::BasicTokenResponse = serde_json::from_value(serde_json::json!({
+            "access_token": "short-secret",
+            "token_type": "Bearer",
+            "expires_in": 30,
+            "refresh_token": "long-secret"
+        }))
+        .unwrap();
+        assert!(honoured(&Tokens::from(silent), &asked));
+    }
+
+    #[test]
     fn a_short_token_and_its_storage_hide_the_token() {
         let tokens = Tokens {
             access: "short-secret".to_owned(),
             refresh: Some("long-secret".to_owned()),
             lasts: Some(Duration::from_secs(30)),
+            granted: None,
         };
         let cached = CachedToken {
             access: tokens.access.clone(),
