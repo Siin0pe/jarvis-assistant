@@ -654,7 +654,7 @@ fn name_of(event: &Value, start: &Value) -> Option<String> {
 /// A card's name of an event. Who invites writes the subject: it is cleaned as
 /// any name a server gives (ADR-0112).
 fn card_name(subject: &str, start: Option<&str>) -> Option<String> {
-    let subject = crate::name::cleaned(subject)?;
+    let subject = jarvis_protocol::connection::cleaned(subject)?;
     Some(match start {
         Some(start) => {
             let start: String = start.chars().take(16).collect();

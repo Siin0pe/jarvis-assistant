@@ -122,7 +122,7 @@ fn parse_event(raw: Value, now: Timestamp, latest_ms: u64) -> Option<HomeLine> {
     }) {
         return None;
     }
-    let title = crate::name::cleaned(event.summary.as_deref()?)?;
+    let title = jarvis_protocol::connection::cleaned(event.summary.as_deref()?)?;
     let at_ms = parse_start(event.start?)?;
     if at_ms <= now.get() || at_ms > latest_ms {
         return None;

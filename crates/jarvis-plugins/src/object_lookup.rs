@@ -94,7 +94,7 @@ impl ObjectLookup {
             .as_ref()?
             .pointer(self.name_pointer)
             .and_then(Value::as_str)?;
-        crate::name::cleaned(raw)
+        jarvis_protocol::connection::cleaned(raw)
     }
 }
 

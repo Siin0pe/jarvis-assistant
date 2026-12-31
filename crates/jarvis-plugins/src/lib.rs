@@ -49,7 +49,6 @@ mod approval;
 mod connection;
 mod convert;
 mod describe;
-mod name;
 mod notices;
 mod object_lookup;
 mod offered;
