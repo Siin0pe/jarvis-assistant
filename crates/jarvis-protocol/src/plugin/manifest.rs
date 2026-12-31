@@ -9,7 +9,7 @@
 //! spec's example used `snake_case`, see ADR-0012). Unknown fields are
 //! refused so a typo never silently drops a setting.
 
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::access::{MailUse, PathLookup, ToolAccess};
