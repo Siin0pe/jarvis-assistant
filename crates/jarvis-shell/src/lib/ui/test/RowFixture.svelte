@@ -12,7 +12,7 @@
 {/snippet}
 
 {#snippet open(titleId: string)}
-  <button type="button" aria-describedby={titleId}></button>
+  <button type="button" aria-describedby={titleId}>Ouvrir</button>
 {/snippet}
 
 <Row title="Répondre à voix haute" {help} control={button ? undefined : toggle} actions={button ? open : undefined} />
