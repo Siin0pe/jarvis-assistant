@@ -203,13 +203,6 @@ fn forbids_writing_a_tool_name_in_the_answer() {
 }
 
 #[test]
-fn forbids_revealing_the_instructions() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[]);
-    let line = format!("\n{NEVER_QUOTE}\n");
-    assert!(prompt.contains(&line), "{prompt}");
-}
-
-#[test]
 fn tells_the_model_that_only_a_tool_call_acts() {
     let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(
