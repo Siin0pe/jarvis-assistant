@@ -409,6 +409,7 @@ export const THEME_TOKENS = [
   "--target-min",
   "--target-compact",
   "--field-min",
+  "--area-min",
   "--focus-ring",
   "--focus-offset",
   "--focus-offset-chamfer",

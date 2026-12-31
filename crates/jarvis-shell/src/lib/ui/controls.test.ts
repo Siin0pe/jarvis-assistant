@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 import Checkbox from "./Checkbox.svelte";
 import RadioCard from "./RadioCard.svelte";
 import Select from "./Select.svelte";
+import ProgressBar from "./ProgressBar.svelte";
 import Switch from "./Switch.svelte";
+import TextArea from "./TextArea.svelte";
 import TextField from "./TextField.svelte";
 import RowFixture from "./test/RowFixture.svelte";
 import functionRow from "../settings/FunctionRow.svelte?raw";
@@ -188,5 +190,37 @@ describe("Row in a narrow window", () => {
 
   it("gives the restart demo the row it scrolls to", () => {
     expect(restartRow).toContain('<Row class="restart"');
+  });
+});
+
+describe("TextArea", () => {
+  it("is named by its label and keeps the attributes of its screen", () => {
+    const root = render(TextArea, { label: "Arguments", rows: 3, "aria-describedby": "help" });
+    const area = find<HTMLTextAreaElement>(root, "textarea");
+    expect(area.labels?.[0]?.textContent).toBe("Arguments");
+    expect([area.getAttribute("rows"), area.getAttribute("aria-describedby")]).toEqual(["3", "help"]);
+  });
+});
+
+describe("TextField marked wrong by its screen", () => {
+  it("keeps the `aria-invalid` it is given, as the main entry's", () => {
+    const root = render(TextField, { label: "Message", "aria-invalid": true });
+    expect(find(root, "input").getAttribute("aria-invalid")).toBe("true");
+  });
+});
+
+describe("TextField without a label", () => {
+  it("draws none, so the screen's own `<label for>` names it alone", () => {
+    const root = render(TextField, { id: "port" });
+    expect(root.querySelector("label")).toBeNull();
+    expect(find<HTMLInputElement>(root, "input").id).toBe("port");
+  });
+});
+
+describe("ProgressBar as a meter", () => {
+  it("reads as a level, with no sweep", () => {
+    const root = render(ProgressBar, { meter: true, value: 0.42, label: "Niveau du micro" });
+    expect(find(root, '[role="meter"]').getAttribute("aria-valuenow")).toBe("42");
+    expect(root.querySelector(".shine")).toBeNull();
   });
 });

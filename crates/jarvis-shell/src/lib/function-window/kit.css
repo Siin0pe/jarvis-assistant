@@ -184,7 +184,7 @@ button[aria-disabled="true"]::before {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  color: var(--color-text-soft);
+  color: var(--color-text-muted);
   font-size: var(--text-small);
 }
 
@@ -193,8 +193,8 @@ select,
 textarea {
   box-sizing: border-box;
   min-height: var(--field-min);
-  padding: 0 var(--space-12);
-  border: var(--stroke-hairline) solid var(--color-line-faint);
+  padding: var(--space-4) var(--space-12);
+  border: var(--stroke-hairline) solid var(--color-line);
   border-radius: var(--radius);
   background: var(--color-surface-raised);
   color: var(--color-text);
@@ -203,7 +203,7 @@ textarea {
 }
 
 textarea {
-  padding: var(--space-8) var(--space-12);
+  min-height: var(--area-min);
   resize: vertical;
 }
 
@@ -217,13 +217,6 @@ input:hover,
 select:hover,
 textarea:hover {
   border-color: var(--color-line-strong);
-}
-
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  border-color: var(--color-accent);
-  outline-offset: 0;
 }
 
 input[aria-invalid="true"],

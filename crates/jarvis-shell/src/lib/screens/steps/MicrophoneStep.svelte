@@ -30,6 +30,7 @@
   import type { Since } from "../../stores/hud";
   import { type Sentence, texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
+  import ProgressBar from "../../ui/ProgressBar.svelte";
   import Select from "../../ui/Select.svelte";
   import { chosenMicrophone, hearsName, isNewWakeWord, levelPercent, WAKE_WAIT_MS } from "../microphone";
 
@@ -236,16 +237,9 @@
 
     {#if hasMicrophone}
       <div class="field">
-        <p class="label" id="journey-level">{texts.journey.microphone.level}</p>
-        <div
-          class="track"
-          role="meter"
-          aria-labelledby="journey-level"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent}
-        >
-          <div class="fill" class:still style:width={`${percent}%`}></div>
+        <p class="label">{texts.journey.microphone.level}</p>
+        <div class="level">
+          <ProgressBar meter value={percent / 100} label={texts.journey.microphone.level} {still} />
         </div>
       </div>
     {/if}
@@ -320,25 +314,8 @@
     margin-top: var(--space-8);
   }
 
-  .track {
-    height: 6px;
+  .level {
     margin-top: var(--space-8);
-    overflow: hidden;
-    border-radius: var(--radius);
-    background: var(--color-line-faint);
-  }
-
-  .fill {
-    height: 100%;
-    border-radius: var(--radius);
-    background: var(--color-accent);
-    transition: width var(--duration-fade) var(--ease-out);
-  }
-
-  /* The core asked for less motion; the system's own preference is
-     the tokens'. The bar then steps to its value. */
-  .fill.still {
-    transition: none;
   }
 
   .wake {

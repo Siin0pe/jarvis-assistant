@@ -305,3 +305,76 @@ a:hover {
 :root[data-hidden] *::after {
   animation-play-state: paused !important;
 }
+
+/* `ui/TextField.svelte` and `ui/TextArea.svelte`: boxed, or with `.line` the
+   hairline under the text (the main entry). */
+
+.hud-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.hud-field-label {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+.hud-field-box {
+  box-sizing: border-box;
+  min-height: var(--field-min);
+  padding: var(--space-4) var(--space-12);
+  border: var(--stroke-hairline) solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: var(--weight-regular) var(--text-body) var(--font-sans);
+}
+
+.hud-field-box::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+.hud-field-box:hover {
+  border-color: var(--color-line-strong);
+}
+
+.hud-field-box[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.hud-field-box:disabled {
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  cursor: not-allowed;
+}
+
+.hud-field-box.line {
+  min-height: var(--target-min);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-bottom: var(--stroke-hairline) solid var(--color-line-strong);
+  border-radius: 0;
+  background: transparent;
+}
+
+.hud-field-box.line:focus-visible {
+  outline: none;
+  border-bottom-color: var(--color-accent);
+}
+
+.hud-field-box.line[aria-invalid="true"] {
+  border-bottom-color: var(--color-danger);
+}
+
+.hud-field-box.line:disabled {
+  color: var(--color-text);
+  opacity: var(--opacity-disabled);
+}
+
+.hud-field-error {
+  margin: 0;
+  font-size: var(--text-small);
+  color: var(--color-danger);
+}

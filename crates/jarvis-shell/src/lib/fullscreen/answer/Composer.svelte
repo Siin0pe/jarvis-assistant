@@ -21,6 +21,8 @@
   import Button from "../../ui/Button.svelte";
   import IconButton from "../../ui/IconButton.svelte";
   import FileChips from "../../ui/FileChips.svelte";
+  import TextArea from "../../ui/TextArea.svelte";
+  import TextField from "../../ui/TextField.svelte";
   import { takesKeys } from "../keys";
   import { joined, pickFiles } from "./attachments";
   import { isImage, pastedBy, readClipboard, saveImage, type Pasted } from "./clipboard";
@@ -275,11 +277,10 @@
       >
         {texts.entry.paste}
       </Button>
-      <label class="visually-hidden" for={id}>{texts.entry.label}</label>
       {#if multiline}
-        <textarea {id} bind:this={field} bind:value={draft} rows="4" {...entry}></textarea>
+        <TextArea label={texts.entry.label} variant="line" rows={4} bind:ref={field} bind:value={draft} {...entry} />
       {:else}
-        <input {id} bind:this={field} bind:value={draft} {...entry} />
+        <TextField label={texts.entry.label} variant="line" bind:ref={field} bind:value={draft} {...entry} />
       {/if}
       <Button
         type="submit"
@@ -334,53 +335,16 @@
     gap: var(--space-8);
   }
 
-  /* Discreet: a line under the text, as the mockup's hairlines. Its width
-     leaves the telemetry on two lines at 1280 px beside the longest button. */
-  input,
-  textarea {
-    box-sizing: border-box;
+  /* The field's width leaves the telemetry on two lines at 1280 px beside
+     the longest button. */
+  form :global(.hud-field-box.line) {
     width: clamp(220px, 24vw, 420px);
-    min-height: var(--target-min);
-    padding: 0 var(--space-4);
-    border: 0;
-    border-bottom: var(--stroke-hairline) solid var(--color-line-strong);
-    background: transparent;
-    color: var(--color-text);
-    font: var(--weight-regular) var(--text-body) var(--font-sans);
-  }
-
-  textarea {
-    max-height: 25vh;
-    line-height: var(--leading-body);
-    resize: none;
   }
 
   /* Beside « Mettre l'écoute en pause », the row leaves the voice's button in
      the window, 960 px wide at least: 830 px is the rest of the row. */
-  .beside input,
-  .beside textarea {
+  .beside form :global(.hud-field-box.line) {
     width: clamp(130px, min(24vw, 100vw - 830px), 420px);
-  }
-
-  input::placeholder {
-    color: var(--color-text-muted);
-    opacity: 1;
-  }
-
-  input:focus-visible,
-  textarea:focus-visible {
-    outline: none;
-    border-bottom-color: var(--color-accent);
-  }
-
-  input[aria-invalid="true"],
-  textarea[aria-invalid="true"] {
-    border-bottom-color: var(--color-danger);
-  }
-
-  input:disabled,
-  textarea:disabled {
-    opacity: var(--opacity-disabled);
   }
 
   /* Over the answer's end: on a ground of its own, never past a quarter of
