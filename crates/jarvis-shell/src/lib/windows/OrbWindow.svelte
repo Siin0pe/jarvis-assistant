@@ -245,6 +245,13 @@
     pointer-events: none;
   }
 
+  /* The window is transparent: the count needs a face to be read on any
+     desktop. */
+  .content > :global(.notices > .more) {
+    padding: 0 var(--space-4);
+    background: var(--panel-solid);
+  }
+
   .content > :global(.orb) {
     margin-top: var(--space-12);
   }
