@@ -214,6 +214,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0212](ADR-0212-calculation-in-symbols-only.md) | `system.calculate` reads figures and symbols only: no word table, and `3.500` is read with a decimal point | Proposed, supersedes part of [0186](ADR-0186-numbers-read-two-ways-rewritten-until-measured.md) |
 | [0211](ADR-0211-second-pass-text-replaces-the-stream-s.md) | The second pass's text replaces the stream's whenever it has a word: no word count, and at rest it need not say the name again | Proposed, amends point 4 of [0100](ADR-0100-recognition-model-choice-and-second-pass.md) |
 | [0211](ADR-0211-second-pass-text-replaces-the-stream-s.md) | The second pass's text replaces the stream's whenever it has a word: no word count, and at rest it need not say the name again | Proposed, amends point 4 of [0100](ADR-0100-recognition-model-choice-and-second-pass.md) and point 2 of [0197](ADR-0197-the-name-heard-is-enough.md) |
+| [0212](ADR-0212-calculation-in-symbols-only.md) | `system.calculate` reads figures and symbols only: no word table, and `3.500` is read with a decimal point | Proposed, supersedes part of [0186](ADR-0186-numbers-read-two-ways-rewritten-until-measured.md) |
 
 ## Template
 
