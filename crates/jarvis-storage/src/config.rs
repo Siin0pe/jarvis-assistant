@@ -456,7 +456,9 @@ fn migrate_legacy_display(table: &mut toml::Table) -> bool {
     let connections: Vec<String> = table
         .get("connections")
         .and_then(toml::Value::as_table)
-        .map_or_else(Vec::new, |connections| connections.keys().cloned().collect());
+        .map_or_else(Vec::new, |connections| {
+            connections.keys().cloned().collect()
+        });
     let Some(display) = table
         .get_mut("settings")
         .and_then(toml::Value::as_table_mut)
