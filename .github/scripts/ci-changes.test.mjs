@@ -455,7 +455,7 @@ test("the detect action exposes only the code output", () => {
   assert.deepEqual(declared, ["code"]);
 });
 
-test("workflow jobs wire the detector, module-cycles, supply-chain, the release profile and coverage", () => {
+test("workflow jobs wire the detector, the Rust gate, module-cycles, supply-chain, the release profile and coverage", () => {
   const jobs = new Map();
   let job = null;
   let inJobs = false;
@@ -469,15 +469,18 @@ test("workflow jobs wire the detector, module-cycles, supply-chain, the release 
     }
     const id = inJobs ? line.match(/^  ([a-z][a-z-]*):$/) : null;
     if (id) {
-      job = { name: null, jobIf: null, detects: false, reads: new Set(), steps: [], profile: [] };
+      job = { name: null, needs: null, jobIf: null, lines: [], detects: false, reads: new Set(), steps: [], profile: [] };
       jobs.set(id[1], job);
       currentStep = null;
       continue;
     }
     if (!job) continue;
+    job.lines.push(line.trim());
 
     const jobName = line.match(/^    name: (.+)$/);
     if (jobName) job.name = jobName[1].trim();
+    const needs = line.match(/^    needs: (.+)$/);
+    if (needs) job.needs = needs[1].trim();
     const jobIf = line.match(/^    if: (.+)$/);
     if (jobIf) job.jobIf = jobIf[1].trim();
     const profile = line.match(/^      (CARGO_PROFILE_RELEASE_\w+): (.+)$/);
@@ -504,7 +507,7 @@ test("workflow jobs wire the detector, module-cycles, supply-chain, the release 
   // skipped by a job-level `if` (reported as success), stops blocking.
   assert.deepEqual(
     [...jobs.values()].map((each) => each.name),
-    ["Rust", "Module cycles", "Frontend", "Supply chain", "Tauri build", "Rust (Linux)", "Tauri build (Linux)", "Release profile", "Coverage"],
+    ["Rust lint", "Rust tests", "Rust", "Module cycles", "Frontend", "Supply chain", "Tauri build", "Rust (Linux)", "Tauri build (Linux)", "Release profile", "Coverage"],
   );
   assert.ok(
     jobs.get("module-cycles").steps.some((step) => step.run === "node .github/scripts/check-module-cycles.mjs"),
@@ -520,6 +523,18 @@ test("workflow jobs wire the detector, module-cycles, supply-chain, the release 
     assert.deepEqual(each.profile, id.startsWith("tauri-build") ? withoutLto : [], `${id}: release profile`);
     if (id === "release-profile") {
       assert.equal(each.jobIf, "github.ref == 'refs/heads/main'");
+    } else if (id === "rust") {
+      // The required check over the two Rust jobs: skipped, it would pass.
+      assert.equal(each.needs, "[rust-lint, rust-tests]");
+      assert.equal(each.jobIf, "${{ always() }}");
+      for (const line of [
+        "LINT: ${{ needs.rust-lint.result }}",
+        "TESTS: ${{ needs.rust-tests.result }}",
+        'if [[ "$LINT" != success || "$TESTS" != success ]]; then',
+        "exit 1",
+      ]) {
+        assert.ok(each.lines.includes(line), `the Rust gate lacks: ${line}`);
+      }
     } else if (id === "coverage") {
       assert.equal(each.jobIf, "github.event_name != 'pull_request'");
       assert.equal(each.detects, false, "coverage should not run the detect action");
