@@ -1,9 +1,8 @@
 //! The plugins' notices (`notifications/jarvis/notice`), shown in the HUD:
 //! only from a plugin with the `notify` right, a later one with the same tag
 //! replacing the earlier, `notice_clear` closing it, and said aloud only
-//! when the answers are (quiet hours are not built yet). What a plugin has
-//! next (`notifications/jarvis/upcoming`) and reads of the weather
-//! (`notifications/jarvis/weather`) need the same right.
+//! when the answers are (quiet hours are not built yet). A line under the
+//! clock (`notifications/jarvis/home_line`) needs the same right.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -15,8 +14,7 @@ use tokio::sync::mpsc;
 use uuid::Uuid;
 
 use crate::events::EventBus;
-use crate::upcoming::Upcoming;
-use crate::weather::WeatherBoard;
+use crate::home::HomeBoard;
 
 /// Whether the answers are said aloud (`voice.output`, EF-14), read at
 /// each spoken notice: the orchestrator's setting, given by the application.
@@ -35,8 +33,7 @@ pub(crate) struct NoticeRelay {
     /// The plugins with the `notify` right.
     allowed: HashSet<PluginId>,
     voice_output: VoiceOutput,
-    upcoming: Upcoming,
-    weather: WeatherBoard,
+    home: HomeBoard,
 }
 
 impl NoticeRelay {
@@ -46,15 +43,13 @@ impl NoticeRelay {
         bus: EventBus,
         allowed: HashSet<PluginId>,
         voice_output: VoiceOutput,
-        upcoming: Upcoming,
-        weather: WeatherBoard,
+        home: HomeBoard,
     ) -> Self {
         Self {
             bus,
             allowed,
             voice_output,
-            upcoming,
-            weather,
+            home,
         }
     }
 
@@ -75,8 +70,7 @@ impl NoticeRelay {
         match message {
             PluginNoticeMessage::Show(notice) => self.show(plugin_id, notice),
             PluginNoticeMessage::Clear(clear) => self.bus.dismiss(tagged(&plugin_id, &clear.tag)),
-            PluginNoticeMessage::Upcoming(pushed) => self.upcoming.set(&plugin_id, pushed.next),
-            PluginNoticeMessage::Weather(pushed) => self.weather.set(&plugin_id, pushed.reading),
+            PluginNoticeMessage::Home(pushed) => self.home.set(&plugin_id, pushed.line),
         }
     }
 

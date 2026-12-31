@@ -21,7 +21,6 @@ use crate::said::{SaidResult, SaidTurn};
 use crate::tool::{ToolCall, ToolResult, ToolSpec};
 use crate::traits::{EngineError, McpServerSpec, PluginNoticeMessage};
 use crate::units::Timestamp;
-use crate::upcoming::UpcomingItem;
 use crate::voice::Lang;
 
 /// Where a plugin's notices go: the core reads them one at a time. Bounded,
@@ -119,6 +118,17 @@ pub enum CardDetail {
     Text(String),
     /// Every argument of the call, written by the permission gate.
     EveryArgument,
+}
+
+/// A connected server's nearest upcoming item, as [`McpSession::next_event`]
+/// reads it. It has no wire form of its own: the core turns it into a line
+/// under the clock.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UpcomingItem {
+    /// When it starts, on the wall clock.
+    pub at_ms: Timestamp,
+    /// Its title, from outside: shown as it is, never logged.
+    pub title: String,
 }
 
 /// The tool call a server uses to read its nearest upcoming item without the

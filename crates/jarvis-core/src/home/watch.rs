@@ -1,19 +1,20 @@
-//! Background watcher for connected sources that can report a nearest
-//! upcoming item without the model (for example Google Agenda, ADR-0151).
+//! Background watcher for connected sources that declare a line under the
+//! clock without the model (ADR-0151, ADR-0210).
 //!
-//! A source is read only when `hideUpcoming` is false and [`PlanGate::unasked`]
+//! A source is read only when it is visible and [`PlanGate::unasked`]
 //! accepts its request (a whole-tool « Toujours » rule, with no card opened).
-//! Permission, connection and visibility are checked again before publishing,
-//! so a right withdrawn or a disconnect mid-read publishes nothing.
+//! Permission, connection and visibility are checked again before
+//! publishing, so a right withdrawn, a disconnect or a hidden source
+//! mid-read publishes nothing and reads nothing more.
 
 use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
 
 use jarvis_protocol::{
-    ConnectionState, Event, NextEventRequest, PluginId, Timestamp, ToolCall, ToolCallId,
-    ToolOutcome, UpcomingItem,
+    ConnectionState, Event, HomeLine, Localized, NextEventRequest, PluginId, Timestamp, ToolCall,
+    ToolCallId, ToolOutcome, UpcomingItem,
 };
 use parking_lot::Mutex;
 use tokio::sync::{broadcast, watch};
@@ -21,8 +22,8 @@ use tokio::task::{Id, JoinError, JoinHandle, JoinSet};
 use tokio::time::Instant;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
-use super::board::Upcoming;
-use super::ports::UpcomingReader;
+use super::board::{HomeBoard, HomeDecl};
+use super::ports::HomeReader;
 use crate::agent::{PlanGate, TOOL_TIMEOUT};
 use crate::clock::Clock;
 use crate::events::EventBus;
@@ -31,49 +32,48 @@ use crate::events::EventBus;
 /// triggers a refresh: 5 minutes (ADR-0086 precedent, ADR-0151, proposed).
 pub const REFRESH_EVERY: Duration = Duration::from_mins(5);
 
-/// Running tool calls tracked on connected upcoming sources so a write
-/// triggers an immediate refresh when its `tool.result` arrives. Past this,
-/// the oldest entry is dropped.
+/// The hidden sources, read when the settings change and after any bus lag
+/// so a read never keeps a stale view of what is shown.
+pub type HiddenLines = Arc<dyn Fn() -> Vec<PluginId> + Send + Sync>;
+
+/// Running tool calls tracked on connected sources so a write triggers an
+/// immediate refresh when its `tool.result` arrives. Past this, the oldest
+/// entry is dropped.
 const PENDING_CALLS_KEPT: usize = 64;
 
-/// Whether the user hid the upcoming line
-/// ([`DisplaySettings::hide_upcoming`](jarvis_protocol::DisplaySettings::hide_upcoming)),
-/// read at start and after any bus lag so the watcher never keeps a stale flag.
-pub type HiddenFlag = Arc<dyn Fn() -> bool + Send + Sync>;
-
-/// Owns the single background task that reads permitted connected sources and
-/// publishes their nearest item into [`Upcoming`].
-pub struct UpcomingWatch {
-    upcoming: Upcoming,
-    reader: Arc<dyn UpcomingReader>,
+/// Owns the single background task that reads permitted connected sources
+/// and publishes their nearest event as a line in [`HomeBoard`].
+pub struct HomeWatch {
+    home: HomeBoard,
+    reader: Arc<dyn HomeReader>,
     gate: Arc<dyn PlanGate>,
     bus: EventBus,
     clock: Arc<dyn Clock>,
-    hidden: HiddenFlag,
-    /// Cancels the task on drop (concurrency rule: `DropGuard`, no hand-written `Drop`).
+    hidden: HiddenLines,
+    /// Cancels the task on drop (concurrency rule: `DropGuard`, no written `Drop`).
     run: Mutex<Option<(DropGuard, JoinHandle<()>)>>,
 }
 
-impl std::fmt::Debug for UpcomingWatch {
+impl std::fmt::Debug for HomeWatch {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("UpcomingWatch").finish_non_exhaustive()
+        f.debug_struct("HomeWatch").finish_non_exhaustive()
     }
 }
 
-impl UpcomingWatch {
-    /// Builds a watcher sharing `upcoming` with the plugin host. Nothing runs
+impl HomeWatch {
+    /// Builds a watcher sharing `home` with the plugin host. Nothing runs
     /// until [`start`](Self::start).
     #[must_use]
     pub fn new(
-        upcoming: Upcoming,
-        reader: Arc<dyn UpcomingReader>,
+        home: HomeBoard,
+        reader: Arc<dyn HomeReader>,
         gate: Arc<dyn PlanGate>,
         bus: EventBus,
         clock: Arc<dyn Clock>,
-        hidden: HiddenFlag,
+        hidden: HiddenLines,
     ) -> Self {
         Self {
-            upcoming,
+            home,
             reader,
             gate,
             bus,
@@ -95,12 +95,12 @@ impl UpcomingWatch {
         let gate_changes = self.gate.changes();
         let cancel = CancellationToken::new();
         let runner = Runner {
-            upcoming: self.upcoming.clone(),
+            home: self.home.clone(),
             reader: Arc::clone(&self.reader),
             gate: Arc::clone(&self.gate),
             clock: Arc::clone(&self.clock),
             hidden_flag: Arc::clone(&self.hidden),
-            hidden: (self.hidden)(),
+            hidden: (self.hidden)().into_iter().collect(),
             events,
             gate_changes,
             reads: JoinSet::new(),
@@ -120,7 +120,7 @@ impl UpcomingWatch {
             if let Err(err) = handle.await
                 && err.is_panic()
             {
-                tracing::error!("upcoming watch task panicked");
+                tracing::error!("home watch task panicked");
             }
         }
     }
@@ -156,12 +156,12 @@ impl SourceState {
 }
 
 struct Runner {
-    upcoming: Upcoming,
-    reader: Arc<dyn UpcomingReader>,
+    home: HomeBoard,
+    reader: Arc<dyn HomeReader>,
     gate: Arc<dyn PlanGate>,
     clock: Arc<dyn Clock>,
-    hidden_flag: HiddenFlag,
-    hidden: bool,
+    hidden_flag: HiddenLines,
+    hidden: BTreeSet<PluginId>,
     events: broadcast::Receiver<jarvis_protocol::EventEnvelope>,
     gate_changes: Option<watch::Receiver<u64>>,
     /// The reads under way: at most one live per source, a cancelled one
@@ -194,7 +194,7 @@ impl Runner {
                     match received {
                         Ok(envelope) => self.handle_event(envelope.event).await,
                         Err(broadcast::error::RecvError::Lagged(missed)) => {
-                            tracing::debug!(missed, "upcoming watch lagged on event bus; refreshing");
+                            tracing::debug!(missed, "home watch lagged on event bus; refreshing");
                             self.handle_lagged().await;
                         }
                         Err(broadcast::error::RecvError::Closed) => break,
@@ -211,10 +211,23 @@ impl Runner {
         while self.reads.join_next().await.is_some() {}
     }
 
-    /// Whether the line is hidden: the setting itself is asked too, as its
-    /// `settings.changed` may still wait behind what is handled now.
-    fn is_hidden(&self) -> bool {
-        self.hidden || (self.hidden_flag)()
+    /// Whether the line of `source` is hidden: the setting itself is asked
+    /// too, as its `settings.changed` may still wait behind what is handled
+    /// now.
+    fn is_hidden(&self, source: &PluginId) -> bool {
+        self.hidden.contains(source) || (self.hidden_flag)().contains(source)
+    }
+
+    /// Clears the line of a connected `source` and cancels its read when
+    /// the source is hidden. A plugin keeps its line: the HUD hides it.
+    fn hide_source(&mut self, source: &PluginId) {
+        let Some(held) = self.sources.get_mut(source) else {
+            return;
+        };
+        held.cancel_in_flight();
+        held.shown_at = None;
+        held.next_refresh = None;
+        self.home.set(source, None);
     }
 
     /// A read task ended. One that panicked counts as having found nothing,
@@ -224,7 +237,7 @@ impl Runner {
             Ok((task, item)) => self.handle_read_done(task, item).await,
             Err(err) => {
                 if err.is_panic() {
-                    tracing::error!("upcoming source read panicked");
+                    tracing::error!("home source read panicked");
                 }
                 self.handle_read_done(err.id(), None).await;
             }
@@ -250,14 +263,27 @@ impl Runner {
                 self.close_source(&connection_id.owner());
             }
             Event::SettingsChanged { settings } => {
-                let now_hidden = settings.display.hide_upcoming;
-                if now_hidden == self.hidden {
+                let next: BTreeSet<PluginId> =
+                    settings.display.hidden_home_lines.into_iter().collect();
+                if next == self.hidden {
                     return;
                 }
-                self.hidden = now_hidden;
-                if now_hidden {
-                    self.clear_all_items();
-                } else {
+                let now_hidden: Vec<PluginId> = next
+                    .iter()
+                    .filter(|id| !self.hidden.contains(*id))
+                    .cloned()
+                    .collect();
+                let now_shown: Vec<PluginId> = self
+                    .hidden
+                    .iter()
+                    .filter(|id| !next.contains(*id))
+                    .cloned()
+                    .collect();
+                self.hidden = next;
+                for owner in now_hidden {
+                    self.hide_source(&owner);
+                }
+                if !now_shown.is_empty() {
                     self.sync_sources(true).await;
                 }
             }
@@ -265,7 +291,7 @@ impl Runner {
                 if self.sources.contains_key(&call.plugin_id)
                     && self
                         .reader
-                        .upcoming_request(&call.plugin_id)
+                        .home_request(&call.plugin_id)
                         .is_some_and(|req| req.tool != call.tool)
                 {
                     if self.pending_calls.len() == PENDING_CALLS_KEPT {
@@ -281,7 +307,7 @@ impl Runner {
                     .position(|(id, _)| id == &result.call_id)
                     && let Some((_, owner)) = self.pending_calls.remove(pos)
                     && result.outcome == ToolOutcome::Done
-                    && !self.hidden
+                    && !self.is_hidden(&owner)
                 {
                     self.reread_owner(&owner).await;
                 }
@@ -292,18 +318,13 @@ impl Runner {
 
     async fn handle_lagged(&mut self) {
         self.pending_calls.clear();
-        self.hidden = (self.hidden_flag)();
-        if self.hidden {
-            self.sync_sources(false).await;
-            self.clear_all_items();
-        } else {
-            self.sync_sources(true).await;
-        }
+        self.hidden = (self.hidden_flag)().into_iter().collect();
+        self.sync_sources(true).await;
     }
 
     /// Re-verifies connection, visibility and permission before publishing a
     /// completed read so a disconnect, hide or withdrawn right mid-read never
-    /// publishes an event.
+    /// publishes a line.
     async fn handle_read_done(&mut self, task: Id, item: Option<UpcomingItem>) {
         let Some((owner, asked_at)) = self.sources.iter_mut().find_map(|(owner, source)| {
             let read = source.in_flight.take_if(|read| read.task == task)?;
@@ -311,7 +332,7 @@ impl Runner {
         }) else {
             return;
         };
-        let Some(request) = self.reader.upcoming_request(&owner) else {
+        let Some(request) = self.reader.home_request(&owner) else {
             self.close_source(&owner);
             return;
         };
@@ -326,16 +347,16 @@ impl Runner {
                 source.shown_at = None;
                 source.next_refresh = None;
             }
-            self.upcoming.set(&owner, None);
+            self.home.set(&owner, None);
             return;
         }
         // Asked after the gate's answer: the line may be hidden meanwhile.
-        if self.is_hidden() {
+        if self.is_hidden(&owner) {
             if let Some(source) = self.sources.get_mut(&owner) {
                 source.shown_at = None;
                 source.next_refresh = None;
             }
-            self.upcoming.set(&owner, None);
+            self.home.set(&owner, None);
             return;
         }
         let now = self.clock.now();
@@ -350,7 +371,8 @@ impl Runner {
             source.shown_at = item.as_ref().map(|item| item.at_ms);
             source.next_refresh = Some(Instant::now() + REFRESH_EVERY);
         }
-        self.upcoming.set(&owner, item);
+        self.home
+            .set(&owner, item.map(|item| line_from_event(item, now)));
         if started_meanwhile {
             self.reread_owner(&owner).await;
         }
@@ -360,7 +382,7 @@ impl Runner {
     /// what the gate currently allows.
     async fn sync_sources(&mut self, force_reread: bool) {
         let attached: BTreeMap<PluginId, NextEventRequest> =
-            self.reader.upcoming_requests().into_iter().collect();
+            self.reader.home_requests().into_iter().collect();
         let gone: Vec<PluginId> = self
             .sources
             .keys()
@@ -373,7 +395,11 @@ impl Runner {
         for (owner, request) in attached {
             if let Entry::Vacant(slot) = self.sources.entry(owner.clone()) {
                 slot.insert(SourceState::default());
-                self.upcoming.open(&owner);
+                self.home.open(&owner, HomeDecl::connection());
+            }
+            if self.is_hidden(&owner) {
+                self.hide_source(&owner);
+                continue;
             }
             let approved = self.gate.unasked(build_call(&owner, request)).await;
             match approved {
@@ -384,7 +410,7 @@ impl Runner {
                         source.shown_at = None;
                         source.next_refresh = None;
                     }
-                    self.upcoming.set(&owner, None);
+                    self.home.set(&owner, None);
                 }
                 Some(call) => {
                     let should_read = self.sources.get_mut(&owner).is_some_and(|source| {
@@ -392,7 +418,7 @@ impl Runner {
                         source.permitted = true;
                         !was_permitted || force_reread
                     });
-                    if should_read && !self.hidden {
+                    if should_read && !self.is_hidden(&owner) {
                         self.start_read(&owner, call);
                     }
                 }
@@ -401,12 +427,12 @@ impl Runner {
     }
 
     async fn reread_owner(&mut self, owner: &PluginId) {
-        let Some(request) = self.reader.upcoming_request(owner) else {
+        let Some(request) = self.reader.home_request(owner) else {
             self.close_source(owner);
             return;
         };
         match self.gate.unasked(build_call(owner, request)).await {
-            Some(call) if !self.hidden => {
+            Some(call) if !self.is_hidden(owner) => {
                 if let Some(source) = self.sources.get_mut(owner) {
                     source.permitted = true;
                 }
@@ -420,7 +446,7 @@ impl Runner {
                     source.shown_at = None;
                     source.next_refresh = None;
                 }
-                self.upcoming.set(owner, None);
+                self.home.set(owner, None);
             }
         }
     }
@@ -428,22 +454,13 @@ impl Runner {
     fn close_source(&mut self, owner: &PluginId) {
         if let Some(mut source) = self.sources.remove(owner) {
             source.cancel_in_flight();
-            self.upcoming.close(owner);
+            self.home.close(owner);
         }
         self.pending_calls.retain(|(_, id)| id != owner);
     }
 
-    fn clear_all_items(&mut self) {
-        for (owner, source) in &mut self.sources {
-            source.cancel_in_flight();
-            source.shown_at = None;
-            source.next_refresh = None;
-            self.upcoming.set(owner, None);
-        }
-    }
-
     fn start_read(&mut self, owner: &PluginId, call: ToolCall) {
-        if self.is_hidden() {
+        if self.is_hidden(owner) {
             return;
         }
         let Some(source) = self.sources.get_mut(owner) else {
@@ -465,7 +482,7 @@ impl Runner {
                     tracing::warn!(
                         plugin_id = %owner,
                         limit_s = TOOL_TIMEOUT.as_secs(),
-                        "upcoming source read timed out"
+                        "home source read timed out"
                     );
                     None
                 }
@@ -479,14 +496,11 @@ impl Runner {
     }
 
     fn next_deadline(&self) -> Option<Instant> {
-        if self.hidden {
-            return None;
-        }
         let wall_now = self.clock.now().get();
         let mono_now = Instant::now();
         let mut earliest: Option<Instant> = None;
-        for source in self.sources.values() {
-            if !source.permitted {
+        for (owner, source) in &self.sources {
+            if self.is_hidden(owner) || !source.permitted {
                 continue;
             }
             // A start clears its item even during a read; a refresh waits.
@@ -505,21 +519,18 @@ impl Runner {
     }
 
     async fn fire_due(&mut self) {
-        if self.hidden {
-            return;
-        }
         let wall_now = self.clock.now();
         let mono_now = Instant::now();
         let mut due = Vec::new();
         for (owner, source) in &mut self.sources {
-            if !source.permitted {
+            if self.is_hidden(owner) || !source.permitted {
                 continue;
             }
             let started = source.shown_at.is_some_and(|at| at <= wall_now);
             let refresh_due = source.next_refresh.is_some_and(|at| at <= mono_now);
             if started {
                 source.shown_at = None;
-                self.upcoming.set(owner, None);
+                self.home.set(owner, None);
             }
             if source.in_flight.is_none() && (started || refresh_due) {
                 source.next_refresh = None;
@@ -532,9 +543,40 @@ impl Runner {
     }
 }
 
+/// The line a connected source's nearest event becomes: its time as a
+/// marker, its title as the text, and its start as the end time.
+fn line_from_event(item: UpcomingItem, now: Timestamp) -> HomeLine {
+    HomeLine {
+        lead: lead_of(item.at_ms, now).map(Localized::new),
+        text: Localized::new(item.title),
+        until_ms: Some(item.at_ms),
+        open: None,
+    }
+}
+
+/// The time of `at_ms` in the system's time zone: the hour alone when it is
+/// today at `now`, with the day otherwise.
+pub(crate) fn lead_of(at_ms: Timestamp, now: Timestamp) -> Option<String> {
+    let at = local(at_ms)?;
+    let now = local(now)?;
+    let format = if at.date() == now.date() {
+        "%H:%M"
+    } else {
+        "%d/%m %H:%M"
+    };
+    Some(at.strftime(format).to_string())
+}
+
+fn local(ms: Timestamp) -> Option<jiff::ZonedDateTime> {
+    let ms = i64::try_from(ms.get()).ok()?;
+    jiff::Timestamp::from_millisecond(ms)
+        .ok()
+        .map(|time| time.to_zoned_datetime(jiff::tz::TimeZone::system()))
+}
+
 fn build_call(owner: &PluginId, request: NextEventRequest) -> ToolCall {
     ToolCall {
-        id: ToolCallId::new("upcoming"),
+        id: ToolCallId::new("home"),
         plugin_id: owner.clone(),
         tool: request.tool.to_owned(),
         arguments: request.arguments,

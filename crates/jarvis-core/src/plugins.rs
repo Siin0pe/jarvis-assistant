@@ -22,9 +22,8 @@ use parking_lot::Mutex;
 use tokio::task::JoinHandle;
 
 use crate::events::{Delivery, EventBus};
+use crate::home::HomeBoard;
 use crate::plugins_tool::SpokenTool;
-use crate::upcoming::Upcoming;
-use crate::weather::WeatherBoard;
 
 mod builtin;
 mod notices;
@@ -92,8 +91,7 @@ impl PluginHost {
             inner: Arc::new(Inner {
                 engine,
                 registry,
-                upcoming: Upcoming::new(bus.clone()),
-                weather: WeatherBoard::new(bus.clone()),
+                home: HomeBoard::new(bus.clone()),
                 bus,
                 store,
                 voice_output,
@@ -132,8 +130,7 @@ impl PluginHost {
                 self.inner.bus.clone(),
                 allowed,
                 Arc::clone(&self.inner.voice_output),
-                self.inner.upcoming.clone(),
-                self.inner.weather.clone(),
+                self.inner.home.clone(),
             );
             *self.inner.relay.lock() = Some(tokio::spawn(relay.run(received)));
         }
@@ -168,10 +165,11 @@ impl PluginHost {
         Self::listed(&self.inner)
     }
 
-    /// What comes next, shared with the background sources (ADR-0151).
+    /// The lines under the clock, shared with the background sources
+    /// (ADR-0210).
     #[must_use]
-    pub fn upcoming(&self) -> Upcoming {
-        self.inner.upcoming.clone()
+    pub fn home(&self) -> HomeBoard {
+        self.inner.home.clone()
     }
 
     /// The plugins of `inner`, with their state.

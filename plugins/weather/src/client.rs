@@ -4,9 +4,7 @@
 
 use std::time::Duration;
 
-use jarvis_protocol::Sky;
-
-use crate::forecast::{self, PLACES_MAX, Place};
+use crate::forecast::{self, PLACES_MAX, Place, Sky};
 
 /// The city's name goes here.
 const GEOCODING: &str = "https://geocoding-api.open-meteo.com/v1/search";

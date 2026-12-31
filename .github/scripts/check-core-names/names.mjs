@@ -51,8 +51,6 @@ export const EXCEPTIONS = [
       "crates/jarvis-core/src/connections/search.rs": 2,
       "crates/jarvis-core/src/permissions.rs": 1,
       "crates/jarvis-core/src/permissions/review.rs": 1,
-      "crates/jarvis-core/src/upcoming/ports.rs": 1,
-      "crates/jarvis-core/src/upcoming/watch.rs": 1,
       "crates/jarvis-protocol/src/connection/agenda.rs": 3,
       "crates/jarvis-protocol/src/connection/catalogue.rs": 5,
       "crates/jarvis-protocol/src/connection/docs.rs": 2,
@@ -96,15 +94,6 @@ export const EXCEPTIONS = [
       "crates/jarvis-core/src/permissions/sending_card.rs": 1,
       "crates/jarvis-protocol/src/connection/outlook.rs": 3,
       "crates/jarvis-shell/src/lib/settings/connect/programs.ts": 1,
-    },
-  },
-  {
-    name: "open-meteo",
-    reason: "current occurrences, until the provider moves to its plugin",
-    files: {
-      "crates/jarvis-shell/src/lib/fullscreen/edges/Weather.svelte": 1,
-      "crates/jarvis-shell/src/lib/texts/chrome/texts/en.ftl": 1,
-      "crates/jarvis-shell/src/lib/texts/chrome/texts/fr.ftl": 1,
     },
   },
   {

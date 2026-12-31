@@ -8,13 +8,14 @@ import type { Send } from "../bridge/send";
 import type { CoreSettings } from "../protocol/CoreSettings";
 import type { DisplaySettings } from "../protocol/DisplaySettings";
 import type { PixelSize } from "../protocol/PixelSize";
+import type { PluginId } from "../protocol/PluginId";
 import type { ScreenInfo } from "../protocol/ScreenInfo";
 import { texts } from "../texts";
 import type { SelectOption } from "../ui/Select.svelte";
 import { SettingChoice } from "./choice.svelte";
 
-/** A setting of the section: one row each. */
-export type DisplayField = keyof DisplaySettings;
+/** A setting of the section: one row each; a line source has its own row. */
+export type DisplayField = keyof DisplaySettings | `home:${PluginId}`;
 
 /** The value of the choice that follows the system or Jarvis (`null` in the settings). */
 export const FOLLOWS = "";

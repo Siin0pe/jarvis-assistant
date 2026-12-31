@@ -16,7 +16,7 @@ impl Jarvis {
         // Independent: the last writes need no model.
         let (server, (), (), (), (), (), ()) = tokio::join!(
             self.server.close(),
-            self.upcoming.shutdown(),
+            self.home.shutdown(),
             self.plugins.shutdown(),
             self.connections.shutdown(),
             self.sessions.flush(),

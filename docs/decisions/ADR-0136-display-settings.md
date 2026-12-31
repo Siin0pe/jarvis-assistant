@@ -1,6 +1,6 @@
 # ADR-0136: The settings « Affichage »: mode, screen and resolution of the main window
 
-- Status: Proposed
+- Status: Proposed; amended by [ADR-0210](ADR-0210-lines-under-the-clock.md) (the hidden lines are a list per source)
 - Date: 2026-12-23
 - Ticket: JAR-521 (decision 1 amended by JAR-541, decision 10 added by JAR-545)
 - Supersedes: in [ADR-0044](ADR-0044-hud-windows-per-system.md), decision 3's « primary screen » and decision 6's « `main` fills the screen », which become the defaults; and JAR-194's header without a « Réduire » button

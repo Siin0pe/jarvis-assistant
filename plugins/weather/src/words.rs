@@ -5,6 +5,8 @@ use std::sync::LazyLock;
 
 use jarvis_protocol::{Catalogues, Lang, Localized, MessageArgs};
 
+use crate::forecast::Sky;
+
 /// The bound of a plugin notice's text, in characters (`PluginNotice::text`).
 const NOTICE_CHARS: usize = 300;
 
@@ -35,6 +37,41 @@ fn localized(id: &str, args: &MessageArgs<'_>) -> Localized {
         .fold(Localized::new(say(Lang::En, id, args)), |texts, lang| {
             texts.with(lang, say(lang, id, args))
         })
+}
+
+/// The name of `sky` in each language.
+pub(crate) fn sky(sky: Sky) -> Localized {
+    let id = match sky {
+        Sky::Clear => "sky-clear",
+        Sky::PartlyCloudy => "sky-partly-cloudy",
+        Sky::Overcast => "sky-overcast",
+        Sky::Fog => "sky-fog",
+        Sky::Drizzle => "sky-drizzle",
+        Sky::Rain => "sky-rain",
+        Sky::Snow => "sky-snow",
+        Sky::Showers => "sky-showers",
+        Sky::Thunderstorm => "sky-thunderstorm",
+    };
+    localized(id, &MessageArgs::new())
+}
+
+/// The line under the clock: the temperature, the sky and the place.
+pub(crate) fn line(temperature: i16, sky: Sky, place: &str) -> Localized {
+    let temperature = temperature.to_string();
+    let sky = self::sky(sky);
+    let mut texts = None;
+    for lang in Lang::ALL {
+        let args = MessageArgs::new()
+            .text("temperature", &temperature)
+            .text("sky", sky.get(lang))
+            .text("place", place);
+        let text = say(lang, "line", &args);
+        texts = Some(match texts {
+            None => Localized::new(text),
+            Some(texts) => texts.with(lang, text),
+        });
+    }
+    texts.unwrap_or_else(|| Localized::new(""))
 }
 
 /// That no place has the city's name.

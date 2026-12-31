@@ -85,11 +85,8 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
     case "notice.closed":
       state.notices = state.notices.filter((n) => n.id !== event.id);
       return;
-    case "upcoming.changed":
-      state.upcoming = event.next;
-      return;
-    case "weather.changed":
-      state.weather = event.reading;
+    case "home.changed":
+      state.home = event.lines;
       return;
     case "session.changed":
       state.exchanges = event.exchanges.slice(-RECENT_EXCHANGES_KEPT);

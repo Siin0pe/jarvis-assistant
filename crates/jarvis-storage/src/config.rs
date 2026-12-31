@@ -193,7 +193,10 @@ impl Config {
     /// [`StorageError::Io`] when the file cannot be read, and
     /// [`StorageError::TomlRead`] when it does not match [`Config`].
     pub fn load(path: &Path) -> Result<Self> {
-        Ok(toml_file::read(path)?.unwrap_or_default())
+        let Some(text) = toml_file::read_text(path)? else {
+            return Ok(Self::default());
+        };
+        parse_config(path, &text)
     }
 
     /// The settings, and the model profiles with the active one for the
@@ -428,6 +431,70 @@ fn overlay(defaults: &mut Value, key: &str, saved: Value) {
             defaults.insert(key.to_owned(), saved);
         }
     }
+}
+
+/// Reads a `config.toml` text, moving the old `settings.display.hideUpcoming`
+/// switch to the sources it hid: the next reminder, and every recorded
+/// connection's line. Every other key is read as it is.
+pub(crate) fn parse_config(path: &Path, text: &str) -> Result<Config> {
+    let mut table: toml::Table =
+        toml::from_str(text).map_err(|source| StorageError::toml_read(path, text, source))?;
+    if migrate_legacy_display(&mut table) {
+        let migrated = toml::to_string(&table).map_err(|source| StorageError::TomlWrite {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        toml::from_str(&migrated).map_err(|source| StorageError::toml_read(path, text, source))
+    } else {
+        toml::from_str(text).map_err(|source| StorageError::toml_read(path, text, source))
+    }
+}
+
+/// Moves `[settings.display] hideUpcoming` to `hiddenHomeLines` when it is
+/// there; `true` when the table changed.
+fn migrate_legacy_display(table: &mut toml::Table) -> bool {
+    let connections: Vec<String> = table
+        .get("connections")
+        .and_then(toml::Value::as_table)
+        .map(|connections| connections.keys().cloned().collect())
+        .unwrap_or_default();
+    let Some(display) = table
+        .get_mut("settings")
+        .and_then(toml::Value::as_table_mut)
+        .and_then(|settings| settings.get_mut("display"))
+        .and_then(toml::Value::as_table_mut)
+    else {
+        return false;
+    };
+    let legacy = match display.remove("hideUpcoming") {
+        Some(toml::Value::Boolean(flag)) => flag,
+        Some(other) => {
+            display.insert("hideUpcoming".to_owned(), other);
+            return false;
+        }
+        None => return false,
+    };
+    if legacy {
+        let mut hidden: Vec<String> = display
+            .get("hiddenHomeLines")
+            .and_then(toml::Value::as_array)
+            .map(|lines| {
+                lines
+                    .iter()
+                    .filter_map(|value| value.as_str().map(str::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default();
+        hidden.push("jarvis.reminders".to_owned());
+        hidden.extend(connections.into_iter().map(|id| format!("mcp:{id}")));
+        hidden.sort();
+        hidden.dedup();
+        display.insert(
+            "hiddenHomeLines".to_owned(),
+            toml::Value::Array(hidden.into_iter().map(toml::Value::String).collect()),
+        );
+    }
+    true
 }
 
 fn write_toml<T: Serialize>(path: &Path, value: &T) -> Result<()> {

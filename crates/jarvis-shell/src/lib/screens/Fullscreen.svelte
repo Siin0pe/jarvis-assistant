@@ -46,6 +46,7 @@
   import VoiceOutput from "../fullscreen/edges/VoiceOutput.svelte";
   import { machineClock } from "../fullscreen/edges/clock";
   import { activeFunction, functionEntries, loadPlugins, unlisted, windowed } from "../fullscreen/edges/functions";
+  import { creditUrls } from "../fullscreen/edges/home";
   import Suggestions from "../fullscreen/Suggestions.svelte";
   import { suggestionsFor } from "../fullscreen/suggestions";
   import FunctionWindow from "../function-window/FunctionWindow.svelte";
@@ -258,6 +259,9 @@
   });
   const entries = $derived(functionEntries(plugins, states, hud?.settings?.language));
   const side = $derived(hud?.settings?.functionBar ?? "left");
+  const homeLines = $derived(hud?.home ?? []);
+  const hiddenHomeLines = $derived(hud?.settings?.display.hiddenHomeLines ?? []);
+  const homeCredits = $derived(creditUrls(plugins));
   // A plugin started since the list was read: read it again, once per change.
   const missing = $derived(listed !== null && unlisted(listed, states).length > 0);
   $effect(() => {
@@ -302,6 +306,16 @@
     }),
   );
 
+  /** Opens `id`'s window beside `anchor`, where it was left when known. */
+  function openAt(id: PluginId, anchor: HTMLElement): void {
+    const base = root?.getBoundingClientRect() ?? { left: 0, top: 0 };
+    const box = anchor.getBoundingClientRect();
+    const place = { x: box.left - base.left, y: box.top - base.top, width: box.width, height: box.height };
+    const at = places.get(id) ?? besideIcon(side, place, size, room);
+    windows = [...windows, { id, at: inside(at, size, room) }];
+    stack = [...stack, id];
+  }
+
   /**
    * Opens `id`'s window where it was left, or beside its icon; closes it
    * when open.
@@ -311,12 +325,17 @@
       close(id);
       return;
     }
-    const base = root?.getBoundingClientRect() ?? { left: 0, top: 0 };
-    const icon = button.getBoundingClientRect();
-    const box = { x: icon.left - base.left, y: icon.top - base.top, width: icon.width, height: icon.height };
-    const at = places.get(id) ?? besideIcon(side, box, size, room);
-    windows = [...windows, { id, at: inside(at, size, room) }];
-    stack = [...stack, id];
+    openAt(id, button);
+  }
+
+  /** Opens the window a line under the clock names, when its function has one. */
+  function openLine(id: PluginId, anchor: HTMLElement): void {
+    if (!windowed(plugins, states).some((p) => p.manifest.plugin.id === id)) return;
+    if (windows.some((w) => w.id === id)) {
+      front(id);
+      return;
+    }
+    openAt(id, anchor);
   }
 
   /** Closes `id`'s window and gives the focus back to its icon. */
@@ -368,8 +387,6 @@
   const updateReady = $derived(readyVersion(hud?.update ?? null) !== null);
   let closedUpdate = $state<string | null>(storedClosedVersion.read());
   const updateNoticeShown = $derived(send !== undefined && noticeVersion(hud?.update ?? null, closedUpdate) !== null);
-  // Shown only when the core says the line is not hidden, as the telemetry.
-  const upcoming = $derived(hud?.settings?.display.hideUpcoming === false ? hud.upcoming : null);
   const exchangesBlocked = $derived(
     hud?.turn?.permission != null || (hud?.notices.length ?? 0) > 0 || updateNoticeShown,
   );
@@ -412,8 +429,10 @@
     {minimal}
     problem={display.problem?.text ?? null}
     {updateReady}
-    {upcoming}
-    weather={hud?.weather ?? null}
+    lines={homeLines}
+    hidden={hiddenHomeLines}
+    credits={homeCredits}
+    onopenline={openLine}
   />
 
   {#if children !== undefined}

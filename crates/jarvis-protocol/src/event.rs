@@ -6,6 +6,7 @@ use ts_rs::TS;
 
 use crate::connection::ConnectionState;
 use crate::history::Exchange;
+use crate::home::HomeEntry;
 use crate::ids::{ConnectionId, ModelProfileId, NoticeId, PlanId, PluginId, ToolCallId, TurnId};
 use crate::model::ModelHealth;
 use crate::model_install::ModelInstall;
@@ -17,10 +18,8 @@ use crate::shortcut::ShortcutStatus;
 use crate::theme::Theme;
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
-use crate::upcoming::UpcomingItem;
 use crate::update::UpdateState;
 use crate::voice::{Lang, ListenState, VoiceHealth, VoiceMode, WakeSource};
-use crate::weather::WeatherReading;
 
 /// The `type` of every [`Event`].
 pub const EVENT_TYPES: &[&str] = &[
@@ -48,8 +47,7 @@ pub const EVENT_TYPES: &[&str] = &[
     "theme.changed",
     "notice",
     "notice.closed",
-    "upcoming.changed",
-    "weather.changed",
+    "home.changed",
     "session.changed",
     "settings.changed",
     "update.state",
@@ -311,17 +309,12 @@ pub enum Event {
         /// The notice.
         id: NoticeId,
     },
-    /// What comes next changed (JAR-543): the HUD shows it under the clock.
-    #[serde(rename = "upcoming.changed")]
-    UpcomingChanged {
-        /// The nearest item; `None` when nothing is to come.
-        next: Option<UpcomingItem>,
-    },
-    /// The weather changed (JAR-542): the HUD shows it under the date.
-    #[serde(rename = "weather.changed")]
-    WeatherChanged {
-        /// The latest reading; `None` when no plugin has one.
-        reading: Option<WeatherReading>,
+    /// The lines under the clock changed (JAR-824): each source keeps at
+    /// most one, in the order of the settings.
+    #[serde(rename = "home.changed")]
+    HomeChanged {
+        /// The lines of the sources that run, in the order of the settings.
+        lines: Vec<HomeEntry>,
     },
     /// The open conversation was replaced (closed, resumed, deleted, or
     /// reopened after a failed delete): carries the new session's most

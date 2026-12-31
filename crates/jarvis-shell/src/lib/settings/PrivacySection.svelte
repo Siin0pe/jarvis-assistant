@@ -8,10 +8,14 @@
   // asking for them, or a folder's deletion the core refused), it scrolls to
   // them once they are drawn.
   import type { Send } from "../bridge/send";
+  import { externalClick } from "../bridge/external";
+  import { language } from "../language.svelte";
+  import { localized } from "../localized";
   import type { Navigator } from "../nav/navigator.svelte";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { JarvisFolder } from "../protocol/JarvisFolder";
   import type { PermissionSettings } from "../protocol/PermissionSettings";
+  import type { PluginInfo } from "../protocol/PluginInfo";
   import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import PermissionFolders from "./PermissionFolders.svelte";
@@ -31,6 +35,22 @@
   const id = $props.id();
 
   let folderFailed = $state(false);
+  let listed = $state<PluginInfo[]>([]);
+  /** The credits the functions declare for the data they use. */
+  const credits = $derived(
+    listed.flatMap((plugin) => {
+      const credit = plugin.manifest.home?.credit;
+      if (credit === undefined) return [];
+      return [
+        {
+          id: plugin.manifest.plugin.id,
+          name: plugin.manifest.plugin.name,
+          text: credit.text,
+          url: credit.url,
+        },
+      ];
+    }),
+  );
 
   async function open(folder: JarvisFolder): Promise<void> {
     folderFailed = false;
@@ -132,7 +152,17 @@
     );
   }
 
+  async function readPlugins(): Promise<void> {
+    try {
+      const outcome = await send({ type: "plugin.list" });
+      if (outcome.status === "plugins") listed = outcome.plugins;
+    } catch {
+      // No list: no credit is shown rather than one guessed.
+    }
+  }
+
   void load();
+  void readPlugins();
 </script>
 
 <div class="page">
@@ -193,6 +223,26 @@
       {/if}
     </div>
   </div>
+
+  {#if credits.length > 0}
+    <section aria-labelledby="{id}-data-used">
+      <h2 id="{id}-data-used" class="text-heading">{texts.privacy.dataUsedTitle}</h2>
+      <ul>
+        {#each credits as credit (credit.id)}
+          <li class="row">
+            <span>{localized(credit.name, language())}</span>
+            <a
+              href={credit.url}
+              target="_blank"
+              rel="noreferrer"
+              onclick={externalClick(credit.url)}
+              onauxclick={externalClick(credit.url)}>{localized(credit.text, language())}</a
+            >
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 </div>
 
 <style>

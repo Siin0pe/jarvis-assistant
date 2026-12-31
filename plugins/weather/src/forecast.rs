@@ -1,8 +1,30 @@
 //! Open-Meteo's two answers: the places found for a city, and the current
 //! weather there. A field the plugin does not read is left aside.
 
-use jarvis_protocol::Sky;
 use serde::Deserialize;
+
+/// What the sky does, from the WMO weather code of a reading.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Sky {
+    /// Clear or mainly clear.
+    Clear,
+    /// Partly cloudy.
+    PartlyCloudy,
+    /// Overcast.
+    Overcast,
+    /// Fog.
+    Fog,
+    /// Drizzle, freezing or not.
+    Drizzle,
+    /// Rain, freezing or not.
+    Rain,
+    /// Snow, snow grains and snow showers.
+    Snow,
+    /// Rain showers.
+    Showers,
+    /// Thunderstorm.
+    Thunderstorm,
+}
 
 /// The most places one geocoding answer is asked for and listed.
 pub(crate) const PLACES_MAX: usize = 5;
