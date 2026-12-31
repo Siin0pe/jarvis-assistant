@@ -30,7 +30,10 @@ pub enum RemindersError {
     Rung,
     /// A timer or a one-time reminder still to come is postponed: counted from
     /// now, it would ring earlier (JAR-526, JAR-660).
-    #[error("nothing was changed: this has not rung yet, so it cannot be postponed")]
+    #[error(
+        "nothing was changed: this has not rung yet, and postponing counts from now; time can \
+         still be added to its end"
+    )]
     NotRung,
     /// An argument that names no usable date or time zone.
     #[error("{0}")]
