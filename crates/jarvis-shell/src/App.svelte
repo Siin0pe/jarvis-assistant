@@ -17,6 +17,7 @@
   import { Visibility } from "./lib/windows/visibility.svelte";
   import { setLanguage } from "./lib/language.svelte";
   import { texts } from "./lib/texts";
+  import Message from "./lib/ui/Message.svelte";
 
   type View =
     | { kind: "page"; page: Component }
@@ -131,7 +132,7 @@
 {:else}
   <MainWindow store={live} {send} {windows} />
   {#if feedError !== null}
-    <p class="feed-error" role="alert">{texts.bridge.feedFailed}</p>
+    <Message tone="error" class="app-feed-error" role="alert">{texts.bridge.feedFailed}</Message>
   {/if}
 {/if}
 
@@ -140,15 +141,13 @@
     height: 100%;
   }
 
-  .feed-error {
+  :global(.app-feed-error) {
     position: fixed;
     left: 50%;
     top: var(--space-24);
     transform: translateX(-50%);
     margin: 0;
     padding: var(--space-8) var(--space-12);
-    font-size: var(--text-small);
-    color: var(--color-danger);
     background: var(--color-surface);
     border: var(--stroke-hairline) solid var(--color-danger-line);
   }

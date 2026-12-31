@@ -120,7 +120,7 @@
     {#each rows as row (row.key)}
       <Row as="li" title={row.label}>
         {#if row.reason !== null}
-          <p class="reason" role="alert">{row.reason}</p>
+          <Message tone="error" class="row-problem" role="alert">{row.reason}</Message>
         {/if}
         {#snippet actions()}
           <span class="bytes num">{rowSize(row)}</span>
@@ -239,10 +239,8 @@
     white-space: nowrap;
   }
 
-  .reason {
+  :global(.row-problem) {
     margin: var(--space-4) 0 0;
-    font-size: var(--text-small);
-    color: var(--color-danger);
   }
 
   .retry {
