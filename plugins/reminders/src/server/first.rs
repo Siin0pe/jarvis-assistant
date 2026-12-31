@@ -59,7 +59,7 @@ pub(super) fn date(
                 return Ok(Err(day_code::duration_beside_words()));
             }
             return Ok(Ok(First {
-                at: ends.datetime(),
+                at: day_code::on_repeat(ends.datetime(), arguments.repeat, days),
                 delayed: once.then_some(ends),
             }));
         }

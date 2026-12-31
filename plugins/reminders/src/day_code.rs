@@ -57,7 +57,7 @@ pub(crate) fn day(code: &str, today: Date, start: Date) -> Option<Date> {
 }
 
 /// Whether `repeat`, on `days`, rings on chosen weekdays only.
-fn picks_weekdays(repeat: Repeat, days: &[DayName]) -> bool {
+pub(crate) fn picks_weekdays(repeat: Repeat, days: &[DayName]) -> bool {
     repeat == Repeat::Weekdays || repeat == Repeat::Weekly && !days.is_empty()
 }
 

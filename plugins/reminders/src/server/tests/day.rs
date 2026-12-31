@@ -437,3 +437,47 @@ async fn codes_that_pass_over_the_words_or_the_past_are_refused() {
         assert_eq!(stored(&server).await, [""; 0], "{day} {time}");
     }
 }
+
+#[tokio::test]
+async fn a_changed_repeat_keeps_its_hour_and_skips_no_day() {
+    for (repeat, days, snoozed, change) in [
+        // A postponed ring is no new start.
+        (
+            "daily",
+            json!([]),
+            true,
+            json!({ "day": "tomorrow", "time": "" }),
+        ),
+        // The first Friday, not the one after the next Monday.
+        (
+            "weekly",
+            json!(["monday"]),
+            false,
+            json!({ "day": "friday", "time": "", "days": ["friday"] }),
+        ),
+    ] {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let server = afternoon(&dir);
+        let cancel = CancellationToken::new();
+        let first = json!({
+            "daySaid": "", "day": "", "timeSaid": "a las 19", "time": "19:00",
+            "text": "x", "repeat": repeat, "days": days, "timeZone": "Europe/Paris"
+        });
+        let done = server.create(arguments(&first), &cancel).await;
+        done.expect("answered");
+        let id = server.reminders.state.lock().await.reminders[0].id.clone();
+        if snoozed {
+            let by = json!({ "id": id, "minutes": 10 });
+            let done = server.snooze(arguments(&by), &cancel).await;
+            done.expect("answered");
+        }
+        let mut change = change;
+        change["id"] = json!(id);
+        change["daySaid"] = json!("");
+        change["timeSaid"] = json!("");
+        let done = server.update(arguments(&change), None, &cancel).await;
+        let (is_error, text) = response_text(&done.expect("answered"));
+        assert!(!is_error, "{text}");
+        assert_eq!(stored(&server).await, ["2026-12-25T19:00:00"], "{change}");
+    }
+}

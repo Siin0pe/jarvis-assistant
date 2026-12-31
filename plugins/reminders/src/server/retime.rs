@@ -62,12 +62,26 @@ pub(super) fn write_at(
     let keeps_time = !arguments.said().has_time();
     let repeat = arguments.repeat.unwrap_or(reminder.repeat);
     let days = arguments.days.as_deref().unwrap_or(&reminder.days);
-    let day = if arguments.repeat.is_some() || arguments.days.is_some() {
+    let new_pattern = arguments.repeat.is_some() || arguments.days.is_some();
+    let day = if new_pattern {
         day_code::first_day(&arguments.day, repeat, days)
     } else {
         &arguments.day
     };
-    let moment = day_code::moment(day, &arguments.time, &now, Some(kept), keeps_time)?;
+    // A new pattern is counted from today: the old rule's next date would
+    // pass over its first days.
+    let kept = if new_pattern && day_code::picks_weekdays(repeat, days) {
+        now.date().to_datetime(kept.time())
+    } else {
+        kept
+    };
+    // A weekday left out with no hour keeps the reminder's.
+    let time = if day.is_empty() && arguments.time.trim().is_empty() && keeps_time {
+        kept.time().to_string()
+    } else {
+        arguments.time.clone()
+    };
+    let moment = day_code::moment(day, &time, &now, Some(kept), keeps_time)?;
     let Some(moment) = moment else {
         return Ok(None);
     };
@@ -75,7 +89,12 @@ pub(super) fn write_at(
         Moment::After(_) if !arguments.said().allows_a_duration() => {
             return Err(day_code::duration_beside_words());
         }
-        Moment::After(ends) => (ends.datetime(), (repeat == Repeat::Once).then_some(ends)),
+        Moment::After(ends) => (
+            day_code::on_repeat(ends.datetime(), repeat, days),
+            (repeat == Repeat::Once).then_some(ends),
+        ),
+        // A day named for the next ring is the user's, on or off the pattern.
+        Moment::At(at) if !new_pattern && !day.is_empty() => (at, None),
         Moment::At(at) => (day_code::on_repeat(at, repeat, days), None),
     };
     arguments.at = Some(at.to_string());
@@ -110,8 +129,14 @@ pub(super) fn new_date(
     {
         return Err(RemindersError::Rung);
     }
+    let new_days = arguments.days.is_some() || arguments.repeat.is_some();
     if let Some(Ok(at)) = &at
         && said.leaves_the_day()
+        && !(new_days
+            && day_code::picks_weekdays(
+                arguments.repeat.unwrap_or(reminder.repeat),
+                arguments.days.as_deref().unwrap_or(&reminder.days),
+            ))
     {
         stays_on_its_day(reminder, *at, now_ms)?;
     }
