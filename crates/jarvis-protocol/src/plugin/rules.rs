@@ -53,13 +53,13 @@ pub struct ToolRules {
     pub hears_request: bool,
     /// What it does for the user's mails (`ToolPolicy::mail`).
     pub mail: Option<MailUse>,
-    /// The attached files it opens, if any (`ToolPolicy::opens`).
+    /// The files it opens, if any (`ToolPolicy::opens`).
     pub opens: Option<FileOpener>,
     /// The fields of the tool's approval card, in order (`ToolPolicy::card`).
     pub card: Vec<CardField>,
 }
 
-/// The files a tool opens when the user attaches one (ADR-0126).
+/// The files a tool opens (ADR-0126).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileOpener {
     /// The name of the argument that takes the file's path.

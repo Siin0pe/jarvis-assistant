@@ -10,7 +10,7 @@ use crate::support::{attached, fakes, orchestrator as support};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use attached::{NOTES, opening, user};
+use attached::{NOTES, opening, opens};
 use fakes::{Behavior, FakeTools, agent, says};
 use jarvis_protocol::{
     AttachedFiles, Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang, TurnStatus,
@@ -94,20 +94,23 @@ async fn more_images_than_the_model_sees_together_are_refused() {
 }
 
 /// « Non, dis-moi juste la date » while the files are read: the new request
-/// starts at once, nothing of the reading comes after, and the model is told to
-/// open the files, which it never saw.
+/// starts at once, and nothing of the reading comes after.
 #[tokio::test]
-async fn a_new_request_cuts_the_reading_of_the_files_and_opens_them_again() {
-    let model = fakes::model(vec![says(&["Le 14 janvier."])]);
-    let tools = FakeTools::new(&[("jarvis.files", "files.read", Behavior::Hangs)]);
-    let engine = Arc::new(agent(&model, &tools, &Arc::new(opening())));
-    let (orchestrator, mut events, _voice) = setup_engine_with_voice(engine, false);
+async fn a_new_request_cuts_the_reading_of_the_files() {
     let paths = [
         NOTES.to_owned(),
         NOTES.replace("notes", "suite"),
         NOTES.replace("Documents", "Bureau"),
         NOTES.replace("notes.txt", "photos.zip"),
     ];
+    let read_three: Vec<_> = paths[..3]
+        .iter()
+        .map(|path| ("files.read", path.as_str()))
+        .collect();
+    let model = fakes::model(vec![opens(&read_three), says(&["Le 14 janvier."])]);
+    let tools = FakeTools::new(&[("jarvis.files", "files.read", Behavior::Hangs)]);
+    let engine = Arc::new(agent(&model, &tools, &Arc::new(opening())));
+    let (orchestrator, mut events, _voice) = setup_engine_with_voice(engine, false);
     let read = UserInput::Text {
         text: "Résume ces fichiers stp".to_owned(),
         attachments: Some(AttachedFiles::try_from(paths.to_vec()).unwrap()),
@@ -141,12 +144,4 @@ async fn a_new_request_cuts_the_reading_of_the_files_and_opens_them_again() {
     assert_eq!(session.turns[0].tool_calls.len(), 3);
     assert_eq!(session.turns[0].tool_results, []);
     assert_eq!(session.turns[1].output, "Le 14 janvier.");
-    let request = model.requests().pop().unwrap();
-    let (text, _) = user(request.messages.last().unwrap());
-    assert!(text.contains("files opened earlier"), "{text}");
-    assert!(text.contains("notes.txt"), "{text}");
-    assert!(text.contains("suite.txt"), "{text}");
-    assert!(text.contains("Bureau"), "{text}");
-    // Nothing opens this one.
-    assert!(!text.contains("photos.zip"), "{text}");
 }

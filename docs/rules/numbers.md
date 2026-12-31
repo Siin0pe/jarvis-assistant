@@ -44,7 +44,6 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Model server health | `/health` every 10 s; 3 failed checks in a row or a crash: restart; 3 restarts, then `down`; count reset after 10 min clear | ADR-0013 | confirmed |
 | Crashed plugin | restarted 3 times, then disabled with a notice | §6.4 | confirmed |
 | Plugin restarts forgotten | after 10 min running without a crash | model server's rule, ADR-0013 | proposed |
-| Plugin that fails « again at once » | given up within 10 min of turning it on again: said, not asked | restart forgetting time, ADR-0061 | proposed |
 | Plugin start | 30 s at most for servers to start and list tools, else counted as a crash | tool timeout (§6.2) | proposed |
 | Weather (`REFRESH_MS`, `STALE_AFTER_MS`) | read every 15 min, each minute after a failure; line hidden after 60 min | [Open-Meteo](https://open-meteo.com/en/docs) quarter-hour data; four missed reads; ADR-0185, ADR-0210 | proposed |
 | Weather bounds (`TIMEOUT`, `BODY_BYTES`, `PLACES_MAX`, `NOTICE_CHARS`, `HOME_LINE_TEXT_CHARS`) | 30 s, 64 KiB, 5 places, 300/notice, 300 chars per line text or marker | §6.2; unmeasured; ADR-0208, ADR-0210; `PluginNotice::text`, `HOME_LINE_TEXT_CHARS` | proposed |
@@ -60,7 +59,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Outlook events (`DEFAULT_EVENTS`, `MAX_EVENTS`, `SEVEN_DAYS_MS`) | 10, 25 max, 7 days | 25: no source, ADR-0189 | proposed |
 | Sign-in redirect | request head 8 KiB, 10 s to send, 8 connections at once | nginx `large_client_header_buffers`; round bounds | proposed |
 | `jarvis.files` limits | text write/compare 256 KiB, file opened 8 MiB; 1,000 entries listed; 100 search results; 100,000 entries visited | round bounds, ADR-0063 | proposed |
-| Files attached to a request | 10, of which 4 images; opened again for 3 exchanges; a long one: 24,000-byte parts, 256 KiB a turn | ADR-0126, ADR-0179 | proposed |
+| Files attached to a request | 10, of which 4 images; a long one: 24,000-byte parts, 256 KiB a turn | ADR-0126, ADR-0179 | proposed |
 | `jarvis.files` journal | last 50 changes (`JOURNAL_MAX`), oldest dropped | round bound, ADR-0110 | proposed |
 | Mail | `jarvis.mail`: one IMAP session a call, 27 s max (`CALL_LIMIT`); listing 10 (`LIST_DEFAULT`), 50 max (`LIST_MAX`); thread keeps 20 mails (`THREAD_MAILS`), each 256 KiB (`MAIL_BYTES`), text cut at 96 KiB (`THREAD_TEXT_BYTES`), header line 491 bytes (`LINE_BYTES`); response 1 MiB, commands 10 MiB (`COMMAND_MAX`); autoconfig 2 MiB (`AUTOCONFIG_BYTES`); Outlook search 10 | tool 30 s less margin (§6.2); 10 MiB: twice a thread fetch at most; 10: web search and Graph pages; 256 KiB / 96 KiB: files / web text; 491 bytes: six lines of 20 mails under two thirds text; 2 MiB: web page; rest: no source | proposed |
 | Mail sent (`jarvis.mail`) | 20 recipients incl. copies (`RECIPIENTS_MAX`); subject 400 characters (`SUBJECT_MAX_CHARS`), text 96 KiB (`BODY_MAX_BYTES`); login + send wait 20 s together (`EXCHANGE_LIMIT`) within 27 s | 96 KiB: thread text; 20 s leaves IMAP read of an answer inside tool time (§6.2); recipients and subject: no source | proposed |

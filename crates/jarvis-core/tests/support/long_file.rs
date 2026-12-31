@@ -66,9 +66,10 @@ pub(crate) fn no_line() -> Answer {
     says(&["NONE"])
 }
 
-/// A model that gives `answers` once it said that the request names no line.
-pub(crate) fn reading(answers: Vec<Answer>) -> Arc<MockChatModel> {
-    fakes::model([vec![no_line()], answers].concat())
+/// A model that calls `open`, then gives `answers` once it said that the
+/// request names no line.
+pub(crate) fn reading(open: Answer, answers: Vec<Answer>) -> Arc<MockChatModel> {
+    fakes::model([vec![open, no_line()], answers].concat())
 }
 
 /// `count` parts, [`MOVED`] in the middle one.

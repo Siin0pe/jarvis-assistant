@@ -181,10 +181,4 @@
   .moving .page {
     pointer-events: none;
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    .window {
-      transition: none;
-    }
-  }
 </style>

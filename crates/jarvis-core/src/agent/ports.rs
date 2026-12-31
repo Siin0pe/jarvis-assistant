@@ -248,13 +248,6 @@ pub trait PlanGate: Send + Sync {
         false
     }
 
-    /// The argument that takes the path of a file whose name ends with
-    /// `extension` (lowercase, without its dot), when `tool` of `plugin` opens
-    /// such a file (its manifest's `opens`, ADR-0126). By default, none.
-    fn opens(&self, _plugin: &PluginId, _tool: &str, _extension: &str) -> Option<String> {
-        None
-    }
-
     /// The path of the file `call` reads, when its tool is one that opens the
     /// user's files (its manifest's `opens`, ADR-0126). By default, none.
     fn reads_file(&self, _call: &ToolCall) -> Option<String> {

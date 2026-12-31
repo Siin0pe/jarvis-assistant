@@ -7,8 +7,6 @@
 //! continues it, so they need nothing here. The conversation's end without
 //! an exchange closes it.
 
-use std::sync::Arc;
-
 use jarvis_protocol::{
     CommandError, CommandOutcome, HistoryCursor, PageSize, SessionId, StoreError,
 };
@@ -16,7 +14,6 @@ use tokio::sync::MutexGuard;
 
 use super::Orchestrator;
 use super::running::Slot;
-use crate::sessions::OpenSession;
 
 impl Orchestrator {
     /// Ends the conversation (EF-27): listening stops first, so nothing more
@@ -42,9 +39,7 @@ impl Orchestrator {
     /// Closes the conversation (`listen.stop`, EF-27): the running turn is
     /// interrupted, then a new session opens, which the next request starts.
     /// The closed session's turns are recorded as each ended; one with no
-    /// turn leaves nothing in the history. The memory then keeps its
-    /// requests in the background, once the history wrote them (EF-29,
-    /// ADR-0039): the close never waits for the disk.
+    /// turn leaves nothing in the history.
     pub async fn close_session(&self) {
         let running = self.running.lock().await;
         self.close_held(running).await;
@@ -59,9 +54,8 @@ impl Orchestrator {
         self.wait_draining().await;
         let profile = self.profiles.active();
         self.settle_pending_switch();
-        let closed = self.shared.lock().take(&profile);
+        drop(self.shared.lock().take(&profile));
         drop(running);
-        self.remember(&closed);
     }
 
     /// Continues a past conversation (`history.resume`, EF-15). It is read
@@ -87,14 +81,12 @@ impl Orchestrator {
             Err(err) => return unavailable(&err),
         };
         // Held while the session changes, as `close_session` holds it.
-        let closed = match self.interrupt_for_change().await {
-            Ok(_running) => {
-                self.settle_pending_switch();
-                self.shared.lock().resume(session)
-            }
+        let _running = match self.interrupt_for_change().await {
+            Ok(running) => running,
             Err(error) => return CommandOutcome::Rejected { error },
         };
-        self.remember(&closed);
+        self.settle_pending_switch();
+        self.shared.lock().resume(session);
         CommandOutcome::Accepted
     }
 
@@ -135,23 +127,10 @@ impl Orchestrator {
             // before they were, it is no less gone.
             Ok(_) => CommandOutcome::Accepted,
             Err(err) => {
-                // The new empty session gives nothing to the memory.
                 drop(self.shared.lock().reopen(closed));
                 unavailable(&err)
             }
         }
-    }
-
-    /// Hands a closed session's requests since it was opened to the memory
-    /// (ADR-0039), once the manager has written its turns. A deleted session
-    /// gives none.
-    fn remember(&self, closed: &OpenSession) {
-        let sessions = Arc::clone(&self.sessions);
-        self.memory.keep_after(
-            async move { sessions.flush().await },
-            closed.id(),
-            &closed.context_since_opened(),
-        );
     }
 
     /// One page of the history (`history.list`, EF-15).

@@ -17,7 +17,6 @@ use super::super::prompt::{self, PromptBudget};
 use super::super::skills::{LOAD_SKILL, load_skill_schema};
 use super::deferred::Deferred;
 use super::long_file::Reading;
-use super::opened_earlier::remind;
 use super::parts::Parts;
 use super::retry::Retry;
 use super::stop::{Stop, race};
@@ -182,7 +181,7 @@ pub(super) async fn prepare(
     let call_names = parts.call_names.lock().for_history(&context.history);
     let (
         prompt::Conversation {
-            mut messages,
+            messages,
             history_turns,
         },
         earlier_names,
@@ -198,10 +197,6 @@ pub(super) async fn prepare(
     .map_err(Stop::Failed)?;
     let input = prompt::input_text(&context.turn.input);
     let pending = pending::read(&context.history, input, &owners);
-    // Reading a course again would end the wait for the answer to its quiz.
-    if pending.is_none() {
-        remind(&*parts.gate, context, &mut messages).map_err(Stop::Failed)?;
-    }
     let request = ChatRequest {
         model: context.profile.name.as_str().to_owned(),
         messages,

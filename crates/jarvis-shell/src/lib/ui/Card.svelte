@@ -76,10 +76,4 @@
       transform: translateY(14px);
     }
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    .enter {
-      animation: none;
-    }
-  }
 </style>

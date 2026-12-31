@@ -1,6 +1,6 @@
 # ADR-0219: Only « stop », « oui » and « non » act without the model
 
-- Status: Proposed
+- Status: Proposed; the consequence on a plugin's notice superseded by [ADR-0225](ADR-0225-a-plugin-given-up-is-only-shown.md)
 - Date: 2026-12-31
 - Ticket: JAR-749
 - Supersedes: the direct command of point 1 of [ADR-0061](ADR-0061-plugins-restarted-by-voice.md), « merci » in point 1 of [ADR-0083](ADR-0083-rest-and-pause-on-request.md) and in point 6 of [ADR-0155](ADR-0155-answer-awaited-by-a-plugin.md), the typed « oui » and « non » of [ADR-0156](ADR-0156-spoken-yes-needs-the-whole-announcement.md) and [ADR-0157](ADR-0157-card-answered-by-voice.md), and « merci » over a card in ADR-0157 and [ADR-0213](ADR-0213-card-answered-by-exact-yes-or-no.md)

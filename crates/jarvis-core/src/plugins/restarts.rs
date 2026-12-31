@@ -15,7 +15,7 @@ pub const PLUGIN_START_LIMIT: Duration = Duration::from_secs(30);
 
 /// Running this long without a crash forgets the earlier ones. Proposed:
 /// the model server's own rule (ADR-0013).
-pub(crate) const CALM: Duration = Duration::from_mins(10);
+const CALM: Duration = Duration::from_mins(10);
 
 /// The crashes of one plugin since it last ran [`CALM`] long.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

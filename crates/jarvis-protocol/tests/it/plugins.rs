@@ -203,9 +203,8 @@ fn a_look_at_the_screen_says_its_wait_in_each_language() {
     );
 }
 
-/// The core reads an attached file with the tool that opens its kind
-/// (ADR-0126): the images and the course's PDF have one, and no kind has two,
-/// or turning a function on would change how a file is read.
+/// The images and the course's PDF have a tool that opens them, and no kind
+/// has two (ADR-0126).
 #[test]
 fn each_kind_of_attached_file_has_one_tool_that_opens_it() {
     let mut openers = std::collections::BTreeMap::new();

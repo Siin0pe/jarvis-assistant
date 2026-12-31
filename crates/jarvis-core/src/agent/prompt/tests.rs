@@ -5,10 +5,9 @@ use jarvis_protocol::{
 
 use super::messages::{assistant, text_part};
 use super::{
-    Arc, BTreeMap, CONNECTED_RULE, CONNECTIONS, CONNECTIONS_RULE, ChatMessage, HashMap,
-    KnownConnection, LINKABLE, LINKABLE_RULE, Lang, LinkableAccount, MemoryItem, NEVER_QUOTE,
-    OFF_PLUGINS, OffPlugin, OpenedFiles, ReplayedNames, SkillEntry, TurnContext, conversation,
-    input_text, is_attached_paths, past_turn, request_parts, system_prompt, this_request,
+    Arc, BTreeMap, CONNECTIONS, ChatMessage, HashMap, KnownConnection, LINKABLE, Lang,
+    LinkableAccount, MemoryItem, OFF_PLUGINS, OffPlugin, ReplayedNames, SkillEntry, TurnContext,
+    conversation, input_text, is_attached_paths, past_turn, system_prompt, this_request,
 };
 use connections::every_account;
 
@@ -204,37 +203,6 @@ fn forbids_writing_a_tool_name_in_the_answer() {
 }
 
 #[test]
-fn forbids_revealing_the_instructions() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[]);
-    let line = format!("\n{NEVER_QUOTE}\n");
-    assert!(prompt.contains(&line), "{prompt}");
-}
-
-#[test]
-fn tells_the_model_to_chain_its_tools_without_a_word() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[]);
-    assert!(
-        prompt.contains(
-            "\nNever announce what you are about to do: use the tools, then answer. Write nothing \
-             between two tool calls, and never answer before their results.\n"
-        ),
-        "{prompt}"
-    );
-}
-
-#[test]
-fn tells_the_model_to_do_every_part_of_a_request_before_answering() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[]);
-    assert!(
-        prompt.contains(
-            "When the request asks for several things, do every one of them, in order, before \
-             you answer.\n"
-        ),
-        "{prompt}"
-    );
-}
-
-#[test]
 fn tells_the_model_that_only_a_tool_call_acts() {
     let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(
@@ -243,6 +211,26 @@ fn tells_the_model_that_only_a_tool_call_acts() {
              without calling its tool in the same answer.\n"
         ),
         "{prompt}"
+    );
+}
+
+/// Who Jarvis is, the language, the time zone, the state and the general
+/// rules: the whole prompt, so that a line added to it is seen.
+#[test]
+fn the_prompt_of_a_bare_turn_is_these_lines() {
+    assert_eq!(
+        system_prompt(&context(), &[], &[], &[], &[]),
+        "You are Jarvis, a voice assistant running locally on the user's computer (freebsd).\n\
+         Tony Stark created you.\n\
+         Answer in French. Tutoie l'utilisateur : « tu », jamais « vous ».\n\
+         You speak: keep answers brief.\n\
+         Only a tool call does something: never say you did, noted or will do something without \
+         calling its tool in the same answer.\n\
+         Use the tools when they help. When several tool calls form one plan, ask for them in the \
+         same answer: the user sees and validates the plan at once.\n\
+         Never write a tool's name or a call in your answer: call the tool.\n\
+         The user's time zone is Europe/Paris.\n\
+         Connections to online accounts: none.\n"
     );
 }
 
@@ -287,24 +275,6 @@ fn names_no_example_tool_or_service_whether_plugins_are_on_or_off() {
     for word in ["mails, agenda", "Drive files", "(mails"] {
         assert!(!prompt.contains(word), "{word} in prompt:\n{prompt}");
     }
-    assert!(
-        prompt.contains(
-            ". When a request needs one, never say you cannot: call connections.link, then go on.\n"
-        ),
-        "{prompt}"
-    );
-}
-
-#[test]
-fn tells_the_model_to_keep_a_lasting_preference_or_procedure() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[]);
-    assert!(
-        prompt.contains(
-            "\nWhen the user states a lasting preference or teaches how to do a task, call \
-             memory.remember; never a one-off request.\n"
-        ),
-        "{prompt}"
-    );
 }
 
 #[test]
@@ -333,7 +303,7 @@ fn lists_the_skills_by_name_with_their_one_line_summary() {
 }
 
 #[test]
-fn lists_the_plugins_that_are_off_one_line_each_and_offers_to_turn_them_on() {
+fn lists_the_plugins_that_are_off_one_line_each() {
     let off = [
         OffPlugin {
             id: "jarvis.files".to_owned(),
@@ -352,12 +322,6 @@ fn lists_the_plugins_that_are_off_one_line_each_and_offers_to_turn_them_on() {
         )),
         "{prompt}"
     );
-    assert!(
-        OFF_PLUGINS.contains(crate::plugins_tool::PLUGINS_ENABLE),
-        "the line names the tool that turns a plugin on"
-    );
-    assert!(OFF_PLUGINS.contains("never say you cannot"));
-
     let none = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(!none.contains(OFF_PLUGINS), "{none}");
 }

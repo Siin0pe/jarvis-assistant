@@ -87,8 +87,6 @@ messages! {
     model_not_ready() => "model-not-ready";
     too_many_files() => "too-many-files";
     too_many_images() => "too-many-images";
-    images_unseen(names: &str) => "images-unseen";
-    images_not_opened(names: &str) => "images-not-opened";
     long_file_reading() => "long-file-reading";
     long_file_partly_read(name: &str) => "long-file-partly-read";
     long_file_lines_cut(name: &str, given: i64, asked: i64) => "long-file-lines-cut";
@@ -129,7 +127,6 @@ messages! {
     profile_smaller_context(profile: &str, asked: &str) => "profile-smaller-context";
     profile_start_failed(profile: &str) => "profile-start-failed";
     plugin_given_up(name: &str) => "plugin-given-up";
-    plugin_given_up_again(name: &str) => "plugin-given-up-again";
     plugin_not_recorded(name: &str) => "plugin-not-recorded";
     plugins_also_disabled(names: &str) => "plugins-also-disabled";
     list_and(rest: &str, last: &str) => "list-and";

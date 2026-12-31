@@ -194,10 +194,4 @@
     color: var(--color-text-soft);
     font-size: var(--text-small);
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    .help {
-      transition: none;
-    }
-  }
 </style>

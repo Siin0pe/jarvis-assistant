@@ -101,11 +101,6 @@
     /* A new state's color fades in with its strengths (`FADE_MS`). */
     transition: color var(--duration-fade) var(--ease-fade);
   }
-  @media (prefers-reduced-motion: reduce) {
-    svg {
-      transition: none;
-    }
-  }
   .ground {
     fill: var(--color-bg);
   }

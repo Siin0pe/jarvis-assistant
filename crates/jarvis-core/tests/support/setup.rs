@@ -33,8 +33,6 @@ pub(crate) struct Setup<V = MockVoiceLink> {
     pub(crate) sessions: Arc<SessionManager>,
     /// What the memory kept, and how many times it recalled.
     pub(crate) memory: Arc<MockMemoryStore>,
-    /// The memory service, to wait for its keeps.
-    pub(crate) memory_service: Arc<Memory>,
 }
 
 /// French, no thinking, Paris time, on `freebsd`.
@@ -119,7 +117,6 @@ pub(crate) fn setup_config<V: VoiceLink + 'static>(
         history,
         sessions,
         memory: memory_store,
-        memory_service: memory,
     }
 }
 

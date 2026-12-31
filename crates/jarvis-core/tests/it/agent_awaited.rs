@@ -2,11 +2,10 @@
 //! not taken without the call to the awaited tool, and the user is never held
 //! there (JAR-478, ADR-0155).
 
-use crate::support::{attached, fakes};
+use crate::support::fakes;
 
 use std::sync::Arc;
 
-use attached::{NOTES, opening, with_files};
 use fakes::{
     Answer, Behavior, FakeGate, FakeTools, agent, calls, context, returns, run, says, text_of,
     tool_names, turn,
@@ -282,47 +281,6 @@ async fn another_tool_that_ran_leaves_no_second_try() {
     .await;
     assert_eq!((said.as_str(), requests.len()), ("Il est midi.", 2));
     assert_eq!(second_tries(&requests), [] as [usize; 0]);
-}
-
-/// A file the core opened is a tool that ran: the summary is said at once. One
-/// the user refused to open leaves the wait as it was.
-#[tokio::test]
-async fn a_file_sent_during_the_wait_ends_it_once_it_is_opened() {
-    let tools = FakeTools::new(&[
-        (STUDY, ANSWER, returns("Right.")),
-        ("jarvis.files", "files.read", returns("Le cours.")),
-    ]);
-    let refusing = FakeGate {
-        refuse: vec!["files.read".to_owned()],
-        ..opening()
-    };
-    let again = format!("Voilà.\n{REMINDER}");
-    for (gate, expected, asked_for) in [(opening(), "Voilà.", 1), (refusing, again.as_str(), 2)] {
-        let model = fakes::model(vec![says(&["Voilà."]), says(&["Voilà."])]);
-        let mut context = with_files("Et ce cours ?", &[NOTES]);
-        context.history = vec![Arc::new(asked())];
-        let events = run(&agent(&model, &tools, &Arc::new(gate)), context).await;
-        assert_eq!(attached::said(&events), expected);
-        assert_eq!(model.requests().len(), asked_for);
-    }
-}
-
-/// The quiz of an attached course: told to open the course again, the model
-/// would end the wait and leave the answer uncounted.
-#[tokio::test]
-async fn an_answer_to_a_quiz_is_not_told_to_open_the_course_again() {
-    let mut course = asked();
-    course.input = with_files("Interroge-moi.", &[NOTES]).turn.input;
-    course.tool_calls[0].tool = "files.read".to_owned();
-    course.tool_calls[0].arguments = json!({ "path": NOTES });
-    let mut quiz = course.clone();
-    quiz.tool_results[0].awaits = None;
-    for (history, told) in [(course, false), (quiz, true)] {
-        let answers = vec![says(&["Juste."]), says(&["Juste."])];
-        let (_, requests) = heard(vec![history], "1789.", answers, &study(), opening()).await;
-        let note = format!("{:?}", requests[0]).contains("files opened earlier");
-        assert_eq!(note, told);
-    }
 }
 
 /// An awaited tool left out of the request (`tools.load`): a call loads it,

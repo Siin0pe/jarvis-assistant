@@ -25,7 +25,6 @@ mod agent_long_file_lines;
 mod agent_loop;
 mod agent_mail_sending;
 mod agent_many_tools;
-mod agent_on_image;
 mod agent_parallel_reads;
 mod agent_quiet;
 mod agent_read_only_claims;

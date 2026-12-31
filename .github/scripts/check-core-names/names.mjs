@@ -32,7 +32,6 @@ export const EXCEPTIONS = [
     reason: "current occurrences, until the provider moves to its plugin",
     files: {
       "crates/jarvis-core/src/account_tool.rs": 1,
-      "crates/jarvis-core/src/agent/prompt.rs": 1,
       "crates/jarvis-core/src/connections_tool.rs": 2,
       "crates/jarvis-core/src/mail_plugin.rs": 2,
       "crates/jarvis-protocol/src/connection.rs": 1,

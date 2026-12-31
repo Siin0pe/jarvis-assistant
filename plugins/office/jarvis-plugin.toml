@@ -25,7 +25,7 @@ tools = [
   { name = "docx.edit", effect = { changes = true, reversible = true, leaves = false, ask = "default" }, label = { en = "Edit a Word document", fr = "Modifier un document Word" }, summary = { en = "Edit {/document}", fr = "Modifier {/document}" }, receipt = { en = "Word document edited: {/document}", fr = "Document Word modifié : {/document}" } },
   # A file that is not open: its `path` is declared, so the gate canonicalizes
   # it and applies the protected folders before the plugin sees it (ADR-0065).
-  # `opens`: the core reads such a file as soon as it is attached (ADR-0126).
+  # `opens`: `path` names the file a call reads (ADR-0222).
   { name = "docx.read_file", effect = { changes = false, reversible = true, leaves = false, ask = "never" }, label = { en = "Read a Word file", fr = "Lire un fichier Word" }, untrustedOutput = true, paths = ["/path"], opens = ["docx"], summary = { en = "Read {/path}", fr = "Lire {/path}" } },
   { name = "docx.edit_file", effect = { changes = true, reversible = true, leaves = false, ask = "default" }, label = { en = "Edit a Word file", fr = "Modifier un fichier Word" }, paths = ["/path"], summary = { en = "Edit {/path}", fr = "Modifier {/path}" }, receipt = { en = "Word file edited: {/path}", fr = "Fichier Word modifié : {/path}" } },
   { name = "pptx.read", effect = { changes = false, reversible = true, leaves = false, ask = "never" }, label = { en = "Read a PowerPoint presentation", fr = "Lire une présentation PowerPoint" }, untrustedOutput = true, summary = { en = "Read {/document}", fr = "Lire {/document}" } },
