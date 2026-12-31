@@ -104,7 +104,7 @@ function hasButton(root: ParentNode, label: string): boolean {
 async function openAgenda(answers: Answers = {}): Promise<ReturnType<typeof mount>> {
   const mounted = mount(answers);
   await settle();
-  const row = [...mounted.root.querySelectorAll<HTMLButtonElement>("button.row")].find((one) =>
+  const row = [...mounted.root.querySelectorAll<HTMLButtonElement>("button.choose")].find((one) =>
     one.textContent?.includes("Agenda"),
   );
   row?.click();
@@ -143,7 +143,7 @@ describe("connections in « Fonctions »", () => {
     };
     const { root } = mount({ "connection.list": { status: "connections", connections: [notes] } });
     await settle();
-    const row = [...root.querySelectorAll<HTMLButtonElement>("button.row")].find((one) =>
+    const row = [...root.querySelectorAll<HTMLButtonElement>("button.choose")].find((one) =>
       one.textContent?.includes("Notes"),
     );
     expect(row?.textContent).toContain(texts.connections.local.failures.timed_out);

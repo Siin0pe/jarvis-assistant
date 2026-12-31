@@ -151,7 +151,7 @@ function row(root: HTMLElement, name: string): HTMLButtonElement {
 }
 
 function rowNames(root: HTMLElement): string[] {
-  return [...root.querySelectorAll(".row .title")].map((name) => name.textContent ?? "");
+  return [...root.querySelectorAll(".item .title")].map((name) => name.textContent ?? "");
 }
 
 describe("FunctionsSection", () => {

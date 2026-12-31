@@ -39,7 +39,7 @@
 
 <Row
   as="li"
-  class={["function-row", "item", { chosen }]}
+  class={["function-row", "item", { chosen, off: on === false }]}
   title={name}
   help={line}
   tone={problem ? "problem" : null}
@@ -62,6 +62,15 @@
 
   :global(li.row.function-row .choose:focus-visible) {
     outline-offset: calc(-1 * var(--focus-offset));
+  }
+
+  :global(li.row.function-row .help:not(.problem)) {
+    color: var(--color-text-soft);
+  }
+
+  /* A function switched off reads quieter than one that is on. */
+  :global(li.row.function-row.off .help:not(.problem)) {
+    color: var(--color-text-muted);
   }
 
   :global(li.row.function-row:hover) {
