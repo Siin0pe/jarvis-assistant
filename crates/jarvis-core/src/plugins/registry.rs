@@ -7,9 +7,9 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures::future::{self, Either};
 use jarvis_protocol::{
-    CORE_TOOLS, EngineError, HomeLine, HomeLineRequest, Lang, McpLauncher, McpSession,
-    PluginEngineSpec, PluginId, PluginNoticeMessage, ProcessExit, SaidResult, SaidTurn, Timestamp,
-    ToolCall, ToolResult, TurnId,
+    CORE_TOOLS, EngineError, HomeLine, HomeLineRequest, HomeLineSource, Lang, McpLauncher,
+    McpSession, PluginEngineSpec, PluginId, PluginNoticeMessage, ProcessExit, SaidResult, SaidTurn,
+    Timestamp, ToolCall, ToolResult, TurnId,
 };
 use parking_lot::{Mutex, RwLock};
 use tokio::sync::mpsc;
@@ -337,7 +337,7 @@ impl HomeReader for ToolRegistry {
                 .sessions
                 .iter()
                 .filter_map(|session| session.home_line_source())
-                .find_map(|source| source.request())
+                .find_map(HomeLineSource::request)
             {
                 found.push((owner.clone(), request));
             }
@@ -352,7 +352,7 @@ impl HomeReader for ToolRegistry {
             .sessions
             .iter()
             .filter_map(|session| session.home_line_source())
-            .find_map(|source| source.request())
+            .find_map(HomeLineSource::request)
     }
 
     async fn home_line(
