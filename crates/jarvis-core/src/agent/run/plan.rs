@@ -515,14 +515,12 @@ fn stronger(one: Option<Quiet>, other: Option<Quiet>) -> Option<Quiet> {
 }
 
 /// What the model reads of one call.
-pub(super) struct CallAnswer {
+struct CallAnswer {
     /// The model's id for the call.
     call_id: String,
     text: String,
     /// The images of the result, which `text` announces.
     images: Vec<ToolContent>,
-    /// Whether the call succeeded and gave nothing but images.
-    images_alone: bool,
 }
 
 impl CallAnswer {
@@ -537,29 +535,13 @@ impl CallAnswer {
         Self {
             call_id,
             text: result_text(result),
-            images_alone: result.outcome == ToolOutcome::Done
-                && !images.is_empty()
-                && images.len() == result.content.len(),
             images,
-        }
-    }
-
-    /// The images, when the call gave nothing else; the whole answer
-    /// otherwise.
-    pub(super) fn into_images(self) -> Result<Vec<ToolContent>, Self> {
-        if self.images_alone {
-            Ok(self.images)
-        } else {
-            Err(self)
         }
     }
 }
 
 /// Gives the model `answers`: a tool message each, then their images.
-pub(super) fn push_answers(
-    messages: &mut Vec<ChatMessage>,
-    answers: impl IntoIterator<Item = CallAnswer>,
-) {
+fn push_answers(messages: &mut Vec<ChatMessage>, answers: impl IntoIterator<Item = CallAnswer>) {
     let mut images = Vec::new();
     for answer in answers {
         images.extend(answer.images);
@@ -608,7 +590,7 @@ pub(super) async fn run_plan(
 /// names, which the next steps' plans carry. Returns how an allowed
 /// `listen.pause` or `turn.stop` ends the turn, and whether new tools joined
 /// (`plugins.enable`, `connections.link`, a connection added).
-pub(super) async fn run_calls(
+async fn run_calls(
     parts: &Parts,
     Within {
         turn,

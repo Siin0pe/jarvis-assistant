@@ -85,16 +85,6 @@ llama-server.
   again; a follow-up on a template just made must change it, not add one.
   `NOTE=<text>` appends a line to each result of a tool that changes
   something, to compare wordings.
-- `attached-bench.mjs <base-url> <image> [runs] [prompt-file]`: is an attached
-  image seen (ADR-0126)? Six questions about it, in a new conversation, a long
-  one, and a long one where the model already denied an image, with the path
-  alone (`left`, the model has to call `files.read`) and with the image in the
-  request (`ahead`, what the app does), then a follow-up question. It counts
-  the answers that saw the image, denied it or never opened it, and the
-  requests where the model asked for the screen, six of which name it
-  (`compare`), and writes them all to
-  `attached-bench-<time>.jsonl`. `EXPECT=<regex>` names what a right answer
-  says. The server needs `--mmproj <file> --image-max-tokens 1280`. Not run yet.
 - `joined-bench.mjs <base-url> [runs] [prompt-file]`: a request that goes on
   after a pause (JAR-423): cut in its middle, taken back (« non, plutôt… »)
   or followed by another sentence, its rest joined to it or replacing it.

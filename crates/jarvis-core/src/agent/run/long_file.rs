@@ -23,7 +23,7 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::super::attached::{file_name, has_lines, may_lack_its_end};
-use super::super::prompt::{PromptBudget, attached_request, input_text};
+use super::super::prompt::{PromptBudget, input_text};
 use super::ending::{say_lines_cut, say_partly_read, say_reading_whole};
 use super::parts::Parts;
 use super::stop::{Stop, emit, race};
@@ -137,7 +137,7 @@ impl Reading {
             question.extend(["- ", &shortened(input_text(input).trim()), "\n"]);
         }
         question.push_str("The user's request: ");
-        question.push_str(&shortened(attached_request(&context.turn.input)));
+        question.push_str(&shortened(input_text(&context.turn.input)));
         Self {
             model: context.profile.name.as_str().to_owned(),
             lang: context.turn.lang,

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use attached::{NOTES, opening, said, with_files};
+use attached::{NOTES, opening, opens, said, with_files};
 use fakes::{Answer, FakeTools, MockChatModel, agent, calls, returns, run, says, status, turn};
 use futures::StreamExt as _;
 use jarvis_core::AgentLoop;
@@ -26,7 +26,10 @@ async fn a_long_attached_file_is_read_to_its_end_before_the_answer() {
     let text = minutes(1_500);
     let mut answers = found_in(5);
     answers.push(says(&["Au jeudi 14 janvier, à 15 h 30."]));
-    let (model, tools) = (reading(answers), reader(&text));
+    let (model, tools) = (
+        reading(opens(&[("files.read", NOTES)]), answers),
+        reader(&text),
+    );
     let events = run(
         &agent(&model, &tools, &Arc::new(opening())),
         with_files("la reunion est deplacer a quand ?", &[NOTES]),
@@ -46,7 +49,7 @@ async fn a_long_attached_file_is_read_to_its_end_before_the_answer() {
     // read it.
     assert_eq!(told.matches(ABOUT).count(), 5, "{told}");
     assert!(!told.contains("too long to be shown"), "{told}");
-    let asked = fakes::text_of(&model.requests()[1].messages[0]);
+    let asked = fakes::text_of(&model.requests()[2].messages[0]);
     assert!(asked.contains("whatever the request:\nABOUT:"), "{asked}");
     // Nothing of the parts is said, and the step shows what the model read.
     assert_eq!(said(&events), "Au jeudi 14 janvier, à 15 h 30.");
@@ -116,7 +119,10 @@ async fn jarvis_says_itself_that_it_did_not_read_the_end() {
     let text = minutes(10_000);
     let mut answers: Vec<_> = (0..11).map(|_| says(&[ABOUT])).collect();
     answers.push(says(&["Je n'ai rien trouvé dans le début."]));
-    let (model, tools) = (reading(answers), reader(&text));
+    let (model, tools) = (
+        reading(opens(&[("files.read", NOTES)]), answers),
+        reader(&text),
+    );
     let events = run(
         &agent(&model, &tools, &Arc::new(opening())),
         with_files("la reunion est deplacer a quand ?", &[NOTES]),
@@ -139,7 +145,11 @@ async fn long_files_attached_together_share_the_room_of_the_request() {
     let long = "Une phrase recopiée. ".repeat(3_000);
     let mut answers: Vec<_> = (0..6).map(|_| says(&[&long])).collect();
     answers.push(says(&["Voilà."]));
-    let model = reading(answers);
+    let both = [
+        ("files.read", NOTES),
+        ("docx.read_file", r"C:\Users\me\b.docx"),
+    ];
+    let model = reading(opens(&both), answers);
     let tools = FakeTools::new(&[
         ("jarvis.files", "files.read", returns(&"é".repeat(30_000))),
         (
@@ -189,7 +199,8 @@ async fn a_sentence_that_helps_wins_over_what_its_part_is_about() {
     };
     let mut answers: Vec<_> = (0..11).map(part).collect();
     answers.push(says(&["Au 14 janvier."]));
-    let (model, tools) = (reading(answers), reader(&minutes(3_700)));
+    let every: Vec<_> = paths.iter().map(|&path| ("files.read", path)).collect();
+    let (model, tools) = (reading(opens(&every), answers), reader(&minutes(3_700)));
     run(
         &agent(&model, &tools, &Arc::new(opening())),
         with_files("la reunion est deplacer a quand ?", &paths),
@@ -217,7 +228,10 @@ async fn a_part_the_model_did_not_finish_fails_the_turn_rather_than_give_nothing
     let mut answers = vec![Answer::Events(fakes::text(&["NOTH"]))];
     answers.extend(found_in(4));
     answers.push(says(&["Rien."]));
-    let (model, tools) = (reading(answers), reader(&minutes(1_500)));
+    let (model, tools) = (
+        reading(opens(&[("files.read", NOTES)]), answers),
+        reader(&minutes(1_500)),
+    );
     let events = run(
         &agent(&model, &tools, &Arc::new(opening())),
         with_files("la reunion ?", &[NOTES]),
@@ -230,7 +244,10 @@ async fn a_part_the_model_did_not_finish_fails_the_turn_rather_than_give_nothing
 async fn a_file_that_fits_is_given_whole_whatever_is_attached_with_it() {
     // About 20 KB, more than its fifth of the room.
     let text = minutes(280);
-    let model = fakes::model(vec![says(&["Voilà."])]);
+    let photos = [1, 2, 3, 4].map(|n| format!(r"C:\Users\me\{n}.png"));
+    let mut every = vec![("files.read", NOTES)];
+    every.extend(photos.iter().map(|path| ("files.look", path.as_str())));
+    let model = fakes::model(vec![opens(&every), says(&["Voilà."])]);
     let tools = FakeTools::new(&[
         ("jarvis.files", "files.read", returns(&text)),
         (
@@ -239,7 +256,6 @@ async fn a_file_that_fits_is_given_whole_whatever_is_attached_with_it() {
             fakes::Behavior::Returns(vec![attached::image("PIXELS")]),
         ),
     ]);
-    let photos = [1, 2, 3, 4].map(|n| format!(r"C:\Users\me\{n}.png"));
     let mut paths = vec![NOTES];
     paths.extend(photos.iter().map(String::as_str));
     run(
@@ -247,8 +263,13 @@ async fn a_file_that_fits_is_given_whole_whatever_is_attached_with_it() {
         with_files("resume", &paths),
     )
     .await;
-    assert_eq!(model.requests().len(), 1, "read in parts");
-    assert_eq!(told(&model), text);
+    assert_eq!(model.requests().len(), 2, "read in parts");
+    let last = model.requests().pop().expect("a request");
+    let first = last.messages.iter().find_map(|message| match message {
+        ChatMessage::Tool { text, .. } => Some(text.as_str()),
+        _ => None,
+    });
+    assert_eq!(first, Some(text.as_str()));
 }
 
 #[tokio::test]
@@ -270,11 +291,14 @@ async fn a_part_is_read_with_the_users_last_requests_and_no_long_one() {
     context.history = history.into_iter().map(Arc::new).collect();
     let mut answers = found_in(5);
     answers.push(says(&["Voilà."]));
-    let (model, tools) = (reading(answers), reader(&minutes(1_500)));
+    let (model, tools) = (
+        reading(opens(&[("files.read", NOTES)]), answers),
+        reader(&minutes(1_500)),
+    );
     run(&agent(&model, &tools, &Arc::new(opening())), context).await;
 
     let requests = model.requests();
-    let first = fakes::text_of(&requests[1].messages[1]);
+    let first = fakes::text_of(&requests[2].messages[1]);
     let (question, _) = first.split_once("Part 1 of 5").expect("a part");
     assert!(question.contains("lequel est le bon ?"), "{question}");
     assert!(!question.contains("Il est l'heure."), "{question}");
@@ -299,7 +323,12 @@ async fn a_second_file_past_what_the_turn_reads_is_told_cut() {
             returns(&"b".repeat(200_000)),
         ),
     ]);
-    let model = reading(answers);
+    let every = [
+        ("files.read", NOTES),
+        ("docx.read_file", r"C:\Users\me\b.docx"),
+        ("study.read_course", r"C:\Users\me\c.pdf"),
+    ];
+    let model = reading(opens(&every), answers);
     let gate = fakes::FakeGate {
         opens: vec![
             ("txt", "files.read"),
@@ -329,7 +358,10 @@ async fn a_second_file_past_what_the_turn_reads_is_told_cut() {
 #[tokio::test]
 async fn a_stop_ends_the_reading_of_a_part() {
     let (model, tools) = (
-        reading(vec![Answer::Hang(fakes::text(&["Au"]))]),
+        reading(
+            opens(&[("files.read", NOTES)]),
+            vec![Answer::Hang(fakes::text(&["Au"]))],
+        ),
         reader(&minutes(1_500)),
     );
     let cancel = CancellationToken::new();
@@ -352,7 +384,7 @@ async fn a_stop_ends_the_reading_of_a_part() {
         ),
         "{last:?}"
     );
-    assert_eq!(model.requests().len(), 2);
+    assert_eq!(model.requests().len(), 3);
 }
 
 #[tokio::test]
@@ -397,7 +429,7 @@ async fn two_long_files_read_again_in_the_turn_cost_nothing_more() {
         opens: vec![("txt", "files.read"), ("docx", "docx.read_file")],
         ..fakes::FakeGate::default()
     };
-    let model = reading(answers);
+    let model = reading(calls(&again), answers);
     let events = run(
         &agent(&model, &tools, &Arc::new(gate)),
         with_files("resume", &[NOTES, r"C:\Users\me\b.docx"]),
@@ -422,7 +454,11 @@ async fn a_read_the_gate_refuses_takes_no_share_of_the_room() {
         refuse: vec!["docx.read_file".to_owned()],
         ..fakes::FakeGate::default()
     };
-    let model = fakes::model(vec![says(&["Voilà."])]);
+    let both = [
+        ("files.read", NOTES),
+        ("docx.read_file", r"C:\Users\me\b.docx"),
+    ];
+    let model = fakes::model(vec![opens(&both), says(&["Voilà."])]);
     run(
         &agent(&model, &tools, &Arc::new(gate)),
         with_files("resume", &[NOTES, r"C:\Users\me\b.docx"]),
@@ -464,7 +500,11 @@ async fn long_files_opened_side_by_side_are_read_one_after_the_other() {
         reads: both.clone(),
         ..fakes::FakeGate::default()
     });
-    let model = Arc::new(SlowModel(reading(answers)));
+    let files = [
+        ("files.read", NOTES),
+        ("docx.read_file", r"C:\Users\me\b.docx"),
+    ];
+    let model = Arc::new(SlowModel(reading(opens(&files), answers)));
     let engine = AgentLoop::new(model, tools, gate);
     let events = run(
         &engine,
@@ -522,7 +562,10 @@ async fn a_part_whose_answer_was_cut_does_not_give_its_last_line() {
     answers.push(Answer::Events(events));
     answers.extend(found_in(1).into_iter().chain([says(&[ABOUT])]));
     answers.push(says(&["Voilà."]));
-    let (model, tools) = (reading(answers), reader(&minutes(1_500)));
+    let (model, tools) = (
+        reading(opens(&[("files.read", NOTES)]), answers),
+        reader(&minutes(1_500)),
+    );
     run(
         &agent(&model, &tools, &Arc::new(opening())),
         with_files("la reunion ?", &[NOTES]),
@@ -537,7 +580,8 @@ async fn a_part_whose_answer_was_cut_does_not_give_its_last_line() {
 #[tokio::test]
 async fn a_part_past_the_context_never_blames_the_request() {
     let full = ChatError::ContextFull("too many tokens".to_owned());
-    let (model, tools) = (reading(vec![Answer::Fail(full)]), reader(&minutes(1_500)));
+    let model = reading(opens(&[("files.read", NOTES)]), vec![Answer::Fail(full)]);
+    let tools = reader(&minutes(1_500));
     let events = run(
         &agent(&model, &tools, &Arc::new(opening())),
         with_files("la reunion ?", &[NOTES]),

@@ -327,17 +327,16 @@ async fn a_search_after_text_from_outside_does_not_start() {
     assert_eq!(said(&events), "Demande-moi l'adresse du serveur.");
 }
 
-/// What a file attached to the request holds comes from outside too: the core
-/// opens it before the first step (ADR-0126).
+/// What a file attached to the request holds comes from outside too.
 #[tokio::test]
 async fn a_search_after_an_attached_file_does_not_start() {
     let model = fakes::model(vec![
+        calls(&[("files.read", r#"{"path":"/home/me/notes.txt"}"#)]),
         calls(&[("connections.find", r#"{"service":"Notion"}"#)]),
         says(&["Demande-moi l'adresse du serveur."]),
     ]);
     let gate = Arc::new(FakeGate {
         untrusted: vec!["files.read".to_owned()],
-        opens: vec![("txt", "files.read")],
         ..FakeGate::default()
     });
     let tools = FakeTools::new(&[("jarvis.files", "files.read", returns(NOTION))]);

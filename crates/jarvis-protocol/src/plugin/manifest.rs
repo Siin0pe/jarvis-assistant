@@ -234,9 +234,9 @@ pub struct ToolPolicy {
     #[ts(optional)]
     pub mail: Option<MailUse>,
     /// The extensions of the files the tool opens, lowercase and without
-    /// their dot, for example `["docx"]`: the core reads such a file with it
-    /// as soon as the user attaches it to a request, before the model answers
-    /// (ADR-0126). Only for a tool that only reads and whose one path, in
+    /// their dot, for example `["docx"]`. A tool that lists some is one whose
+    /// path argument names the file a call reads: a long one is read in parts
+    /// (ADR-0179). Only for a tool that only reads and whose one path, in
     /// `paths`, is an argument of its own.
     #[serde(default)]
     pub opens: Vec<String>,

@@ -113,25 +113,6 @@ fn a_screen_capture_does_not_push_the_history_out() {
 }
 
 #[test]
-fn the_requests_own_picture_outlives_the_captures_of_its_turn() {
-    let image = |data: &str| ToolContent::Image {
-        mime_type: "image/png".to_owned(),
-        data: data.to_owned(),
-    };
-    let mut messages = turn_with("a capture", vec![image("old"), image("new")]);
-    let request = ChatMessage::User(vec![text("now"), image("given")]);
-    messages[4] = request.clone();
-    // Room for one capture.
-    let budget = PromptBudget::of_ctx_size(8_192);
-    bound(&mut messages, &mut vec![2], budget);
-    assert!(messages.contains(&request), "{messages:?}");
-    assert_eq!(
-        messages.last(),
-        Some(&ChatMessage::User(vec![text(IMAGE_REMOVED), image("new")]))
-    );
-}
-
-#[test]
 fn the_oldest_history_goes_before_a_result_under_half() {
     // A result under half the budget and a past turn that together pass
     // it: the turn goes whole, and the result stays as it is.
@@ -235,45 +216,19 @@ fn the_images_of_a_request_all_stay_until_the_answer() {
     assert_eq!(left(IMAGES_MAX + 1), IMAGES_MAX);
 }
 
-/// The question is about them: the captures the model took since leave first,
-/// the newest one excepted.
 #[test]
-fn the_images_attached_to_the_request_outlast_those_of_the_tools() {
+fn the_older_images_of_a_turn_leave_first() {
     let image = |data: &str| ToolContent::Image {
         mime_type: "image/png".to_owned(),
         data: data.to_owned(),
     };
-    let images = |message: &ChatMessage| -> Vec<String> {
-        let ChatMessage::User(parts) = message else {
-            return Vec::new();
-        };
-        let data = parts.iter().filter_map(|part| match part {
-            ToolContent::Image { data, .. } => Some(data.clone()),
-            _ => None,
-        });
-        data.collect()
+    let taken = ["0", "1", "2", "3", "4"].map(image).to_vec();
+    let mut messages = turn_with("looked", taken);
+    let budget = PromptBudget {
+        tokens: PROMPT_TOKENS / 2,
     };
-    for (attached, taken, kept) in [
-        (vec!["a"], vec!["0", "1", "2", "3"], vec!["1", "2", "3"]),
-        (vec!["a", "b", "c", "d"], vec!["0", "1"], vec!["1"]),
-        (
-            Vec::new(),
-            vec!["0", "1", "2", "3", "4"],
-            vec!["1", "2", "3", "4"],
-        ),
-    ] {
-        let of = |names: &[&str]| ChatMessage::User(names.iter().map(|name| image(name)).collect());
-        let mut messages = vec![
-            ChatMessage::System("s".to_owned()),
-            ChatMessage::Context("time".to_owned()),
-            of(&attached),
-            of(&taken),
-        ];
-        let budget = PromptBudget {
-            tokens: PROMPT_TOKENS / 2,
-        };
-        bound(&mut messages, &mut Vec::new(), budget);
-        assert_eq!(images(&messages[2]), attached);
-        assert_eq!(images(&messages[3]), kept);
-    }
+    bound(&mut messages, &mut vec![2], budget);
+    let mut kept = vec![text(IMAGE_REMOVED)];
+    kept.extend(["1", "2", "3", "4"].map(image));
+    assert_eq!(messages.last(), Some(&ChatMessage::User(kept)));
 }
