@@ -32,7 +32,10 @@ impl HomeDecl {
     #[must_use]
     pub fn plugin(manifest: &PluginManifest) -> Self {
         Self {
-            line: manifest.home.as_ref().is_some_and(|home| home.line),
+            line: manifest
+                .home
+                .as_ref()
+                .is_some_and(|home| home.line || home.read.is_some()),
             window: manifest
                 .front
                 .as_ref()

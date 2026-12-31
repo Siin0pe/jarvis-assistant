@@ -120,3 +120,12 @@ fn a_line_past_every_date_is_dropped_and_a_long_text_cut() {
     let led = published(&mut events);
     assert_eq!(led[0][0].text.get(Lang::En).chars().count(), 300);
 }
+
+#[test]
+fn a_plugin_that_reads_its_line_declares_one() {
+    let manifest = jarvis_protocol::PluginManifest::from_toml(
+        "[plugin]\nid = \"jarvis.x\"\nname = \"X\"\ndescription = \"D\"\nversion = \"0.1.0\"\napi = \"1\"\npermissions = [\"network\"]\n[home]\nread = { tool = \"list_events\", arguments = { orderBy = \"startTime\" } }\n",
+    )
+    .expect("a valid manifest");
+    assert!(HomeDecl::plugin(&manifest).line);
+}
