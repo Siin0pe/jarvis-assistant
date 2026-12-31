@@ -81,6 +81,14 @@
 
   const stack = $derived(stackOf(notices, Math.max(1, room - (updateVersion === null ? 0 : 1))));
   const open = $derived(notices.length > 0 || updateVersion !== null);
+  /** Brings a new message into sight in a column past its room, a tall one from its first line. */
+  const newest = $derived(stack.shown[0]?.id);
+  let section: HTMLElement | undefined = $state();
+  $effect(() => {
+    if (newest === undefined) return;
+    const cards = section?.querySelectorAll(".notice:not(.update)");
+    cards?.[0]?.scrollIntoView?.({ block: "nearest" });
+  });
   $effect(() => onopen?.(open));
 
   /** The level's word, for a warning or an error only. */
@@ -128,7 +136,7 @@
   }
 </script>
 
-<section class="notices" aria-label={texts.notices.region} aria-live="polite">
+<section bind:this={section} class="notices" aria-label={texts.notices.region} aria-live="polite">
   {#if updateVersion !== null}
     {@const version = updateVersion}
     {@const title = texts.updates.readyTitle(version)}

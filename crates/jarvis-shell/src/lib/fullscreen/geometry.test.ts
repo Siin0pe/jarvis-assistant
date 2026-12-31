@@ -107,6 +107,19 @@ describe("nothing covers anything", () => {
     }
   });
 
+  it("keeps room for Activity under long messages", () => {
+    for (const [width, height] of SIZES) {
+      const at = places(around(width, height, { notices: true, noticesHeight: 2000, activity: true }));
+      if (at.activity.shown) expect(at.activity.maxHeight).toBeGreaterThanOrEqual(at.notices.maxHeight - 8 * at.unit - 1);
+    }
+  });
+
+  it("gives a moved window the same size whatever the lines under the clock", () => {
+    const open = { window: "moved", bar: "right" } as const;
+    const lines = places(around(960, 600, { ...open, startHeight: 200 }));
+    expect(lines.window.movedSize).toEqual(places(around(960, 600, open)).window.movedSize);
+  });
+
   it("leaves the core where it is for a window the user moved", () => {
     for (const [width, height] of SIZES) {
       expect(places(around(width, height, { window: "moved" })).core).toEqual(places(around(width, height)).core);

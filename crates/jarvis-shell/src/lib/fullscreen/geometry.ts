@@ -142,14 +142,14 @@ export function places(around: Around): Places {
   const leftTop = Math.max(sideTop, edge.y + hit, start);
   const rightTop = Math.max(sideTop, corner + gap);
   const floor = card && around.cardHeight > 0 ? height - (low ? 92 : 140) * u - around.cardHeight - gap : height - foot;
-  // A window under the messages keeps half of their column.
+  // What is under the messages, a window or Activity, keeps half of their column.
   const windowUnder = placed && !windowLeft;
-  const noticesRoom = Math.max(0, windowUnder ? (height - foot - rightTop) / 2 : floor - rightTop);
+  const noticesRoom = Math.max(0, windowUnder || showActivity ? (height - foot - rightTop) / 2 : floor - rightTop);
   const noticesShownHeight = showNotices ? Math.min(around.noticesHeight, noticesRoom) : 0;
   const underNotices = rightTop + (noticesShownHeight > 0 ? noticesShownHeight + 8 * u : 0);
 
   const talkTop = Math.min(height - below, coreTop + 2 * radius + 40 * u);
-  // The columns end above the request, which is wider than the gap between them.
+  // Alone beside the core, the columns end above the request, which is wider than the gap between them.
   const columnEnd = talkTop - gap;
 
   const showSources = !minimal && !leftWindow && x - radius >= side + sideWidth + 4;
@@ -158,7 +158,8 @@ export function places(around: Around): Places {
     shown: showActivity,
     top: underNotices,
     width: sideWidth,
-    maxHeight: Math.max(0, Math.min(floor, columnEnd) - underNotices),
+    // Beside a card or messages, the request is already narrowed past this column.
+    maxHeight: Math.max(0, (big ? floor : Math.min(floor, columnEnd)) - underNotices),
   };
 
   const windowTop = windowLeft ? leftTop : underNotices;
@@ -183,7 +184,7 @@ export function places(around: Around): Places {
     window: {
       at: { x: Math.round(windowLeft ? side : width - side - windowSize.width), y: Math.round(windowTop) },
       size: windowSize,
-      movedSize: sizeFrom(leftTop),
+      movedSize: sizeFrom(Math.max(sideTop, edge.y + hit)),
     },
     notices: {
       shown: showNotices,

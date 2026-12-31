@@ -40,7 +40,7 @@
   import Suggestions from "../fullscreen/Suggestions.svelte";
   import { suggestionsFor } from "../fullscreen/suggestions";
   import FunctionWindow from "../function-window/FunctionWindow.svelte";
-  import { inside, type Point, WindowPlaces } from "../function-window/place";
+  import { inside, type Point, type Size, WindowPlaces } from "../function-window/place";
   import NoticeStack from "../notices/NoticeStack.svelte";
   import { readyVersion } from "../notices/update";
   import { currentKeySystem } from "../platform";
@@ -270,18 +270,11 @@
   let height = $state(900);
   let width = $state(1440);
   let root: HTMLDivElement | undefined = $state();
-  // A row holding the focus gives it back to the title as it goes: read
-  // before it leaves the page, so a focus elsewhere or nowhere stays there.
-  $effect.pre(() => {
-    if (showSuggestions) return;
-    if (root?.querySelector(".suggestions")?.contains(document.activeElement)) void tick().then(focusHeading);
-  });
-
   /**
    * The open windows, in the order they opened. `moved` is the corner the user
    * left one at; `null` keeps it in its place beside the core.
    */
-  let windows: { id: PluginId; moved: Point | null }[] = $state([]);
+  let windows: { id: PluginId; moved: Point | null; height?: number }[] = $state([]);
   /**
    * The open windows from the back to the front: the last one is on top.
    * Drawn as `z-index`, never by reordering the windows: a frame moved in
@@ -321,8 +314,26 @@
       cardHeight,
     }),
   );
-  const sizeOf = (moved: Point | null) => (moved === null ? at.window.size : at.window.movedSize);
-  const atPoint = (moved: Point | null): Point => (moved === null ? at.window.at : inside(moved, at.window.movedSize, room));
+  /** A window keeps the height it had when the user first moved it, so it does not jump. */
+  function sizeOf({ moved, height: kept }: { moved: Point | null; height?: number }): Size {
+    if (moved === null) return at.window.size;
+    const { width, height } = at.window.movedSize;
+    return { width, height: Math.min(height, kept ?? height) };
+  }
+  const atPoint = (open: { moved: Point | null; height?: number }): Point =>
+    open.moved === null ? at.window.at : inside(open.moved, sizeOf(open), room);
+
+  /** A narrowed box holds one suggestion: a second row would reach the footer. */
+  const offered = $derived(at.talk.width < READING_WIDTH * at.unit ? suggestions.slice(0, 1) : suggestions);
+
+  // A suggestion holding the focus gives it back to the title as it goes, the
+  // row or its place in a narrowed one: read before it leaves the page, so a
+  // focus elsewhere or nowhere stays there.
+  $effect.pre(() => {
+    const kept = showSuggestions ? offered : [];
+    const buttons = [...(root?.querySelectorAll(".suggestions button") ?? [])];
+    if (buttons.indexOf(document.activeElement as Element) >= kept.length) void tick().then(focusHeading);
+  });
 
   function openAt(id: PluginId): void {
     windows = [...windows, { id, moved: places.get(id) }];
@@ -360,13 +371,17 @@
   }
 
   function move(id: PluginId, to: Point): void {
-    windows = windows.map((w) => (w.id === id ? { id, moved: inside(to, at.window.movedSize, room) } : w));
+    windows = windows.map((w) => {
+      if (w.id !== id) return w;
+      const size = sizeOf(w);
+      return { id, moved: inside(to, size, room), height: size.height };
+    });
   }
 
   function nudge(id: PluginId, by: Point): void {
     const from = windows.find((w) => w.id === id);
     if (from === undefined) return;
-    const now = atPoint(from.moved);
+    const now = atPoint(from);
     move(id, { x: now.x + by.x, y: now.y + by.y });
   }
 
@@ -433,11 +448,7 @@
     {#if store !== null}
       <Answer {turn} {partial} clock={store.clock} {reducedMotion} lines={answerLines(height)} perLine={lineChars(at.unit, at.talk.width)} />
       {#if showSuggestions}
-        <!-- A narrowed box holds one: a second row would reach the footer. -->
-        <Suggestions
-          suggestions={at.talk.width < READING_WIDTH * at.unit ? suggestions.slice(0, 1) : suggestions}
-          send={send ?? coreSend}
-        />
+        <Suggestions suggestions={offered} send={send ?? coreSend} />
       {/if}
     {/if}
   </div>
@@ -447,8 +458,8 @@
     <div class="window" style:z-index={stack.indexOf(open.id) + 1} hidden={minimal || card}>
       <FunctionWindow
         plugin={open.plugin}
-        at={atPoint(open.moved)}
-        size={sizeOf(open.moved)}
+        at={atPoint(open)}
+        size={sizeOf(open)}
         send={send ?? coreSend}
         listen={listen ?? ((listener) => store?.listen(listener) ?? (() => {}))}
         {lang}
@@ -616,15 +627,8 @@
     }
   }
 
-  /* Past its room, the column stays scrolled to its end, on the newest message. */
-  .notices[hidden] {
-    display: none;
-  }
-
   .notices {
     position: absolute;
-    display: flex;
-    flex-direction: column-reverse;
     overflow-y: auto;
   }
 
