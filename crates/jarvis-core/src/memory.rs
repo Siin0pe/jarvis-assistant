@@ -1,31 +1,23 @@
 //! [`Memory`]: Jarvis's long-term local memory (EF-29, spec §6.2's
-//! `MemoryStore`). It keeps the requests of a conversation when the
-//! conversation closes (`SessionManager --> MemoryStore : extraction à la
-//! clôture`, ADR-0039), recalls the newest preferences and procedures for
-//! each turn (`AgentLoop --> MemoryStore : rappel du contexte`), and lists,
-//! corrects and erases them for the settings (`memory.list`, `memory.update`,
-//! `memory.forget`, `memory.clear`).
+//! `MemoryStore`). It keeps what the model remembers during a turn
+//! (`memory.remember`, ADR-0057), recalls the newest preferences and
+//! procedures for each turn (`AgentLoop --> MemoryStore : rappel du
+//! contexte`), and lists, corrects and erases them for the settings
+//! (`memory.list`, `memory.update`, `memory.forget`, `memory.clear`).
 //!
 //! The items live behind the [`MemoryStore`] port, which `jarvis-storage`
 //! implements: the core holds no SQL (ADR-0012, ADR-0015).
 
-use std::collections::HashSet;
-use std::future::Future;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use jarvis_protocol::{
     CommandError, CommandOutcome, Lang, MemoryCursor, MemoryId, MemoryItem, MemoryKind,
-    MemoryRewrite, MemoryStore, PageSize, SessionId, StoreError, Timestamp, Turn, TurnStatus,
-    UserInput,
+    MemoryRewrite, MemoryStore, PageSize, StoreError, Timestamp,
 };
-use parking_lot::Mutex;
 use tokio::sync::Mutex as AsyncMutex;
-use tokio::task::JoinHandle;
 use uuid::Uuid;
 
-use crate::direct_command::{DirectCommand, without_hesitations, without_name};
-use crate::memory_tool;
 use crate::sessions::{blocking, read};
 
 mod text;
@@ -52,16 +44,6 @@ pub struct Memory {
     /// listed and erasable. Set by the orchestrator from the settings in
     /// use, at start and at each `settings.update`.
     enabled: AtomicBool,
-    /// Items whose write failed, written with the next session kept: never
-    /// in a loop, never lost while Jarvis runs. Not bounded, on purpose: it
-    /// grows by one conversation's requests per close, and only while the
-    /// store fails (AGENTS.md, « A background write that fails is kept for
-    /// a retry »).
-    failed: Mutex<Vec<MemoryItem>>,
-    /// The keeps started and not awaited yet: owned here, awaited by
-    /// [`flush`](Self::flush) and the commands, which read what was kept
-    /// before them.
-    pending: Mutex<Vec<JoinHandle<()>>>,
     /// The generation of the items kept: incremented by each
     /// [`clear`](Self::clear) that succeeds. A write records the generation
     /// it was asked under, and its write to the store is dropped when it
@@ -73,10 +55,6 @@ pub struct Memory {
     /// against the store it is about to change. A `tokio` lock, because it
     /// is held across the blocking call it orders.
     changing: AsyncMutex<()>,
-    /// Held by one [`flush`](Self::flush) at a time: a caller that arrives
-    /// while another awaits the same keeps waits for them too, instead of
-    /// clearing or listing behind them.
-    flushing: AsyncMutex<()>,
 }
 
 impl std::fmt::Debug for Memory {
@@ -94,11 +72,8 @@ impl Memory {
         Self {
             store,
             enabled: AtomicBool::new(true),
-            failed: Mutex::default(),
-            pending: Mutex::default(),
             generation: AtomicU64::new(0),
             changing: AsyncMutex::new(()),
-            flushing: AsyncMutex::new(()),
         }
     }
 
@@ -112,114 +87,9 @@ impl Memory {
         self.enabled.load(Ordering::Relaxed)
     }
 
-    /// Keeps the requests of the closed session `session` in the
-    /// background, once `before` is done (the history's writes, so each item
-    /// names a recorded session): the caller, the close of a conversation,
-    /// never waits for the disk, nor does the voice behind it. The requests
-    /// are chosen now (see [`requests`]); nothing when the memory is off.
-    /// Must be called inside the tokio runtime.
-    pub(crate) fn keep_after(
-        self: &Arc<Self>,
-        before: impl Future<Output = ()> + Send + 'static,
-        session: &SessionId,
-        turns: &[Arc<Turn>],
-    ) {
-        if !self.is_enabled() {
-            return;
-        }
-        let items = requests(session, turns);
-        if items.is_empty() {
-            return;
-        }
-        // The generation this keep is asked under: a clear that runs after
-        // this point drops its write.
-        let generation = self.generation.load(Ordering::SeqCst);
-        let memory = Arc::clone(self);
-        // Spawn and record the keep under the lock `flush` takes, so a keep
-        // that starts before a flush is in the list it awaits, never between
-        // its take and its record.
-        let mut pending = self.pending.lock();
-        pending.retain(|task| !task.is_finished());
-        let task = tokio::spawn(async move {
-            before.await;
-            memory.keep(items, generation).await;
-        });
-        pending.push(task);
-    }
-
-    /// Writes `items`, after those whose write failed before, unless the
-    /// memory was cleared since they were asked (their `generation` is
-    /// older): they must not come back. A failure is logged and
-    /// keeps them all for the next try.
-    async fn keep(&self, items: Vec<MemoryItem>, generation: u64) {
-        // Serialized with a clear: the generation is checked against the
-        // store the write is about to change, never a store a clear is
-        // already erasing.
-        let _changing = self.changing.lock().await;
-        if self.generation.load(Ordering::SeqCst) != generation {
-            // A clear erased these requests: written now, they would come
-            // back after it.
-            return;
-        }
-        let mut all = std::mem::take(&mut *self.failed.lock());
-        all.extend(items);
-        let store = Arc::clone(&self.store);
-        // The items come back with the result: kept for a retry, not copied.
-        let written = tokio::task::spawn_blocking(move || {
-            let result = store.remember(&all);
-            (all, result)
-        })
-        .await;
-        match written {
-            Ok((_, Ok(()))) => {}
-            Ok((all, Err(err))) => {
-                // No content in the log (ENF-10).
-                tracing::error!(
-                    error = %err,
-                    "cannot remember the conversation's requests: tried again at the next close"
-                );
-                let mut failed = self.failed.lock();
-                // Older first, as they were asked.
-                let newer = std::mem::replace(&mut *failed, all);
-                failed.extend(newer);
-            }
-            // A panic in the store: the items went with its thread.
-            Err(err) => tracing::error!(error = %err, "the memory's write panicked"),
-        }
-    }
-
-    /// Returns once every keep started before the call is done: the
-    /// commands call it, and so does the end of Jarvis, so the last
-    /// conversation is kept. Callers that arrive together wait for the same
-    /// keeps: one flush at a time, and each drains the keeps recorded before
-    /// it, so no caller clears or lists behind a write another is awaiting.
-    /// Must be called inside the tokio runtime.
-    pub async fn flush(&self) {
-        let _flushing = self.flushing.lock().await;
-        self.drain().await;
-    }
-
-    /// Awaits the keeps recorded so far, and those recorded meanwhile, so
-    /// what a [`clear`](Self::clear) has taken at its start is never left to
-    /// write behind it.
-    async fn drain(&self) {
-        loop {
-            let pending = std::mem::take(&mut *self.pending.lock());
-            if pending.is_empty() {
-                return;
-            }
-            for task in pending {
-                if let Err(err) = task.await {
-                    tracing::error!(error = %err, "a keep of the memory panicked");
-                }
-            }
-        }
-    }
-
     /// The user's preferences and procedures, newest first, at most four
     /// (`RECALL_K`); none when the memory is off or cannot be read (logged):
-    /// a turn never fails for its memory, and never waits for a keep under
-    /// way.
+    /// a turn never fails for its memory.
     pub async fn recall(&self) -> Vec<MemoryItem> {
         if !self.is_enabled() {
             return Vec::new();
@@ -304,10 +174,8 @@ impl Memory {
         Ok(true)
     }
 
-    /// One page of the items, newest first (`memory.list`), once the keeps
-    /// started before are done.
+    /// One page of the items, newest first (`memory.list`).
     pub async fn list(&self, after: Option<MemoryCursor>, limit: PageSize) -> CommandOutcome {
-        self.flush().await;
         let store = Arc::clone(&self.store);
         match read(move || store.list(after.as_ref(), limit)).await {
             Ok(page) => CommandOutcome::Memory {
@@ -320,12 +188,8 @@ impl Memory {
     }
 
     /// Corrects the text of the item `id` (`memory.update`), under the
-    /// limits of a new one, once the keeps started before are done. The old
-    /// text also leaves the failed writes, or the next close would bring it
-    /// back. A refusal is worded in `lang`, the setting's.
+    /// limits of a new one. A refusal is worded in `lang`, the setting's.
     pub async fn update(&self, id: MemoryId, content: String, lang: Lang) -> CommandOutcome {
-        let _flushing = self.flushing.lock().await;
-        self.drain().await;
         let _changing = self.changing.lock().await;
         let store = Arc::clone(&self.store);
         let asked = id.clone();
@@ -348,111 +212,44 @@ impl Memory {
                 });
             }
         };
-        let changed = content != old.content;
         let store = Arc::clone(&self.store);
         let asked = id.clone();
         let write = move || store.update(&asked, &content);
         match blocking(write, StoreError::Write).await {
-            Ok(MemoryRewrite::Done) => {
-                if changed && old.kind != MemoryKind::Procedure {
-                    self.drop_failed(&old.content);
-                }
-                CommandOutcome::Accepted
-            }
+            Ok(MemoryRewrite::Done) => CommandOutcome::Accepted,
             Ok(MemoryRewrite::Unknown) => unknown(id),
             Ok(MemoryRewrite::Duplicate) => rejected(CommandError::MemoryItemExists),
             Err(err) => unavailable(&err),
         }
     }
 
-    /// Drops `text` from the failed writes: corrected or forgotten, it must
-    /// not be written back. Called under `changing`.
-    fn drop_failed(&self, text: &str) {
-        self.failed.lock().retain(|item| item.content != text);
-    }
-
-    /// Erases the item `id` (`memory.forget`), its text also leaving the
-    /// failed writes, under the same locks as [`update`](Self::update).
+    /// Erases the item `id` (`memory.forget`).
     pub async fn forget(&self, id: MemoryId) -> CommandOutcome {
-        let _flushing = self.flushing.lock().await;
-        self.drain().await;
         let _changing = self.changing.lock().await;
         let store = Arc::clone(&self.store);
         let asked = id.clone();
-        let erase = move || -> Result<_, StoreError> {
-            let item = store.item(&asked)?;
-            Ok(if store.forget(&asked)? { item } else { None })
-        };
-        match blocking(erase, StoreError::Write).await {
-            Ok(Some(old)) => {
-                if old.kind != MemoryKind::Procedure {
-                    self.drop_failed(&old.content);
-                }
-                CommandOutcome::Accepted
-            }
-            Ok(None) => unknown(id),
+        match blocking(move || store.forget(&asked), StoreError::Write).await {
+            Ok(true) => CommandOutcome::Accepted,
+            Ok(false) => unknown(id),
             Err(err) => unavailable(&err),
         }
     }
 
-    /// Erases every item (`memory.clear`), those whose write failed and
-    /// those still on their way included: nothing kept before the command
-    /// comes back after it. The serialization is held from the drain through
-    /// the erasure, and the generation it leaves drops every write that was
-    /// asked before it but reaches the store afterwards.
+    /// Erases every item (`memory.clear`), those still on their way
+    /// included: nothing asked before the command comes back after it.
     pub async fn clear(&self) -> CommandOutcome {
-        let _flushing = self.flushing.lock().await;
-        self.drain().await;
         let _changing = self.changing.lock().await;
         let store = Arc::clone(&self.store);
         match read(move || store.clear()).await {
             Ok(()) => {
                 // The store is erased: every write asked under an older
-                // generation is dropped rather than landing after it, and
-                // what failed before is erased with it.
+                // generation is dropped rather than landing after it.
                 self.generation.fetch_add(1, Ordering::SeqCst);
-                *self.failed.lock() = Vec::new();
                 CommandOutcome::Accepted
             }
             Err(err) => unavailable(&err),
         }
     }
-}
-
-/// The requests of `turns` worth keeping: typed or said (not a notice nor a
-/// plugin's action), answered to their end (an interrupted or failed one
-/// may be a misunderstanding), not a direct command (« oui »,
-/// « stop »: the model may have answered one, it is not a request to
-/// recall), more than Jarvis's name, a text [`memory_text`] takes, each once. A turn that asked to
-/// teach a procedure is left out, whatever became of the call: recalled as a
-/// request, its words would still be followed after the procedure was
-/// refused, corrected or forgotten. Each is dated by its turn's end, so the
-/// latest request of a conversation is listed first.
-fn requests(session: &SessionId, turns: &[Arc<Turn>]) -> Vec<MemoryItem> {
-    let mut seen = HashSet::new();
-    turns
-        .iter()
-        .filter(|turn| turn.status == TurnStatus::Done)
-        .filter(|turn| !turn.tool_calls.iter().any(memory_tool::is_procedure))
-        .filter_map(|turn| match &turn.input {
-            UserInput::Text { text, .. } | UserInput::Voice { text, .. } => Some((
-                memory_text(MemoryKind::Request, text).ok()?,
-                turn.ended_at_ms.unwrap_or(turn.started_at_ms),
-            )),
-            UserInput::Action { .. } | UserInput::Notice { .. } => None,
-        })
-        .filter(|(text, _)| DirectCommand::recognize(text).is_none())
-        .filter(|(text, _)| !without_name(&without_hesitations(text)).is_empty())
-        .filter(|(text, _)| seen.insert(text.clone()))
-        .map(|(content, at)| MemoryItem {
-            id: MemoryId::new(Uuid::now_v7().to_string()),
-            kind: MemoryKind::Request,
-            content,
-            task: None,
-            source_session: Some(session.clone()),
-            created_at_ms: at,
-        })
-        .collect()
 }
 
 fn rejected(error: CommandError) -> CommandOutcome {

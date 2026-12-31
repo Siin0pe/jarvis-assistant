@@ -11,12 +11,11 @@ use crate::history::PageSize;
 use crate::ids::{MemoryId, SessionId};
 use crate::traits::StoreError;
 
-/// Longest memory item, in bytes of UTF-8: a longer request is not kept.
+/// Longest memory item, in bytes of UTF-8: a longer text is not kept.
 /// Counted in bytes, not characters, so the recalled items' share of the
 /// system prompt is bounded whatever the script (2,500 tokens).
 ///
-/// 400 characters are about 380 characters of French; a longer typed text
-/// (a pasted document) is not a request to recall.
+/// 400 bytes are about 380 characters of French.
 pub const MEMORY_ITEM_MAX_BYTES: usize = 400;
 
 /// What a memory item records.
@@ -28,7 +27,8 @@ pub const MEMORY_ITEM_MAX_BYTES: usize = 400;
 pub enum MemoryKind {
     /// A preference of the user.
     Preference,
-    /// A past request worth recalling.
+    /// A past request kept by an earlier version: listed and erasable, never
+    /// added.
     Request,
     /// A procedure the user taught for a named task.
     Procedure,
@@ -107,10 +107,10 @@ pub enum MemoryRewrite {
     Duplicate,
 }
 
-/// Keeps the memory items (EF-29): the core's `Memory` remembers a closed
-/// session's requests through it, recalls the newest preferences and
-/// procedures for a turn, and lists, corrects and erases them for the
-/// settings. Implemented by `jarvis-storage`.
+/// Keeps the memory items (EF-29): the core's `Memory` remembers a
+/// preference or procedure through it, recalls the newest ones for a turn,
+/// and lists, corrects and erases the items for the settings. Implemented by
+/// `jarvis-storage`.
 ///
 /// Blocking SQLite I/O: an async caller runs it on a blocking thread.
 pub trait MemoryStore: Send + Sync {

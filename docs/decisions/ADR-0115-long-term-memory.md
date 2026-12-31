@@ -35,6 +35,14 @@ The spec gives no `k`, no length for an item, and no way to tell which requests 
 - `MemoryKind::Procedure` (`"procedure"`) and optional `MemoryItem.task` keep a user-taught procedure per task name (`same_task` deduplication, replacing steps and `memory_search` in one `Immediate` transaction; migration 6 adds `task`).
 - Recall matches procedures whose task words all appear in the request (`task_words_match`, folded for case, accents and plural `s`/`x`) ahead of preferences and requests within `RECALL_K`. `memory.update` applies the 300-character / 400-byte limits to procedures as well, and allows two tasks to share the same steps. See [ADR-0183](ADR-0183-spoken-procedures-in-memory.md). `PROTOCOL_VERSION` goes to 87.
 
+## Amendment (JAR-828, 2026-12-31): nothing is kept at the close
+
+- Closing a conversation adds nothing to the memory: points 3 and 4 no longer extract requests, nor does the amendment of JAR-548 for a resumed conversation. Only the model adds an item, with `memory.remember` ([ADR-0057](ADR-0057-preferences-remembered-by-a-tool.md), [ADR-0183](ADR-0183-spoken-procedures-in-memory.md)); no other tool or model request replaces the extraction. The history keeps what was said.
+- With no write at the close, `Memory` has no background write: nothing waits for a retry, and neither the memory's commands nor the end of Jarvis wait for one. A `memory.remember` asked before a `memory.clear` is still dropped.
+- The requests already kept stay: listed, corrected, forgotten and cleared as before. `MemoryKind::Request` stays for them; no migration.
+- Accepted: a past request is no longer remembered on its own.
+- The first two Consequences below, about the keeps at a close, no longer hold.
+
 ## Values
 
 - `RECALL_K = 4`: LangChain's retriever default (`VectorStore.as_retriever`, `search_kwargs` `k = 4`).

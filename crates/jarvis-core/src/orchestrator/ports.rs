@@ -43,9 +43,8 @@ pub struct OrchestratorPorts {
     pub settings: Arc<dyn SettingsStore>,
     /// Where the conversations are recorded and read back (EF-15).
     pub sessions: Arc<SessionManager>,
-    /// The long-term memory (EF-29): keeps a closed conversation's
-    /// requests, and answers `memory.*`. The agent loop recalls from the
-    /// same one.
+    /// The long-term memory (EF-29): answers `memory.*`. The agent loop
+    /// recalls from the same one.
     pub memory: Arc<Memory>,
     /// The wall clock.
     pub clock: Arc<dyn Clock>,

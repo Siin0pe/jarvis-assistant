@@ -378,8 +378,8 @@ impl Shared {
     /// Closes the session and opens a new one on `profile` (`listen.stop`,
     /// EF-27): the next request starts a new conversation. A first word
     /// still due belongs to the closed session and is dropped. Gives the
-    /// closed session back: its requests go to the memory (ADR-0039), and
-    /// `history.delete` reopens it when the store cannot delete it.
+    /// closed session back: `history.delete` reopens it when the store
+    /// cannot delete it.
     pub(super) fn take(&mut self, profile: &ModelProfile) -> OpenSession {
         self.reopen(OpenSession::new(profile.name.clone(), self.clock.now()))
     }
@@ -397,10 +397,9 @@ impl Shared {
     /// Closes the session and opens the recorded `session` again
     /// (`history.resume`, EF-15): the next request continues it, its turns
     /// read as history. A first word still due belongs to the closed
-    /// session and is dropped. Gives the closed session back, for its
-    /// memory.
-    pub(super) fn resume(&mut self, session: Session) -> OpenSession {
-        self.reopen(OpenSession::resumed(session))
+    /// session and is dropped.
+    pub(super) fn resume(&mut self, session: Session) {
+        drop(self.reopen(OpenSession::resumed(session)));
     }
 
     /// The user left what a plugin waited for (« stop », a pause): the next

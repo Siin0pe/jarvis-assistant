@@ -14,14 +14,12 @@ impl Jarvis {
         self.telemetry.set_visible(false).await;
         self.orchestrator.close_session().await;
         // Independent: the last writes need no model.
-        let (server, (), (), (), (), (), ()) = tokio::join!(
+        let (server, (), (), (), (), ()) = tokio::join!(
             self.server.close(),
             self.home.shutdown(),
             self.plugins.shutdown(),
             self.connections.shutdown(),
             self.sessions.flush(),
-            // After the history's writes, which it waits for itself.
-            self.memory.flush(),
             self.orchestrator.flush_settings()
         );
         if let Err(err) = server {

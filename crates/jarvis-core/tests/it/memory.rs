@@ -1,4 +1,4 @@
-//! The long-term memory (EF-29): a closed conversation's requests kept, the
+//! The long-term memory (EF-29): nothing kept at a conversation's close, the
 //! newest preferences and procedures recalled in the next turn's prompt, the
 //! switch of the settings, and `memory.list`, `memory.update`,
 //! `memory.forget`, `memory.clear`.
@@ -18,7 +18,7 @@ use jarvis_protocol::{
     MemoryStore, PageSize,
 };
 use sessions::{handle, turn};
-use support::{NOW_MS, Setup, setup};
+use support::{Setup, setup};
 
 fn item(id: &str, content: &str, at: u64) -> MemoryItem {
     MemoryItem {
@@ -52,41 +52,46 @@ async fn set_memory(s: &Setup, memory: bool) {
 }
 
 #[tokio::test]
-async fn a_closed_conversation_leaves_its_requests_in_memory() {
+async fn a_closed_conversation_adds_nothing_to_the_memory_and_keeps_what_it_held() {
     let mut s = setup(
-        vec![says(&["Voilà du jazz."]), says(&["Il fait beau."])],
+        vec![says(&["Voilà."]), says(&["Voilà."])],
         FakeTools::new(&[]),
         false,
     );
-    turn(&mut s, "Mets du jazz").await;
-    turn(&mut s, "Quel temps fait-il ?").await;
+    // A past request kept by an earlier version stays as it is.
+    let old = item("m1", "mets du jazz", 1);
+    s.memory.remember(std::slice::from_ref(&old)).unwrap();
+    turn(&mut s, "J'ai rendez-vous chez le dentiste").await;
     let session = s.orchestrator.session_id().unwrap();
-    // Nothing is kept while the conversation goes on.
-    assert_eq!(s.memory.items(), []);
-
     handle(&s.orchestrator, Command::ListenStop).await;
-    // Kept in the background: the close does not wait for the disk.
-    s.memory_service.flush().await;
 
-    let kept = s.memory.items();
-    let contents: Vec<&str> = kept.iter().map(|item| item.content.as_str()).collect();
-    assert_eq!(contents, ["Mets du jazz", "Quel temps fait-il ?"]);
-    assert!(
-        kept.iter()
-            .all(|item| item.source_session == Some(session.clone())
-                && item.created_at_ms == jarvis_protocol::Timestamp::new(NOW_MS)
-                && item.kind == MemoryKind::Request)
+    assert_eq!(
+        handle(
+            &s.orchestrator,
+            Command::HistoryResume {
+                session_id: session.clone()
+            }
+        )
+        .await,
+        CommandOutcome::Accepted
     );
-    // The history was written before: each item's session is there.
-    assert!(s.history.session(&session).is_some());
-}
-
-#[tokio::test]
-async fn a_conversation_with_no_turn_keeps_nothing() {
-    let s = setup(Vec::new(), FakeTools::new(&[]), false);
+    turn(&mut s, "Quelle heure est-il ?").await;
     handle(&s.orchestrator, Command::ListenStop).await;
-    s.memory_service.flush().await;
-    assert_eq!(s.memory.items(), []);
+    s.sessions.flush().await;
+
+    assert!(s.history.session(&session).is_some());
+    let CommandOutcome::Memory { items, total, .. } = handle(
+        &s.orchestrator,
+        Command::MemoryList {
+            after: None,
+            limit: PageSize::MAX,
+        },
+    )
+    .await
+    else {
+        panic!("no page");
+    };
+    assert_eq!((items, total), (vec![old], 1));
 }
 
 #[tokio::test]
@@ -130,11 +135,7 @@ async fn a_memory_that_cannot_be_read_does_not_stop_the_turn() {
 
 #[tokio::test]
 async fn switched_off_the_memory_keeps_and_recalls_nothing() {
-    let mut s = setup(
-        vec![says(&["Voilà."]), says(&["Voilà."])],
-        FakeTools::new(&[]),
-        false,
-    );
+    let mut s = setup(vec![says(&["Voilà."])], FakeTools::new(&[]), false);
     let preference = MemoryItem {
         kind: MemoryKind::Preference,
         ..item("m1", "mets du jazz", 1)
@@ -148,15 +149,7 @@ async fn switched_off_the_memory_keeps_and_recalls_nothing() {
     assert_eq!(s.memory.recalls(), 0);
     assert!(!last_told(&s).contains("mets du jazz"));
     handle(&s.orchestrator, Command::ListenStop).await;
-    s.memory_service.flush().await;
     assert_eq!(s.memory.items(), [preference]);
-
-    // Back on: the next conversation is kept again.
-    set_memory(&s, true).await;
-    turn(&mut s, "Mets la radio").await;
-    handle(&s.orchestrator, Command::ListenStop).await;
-    s.memory_service.flush().await;
-    assert_eq!(s.memory.items().len(), 2);
 }
 
 #[tokio::test]
@@ -221,8 +214,7 @@ async fn memory_commands_list_by_page_forget_and_clear() {
 
 #[tokio::test]
 async fn a_memory_that_fails_is_refused_without_its_reason() {
-    let mut s = setup(vec![says(&["Voilà."])], FakeTools::new(&[]), false);
-    turn(&mut s, "Mets du jazz").await;
+    let s = setup(Vec::new(), FakeTools::new(&[]), false);
     s.memory.fail(true);
     let refused = CommandOutcome::Rejected {
         error: CommandError::MemoryUnavailable,
@@ -243,81 +235,6 @@ async fn a_memory_that_fails_is_refused_without_its_reason() {
     ] {
         assert_eq!(handle(&s.orchestrator, command).await, refused);
     }
-    // A close that cannot keep its requests still closes; the
-    // conversation stays in the history.
-    let session = s.orchestrator.session_id().unwrap();
-    handle(&s.orchestrator, Command::ListenStop).await;
-    assert_eq!(s.orchestrator.session_id(), None);
-    // Written in the background: the close does not wait for the disk.
-    s.sessions.flush().await;
-    assert!(s.history.session(&session).is_some());
-}
-
-#[tokio::test]
-async fn requests_that_could_not_be_kept_are_kept_at_the_next_close() {
-    let mut s = setup(
-        vec![says(&["Voilà."]), says(&["Voilà."])],
-        FakeTools::new(&[]),
-        false,
-    );
-    turn(&mut s, "Mets du jazz").await;
-    s.memory.fail(true);
-    handle(&s.orchestrator, Command::ListenStop).await;
-    s.memory_service.flush().await;
-    s.memory.fail(false);
-    assert_eq!(s.memory.items(), []);
-
-    turn(&mut s, "Mets la radio").await;
-    handle(&s.orchestrator, Command::ListenStop).await;
-    s.memory_service.flush().await;
-    let contents: Vec<String> = s
-        .memory
-        .items()
-        .into_iter()
-        .map(|item| item.content)
-        .collect();
-    assert_eq!(contents, ["Mets du jazz", "Mets la radio"]);
-}
-
-/// « Tout effacer » also drops the requests a failed write holds for a
-/// retry. Left in the buffer, they would come back with the next close,
-/// after the user erased them.
-#[tokio::test]
-async fn clearing_the_memory_drops_the_requests_a_failed_write_was_holding() {
-    let mut s = setup(
-        vec![says(&["Voilà."]), says(&["Voilà."])],
-        FakeTools::new(&[]),
-        false,
-    );
-    turn(&mut s, "Mets du jazz").await;
-    s.memory.fail(true);
-    handle(&s.orchestrator, Command::ListenStop).await;
-    s.memory_service.flush().await;
-    assert_eq!(
-        s.memory.items(),
-        [],
-        "the write failed and waits for the next close"
-    );
-
-    // The disk is back, and the user erases everything.
-    s.memory.fail(false);
-    assert_eq!(
-        handle(&s.orchestrator, Command::MemoryClear).await,
-        CommandOutcome::Accepted
-    );
-
-    // The next close retries what failed: the erased request must not come
-    // back.
-    turn(&mut s, "Mets la radio").await;
-    handle(&s.orchestrator, Command::ListenStop).await;
-    s.memory_service.flush().await;
-    let contents: Vec<String> = s
-        .memory
-        .items()
-        .into_iter()
-        .map(|item| item.content)
-        .collect();
-    assert_eq!(contents, ["Mets la radio"]);
 }
 
 fn correct(id: &str, content: impl Into<String>) -> Command {
@@ -325,11 +242,6 @@ fn correct(id: &str, content: impl Into<String>) -> Command {
         id: MemoryId::new(id),
         content: content.into(),
     }
-}
-
-fn contents(s: &Setup) -> Vec<String> {
-    let items = s.memory.items();
-    items.into_iter().map(|item| item.content).collect()
 }
 
 #[tokio::test]
@@ -443,82 +355,4 @@ async fn a_correction_takes_the_limits_of_a_new_memory_of_its_kind() {
         handle(&s.orchestrator, correct("m1", "a".repeat(400))).await,
         CommandOutcome::Accepted
     );
-}
-
-#[tokio::test]
-async fn a_failed_write_does_not_bring_a_corrected_or_forgotten_text_back() {
-    for forgotten in [false, true] {
-        let mut s = setup(
-            vec![says(&["Voilà."]), says(&["Voilà."])],
-            FakeTools::new(&[]),
-            false,
-        );
-        s.memory.remember(&[item("m1", "Mets du jazz", 1)]).unwrap();
-        turn(&mut s, "Mets du jazz").await;
-        s.memory.fail(true);
-        handle(&s.orchestrator, Command::ListenStop).await;
-        s.memory_service.flush().await;
-        s.memory.fail(false);
-
-        let (change, expected): (_, &[&str]) = if forgotten {
-            let id = MemoryId::new("m1");
-            (Command::MemoryForget { id }, &["Mets la radio"])
-        } else {
-            let change = correct("m1", "Mets du rock");
-            (change, &["Mets du rock", "Mets la radio"])
-        };
-        assert_eq!(
-            handle(&s.orchestrator, change).await,
-            CommandOutcome::Accepted
-        );
-        turn(&mut s, "Mets la radio").await;
-        handle(&s.orchestrator, Command::ListenStop).await;
-        s.memory_service.flush().await;
-
-        assert_eq!(contents(&s), expected);
-    }
-}
-
-/// A resumed conversation closes again with the requests it already gave:
-/// kept a second time, a corrected or forgotten one would come back.
-#[tokio::test]
-async fn a_resumed_conversation_gives_only_its_new_requests_at_its_close() {
-    for forgotten in [false, true] {
-        let mut s = setup(
-            vec![says(&["Voilà."]), says(&["Voilà."])],
-            FakeTools::new(&[]),
-            false,
-        );
-        turn(&mut s, "Mets du jazz").await;
-        let session_id = s.orchestrator.session_id().unwrap();
-        handle(&s.orchestrator, Command::ListenStop).await;
-        s.memory_service.flush().await;
-        let id = s.memory.items()[0].id.clone();
-        let change = if forgotten {
-            Command::MemoryForget { id }
-        } else {
-            correct(id.as_str(), "Mets du rock")
-        };
-        assert_eq!(
-            handle(&s.orchestrator, change).await,
-            CommandOutcome::Accepted
-        );
-
-        assert_eq!(
-            handle(&s.orchestrator, Command::HistoryResume { session_id }).await,
-            CommandOutcome::Accepted
-        );
-        turn(&mut s, "Mets la radio").await;
-        handle(&s.orchestrator, Command::ListenStop).await;
-        s.memory_service.flush().await;
-
-        let mut kept = contents(&s);
-        kept.sort();
-        let expected: &[&str] = if forgotten {
-            &["Mets la radio"]
-        } else {
-            &["Mets du rock", "Mets la radio"]
-        };
-        assert_eq!(kept, expected);
-    }
 }
