@@ -226,6 +226,7 @@ impl Relay {
                 self.on_tool_use(wait, call).await;
             }
             EngineEvent::ToolRefused(call) => {
+                self.speak_held(text, speech).await;
                 text.answer.acted();
                 // Kept in the turn so the history and a snapshot show it
                 // refused; it never started, so no `tool.call`.

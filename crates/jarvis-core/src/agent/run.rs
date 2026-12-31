@@ -42,7 +42,7 @@ use repeat::Repeats;
 use retry::{Next, Retry};
 use said::StepText;
 use seen::Seen;
-use stop::Stop;
+use stop::{Stop, emit};
 use tools::{PreparedTurn, prepare, refresh_tools};
 use written::Written;
 
@@ -190,6 +190,7 @@ async fn turn(
         }
         let read = read_calls(parts, &mut reader, &requested, &request.messages);
         let model_ids: Vec<String> = requested.iter().map(|call| call.id.clone()).collect();
+        let wrote = !text.trim().is_empty();
         written.push_calls(text, said, requested, &mut request.messages);
 
         if read.iter().all(Result::is_ok) {
@@ -204,6 +205,9 @@ async fn turn(
             // user's holds: every call is answered first.
             messages.extend(aside.answers);
             let calls = aside.calls;
+            if calls.is_empty() && wrote {
+                end_line(cancel, events).await?;
+            }
             let proposed: Vec<String> = calls.iter().map(|(_, call)| call.tool.clone()).collect();
             let outcome =
                 run_plan(parts, within, calls, cancel, events, messages, &mut seen).await?;
@@ -224,12 +228,24 @@ async fn turn(
             continue;
         }
         retry_malformed(&mut retried, &mut request, model_ids, read)?;
+        if wrote {
+            end_line(cancel, events).await?;
+        }
     }
 
     let waiting = written.into_waiting();
     let last = Last(request, history_turns, budget, repeats, retry, waiting);
     *usage = (wrap_up(parts, last, lang, cancel, events).await?).or(*usage);
     Ok(())
+}
+
+/// Ends the line of a step whose calls no event shows, so what it wrote is
+/// said at once and the next step's text does not run into it.
+async fn end_line(
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<(), Stop> {
+    emit(events, cancel, EngineEvent::TextDelta("\n".to_owned())).await
 }
 
 /// Makes the next request fit, then adds what its step alone reads: the line
