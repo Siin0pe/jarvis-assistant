@@ -27,6 +27,8 @@ struct Script2 {
     refuse: bool,
     hold: Option<Arc<Notify>>,
     ignore_cancel: bool,
+    linked_entered: Option<Arc<Notify>>,
+    linked_hold: Option<Arc<Notify>>,
     fail_forget: bool,
     forgets: usize,
 }
@@ -50,6 +52,16 @@ impl AccountConnector for FakeAccounts {
         _plugin_id: &PluginId,
         account: &AccountDecl,
     ) -> Result<bool, ConnectError> {
+        let (entered, hold) = {
+            let mut script = self.0.lock();
+            (script.linked_entered.take(), script.linked_hold.take())
+        };
+        if let Some(entered) = entered {
+            entered.notify_one();
+        }
+        if let Some(hold) = hold {
+            hold.notified().await;
+        }
         Ok(self.covering(&account.scopes))
     }
 
@@ -381,4 +393,37 @@ async fn a_sign_in_finishing_during_a_failed_unlink_keeps_the_token_blocked() {
         [] as [jarvis_protocol::AccountToken; 0],
         "a sign-in finishing during a failed unlink must not unblock the token"
     );
+}
+
+#[tokio::test]
+async fn a_stale_list_does_not_overwrite_a_sign_in_under_way() {
+    let linked_entered = Arc::new(Notify::new());
+    let linked_hold = Arc::new(Notify::new());
+    let auth_hold = Arc::new(Notify::new());
+    let accounts = Arc::new(FakeAccounts(Mutex::new(Script2 {
+        linked_entered: Some(Arc::clone(&linked_entered)),
+        linked_hold: Some(Arc::clone(&linked_hold)),
+        hold: Some(Arc::clone(&auth_hold)),
+        ..Script2::default()
+    })));
+    let host = host(&accounts);
+    let plugin = PluginId::new("jarvis.echo");
+    let account = AccountId::new("echo");
+    host.register_plugin_accounts(&plugin, true, vec![decl(&["read"])]);
+
+    let listing = {
+        let host = host.clone();
+        tokio::spawn(async move { host.list_accounts().await })
+    };
+    linked_entered.notified().await;
+    host.link_account(&plugin, &account).unwrap();
+    linked_hold.notify_one();
+    let listed = listing.await.unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(
+        host.inner.accounts.lock()[0].state,
+        AccountState::Authorizing
+    );
+    auth_hold.notify_one();
+    assert_eq!(wait_linked(&host).await, AccountState::Linked);
 }

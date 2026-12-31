@@ -43,6 +43,39 @@ impl Inner {
         }
     }
 
+    /// Updates `state` from a list read only when the account was left as the
+    /// snapshot saw it and no sign-in or unlink is under way, so a stale
+    /// answer never overwrites a state change; gives the state kept.
+    pub(super) fn refresh_account_state(
+        &self,
+        plugin_id: &PluginId,
+        account_id: &AccountId,
+        seen: &AccountState,
+        state: AccountState,
+    ) -> AccountState {
+        let (changed, answer) = {
+            let mut accounts = self.accounts.lock();
+            let Some(entry) = accounts
+                .iter_mut()
+                .find(|entry| &entry.plugin_id == plugin_id && &entry.decl.id == account_id)
+            else {
+                return state;
+            };
+            if entry.unlinking || &entry.state != seen || entry.run.is_some() {
+                (false, entry.state.clone())
+            } else if entry.state == state {
+                (false, entry.state.clone())
+            } else {
+                entry.state = state.clone();
+                (true, state)
+            }
+        };
+        if changed {
+            self.publish_account_state(plugin_id, account_id, answer.clone());
+        }
+        answer
+    }
+
     /// Ends the sign-in that succeeded: lifts the block a failed unlink left,
     /// sets the account `linked` and publishes it when the state changed.
     /// An unlink under way keeps the block and decides the final state.
@@ -166,22 +199,23 @@ impl ConnectionHost {
             snapshot
         };
         let mut accounts = Vec::with_capacity(snapshot.len());
-        for (plugin_id, decl, state) in snapshot {
-            let state = match (&connector, &state) {
+        for (plugin_id, decl, seen) in snapshot {
+            let state = match (&connector, &seen) {
                 (Some(connector), AccountState::Unlinked | AccountState::Linked) => {
                     match connector.linked(&plugin_id, &decl).await {
                         Ok(true) => AccountState::Linked,
                         Ok(false) => AccountState::Unlinked,
                         Err(err) => {
                             run::log_failure(&err, "account status");
-                            state
+                            seen.clone()
                         }
                     }
                 }
-                _ => state,
+                _ => seen.clone(),
             };
-            self.inner
-                .set_account_state(&plugin_id, &decl.id, state.clone());
+            let state = self
+                .inner
+                .refresh_account_state(&plugin_id, &decl.id, &seen, state);
             accounts.push(AccountInfo {
                 plugin_id,
                 account_id: decl.id,
