@@ -139,7 +139,7 @@ impl McpSession for DriveSession {
     fn object_tool(&self, call: &ToolCall) -> Option<ObjectTool> {
         self.lookup_tools
             .contains(&call.tool.as_str())
-            .then_some(self.reader)
+            .then(|| self.reader.clone())
     }
 
     fn refusal(&self, call: &ToolCall) -> Option<CallRefusal> {
