@@ -20,7 +20,7 @@ The reminders' results told the model what to say and which tool to call next, a
 ## Consequences
 
 - The model may say a wrong date or day. The receipt shows the right one.
-- A model that repeats an addition by mistake adds the time twice. The loop still ends a turn that repeats one call with the same result.
+- A model that repeats an addition by mistake adds the time twice. Each `reminders.update` result gives the new end, so no two match and only the limit of 12 tool steps per turn bounds it.
 - A listing has no receipt, so only the model tells its dates.
 - A turn with reminders asks the model once less.
 - `PROTOCOL_VERSION` is 106. A published reminders package that still writes `jarvis/answer` has it ignored.

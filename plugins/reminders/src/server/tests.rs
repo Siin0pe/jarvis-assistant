@@ -259,6 +259,8 @@ async fn create_update_and_snooze_name_the_reminder_in_meta() {
         .as_object()
         .expect("names object");
     assert_eq!(names.get(&id), Some(&json!("Appeler le garage Renault")));
+    let meta = result.meta.as_ref().expect("meta");
+    assert!(meta.0.contains_key(MCP_META_RECORDED), "an update's date");
 
     // Only a reminder that has already rung can be snoozed from now.
     {
@@ -278,4 +280,6 @@ async fn create_update_and_snooze_name_the_reminder_in_meta() {
         .as_object()
         .expect("names object");
     assert_eq!(names.get(&id), Some(&json!("Appeler le garage Renault")));
+    let meta = result.meta.as_ref().expect("meta");
+    assert!(meta.0.contains_key(MCP_META_RECORDED), "a snooze's date");
 }
