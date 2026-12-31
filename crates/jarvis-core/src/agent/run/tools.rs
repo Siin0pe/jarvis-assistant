@@ -181,7 +181,7 @@ pub(super) async fn prepare(
     let call_names = parts.call_names.lock().for_history(&context.history);
     let (
         prompt::Conversation {
-            mut messages,
+            messages,
             history_turns,
         },
         earlier_names,
