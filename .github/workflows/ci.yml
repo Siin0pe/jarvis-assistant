@@ -670,22 +670,18 @@ jobs:
           path: target/release/bundle/deb/*.deb
           if-no-files-found: error
 
-  # The application and the shipped plugins with the release profile as it is,
+  # The application and the published plugins with the release profile as it is,
   # link-time optimization included, which the Tauri build jobs turn off. On
   # `main` only and never a required check: it holds no pull request, and a
   # failure turns `main`'s run red. No Rust cache: it would not fit the 10 GB.
   release-profile:
-    name: Release profile (${{ matrix.system }})
+    name: Release profile
     if: github.ref == 'refs/heads/main'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - system: Windows
-            os: windows-latest
-          - system: Linux
-            os: ubuntu-latest
+        os: [windows-latest, ubuntu-latest]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -715,10 +711,11 @@ jobs:
       - name: Prepare sherpa-onnx
         uses: ./.github/actions/sherpa-onnx
 
-      - name: Build the shipped plugins
+      - name: Build the shipped and offered plugins
         shell: bash
         run: |
-          read -ra packages <<< "$(node .github/scripts/plugins-bundle.mjs packages)"
+          arguments="$(node .github/scripts/plugins-release.mjs packages)"
+          read -ra packages <<< "$arguments"
           cargo build --release --locked "${packages[@]}"
 
       # Without the bundle: the Tauri build jobs check the installers.

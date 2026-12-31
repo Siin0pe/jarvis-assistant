@@ -504,7 +504,7 @@ test("workflow jobs wire the detector, module-cycles, supply-chain, the release 
   // skipped by a job-level `if` (reported as success), stops blocking.
   assert.deepEqual(
     [...jobs.values()].map((each) => each.name),
-    ["Rust", "Module cycles", "Frontend", "Supply chain", "Tauri build", "Rust (Linux)", "Tauri build (Linux)", "Release profile (${{ matrix.system }})", "Coverage"],
+    ["Rust", "Module cycles", "Frontend", "Supply chain", "Tauri build", "Rust (Linux)", "Tauri build (Linux)", "Release profile", "Coverage"],
   );
   assert.ok(
     jobs.get("module-cycles").steps.some((step) => step.run === "node .github/scripts/check-module-cycles.mjs"),
@@ -538,6 +538,15 @@ test("workflow jobs wire the detector, module-cycles, supply-chain, the release 
   assert.equal(agentDocsStep.hasIf, false, "supply-chain check-agent-docs step must run unconditionally");
 
   // What users install is built with `[profile.release]` as it is.
-  const release = readLines(".github/workflows/release.yml");
-  assert.ok(!release.some((line) => line.includes("CARGO_PROFILE_")), "release.yml overrides a build profile");
+  for (const file of [
+    ".github/workflows/release.yml",
+    ".github/workflows/plugins-release.yml",
+    ".github/actions/plugin-packages/action.yml",
+  ]) {
+    assert.ok(!readLines(file).some((line) => line.includes("CARGO_PROFILE_")), `${file} overrides a build profile`);
+  }
+  // Nor may a workflow-level or step-level setting reach `Release profile`.
+  const inTauriJobs = [...jobs.values()].flatMap((each) => each.profile).length;
+  const inWorkflow = readLines(".github/workflows/ci.yml").filter((line) => line.includes("CARGO_PROFILE_RELEASE_"));
+  assert.equal(inWorkflow.length, inTauriJobs, "ci.yml sets the release profile outside the Tauri build jobs' env");
 });
