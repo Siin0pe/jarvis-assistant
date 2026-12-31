@@ -139,7 +139,6 @@ fn a_voice_over_jarvis_with_no_echo_tells_when_it_began() {
 fn a_turn_over_during_its_question_leaves_him_speaking() {
     let mut rig = over_jarvis("oui");
     let (turn, asked) = (TurnId::new("t1"), TurnId::new("q1"));
-    let asks = "Je vais supprimer le fichier, je le fais ?";
     rig.hearing.said(&asked);
     rig.hearing.turn_ended(&asked);
     rig.hearing.silent(&turn);

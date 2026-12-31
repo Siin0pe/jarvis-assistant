@@ -318,7 +318,6 @@ fn a_question_ended_behind_the_turns_words_leaves_him_speaking() {
         let mut rig = rig("oui", Lang::Fr);
         rig.hearing.said(&turn);
         rig.hearing.sounds(turn.clone());
-        let asked = "Je vais le supprimer, je le fais ?";
         rig.hearing.said(&question);
         rig.hearing.turn_ended(&question);
         for step in steps {
