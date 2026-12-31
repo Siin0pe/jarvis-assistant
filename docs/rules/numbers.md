@@ -12,7 +12,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Idle resources | GPU < 2 %, CPU < 3 % | ENF-02 | confirmed |
 | Turn interruption (barge-in, "stop") | < 200 ms | §6.2 | confirmed |
 | Speech stops after `tts.stop()` or barge-in | < 100 ms | §6.1 | confirmed |
-| Silence after « Jarvis » alone, then back to rest | 8 s (`idleTimeoutMs`) | §6.1 | confirmed |
+| Silence after a wake by the shortcut or on screen, then back to rest | 8 s (`idleTimeoutMs`) | §6.1 | confirmed |
 | Transcript wait for speech begun in an ended window | 22 s (`TRANSCRIPT_WAIT`), then back to rest | 20 s (`max_utterance`) + end silence + second reading (800 ms + 250 ms), rounded up | proposed |
 | Listening after Jarvis spoke, without the wake word | 20 s (`followUpMs`) | project default, ADR-0083 | confirmed |
 | Journey's « Dis Jarvis » wait before offering retry or pass | 8 s (`WAKE_WAIT_MS`), then « Réessayer » and « Passer » | `idleTimeoutMs` (§6.1) | proposed |

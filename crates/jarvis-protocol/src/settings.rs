@@ -64,8 +64,9 @@ pub struct CoreSettings {
     /// Language of the answers to typed requests; a spoken request is
     /// answered in the language it was said in (EF-03).
     pub language: Lang,
-    /// Silence after « Jarvis » said alone before listening goes back to
-    /// rest (§6.1), 8 000 by default.
+    /// Silence after a wake by the shortcut or on screen before listening
+    /// goes back to rest (§6.1), 8 000 by default. A wake by « Jarvis »
+    /// comes with its request (ADR-0080).
     pub idle_timeout_ms: crate::Millis,
     /// Silence before an active conversation pauses by itself (EF-28),
     /// 60 000 by default.
