@@ -23,8 +23,9 @@ export function linkOf(url: string): string | null {
  * Whether `hostname`, as `URL` gives it, is this machine or a network the
  * user does not browse by a link in a search result: a name without a dot
  * (`localhost`, `ip6-localhost`, a box of the local network) or ending in
- * `.localhost` (the HUD's `tauri.localhost`) or `.localdomain` (the aliases a
- * hosts file gives the loopback), trailing dots apart, and any IP address that is
+ * `.localhost` (the HUD's `tauri.localhost`), `.localdomain` (the aliases a
+ * hosts file gives the loopback), `.local`, `.lan`, `.internal` or
+ * `.home.arpa` (names of the local network), trailing dots apart, and any IP address that is
  * loopback, unspecified, private, link-local or multicast, however it was
  * written. `URL` already reads `127.1`, `2130706433` and `0x7f.0.0.1` as
  * dotted IPv4, and `[::ffff:127.0.0.1]` as `[::ffff:7f00:1]`; what it gives
@@ -36,7 +37,7 @@ function isLocal(hostname: string): boolean {
     const bytes = ipv6Bytes(host.slice(1, -1));
     return bytes === null || isLocalV6(bytes);
   }
-  if (!host.includes(".") || /\.(localhost|localdomain[46]?)$/.test(host)) return true;
+  if (!host.includes(".") || /(\.(localhost|localdomain[46]?|local|lan|internal)|(^|\.)home\.arpa)$/.test(host)) return true;
   const v4 = ipv4Bytes(host);
   return v4 !== null && isLocalV4(v4);
 }
@@ -96,7 +97,7 @@ function ipv6Bytes(text: string): number[] | null {
 /**
  * `::` and `::1`, the whole `::/96` (IPv4-compatible), an IPv4-mapped address
  * (`::ffff:0:0/96`) or a NAT64 (`64:ff9b::/96`) or 6to4 (`2002::/16`) one whose
- * IPv4 address is local, `fe80::/10`, `fec0::/10`, `fc00::/7` and `ff00::/8`.
+ * IPv4 address is local, `64:ff9b:1::/48`, `fe80::/10`, `fec0::/10`, `fc00::/7` and `ff00::/8`.
  */
 function isLocalV6(bytes: readonly number[]): boolean {
   const zeros = (from: number, to: number) => bytes.slice(from, to).every((byte) => byte === 0);
@@ -105,6 +106,10 @@ function isLocalV6(bytes: readonly number[]): boolean {
   if (zeros(0, 10) && bytes[10] === 0xff && bytes[11] === 0xff) return isLocalV4(v4);
   if (bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b && zeros(4, 12)) {
     return isLocalV4(v4);
+  }
+  // NAT64's local-use prefix, `64:ff9b:1::/48`.
+  if (bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b && bytes[4] === 0x00 && bytes[5] === 0x01) {
+    return true;
   }
   if (bytes[0] === 0x20 && bytes[1] === 0x02) return isLocalV4(bytes.slice(2, 6));
   const [first = 0, second = 0] = bytes;
