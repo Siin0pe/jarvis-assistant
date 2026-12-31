@@ -262,7 +262,9 @@
   }
 
   .calls {
-    gap: var(--space-12);
+    gap: var(--space-8);
+    max-height: 40vh;
+    overflow-y: auto;
   }
 
   h2 {
@@ -278,10 +280,8 @@
     padding: var(--space-8) var(--space-12);
     background: var(--color-accent-fill);
     color: var(--color-text);
-    /* A mail keeps its lines, and a long one scrolls inside the card. */
+    /* A mail keeps its lines, and a long card scrolls its content. */
     white-space: pre-wrap;
-    max-height: 40vh;
-    overflow-y: auto;
   }
 
   .gives {

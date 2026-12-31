@@ -234,7 +234,17 @@
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    gap: var(--space-12);
+    gap: var(--space-8);
+  }
+
+  /* An empty notices region takes no gap; the orb keeps the mockup's 12 px
+     above it, together with the stack's 8 px. */
+  .content > :global(.notices:not(:has(*))) {
+    display: none;
+  }
+
+  .content > :global(.orb) {
+    margin-top: var(--space-12);
   }
 
   .menu-root {

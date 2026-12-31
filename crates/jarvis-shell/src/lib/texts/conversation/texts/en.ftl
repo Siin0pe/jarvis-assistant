@@ -1,5 +1,5 @@
 # The HUD's texts (ADR-0175): the approval card, the answer, the entry and the privacy page.
-conversation-approval-waiting = I am waiting for your answer
+conversation-approval-waiting = Jarvis is waiting for your answer
 conversation-approval-run = Run
 conversation-approval-no = No
 conversation-approval-addConnection = Add

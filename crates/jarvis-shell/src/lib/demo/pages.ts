@@ -100,6 +100,7 @@ export const demoPages: Partial<Record<string, Component>> = {
   card_orb_untrusted: ApprovalDemo,
   card_orb_delete: ApprovalDemo,
   card_fullscreen: ApprovalDemo,
+  card_settings: ApprovalDemo,
   // The history, its empty and unreadable states.
   history: HistoryDemo,
   history_empty: HistoryDemo,

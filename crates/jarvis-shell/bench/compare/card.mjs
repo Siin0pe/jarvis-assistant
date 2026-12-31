@@ -99,7 +99,7 @@ export default {
     {
       name: "settings-connect",
       mockup: "settings-connect",
-      demo: null,
+      demo: { demo: "card_settings", t: 4000 },
       pairs: cardPairs("#card-settings:not([hidden])", { mockup: "#settings", hud: ".backdrop" }),
     },
   ],

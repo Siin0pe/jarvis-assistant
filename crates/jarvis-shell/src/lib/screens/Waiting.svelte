@@ -94,12 +94,12 @@
 
   .bottom {
     position: fixed;
-    right: var(--space-24);
-    bottom: var(--space-24);
+    right: var(--edge-x);
+    bottom: var(--edge-y);
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    max-width: calc(100% - 2 * var(--space-24));
+    max-width: calc(100% - 2 * var(--edge-x));
   }
 
   .top,
