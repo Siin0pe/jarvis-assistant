@@ -1,6 +1,6 @@
 //! End-to-end tests of turn speech pacing with the scripted model (JAR-450,
 //! ADR-0118):
-//! - a short turn with several tools speaks only the final answer;
+//! - a short turn with several tools speaks all the model writes (ADR-0228);
 //! - a long multi-tool turn with no slow tool speaks only the final answer;
 //! - a wait announcement whose step finishes before playback starts is dropped;
 //! - an action that needs confirmation is always spoken aloud before the card.
@@ -159,16 +159,12 @@ async fn wait_ended(
 }
 
 #[tokio::test]
-async fn a_short_multi_tool_turn_speaks_nothing_between_its_tools() {
+async fn a_short_multi_tool_turn_speaks_what_is_written_between_its_tools() {
     let tools = FakeTools::new(&[
         ("jarvis.test", "notes.create", returns("created")),
         ("jarvis.test", "notes.tag", returns("tagged")),
     ]);
     let answers = vec![
-        // The text before call 1 goes out as it comes. Words between call 1
-        // and call 2 that close no sentence wait, and the call drops them. A full
-        // sentence between two tools would go out, as an answer after a tool
-        // streams from its first sentence (ENF-01).
         text_then_call(&["Je crée ta note."], "notes.create", "{}"),
         text_then_call(&["J'ajoute le tag"], "notes.tag", "{}"),
         says(&["Ta note est créée et taguée."]),
@@ -187,7 +183,11 @@ async fn a_short_multi_tool_turn_speaks_nothing_between_its_tools() {
 
     assert_eq!(
         spoken_texts(&voice),
-        ["Je crée ta note.", "Ta note est créée et taguée."]
+        [
+            "Je crée ta note.",
+            "J'ajoute le tag",
+            "Ta note est créée et taguée."
+        ]
     );
 }
 

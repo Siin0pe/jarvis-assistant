@@ -133,13 +133,6 @@ pub(super) struct PlanOutcome {
 }
 
 impl PlanOutcome {
-    /// Whether an answer with calls left to run or, `loading`, to load counts
-    /// as tools that ran: one its server ran nothing of does not, as one
-    /// refused before the plan (ADR-0182).
-    pub(super) fn counts_as_run(&self, loading: bool) -> bool {
-        loading || self.end != PlanEnd::Empty
-    }
-
     /// The outcome of a plan that holds no call.
     fn empty() -> Self {
         Self {

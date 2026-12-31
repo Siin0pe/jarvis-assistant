@@ -99,8 +99,7 @@ async fn stop_talking_ends_the_turn_interrupted_with_nothing_more_said() {
 }
 
 #[tokio::test]
-async fn a_pause_after_a_tool_says_its_phrase_when_the_words_before_it_are_not_said() {
-    // Text between two tool calls is not said: the pause still is.
+async fn a_pause_worded_after_a_tool_adds_no_phrase() {
     let model = fakes::model(vec![
         calls(&[("ui.show", r#"{"view":"orb"}"#)]),
         says_then_calls("D'accord", "listen.pause"),
@@ -113,7 +112,7 @@ async fn a_pause_after_a_tool_says_its_phrase_when_the_words_before_it_are_not_s
     .await;
 
     assert_eq!(used(&events), ["ui.show", "listen.pause"]);
-    assert_eq!(answer_text(&events), "Je me mets en pause.");
+    assert_eq!(answer_text(&events), "D'accord");
     assert_eq!(status(&events), (TurnStatus::Done, None));
     assert_eq!(model.requests().len(), 2);
 }

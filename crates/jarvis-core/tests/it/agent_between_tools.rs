@@ -1,5 +1,5 @@
-//! What a turn that chains tools says (ADR-0118): what the model writes before
-//! the first call as it comes, nothing between two tools, then the answer.
+//! What a turn that chains tools says (ADR-0228): all the model writes, before
+//! and between its calls, then the answer.
 
 use crate::support::fakes;
 
@@ -40,7 +40,34 @@ fn story(events: &[EngineEvent]) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn a_turn_of_three_tools_says_nothing_between_them() {
+async fn words_before_a_call_no_event_shows_end_their_line() {
+    let unreadable = Answer::Events(
+        fakes::text(&["Je cherche."])
+            .into_iter()
+            .chain([fakes::finished(
+                FinishReason::ToolCalls,
+                vec![RequestedToolCall {
+                    id: "m0".to_owned(),
+                    name: "web.search".to_owned(),
+                    arguments: "{".to_owned(),
+                }],
+            )])
+            .collect(),
+    );
+    let model = fakes::model(vec![unreadable, says(&["Voilà."])]);
+    let tools = FakeTools::new(&[("jarvis.web", "web.search", returns("résultats"))]);
+    let gate = FakeGate::allowing();
+    let events = run(
+        &agent(&model, &tools, &gate),
+        context("cherche le musée", vec![]),
+    )
+    .await;
+
+    assert_eq!(story(&events), ["text:Je cherche.\nVoilà.", "done"]);
+}
+
+#[tokio::test]
+async fn a_turn_of_three_tools_says_what_is_written_between_them() {
     let model = fakes::model(vec![
         writes_then_calls(&["Je cherche", " sur le web."], "web.search"),
         writes_then_calls(&["Rien de clair, ", "je regarde la page."], "web.fetch"),
@@ -64,8 +91,10 @@ async fn a_turn_of_three_tools_says_nothing_between_them() {
             "text:Je cherche sur le web.",
             "use",
             "result",
+            "text:Rien de clair, je regarde la page.",
             "use",
             "result",
+            "text:Je vérifie une autre source.",
             "use",
             "result",
             "text:Le musée ouvre à 9 h. Il ferme à 18 h.",

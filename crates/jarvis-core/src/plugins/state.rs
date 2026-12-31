@@ -17,7 +17,6 @@ use super::registry::ToolRegistry;
 use super::restarts::Restarts;
 use crate::events::EventBus;
 use crate::home::HomeBoard;
-use crate::plugins_tool::SpokenTool;
 
 /// One plugin's place in the host.
 pub(super) struct Entry {
@@ -54,9 +53,6 @@ pub(super) struct Inner {
     /// The notices of the plugins given up.
     pub(super) down_notices: DownNotices,
     pub(super) plugins: Mutex<BTreeMap<PluginId, Entry>>,
-    /// Every plugin's tools, from their manifests, which do not change
-    /// while Jarvis runs.
-    pub(super) spoken_tools: Arc<[SpokenTool]>,
     /// What each plugin needs of the others, from their manifests.
     pub(super) requirements: Requirements,
     /// The notice relay's task, from [`PluginHost::start`](super::PluginHost::start) to

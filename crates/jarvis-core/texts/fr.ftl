@@ -29,7 +29,6 @@ memory-refusal-procedure-too-long = Une procédure tient en { $max } caractères
 memory-refusal-too-long = Ce texte est trop long : raccourcis-le.
 preference-noted = C'est noté : { $text }. Pour l'oublier, ouvre « Écoute et mémoire ».
 procedure-noted = Procédure notée pour « { $task } ». Pour la modifier ou l'oublier, ouvre « Écoute et mémoire ».
-tool-quoted = « { $label } »
 setting-changed-notice = J'ai passé le réglage { $name } { $from } à { $after }. Pour revenir en arrière, demande-moi de remettre « { $before } », ou passe par les Réglages.
 setting-from =
     { $vowel ->

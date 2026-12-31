@@ -73,7 +73,8 @@ impl Written {
                 messages.pop();
                 words + &text
             }
-            Self::Waiting(all) if said => words(&all),
+            // Words heard in the step's place leave it no text of its own.
+            Self::Waiting(all) if said && text.is_empty() => words(&all),
             waiting => {
                 *self = waiting;
                 text
