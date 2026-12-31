@@ -203,7 +203,7 @@ mod tests {
     use jarvis_protocol::connection::gmail;
     use jarvis_protocol::{
         AlwaysOffer, CatalogueId, Decision, Localized, PluginId, PluginManifest, ToolCallId,
-        ToolEffect, ToolLabel,
+        ToolEffect,
     };
     use serde_json::json;
 
