@@ -117,7 +117,9 @@ async fn call_tool_routes_by_name_reads_meta_tokens_and_returns_names() {
         .await
         .expect_err("an unknown tool is refused");
     assert!(
-        unknown.message.contains("unknown tool outlook_delete_message"),
+        unknown
+            .message
+            .contains("unknown tool outlook_delete_message"),
         "{unknown:?}"
     );
 
@@ -151,7 +153,10 @@ async fn call_tool_routes_by_name_reads_meta_tokens_and_returns_names() {
         "{names:?}"
     );
     let view = &fake.requests("GET /v1.0/me/calendarView?")[0];
-    assert!(view.head.contains("authorization: bearer calendar-meta-token"));
+    assert!(
+        view.head
+            .contains("authorization: bearer calendar-meta-token")
+    );
 
     // Mailbox token absent from `_meta`: error result without hitting Graph.
     let unlinked = complete(
