@@ -173,7 +173,7 @@ fn describe_tools(
             name: spec.name.clone(),
             description: spec.description.clone(),
             effect: if local {
-                policy::ONLINE_CHANGE
+                policy::ONLINE_EACH_TIME
             } else {
                 policy::effect(server, &spec.name)
             },

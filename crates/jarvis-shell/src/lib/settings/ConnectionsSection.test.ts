@@ -201,6 +201,34 @@ describe("connections in « Fonctions »", () => {
     });
   });
 
+  it("shows an unknown server's tool as « Demander » even with an old « Toujours » rule", async () => {
+    const { root, store } = await openAgenda({
+      "permission.settings": {
+        status: "permission_settings",
+        settings: {
+          revision: 2,
+          rules: [{ tool: "events.create", effect: "allow" }],
+          protectedFolders: [],
+          forbiddenFolders: [],
+          folderDeletion: false,
+        },
+        dataFolder: "C:\\data",
+      },
+    });
+    publish(store, {
+      status: "connected",
+      tools: [
+        {
+          name: "events.create",
+          description: "Crée un événement.",
+          effect: { changes: true, reversible: false, leaves: true, ask: "each-time" },
+        },
+      ],
+    });
+    const group = find(root, '[role=group][aria-label="events.create"]');
+    expect(group.querySelector('[aria-pressed="true"]')?.textContent?.trim()).toBe("Demander");
+  });
+
   it("reconnects by signing out then in, and disconnects", async () => {
     const { root, sent, store } = await openAgenda({
       "connection.connect": { status: "accepted" },

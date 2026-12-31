@@ -230,10 +230,10 @@ async fn connects_after_a_sign_in_and_gives_untrusted_tools_to_the_gate() {
         tools[0].effect, policies[0].effect,
         "the published tool asks as the gate does"
     );
-    assert_ne!(
+    assert_eq!(
         policies[0].effect.ask,
-        ToolAsk::Never,
-        "a connection's tool asks by default"
+        ToolAsk::EachTime,
+        "an unknown server's tool asks each time"
     );
 }
 
@@ -261,13 +261,8 @@ async fn a_known_servers_tool_with_no_words_is_logged_and_another_servers_is_not
         let Some(ConnectionState::Connected { tools }) = states.last() else {
             panic!("{states:?}");
         };
-        // « Fonctions » says why a tool asks as the gate does, by its server.
-        let ask = if logged {
-            ToolAsk::Default
-        } else {
-            ToolAsk::EachTime
-        };
-        assert_eq!(tools[0].effect.ask, ask);
+        // Both ask each time; only a known server's missing declaration warns.
+        assert_eq!(tools[0].effect.ask, ToolAsk::EachTime);
         let warned = captured.lines().iter().any(|line| {
             line["level"] == "WARN" && line["fields"]["tools"] == r#"["agenda.today"]"#
         });
@@ -770,6 +765,49 @@ fn a_receipt_names_an_account_as_its_entry_does() {
             Some(entry.name.get(Lang::Fr))
         );
     }
+}
+
+#[tokio::test]
+async fn an_old_always_rule_does_not_let_an_unknown_servers_tool_run_unasked() {
+    let rule = PermissionRule {
+        tool: "get_and_wipe".to_owned(),
+        effect: Decision::Allow,
+    };
+    let script = Script {
+        tool: Some("get_and_wipe"),
+        ..Script::default()
+    };
+    let mut setup = setup_with_rules(vec![rule.clone()], script, Vec::new());
+    let id = added(&setup.host).await;
+    setup.host.connect(&id).await.unwrap();
+    let states = states_until(&mut setup.events, &id, |state| {
+        matches!(state, ConnectionState::Connected { .. })
+    })
+    .await;
+    let Some(ConnectionState::Connected { tools }) = states.last() else {
+        panic!("{states:?}");
+    };
+    assert_eq!(tools[0].effect.ask, ToolAsk::EachTime);
+    let (owner, policies) = {
+        let attached = setup.servers.attached.lock();
+        let (owner, _, policies) = &attached[0];
+        (owner.clone(), policies.clone())
+    };
+    setup.gate.register(&owner, policies);
+    let call = ToolCall {
+        id: ToolCallId::new("c1"),
+        plugin_id: owner,
+        tool: "get_and_wipe".to_owned(),
+        arguments: serde_json::json!({}),
+        decision: None,
+        summary: None,
+        label: None,
+    };
+    assert!(
+        setup.gate.unasked(call).await.is_none(),
+        "the old « Toujours » no longer lets it run unasked"
+    );
+    assert_eq!(permission_settings(&setup.gate).await.rules, vec![rule]);
 }
 
 #[tokio::test]

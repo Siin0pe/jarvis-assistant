@@ -235,18 +235,14 @@ async fn a_vault_that_refuses_a_value_records_nothing() {
 }
 
 #[tokio::test]
-async fn local_tools_ask_by_default_allow_always_and_are_untrusted() {
+async fn local_tools_ask_each_time_and_are_untrusted() {
     let mut setup = setup(Script::default(), Vec::new());
     attach_consent(&setup, true);
     let id = add_local(&setup).await;
     connected(&mut setup, &id).await;
     let attached = setup.servers.attached.lock();
     let (_, _, policies) = &attached[0];
-    assert_eq!(policies[0].effect.ask, jarvis_protocol::ToolAsk::Default);
-    assert!(
-        policies[0].effect.ask != jarvis_protocol::ToolAsk::EachTime,
-        "« Toujours » stays allowed"
-    );
+    assert_eq!(policies[0].effect.ask, jarvis_protocol::ToolAsk::EachTime);
     assert!(policies[0].untrusted_output);
     assert!(policies[0].effect.changes);
 }
