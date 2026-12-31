@@ -156,7 +156,7 @@ fn every_summary_and_receipt_is_worded_in_each_language_and_shows_no_identifier(
         let manifest = PluginManifest::from_toml(&text).expect("a valid manifest");
         let tools = manifest.engine.iter().flat_map(|engine| &engine.tools);
         let worded = tools.flat_map(|tool| {
-            let texts = tool.summary.iter().chain(&tool.receipt);
+            let texts = tool.summary.iter().chain(&tool.receipt).chain(&tool.slow);
             texts.map(move |text| (tool, text))
         });
         for (tool, text) in worded {
