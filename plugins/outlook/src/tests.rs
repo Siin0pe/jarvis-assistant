@@ -2,11 +2,6 @@
 //! (ADR-0189): the mailbox and the calendar, their account tokens, the names
 //! of their objects, a sending cut short.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "test support code outside #[test] functions"
-)]
-
 use std::collections::BTreeMap;
 
 use jarvis_protocol::ToolOutcome;

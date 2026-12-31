@@ -1,11 +1,6 @@
 //! Microsoft Graph on this machine, for the tests: it answers the endpoints
 //! the plugin calls and keeps the requests it got.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "test support code outside #[test] functions"
-)]
-
 use std::sync::Arc;
 
 use parking_lot::Mutex;
