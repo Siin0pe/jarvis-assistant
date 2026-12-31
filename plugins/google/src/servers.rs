@@ -377,6 +377,7 @@ pub(crate) fn lookup_for(tool: &str) -> Option<&'static ObjectLookup> {
     let server = service_of_tool(tool)?;
     server
         .object_lookup
+        .as_ref()
         .filter(|lookup| lookup.lookup_tool_for(tool).is_some())
 }
 

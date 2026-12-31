@@ -412,7 +412,7 @@ impl PermissionGate {
                 .await
             {
                 SessionStep::Kept { item, spoken, card } => {
-                    kept_planned.push(item);
+                    kept_planned.push(*item);
                     kept_said.push(spoken);
                     cards.push(card);
                 }
@@ -440,6 +440,10 @@ impl PermissionGate {
 
     /// One step's server: its refusal, its card and the name of the object it
     /// acts on, the same rules as [`Self::ask_sessions`].
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one step's refusal, card, lookup and second prepare in order"
+    )]
     async fn ask_session(
         &self,
         session: &dyn McpSession,
@@ -450,33 +454,30 @@ impl PermissionGate {
         cancel: &CancellationToken,
     ) -> SessionStep {
         let prepared = prepare_step(session, &item.call, None, lang, cancel).await;
-        let (refused_before_card, mut card, lookup) = match &prepared {
-            Some(prepared) => {
-                let before = match prepared.refusal.clone() {
-                    Some(CallRefusal::Always(reason)) => {
-                        return SessionStep::Refused {
-                            call: item.call,
-                            reason,
-                        };
-                    }
-                    Some(CallRefusal::BeforeCard(reason)) => Some(reason),
-                    None => None,
-                };
-                (before, prepared.card.clone(), prepared.lookup.clone())
-            }
-            None => {
-                let before = match session.refusal(&item.call) {
-                    Some(CallRefusal::Always(reason)) => {
-                        return SessionStep::Refused {
-                            call: item.call,
-                            reason,
-                        };
-                    }
-                    Some(CallRefusal::BeforeCard(reason)) => Some(reason),
-                    None => None,
-                };
-                (before, None, None)
-            }
+        let (refused_before_card, mut card, lookup) = if let Some(prepared) = &prepared {
+            let before = match prepared.refusal.clone() {
+                Some(CallRefusal::Always(reason)) => {
+                    return SessionStep::Refused {
+                        call: item.call,
+                        reason,
+                    };
+                }
+                Some(CallRefusal::BeforeCard(reason)) => Some(reason),
+                None => None,
+            };
+            (before, prepared.card.clone(), prepared.lookup.clone())
+        } else {
+            let before = match session.refusal(&item.call) {
+                Some(CallRefusal::Always(reason)) => {
+                    return SessionStep::Refused {
+                        call: item.call,
+                        reason,
+                    };
+                }
+                Some(CallRefusal::BeforeCard(reason)) => Some(reason),
+                None => None,
+            };
+            (before, None, None)
         };
         let lookup = lookup
             .or_else(|| session.object_tool(&item.call))
@@ -491,7 +492,11 @@ impl PermissionGate {
             if prepared.is_none() {
                 card = card_of(session, &item.call, None, lang);
             }
-            return SessionStep::Kept { item, spoken, card };
+            return SessionStep::Kept {
+                item: Box::new(item),
+                spoken,
+                card,
+            };
         };
         if self.inner.state.load().rules.refuses_tool(&lookup.name) {
             return SessionStep::Refused {
@@ -530,7 +535,7 @@ impl PermissionGate {
                 }
                 match late.1 {
                     Some(late_card) => SessionStep::Kept {
-                        item,
+                        item: Box::new(item),
                         spoken,
                         card: Some(late_card),
                     },
@@ -538,7 +543,11 @@ impl PermissionGate {
                         call: item.call,
                         reason: UNPREPARED.to_owned(),
                     },
-                    None => SessionStep::Kept { item, spoken, card },
+                    None => SessionStep::Kept {
+                        item: Box::new(item),
+                        spoken,
+                        card,
+                    },
                 }
             }
             // The session already asked for a name: `Unneeded` fails closed.
@@ -558,7 +567,7 @@ impl PermissionGate {
 enum SessionStep {
     /// The call stays, with the card its server worded.
     Kept {
-        item: PlannedCall,
+        item: Box<PlannedCall>,
         spoken: String,
         card: Option<CallCard>,
     },

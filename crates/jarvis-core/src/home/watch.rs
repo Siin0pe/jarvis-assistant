@@ -543,7 +543,7 @@ fn build_call(owner: &PluginId, request: HomeLineRequest) -> ToolCall {
     ToolCall {
         id: ToolCallId::new("home"),
         plugin_id: owner.clone(),
-        tool: request.tool.to_owned(),
+        tool: request.tool.clone(),
         arguments: request.arguments,
         decision: None,
         summary: None,

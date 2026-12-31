@@ -157,7 +157,7 @@ impl GoogleServer {
             lookup.lookup_tool,
             &sent,
             false,
-            cancel,
+            &cancel,
         )
         .await?;
         if result.is_error.unwrap_or(false) {
@@ -196,7 +196,7 @@ impl GoogleServer {
             &args.tool,
             &arguments,
             false,
-            cancel,
+            &cancel,
         )
         .await?;
         if result.is_error.unwrap_or(false) {
@@ -262,7 +262,7 @@ impl GoogleServer {
             &target,
             &sent,
             approved,
-            cancel,
+            &cancel,
         )
         .await
         {
