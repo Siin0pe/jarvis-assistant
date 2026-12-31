@@ -3,7 +3,13 @@
   import { readCssVars } from "./cssVars";
 
   const spaces = [4, 8, 12, 16, 24, 32, 48];
-  const shadows = ["popup", "card", "window", "glow"];
+  const shadows = ["popup", "card", "glow"];
+  const frames = [
+    ["frame-glass bracketed", "Verre"],
+    ["frame-window", "Fenêtre"],
+    ["frame-line", "Filet"],
+    ["frame-cut", "Coins coupés"],
+  ];
   const motions = [
     "--duration-switch",
     "--duration-word",
@@ -38,10 +44,12 @@
 
   <h2 class="text-title">Formes et ombres</h2>
   <div class="shapes">
-    <div class="panel chamfered">
-      <p class="text-section">Panneau</p>
-      <p class="text-caption">Deux coins coupés, fond plein</p>
-    </div>
+    {#each frames as [frame, name] (frame)}
+      <div class={["panel", frame]}>
+        <p class="text-section">{name}</p>
+        <p class="text-caption">{frame}</p>
+      </div>
+    {/each}
     <button type="button" class="primary text-label">Web</button>
     <button type="button" class="ghost text-label">Réduire</button>
     <button type="button" class="danger">Annuler</button>

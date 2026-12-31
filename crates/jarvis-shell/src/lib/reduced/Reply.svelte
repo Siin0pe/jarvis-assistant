@@ -20,6 +20,7 @@
   import { stillMotion } from "../still";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
+  import Card from "../ui/Card.svelte";
   import FileChips from "../ui/FileChips.svelte";
 
   let {
@@ -186,12 +187,12 @@
 </script>
 
 {#if shown}
-  <article
+  <Card
+    element="article"
     class="reply"
-    class:failed={ending?.failed ?? false}
-    class:still
-    style:--request-lines={REQUEST_LINES}
-    style:--answer-lines={ANSWER_LINES}
+    failed={ending?.failed ?? false}
+    enter={!still}
+    style="--request-lines: {REQUEST_LINES}; --answer-lines: {ANSWER_LINES}"
   >
     {#if asked}
       <!-- Focusable once it scrolls, so a long request scrolls with the keyboard too. -->
@@ -227,31 +228,16 @@
       <p class="ending" class:failed={ending?.failed ?? false} role="status">{ending?.text ?? ""}</p>
       <Button size="compact" onclick={close}>{texts.popups.close}</Button>
     </div>
-  </article>
+  </Card>
 {/if}
 
 <style>
-  .reply {
-    box-sizing: border-box;
+  /* The card's frame; its size and its column are the bubble's. */
+  :global(.reply) {
     width: 340px;
     display: flex;
     flex-direction: column;
     gap: var(--space-8);
-    padding: var(--space-12) var(--space-16);
-    background: var(--color-scrim);
-    border: var(--stroke-hairline) solid var(--color-line-soft);
-    border-left: var(--stroke-mark) solid var(--color-accent);
-    box-shadow: var(--shadow-card);
-    animation: up var(--duration-enter) var(--ease-out) both;
-  }
-
-  .reply.failed {
-    border-color: var(--color-danger-line);
-    border-left-color: var(--color-danger);
-  }
-
-  .reply.still {
-    animation: none;
   }
 
   .scroll {
@@ -307,18 +293,5 @@
 
   .ending.failed {
     color: var(--color-danger);
-  }
-
-  @keyframes up {
-    from {
-      opacity: 0;
-      transform: translateY(14px);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .reply {
-      animation: none;
-    }
   }
 </style>

@@ -401,7 +401,7 @@
   }
 </script>
 
-<dialog bind:this={box} class="window chamfered" aria-labelledby="{id}-title" use:presentModal={leaving} {oncancel} onclose={closed}>
+<dialog bind:this={box} class="window frame-window" aria-labelledby="{id}-title" use:presentModal={leaving} {oncancel} onclose={closed}>
   <div class="content">
     <h2 id="{id}-title" class="text-section" tabindex="-1">{dialog.title}</h2>
     <Trail {step} />
@@ -539,7 +539,6 @@
     padding: 0;
     border: 0;
     color: var(--color-text);
-    background: transparent;
   }
 
   .window::backdrop {

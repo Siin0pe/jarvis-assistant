@@ -48,7 +48,7 @@
 
 {#if ask}
   <div class="question">
-    <Panel title={texts.autostart.question}>
+    <Panel title={texts.autostart.question} look="line">
       <p class="problem" role="status">{problem?.() ?? ""}</p>
       <div class="buttons">
         <Button variant="primary" aria-disabled={busy} onclick={() => void answer(true)}>{texts.autostart.yes}</Button>

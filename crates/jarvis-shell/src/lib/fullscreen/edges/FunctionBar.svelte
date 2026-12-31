@@ -1,6 +1,6 @@
 <script lang="ts">
   // The full screen's bar of functions: an icon for each function on that
-  // has a window, in the panels' chamfered frame, down
+  // has a window, in a glass frame with two brackets, down
   // the left side, across the top or down the right side as the settings
   // say. Each icon is a real button, named by its function, that opens or
   // closes its window (`aria-pressed`); the function in use carries the
@@ -35,7 +35,7 @@
 </script>
 
 {#if entries.length > 0}
-  <nav class="bar chamfered {side}" aria-label={texts.functions.label}>
+  <nav class="bar frame-glass bracketed two-corners {side}" aria-label={texts.functions.label}>
     {#each entries as entry (entry.id)}
       <IconButton
         label={entry.name}
@@ -60,7 +60,7 @@
     position: relative;
     display: flex;
     gap: var(--space-4);
-    /* The frame isolates the bar: its tooltips stay over the panels. */
+    /* A layer of its own: its tooltips stay over the panels. */
     z-index: var(--layer-raised);
     padding: var(--space-4);
   }

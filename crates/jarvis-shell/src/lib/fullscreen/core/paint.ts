@@ -56,6 +56,8 @@ const BARS = Array.from({ length: BAR_COUNT }, (_, i) => {
   const a = (i / BAR_COUNT) * 2 * Math.PI;
   return { sin: Math.sin(a), cos: Math.cos(a) };
 });
+/** How far from the centre the rings reach, in px: the graduations. */
+export const RINGS_RADIUS = 272;
 /** The arcs of `r2`: dash and gap lengths along the circle, in px. */
 const ARCS = [230, 112, 60, 112, 300, 156, 40, 360];
 /** The amber mark: 26 px, 640 px along the arcs' circle. */
@@ -101,7 +103,7 @@ export function paint(g: Paint, frame: Frame, colors: Palette, scale: number, ri
     g.beginPath();
     for (const t of TICKS) {
       if (t.major !== major) continue;
-      g.moveTo(272 * t.sin, -272 * t.cos);
+      g.moveTo(RINGS_RADIUS * t.sin, -RINGS_RADIUS * t.cos);
       g.lineTo(t.inner * t.sin, -t.inner * t.cos);
     }
     g.stroke();

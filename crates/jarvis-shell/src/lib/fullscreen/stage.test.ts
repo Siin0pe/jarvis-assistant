@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LAYOUT } from "./links";
-import { NARROW_PANELS, PANEL_MIN_TOP, chipsFromBottom, narrowCore, panelMaxHeight, panelTop, stageOffset, stageScale } from "./stage";
+import { NARROW_PANELS, PANEL_MIN_TOP, chipsFromBottom, narrowCore, panelMaxHeight, panelsOverCore, panelTop, stageOffset, stageScale } from "./stage";
 
 describe("stageScale", () => {
   it("keeps the mockup's size once the core fits above the chips", () => {
@@ -109,5 +109,15 @@ describe("narrowCore", () => {
 
   it("is not placed before the window has a height", () => {
     expect(narrowCore(960, 0)).toBeNull();
+  });
+});
+
+describe("panels over the core", () => {
+  it("are opaque only where the rings reach behind them", () => {
+    // The mockup's windows: the panels clear the rings.
+    for (const width of [1280, 1440, 1920]) expect(panelsOverCore(width, null)).toBe(false);
+    expect(panelsOverCore(1200, null)).toBe(true);
+    // A core shrunk for a narrow window fits between them.
+    expect(panelsOverCore(960, { top: 0, scale: 0.4 })).toBe(false);
   });
 });

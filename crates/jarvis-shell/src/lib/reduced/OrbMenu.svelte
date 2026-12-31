@@ -90,7 +90,7 @@
 </script>
 
 <div
-  class="menu"
+  class="menu frame-line"
   role="menu"
   aria-label={texts.orb.menu.label}
   aria-orientation="vertical"
@@ -106,7 +106,7 @@
 </div>
 
 <style>
-  /* Dark glass (mockup 02), above the orb; the window grows to
+  /* Above the orb; the window grows to
      hold it (`fit.ts`) and shrinks back when it closes. */
   .menu {
     box-sizing: border-box;
@@ -114,9 +114,6 @@
     display: flex;
     flex-direction: column;
     padding: var(--space-8) 0;
-    background: var(--color-scrim);
-    border: var(--stroke-hairline) solid var(--color-line-soft);
-    box-shadow: var(--shadow-window);
     animation: up var(--duration-enter) var(--ease-out) both;
   }
 

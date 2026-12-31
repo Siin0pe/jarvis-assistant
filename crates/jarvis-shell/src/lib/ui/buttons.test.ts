@@ -3,6 +3,7 @@
 // what a screen reader is told.
 import { describe, expect, it, vi } from "vitest";
 import Button from "./Button.svelte";
+import Card from "./Card.svelte";
 import Panel from "./Panel.svelte";
 import ProgressBar from "./ProgressBar.svelte";
 import StatusBadge from "./StatusBadge.svelte";
@@ -44,8 +45,10 @@ describe("Panel", () => {
     expect(section.getAttribute("aria-labelledby")).toBe(heading.id);
   });
 
-  it("is framed by the chamfered surface", () => {
-    expect(find(render(Panel, { children: text("…") }), "section").classList).toContain("chamfered");
+  it("is framed by the glass and its brackets", () => {
+    const frame = find(render(Panel, { children: text("…") }), "section").classList;
+    expect(frame).toContain("frame-glass");
+    expect(frame).toContain("bracketed");
   });
 
   it("is not named when it has no title", () => {
@@ -94,5 +97,20 @@ describe("StatusBadge", () => {
 describe("Kbd", () => {
   it("is a kbd element", () => {
     expect(find(render(Kbd, { children: text("Ctrl") }), "kbd").textContent).toBe("Ctrl");
+  });
+});
+
+describe("Card", () => {
+  const card = (props: Record<string, unknown>) =>
+    find(render(Card, { ...props, children: text("…") }), "div").classList;
+
+  it("is a line frame, with the level's bar only when it says a level", () => {
+    expect(card({})).toContain("frame-line");
+    expect(card({})).not.toContain("toned");
+    expect([...card({ tone: "warning" })]).toEqual(expect.arrayContaining(["toned", "warning"]));
+  });
+
+  it("takes the danger's bar and edge for something that failed", () => {
+    expect([...card({ failed: true })]).toEqual(expect.arrayContaining(["toned", "error", "failed"]));
   });
 });

@@ -19,6 +19,7 @@
   import type { UpdateState } from "../protocol/UpdateState";
   import { commandRefusal } from "../settings/updates";
   import Button from "../ui/Button.svelte";
+  import Card from "../ui/Card.svelte";
   import FoldedMessage from "../ui/FoldedMessage.svelte";
   import IconButton from "../ui/IconButton.svelte";
   import { texts } from "../texts";
@@ -143,7 +144,7 @@
   {#if updateVersion !== null}
     {@const version = updateVersion}
     {@const title = texts.updates.readyTitle(version)}
-    <article class="notice update">
+    <Card element="article" tone="info" class="notice update">
       <p class="text">{title}</p>
       <div class="actions">
         <Button size="compact" aria-disabled={installing} onclick={() => void install()}>
@@ -163,13 +164,13 @@
           if (!installing) closeUpdate(version);
         }}
       />
-    </article>
+    </Card>
   {/if}
 </section>
 
 {#snippet item(notice: Notice, folded: boolean)}
   {@const word = levelWord(notice.level)}
-  <article class="notice {notice.level}" class:folded>
+  <Card element="article" tone={notice.level} class={["notice", { folded }]}>
     {#if word !== undefined}<p class="level">{word}</p>{/if}
     {#if folded}
       <FoldedMessage message={notice.text} hint={texts.notices.unfold} onclick={() => (unfolded = notice.id)} />
@@ -199,7 +200,7 @@
         onclick={() => dismiss(notice)}
       />
     {/if}
-  </article>
+  </Card>
 {/snippet}
 
 <style>
@@ -214,32 +215,13 @@
     margin: 0;
     align-self: flex-end;
     padding: var(--space-4) var(--space-8);
-    background: var(--color-scrim);
+    background: var(--panel-solid);
     color: var(--color-text-muted);
   }
 
-  /* The card's ground (mockup 02), a line in the level's color on the left. */
-  .notice {
-    --level: var(--color-accent);
-    position: relative;
-    box-sizing: border-box;
-    padding: var(--space-12) calc(var(--space-12) + var(--target-compact)) var(--space-12) var(--space-16);
-    background: var(--color-scrim);
-    border: var(--stroke-hairline) solid var(--color-line-soft);
-    border-left: var(--stroke-mark) solid var(--level);
-    animation: up var(--duration-enter) var(--ease-out) both;
-  }
-
-  .success {
-    --level: var(--color-success);
-  }
-
-  .warning {
-    --level: var(--color-warning);
-  }
-
-  .error {
-    --level: var(--color-danger);
+  /* The card's own room for its « Fermer ». */
+  .notices > :global(.notice) {
+    padding-right: calc(var(--space-12) + var(--target-compact));
   }
 
   .level {
@@ -256,12 +238,12 @@
     color: var(--color-text);
   }
 
-  .folded {
+  .notices > :global(.folded) {
     padding-top: var(--space-8);
     padding-bottom: var(--space-8);
   }
 
-  .folded .level {
+  :global(.folded) .level {
     display: none;
   }
 
@@ -277,27 +259,14 @@
     margin-top: var(--space-8);
   }
 
-  .notice > :global(button.dismiss) {
+  .notices > :global(.notice > button.dismiss) {
     position: absolute;
     top: 0;
     right: 0;
   }
 
-  .folded > :global(button.dismiss) {
+  .notices > :global(.folded > button.dismiss) {
     top: 50%;
     transform: translateY(-50%);
-  }
-
-  @keyframes up {
-    from {
-      opacity: 0;
-      transform: translateY(14px);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .notice {
-      animation: none;
-    }
   }
 </style>

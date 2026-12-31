@@ -64,6 +64,18 @@ const THEMES = {
   light: '[data-theme="light"]',
 };
 
+/** A `rgb(r g b / alpha)` declaration of a theme, as a hex color and its alpha. */
+function veil(selector, name) {
+  const found = new RegExp(`--color-${name}:\\s*rgb\\((\\d+) (\\d+) (\\d+) / ([0-9.]+)\\)\\s*;`).exec(themeBlock(selector));
+  assert.ok(found, `${selector} lacks --color-${name}`);
+  const [, r, g, b, alpha] = found;
+  const hex = `#${[r, g, b].map((c) => Number(c).toString(16).padStart(2, "0")).join("")}`;
+  return { hex, alpha: Number(alpha) };
+}
+
+/** The alpha of the accent in the glow of the core's disc (`--shadow-glow`). */
+const coreGlow = /--shadow-glow:[^;]*var\(--color-accent-rgb\) \/ ([0-9.]+)\)/.exec(css);
+
 /** The accent's opacity for the full screen's corner actions at rest. */
 const iconRest = /--icon-rest-alpha:\s*([0-9.]+)\s*;/.exec(css);
 
@@ -77,6 +89,32 @@ for (const [theme, selector] of Object.entries(THEMES)) {
         const ratio = contrast(colors[text], colors[surface]);
         assert.ok(ratio >= MINIMUM, `${theme}: --color-${text} on --color-${surface} is ${ratio.toFixed(2)}:1`);
       }
+    }
+  });
+
+  test(`${theme}: every text color reads on the glass, the core behind it`, () => {
+    // Behind a glass panel: the backdrop, and the core's glow. Where the rings
+    // would reach, the panel is opaque (`fullscreen/stage.ts`).
+    assert.ok(coreGlow, "tokens.css lacks the core's glow");
+    const glass = veil(selector, "panel-glass");
+    const behind = SURFACES.map((surface) => [`--color-${surface}`, colors[surface]]);
+    behind.push(["the core's glow", blend(colors.accent, colors["bg-glow-center"], Number(coreGlow[1]))]);
+    for (const [name, ground] of behind) {
+      const panel = blend(glass.hex, ground, glass.alpha);
+      for (const text of TEXTS) {
+        const ratio = contrast(colors[text], panel);
+        assert.ok(ratio >= MINIMUM, `${theme}: --color-${text} on the glass over ${name} is ${ratio.toFixed(2)}:1`);
+      }
+    }
+  });
+
+  test(`${theme}: every text color reads on the opaque frames`, () => {
+    // `--panel-solid`: the scrim over the background.
+    const scrim = veil(selector, "scrim");
+    const solid = blend(scrim.hex, colors.bg, scrim.alpha);
+    for (const text of TEXTS) {
+      const ratio = contrast(colors[text], solid);
+      assert.ok(ratio >= MINIMUM, `${theme}: --color-${text} on an opaque frame is ${ratio.toFixed(2)}:1`);
     }
   });
 

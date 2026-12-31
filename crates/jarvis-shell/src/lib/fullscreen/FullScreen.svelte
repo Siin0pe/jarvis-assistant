@@ -21,7 +21,7 @@
   import { sourcesOf, type Source } from "./panels/sources";
   import { LAYOUT, LINK_DROP, linkPoints } from "./links";
   import Links from "../ui/drawing/Links.svelte";
-  import { NARROW_PANELS, type NarrowCore } from "./stage";
+  import { NARROW_PANELS, panelsOverCore, type NarrowCore } from "./stage";
 
   let {
     store,
@@ -140,6 +140,7 @@
 
   const left = $derived(linkPoints("left", width, panelTop));
   const right = $derived(linkPoints("right", width, panelTop));
+  const overCore = $derived(panelsOverCore(width, narrowCore));
   /** How far each panel has come in, its entry and its own motion together. */
   const leftIn = $derived(Math.min(entry.left, sourcesPanel.opacity));
   const rightIn = $derived(Math.min(entry.right, activityPanel.opacity));
@@ -182,12 +183,12 @@
   </div>
 
   {#if showSources}
-    <div class="side left" style:opacity={leftIn} style:transform={slide(-1, leftIn)}>
+    <div class="side left" class:over-core={overCore} style:opacity={leftIn} style:transform={slide(-1, leftIn)}>
       <SourcesPanel sources={sourcesShown} nowMs={now} {still} />
     </div>
   {/if}
   {#if showActivity}
-    <div class="side right" style:opacity={rightIn} style:transform={slide(1, rightIn)}>
+    <div class="side right" class:over-core={overCore} style:opacity={rightIn} style:transform={slide(1, rightIn)}>
       <ActivityPanel rows={activityShown.rows} earlier={activityShown.earlier} nowMs={now} {still} />
     </div>
   {/if}

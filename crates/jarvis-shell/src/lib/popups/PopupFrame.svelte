@@ -7,7 +7,7 @@
    * - `orb`: a card above the orb, at the bottom right (look at the screen,
    *   file changed: 48 px from the right, 128 px from the bottom), that
    *   leaves the rest of the screen usable.
-   * - `side`: a chamfered card at the top right (Office changes: 48 px from
+   * - `side`: a window at the top right (Office changes: 48 px from
    *   the right and from the top), beside the application it talks about;
    *   not modal either.
    */
@@ -203,9 +203,9 @@
 {/snippet}
 
 <dialog
-  class="popup {placement}"
+  class="popup frame-window {placement}"
   class:split
-  class:chamfered={placement === "side"}
+  class:bracketed={placement !== "center"}
   aria-labelledby="{id}-title"
   aria-describedby={privacy ? `${id}-privacy` : undefined}
   style:--popup-opacity={motion.opacity}
@@ -294,7 +294,7 @@
   .main {
     gap: var(--space-24);
     padding: var(--space-32) var(--space-48);
-    background: var(--color-surface);
+    background: var(--panel-solid);
     box-shadow: var(--shadow-popup);
   }
 
@@ -303,8 +303,6 @@
     width: min(var(--popup-width), calc(100vw - 2 * 48px));
     max-height: calc(100vh - 128px - 48px);
     padding: var(--space-24);
-    background: var(--color-surface);
-    box-shadow: var(--shadow-card);
   }
 
   .side {
@@ -313,7 +311,6 @@
     max-height: calc(100vh - var(--popup-top) - 48px);
     padding: var(--space-24);
     border-radius: 0;
-    background: transparent;
   }
 
   /*
