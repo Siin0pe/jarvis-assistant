@@ -119,7 +119,7 @@ pub struct Orchestrator {
     /// the release overtake the press, nor a press reopen a microphone
     /// being cut.
     microphone: tokio::sync::Mutex<VoiceMode>,
-    /// The records spoken commands started, waited for at the end.
+    /// The records `settings.set` started, waited for at the end.
     records: TaskTracker,
     /// The profile the model last asked to switch to once its answer ends,
     /// and the one task that applies it.

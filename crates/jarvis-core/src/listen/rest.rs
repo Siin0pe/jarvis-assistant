@@ -14,7 +14,12 @@ use super::schedule::{Deadline, Key, Opener, TRANSCRIPT_WAIT};
 use super::transition::{Request, Rest};
 
 impl ListenController {
-    /// [`answered`](Self::answered), with `order` held by the caller.
+    /// An answer came, an exchange, with `order` held by the caller: out of
+    /// a pause, the conversation's end counts again; awake, the minute
+    /// (EF-28) starts again and the follow-up window opens, unless 3 requests
+    /// (`FOLLOW_UPS_WITHOUT_WAKE`) were heard without the wake word since the
+    /// last wake: then Jarvis goes back to rest, once no turn runs and he no
+    /// longer speaks.
     ///
     /// The window the push-to-talk key opened stays as it is, until the
     /// voice has sent what was said with it: a request said over the answer

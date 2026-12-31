@@ -36,8 +36,7 @@ pub use timeouts::{ListenTimeouts, SESSION_END};
 use transition::{Request, Rest, next};
 
 /// Conducts the listening states (EF-25 to EF-28), from the wake word, the
-/// shortcuts, the HUD's commands and the voice's direct commands, and their
-/// timers.
+/// shortcuts and the HUD's commands, and their timers.
 ///
 /// Each new state is published as `listen.state` and sent to the voice
 /// chain. A request that leaves the state as it is (a wake while active, a
