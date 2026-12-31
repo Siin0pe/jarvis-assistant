@@ -23,7 +23,7 @@ async fn a_mail_said_sent_with_no_sending_is_said_as_the_model_wrote_it() {
     let tools = FakeTools::new(&[("acme.post", "post.deliver", returns("Delivered."))]);
     let events = run(
         &agent(&model, &tools, &gate()),
-        context("Envoie le mail à Paul.", vec![]),
+        context("Qu'en est-il du mail à Paul ?", vec![]),
     )
     .await;
     let said: String = events
