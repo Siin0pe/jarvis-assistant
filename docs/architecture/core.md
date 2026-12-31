@@ -187,7 +187,7 @@ numbers, addresses, French and English abbreviations, initials and list numbers 
 | Malformed tool call | Error sent back to the model, one retry |
 | Answer cut at the length limit | Its text stays, Jarvis says it is incomplete in the turn's language, and none of its tool calls runs |
 | Model "thinking" mode | Off by default (voice latency), can be enabled |
-| System prompt | ≤ 2,500 tokens ([numbers](../rules/numbers.md)), the core's own text checked by a unit test, what plugins add not bounded; skills listed by name, loaded on demand with `load_skill`; asks for short spoken answers in the turn's language, and names Tony Stark when asked who created Jarvis (`agent/prompt.rs`) |
+| System prompt | ≤ 2,500 tokens ([numbers](../rules/numbers.md)), the core's own text checked by a unit test, what plugins add not bounded; skills listed by name, loaded on demand with `load_skill`; general rules only, none aimed at a phrase, a tool or a job, and the state under headings with no order ([ADR-0226](../decisions/ADR-0226-general-rules-only-in-the-prompt.md)); asks for short spoken answers in the turn's language, and names Tony Stark when asked who created Jarvis (`agent/prompt.rs`) |
 | History | Summarized beyond 24,000 tokens (planned) |
 | Interruption | Cancellation token stops the model request and running tools (MCP `notifications/cancelled`); `turn.ended` within 200 ms (spec §6.2) |
 | Receipt | One per call that changes something, built ([ADR-0132](../decisions/ADR-0132-receipt-after-each-action.md)): the gate fills `ToolResult.receipt` (`permissions/receipt.rs`) from the tool's `receipt` when its outcome is `done`, else from its summary; the model never reads it |

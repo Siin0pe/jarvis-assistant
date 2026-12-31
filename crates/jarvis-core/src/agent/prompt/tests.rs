@@ -222,6 +222,26 @@ fn tells_the_model_that_only_a_tool_call_acts() {
     );
 }
 
+/// Who Jarvis is, the language, the time zone, the state and the general
+/// rules: the whole prompt, so that a line added to it is seen.
+#[test]
+fn the_prompt_of_a_bare_turn_is_these_lines() {
+    assert_eq!(
+        system_prompt(&context(), &[], &[], &[], &[]),
+        "You are Jarvis, a voice assistant running locally on the user's computer (freebsd).\n\
+         Tony Stark created you.\n\
+         Answer in French. Tutoie l'utilisateur : « tu », jamais « vous ».\n\
+         You speak: keep answers brief.\n\
+         Only a tool call does something: never say you did, noted or will do something without \
+         calling its tool in the same answer.\n\
+         Use the tools when they help. When several tool calls form one plan, ask for them in the \
+         same answer: the user sees and validates the plan at once.\n\
+         Never write a tool's name or a call in your answer: call the tool.\n\
+         The user's time zone is Europe/Paris.\n\
+         Connections to online accounts: none.\n"
+    );
+}
+
 #[test]
 fn names_no_usual_folder_for_a_path() {
     for lang in [Lang::Fr, Lang::En] {

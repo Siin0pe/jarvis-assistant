@@ -26,10 +26,7 @@ pub(super) fn every_account() -> [LinkableAccount; 8] {
 #[test]
 fn the_prompt_says_there_is_no_connection_when_the_user_has_none() {
     let prompt = system_prompt(&context(), &[], &[], &[], &[]);
-    assert!(
-        prompt.contains(&format!("{CONNECTIONS}none.\n")),
-        "{prompt}"
-    );
+    assert!(prompt.contains(&format!("{CONNECTIONS}none.\n")), "{prompt}");
 }
 
 #[test]
