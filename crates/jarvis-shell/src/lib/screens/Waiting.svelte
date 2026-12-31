@@ -58,11 +58,39 @@
   const line = $derived(lineOf(turn));
   let cardUnfocused = $state(false);
   let cardDrawn = $state(false);
-  const waitingAnnounced = $derived(cardUnfocused && (turn?.permission ?? null) !== null);
+  const asking = $derived((turn?.permission ?? null) !== null);
+  const waitingAnnounced = $derived(cardUnfocused && asking);
+
+  // What the card covers leaves the page, so the card cannot give the focus
+  // back to it: the same button takes it once it is back.
+  let bottom: HTMLElement | undefined;
+  let held: { card: string; button: number } | null = null;
+
+  /** The answer line by its class, since its words move on; a notice by its words. */
+  function nameOf(card: Element): string {
+    return card.classList.contains("answer") ? "answer" : (card.textContent ?? "");
+  }
+
+  $effect.pre(() => {
+    if (!asking) return;
+    const focused = document.activeElement;
+    const card = focused?.closest(".notice, .answer");
+    if (!(focused instanceof HTMLButtonElement) || !card || !bottom?.contains(card)) return;
+    held = { card: nameOf(card), button: [...card.querySelectorAll("button")].indexOf(focused) };
+  });
+
+  $effect(() => {
+    if (asking || cardDrawn || held === null) return;
+    const { card, button } = held;
+    held = null;
+    if (document.activeElement !== document.body) return;
+    const back = [...(bottom?.querySelectorAll(".notice, .answer") ?? [])].find((shown) => nameOf(shown) === card);
+    back?.querySelectorAll("button")[button]?.focus({ preventScroll: true });
+  });
 </script>
 
 <div class="waiting">
-  <div class="bottom">
+  <div class="bottom" bind:this={bottom}>
     <!-- Kept mounted under a card: the live region reads the notice once the card left. -->
     <NoticeStack notices={cardDrawn ? [] : store.state.notices} {send} actions line />
     <div class="approval">

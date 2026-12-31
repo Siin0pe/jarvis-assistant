@@ -608,6 +608,26 @@ describe("Waiting layer on settings and history", () => {
     expect(status.textContent).toContain(texts.answer.answering);
   });
 
+  it("gives the focus back to the button the card covered", async () => {
+    const store = new HudStore({ now: () => 0 });
+    store.state.settings = settings({ reducedMotion: true });
+    const { send } = waitingSender();
+    const root = render(MainWindow, { store, send, windows, screen: { name: "settings", section: "general" } });
+    emit(store, 1, "turn-1", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Note", lang: "fr" } });
+    emit(store, 2, null, {
+      type: "notice",
+      notice: { id: "n-1", pluginId: null, level: "info", text: "Rappel.", spoken: false, actions: [] },
+    });
+    find(root, ".waiting .notice button").focus();
+
+    emit(store, 3, "turn-1", { type: "permission.request", request: safeRequest("plan-one") });
+    expect(root.querySelector(".waiting .notice")).toBeNull();
+    emit(store, 4, "turn-1", { type: "permission.decision", planId: "plan-one", decision: "deny", rejected: [] });
+    await settled();
+
+    expect(document.activeElement).toBe(find(root, ".waiting .notice button"));
+  });
+
   it("shows the right answer line for running, finished, failed, and empty turns", () => {
     const store = new HudStore({ now: () => 0 });
     const { send } = waitingSender();
