@@ -184,7 +184,7 @@ describe("FunctionsSection", () => {
     expect(find(root, ".card").classList.contains("off")).toBe(true);
 
     publish(store, { type: "plugin.state", pluginId: "jarvis.websearch", state: { status: "failed", reason: "crashed" } });
-    expect(find(root, ".item .help").classList.contains("problem")).toBe(true);
+    expect(find(root, ".item .help").dataset.tone).toBe("error");
   });
 
   it("switches a function from its line in the list, and shows its page", async () => {

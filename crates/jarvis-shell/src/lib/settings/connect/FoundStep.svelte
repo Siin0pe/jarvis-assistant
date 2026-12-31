@@ -6,7 +6,7 @@
   import Button from "../../ui/Button.svelte";
   import type { Service } from "../connections";
   import Actions from "./Actions.svelte";
-  import AlertBox from "./AlertBox.svelte";
+  import Message from "../../ui/Message.svelte";
   import Facts from "./Facts.svelte";
   import { factsOf, foundHeader, isOfficial, knownHeader } from "./server";
   import ServiceHeader from "./ServiceHeader.svelte";
@@ -36,7 +36,7 @@
   <Facts {...factsOf(service, name)} />
 {/if}
 {#if !official}
-  <AlertBox title={dialog.beforeContinuing} advice={dialog.unofficialAdvice} warning />
+  <Message boxed tone="wait" role="alert" advice={dialog.unofficialAdvice}>{dialog.beforeContinuing}</Message>
 {/if}
 <Actions>
   <Button variant={official ? "primary" : "warning"} onclick={onproceed}>

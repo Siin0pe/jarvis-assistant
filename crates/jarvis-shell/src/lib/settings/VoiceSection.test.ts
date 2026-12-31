@@ -334,7 +334,7 @@ describe("VoiceSection", () => {
     await settle();
     expect(sent.at(-1)).toEqual({ type: "voice.test", lang: "fr" });
     expect(find(root, "[role=status].live").textContent?.trim()).toBe("Essai lancé : Jarvis dit une phrase avec cette voix.");
-    expect(find(root, "[role=status].live").querySelector(".problem")).toBeNull();
+    expect(find(root, "[role=status].live").querySelector('[data-tone="error"]')).toBeNull();
   });
 
   it("plays the sample of a voice still to download, and asks the core nothing", async () => {

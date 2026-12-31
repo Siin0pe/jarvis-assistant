@@ -10,6 +10,7 @@
   import TextField from "../ui/TextField.svelte";
   import { groupByDay, timeLabel } from "./days";
   import type { HistoryList, ListFailure } from "./list.svelte";
+  import Message from "../ui/Message.svelte";
 
   let {
     list,
@@ -71,10 +72,12 @@
   {#if list.loading}
     <p class="note" role="status">{texts.history.loading}</p>
   {:else if list.failure !== null}
-    <div class="note" role="alert">
-      <p>{message(list.failure)}</p>
+    {#snippet retry()}
       <Button class="retry" onclick={() => void list.search(text)}>{texts.history.retry}</Button>
-    </div>
+    {/snippet}
+    <Message as="div" class="history-failure" role="alert" action={retry}>
+      <p>{message(list.failure)}</p>
+    </Message>
   {:else if list.sessions.length === 0}
     <p class="note" role="status">
       {list.query === null ? texts.history.empty : texts.history.noMatch(list.query)}
@@ -101,10 +104,12 @@
     {#if list.loadingMore}
       <p class="note" role="status">{texts.history.loadingMore}</p>
     {:else if list.moreFailure !== null}
-      <div class="note" role="alert">
-        <p>{texts.history.moreFailed}</p>
+      {#snippet retryMore()}
         <Button variant="quiet" class="retry" onclick={() => void list.more()}>{texts.history.retry}</Button>
-      </div>
+      {/snippet}
+      <Message as="div" class="history-more-failure" role="alert" action={retryMore}>
+        <p>{texts.history.moreFailed}</p>
+      </Message>
     {/if}
   {/if}
   <div class="end" bind:this={end}></div>
@@ -165,7 +170,22 @@
     color: var(--color-text-muted);
   }
 
-  .note p {
+  :global(.history-more-failure) p {
+    margin: 0 0 var(--space-8);
+  }
+
+  :global(.history-failure),
+  :global(.history-more-failure) {
+    margin: var(--space-12);
+  }
+
+  /* The mockup writes a history it cannot read as body text. */
+  :global(.history-failure) {
+    font-size: var(--text-body);
+    color: var(--color-text);
+  }
+
+  :global(.history-failure) p {
     margin: 0 0 var(--space-8);
   }
 

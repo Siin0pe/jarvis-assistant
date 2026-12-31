@@ -108,6 +108,6 @@ describe("their style", () => {
   });
 
   it("keeps the second line of the chosen function at the regular weight", () => {
-    expect(row).toMatch(/\.help \{[^}]*font-weight: var\(--weight-regular\);/);
+    expect(row).toMatch(/\.text :global\(\.help\) \{[^}]*font-weight: var\(--weight-regular\);/);
   });
 });

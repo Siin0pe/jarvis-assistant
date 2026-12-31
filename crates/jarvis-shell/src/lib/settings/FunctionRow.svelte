@@ -64,12 +64,12 @@
     outline-offset: calc(-1 * var(--focus-offset));
   }
 
-  :global(li.row.function-row .help:not(.problem)) {
+  :global(li.row.function-row .help:not([data-tone="error"])) {
     color: var(--color-text-soft);
   }
 
   /* A function switched off reads quieter than one that is on. */
-  :global(li.row.function-row.off .help:not(.problem)) {
+  :global(li.row.function-row.off .help:not([data-tone="error"])) {
     color: var(--color-text-muted);
   }
 

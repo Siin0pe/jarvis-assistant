@@ -7,6 +7,7 @@
   import type { AudioDevice } from "../protocol/AudioDevice";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
+  import Message from "../ui/Message.svelte";
   import { processedMicrophone } from "./voice";
 
   let {
@@ -27,7 +28,7 @@
 
 {#if processed !== null}
   <div class="processed">
-    <p class="line">{texts.voice.processed}</p>
+    <Message tone="wait" class="processed-line">{texts.voice.processed}</Message>
     {#if processed.direct !== null}
       {@const direct = processed.direct}
       <Button size="compact" onclick={() => choose(direct.id)}>{texts.voice.useDirect(direct.name)}</Button>
@@ -44,11 +45,8 @@
     margin-top: var(--space-12);
   }
 
-  .line {
-    margin: 0;
-    font-size: var(--text-small);
+  :global(.processed-line) {
     line-height: var(--leading-list);
-    color: var(--color-warning);
   }
 
   .processed :global(button) {

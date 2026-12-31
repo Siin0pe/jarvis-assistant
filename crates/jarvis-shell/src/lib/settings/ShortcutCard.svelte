@@ -11,6 +11,7 @@
   import Button from "../ui/Button.svelte";
   import Kbd from "../ui/Kbd.svelte";
   import Row from "../ui/Row.svelte";
+  import Message from "../ui/Message.svelte";
   import { recorded, stateNote } from "./listening";
 
   interface Props {
@@ -99,11 +100,11 @@
       <p class="note text-caption">{sending ? texts.listening.sending : texts.listening.recording}</p>
     {/if}
     {#if refusal !== null}
-      <p class="note text-caption problem">{refusal()}</p>
+      <Message tone="error" class="shortcut-problem">{refusal()}</Message>
     {/if}
   </div>
   {#if note !== null}
-    <p class="note text-caption problem">{note}</p>
+    <Message tone="error" class="shortcut-problem">{note}</Message>
   {/if}
   {#snippet actions()}
     <span class="keys">
@@ -166,7 +167,7 @@
     margin: var(--space-4) 0 0;
   }
 
-  .problem {
-    color: var(--color-danger);
+  :global(.shortcut-problem) {
+    margin: var(--space-4) 0 0;
   }
 </style>

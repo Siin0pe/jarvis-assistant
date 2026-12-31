@@ -29,7 +29,7 @@
   import WindowHeader from "../ui/WindowHeader.svelte";
   import Actions from "./connect/Actions.svelte";
   import AddedStep from "./connect/AddedStep.svelte";
-  import AlertBox from "./connect/AlertBox.svelte";
+  import Message from "../ui/Message.svelte";
   import ChooseStep from "./connect/ChooseStep.svelte";
   import FailureStep from "./connect/FailureStep.svelte";
   import FoundStep from "./connect/FoundStep.svelte";
@@ -507,7 +507,7 @@
     <FoundStep {service} {name} onproceed={() => rights(service)} onanother={home} />
   {:else if view.kind === "unread"}
     {@const again = view.again}
-    <AlertBox title={view.title()} advice={view.advice?.() ?? null} />
+    <Message boxed tone="error" role="alert" advice={view.advice?.() ?? null}>{view.title()}</Message>
     <Actions>
       {#if again !== null}
         <Button variant="primary" onclick={again.run}>{again.label()}</Button>

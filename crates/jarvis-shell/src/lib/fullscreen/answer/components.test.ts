@@ -116,7 +116,7 @@ describe("the answer", () => {
     const { state, clock } = await replay("failed_turn", 1_500);
     const status = find(render(Answer, { turn: turnOf(state), clock }), "[role=status]");
     expect(status.textContent).toBe("La réponse a échoué.");
-    expect(status.classList.contains("failed")).toBe(true);
+    expect(status.dataset.tone).toBe("error");
   });
 
   it("writes a short answer at the mockup's size", async () => {

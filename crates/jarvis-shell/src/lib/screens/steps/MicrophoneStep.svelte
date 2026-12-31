@@ -32,6 +32,7 @@
   import Button from "../../ui/Button.svelte";
   import ProgressBar from "../../ui/ProgressBar.svelte";
   import Select from "../../ui/Select.svelte";
+  import Message from "../../ui/Message.svelte";
   import { chosenMicrophone, hearsName, isNewWakeWord, levelPercent, WAKE_WAIT_MS } from "../microphone";
 
   let {
@@ -229,7 +230,7 @@
     </div>
 
     {#if trouble !== null}
-      <p class="note problem" role="alert">{trouble}</p>
+      <Message tone="error" class="microphone-problem" role="alert">{trouble}</Message>
       <div class="retry">
         <Button size="compact" onclick={retry}>{texts.journey.microphone.retry}</Button>
       </div>
@@ -267,7 +268,7 @@
     {/if}
 
     {#if problem !== null}
-      <p class="note problem" role="alert">{problem()}</p>
+      <Message tone="error" class="microphone-problem" role="alert">{problem()}</Message>
     {/if}
   {/if}
 </div>
@@ -336,8 +337,9 @@
     color: var(--color-text-muted);
   }
 
-  .problem {
-    color: var(--color-danger);
+  :global(.microphone-problem) {
+    margin: var(--space-12) 0 0;
+    line-height: var(--leading-list);
   }
 
   .retry {

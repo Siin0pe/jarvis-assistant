@@ -7,7 +7,7 @@
   import { type Sentence, texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import Actions from "./Actions.svelte";
-  import AlertBox from "./AlertBox.svelte";
+  import Message from "../../ui/Message.svelte";
 
   let {
     example: entryExample,
@@ -52,7 +52,7 @@
   {/if}
 </div>
 {#if problem !== null}
-  <AlertBox title={problem()} />
+  <Message boxed tone="error" role="alert">{problem()}</Message>
 {/if}
 <Actions>
   {#if example !== null}

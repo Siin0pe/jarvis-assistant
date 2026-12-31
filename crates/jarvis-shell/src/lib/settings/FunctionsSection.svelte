@@ -40,6 +40,7 @@
   import { accountKey, accountRefusal, connectionRefusal, current, isConnected, unlisted } from "./connections";
   import FunctionCard from "./FunctionCard.svelte";
   import FunctionList from "./FunctionList.svelte";
+  import Message from "../ui/Message.svelte";
   import { alsoOn, drawnState, isOn, pluginRefusal } from "./functions";
   import { accepted, refusalText } from "./permissions";
   import { allAsked, withLevel } from "./tools";
@@ -390,7 +391,7 @@
 {:else if listed.kind === "missing"}
   <p class="note">{texts.functions.missing}</p>
 {:else if listed.kind === "failed"}
-  <p class="note problem" role="alert">{texts.functions.loadFailed}</p>
+  <Message tone="error" class="functions-problem" role="alert">{texts.functions.loadFailed}</Message>
   <Button onclick={() => void load()}>{texts.functions.retry}</Button>
 {:else if plugins.length === 0 && connections.length === 0 && accountRows.length === 0}
   <p class="note">{texts.functions.none}</p>
@@ -531,7 +532,7 @@
     color: var(--color-text-muted);
   }
 
-  .problem {
-    color: var(--color-danger);
+  :global(.functions-problem) {
+    margin: var(--space-16) 0 var(--space-8);
   }
 </style>

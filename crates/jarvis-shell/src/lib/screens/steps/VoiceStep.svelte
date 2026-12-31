@@ -22,6 +22,7 @@
   import Button from "../../ui/Button.svelte";
   import ListItem from "../../ui/ListItem.svelte";
   import LanguageButtons from "../LanguageButtons.svelte";
+  import Message from "../../ui/Message.svelte";
   import {
     chosenVoice,
     mayChoose,
@@ -262,7 +263,7 @@
   {/if}
 </div>
 {#if problem !== null}
-  <p class="problem" role="alert">{problem()}</p>
+  <Message tone="error" class="voice-problem" role="alert">{problem()}</Message>
 {/if}
 
 <style>
@@ -354,10 +355,8 @@
     max-width: 560px;
   }
 
-  .problem {
+  :global(.voice-problem) {
     max-width: 560px;
     margin: var(--space-12) 0 0;
-    font-size: var(--text-small);
-    color: var(--color-danger);
   }
 </style>

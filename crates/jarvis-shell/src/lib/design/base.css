@@ -372,9 +372,3 @@ a:hover {
   color: var(--color-text);
   opacity: var(--opacity-disabled);
 }
-
-.hud-field-error {
-  margin: 0;
-  font-size: var(--text-small);
-  color: var(--color-danger);
-}

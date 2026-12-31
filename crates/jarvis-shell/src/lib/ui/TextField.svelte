@@ -3,6 +3,7 @@
   // `<input>` named by `label`, or by a `<label for={id}>` of the screen, with
   // an error message tied to it when `error` is set.
   import type { HTMLInputAttributes } from "svelte/elements";
+  import Message from "./Message.svelte";
 
   interface Props extends Omit<HTMLInputAttributes, "type" | "value"> {
     type?: "text" | "search" | "password";
@@ -54,5 +55,5 @@
     bind:this={ref}
     bind:value
   />
-  {#if error}<p id={errorId} class="hud-field-error">{error}</p>{/if}
+  {#if error}<Message id={errorId} tone="error">{error}</Message>{/if}
 </div>

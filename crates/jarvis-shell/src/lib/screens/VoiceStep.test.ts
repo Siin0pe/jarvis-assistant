@@ -202,7 +202,7 @@ describe("the language and voice step", () => {
     await settled();
     expect(sent.at(-1)).toEqual({ type: "voice.test", lang: "fr" });
     expect(find(root, ".live").textContent?.trim()).toBe(texts.voice.testStarted);
-    expect(find(root, ".live").querySelector(".problem")).toBeNull();
+    expect(find(root, ".live").querySelector('[data-tone="error"]')).toBeNull();
 
     named<HTMLButtonElement>(root, ".language", "Anglais").click();
     await settled();

@@ -12,6 +12,7 @@
   import Button from "../ui/Button.svelte";
   import RadioCard from "../ui/RadioCard.svelte";
   import { SettingChoice, type ChoiceField, type ChoiceWords } from "./choice.svelte";
+  import Message from "../ui/Message.svelte";
 
   type Value = CoreSettings[Field];
 
@@ -100,7 +101,7 @@
       <div><Button variant="primary" onclick={() => void choose(chosen as Value)}>{words.apply}</Button></div>
     {/if}
     {#if problem !== null}
-      <p class="note problem" role="alert">{problem}</p>
+      <Message tone="error" role="alert">{problem}</Message>
     {/if}
   </fieldset>
 {/if}
@@ -118,14 +119,5 @@
   legend {
     margin-bottom: var(--space-8);
     padding: 0;
-  }
-
-  .note {
-    margin: 0;
-    font-size: var(--text-small);
-  }
-
-  .problem {
-    color: var(--color-danger);
   }
 </style>

@@ -187,7 +187,7 @@ describe("ListeningSection", () => {
     expect(card(root, "« Jarvis »").textContent).toContain("Les raccourcis ne marchent pas sur ce système.");
     expect(keysOf(card(root, "« Jarvis, pause »"))).toEqual(["Alt", "P"]);
     expect(card(root, "« Jarvis, pause »").textContent).toContain("Ces touches sont déjà prises : ce raccourci ne marche pas");
-    expect(card(root, "« Jarvis, stop »").querySelector(".problem")).toBeNull();
+    expect(card(root, "« Jarvis, stop »").querySelector('[data-tone="error"]')).toBeNull();
   });
 
   it("lets the core's shortcuts replace the keys it accepted", async () => {

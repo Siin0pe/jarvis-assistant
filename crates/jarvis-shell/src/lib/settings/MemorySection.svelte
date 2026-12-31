@@ -23,6 +23,7 @@
   import Checkbox from "../ui/Checkbox.svelte";
   import Row from "../ui/Row.svelte";
   import TextField from "../ui/TextField.svelte";
+  import Message from "../ui/Message.svelte";
   import { focusAfterRemoval } from "./focus";
   import { newest } from "./revision";
   import { countLabel, itemLabel, MEMORY_PAGE_SIZE, memoryRefusal, procedureTask, rememberedLabel, settingRefusal } from "./memory";
@@ -298,7 +299,7 @@
 
   {#if shown === null}
     {#if loaded.kind === "failed"}
-      <p class="note problem" role="alert">{texts.memory.settingLoadFailed}</p>
+      <Message tone="error" class="memory-problem" role="alert">{texts.memory.settingLoadFailed}</Message>
       <Button size="compact" onclick={() => void loadSettings()}>{texts.memory.retry}</Button>
     {:else}
       <p class="note" role="status">{texts.memory.loading}</p>
@@ -318,7 +319,7 @@
   {#if page === "loading"}
     <p class="note" role="status">{texts.memory.loading}</p>
   {:else if page === "failed"}
-    <p class="note problem" role="alert">{texts.memory.loadFailed}</p>
+    <Message tone="error" class="memory-problem" role="alert">{texts.memory.loadFailed}</Message>
     <Button size="compact" onclick={() => void load()}>{texts.memory.retry}</Button>
   {:else if items.length === 0 && next === null}
     <p class="note" role="status">{texts.memory.empty}</p>
@@ -367,7 +368,7 @@
       {/each}
     </ul>
     {#if moreFailed}
-      <p class="note problem" role="alert">{texts.memory.moreFailed}</p>
+      <Message tone="error" class="memory-problem" role="alert">{texts.memory.moreFailed}</Message>
     {/if}
     {#if next !== null}
       <div class="more">
@@ -448,7 +449,7 @@
     color: var(--color-text-muted);
   }
 
-  .problem {
-    color: var(--color-danger);
+  :global(.memory-problem) {
+    margin: var(--space-16) 0 0;
   }
 </style>

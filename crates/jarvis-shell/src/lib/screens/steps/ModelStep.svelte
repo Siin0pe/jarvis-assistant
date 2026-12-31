@@ -13,6 +13,7 @@
   import { type Sentence, texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import RadioCard from "../../ui/RadioCard.svelte";
+  import Message from "../../ui/Message.svelte";
   import {
     addRefusal,
     customProfiles,
@@ -213,12 +214,12 @@
        region inserted with its text already in it. -->
   <div role="status">
     {#if warning !== null}
-      <p class="warning">{warning()}</p>
+      <Message tone="wait" class="model-warning">{warning()}</Message>
     {/if}
   </div>
 
   {#if problem !== null}
-    <p class="problem" role="alert">{problem()}</p>
+    <Message tone="error" class="model-problem" role="alert">{problem()}</Message>
   {/if}
 </div>
 
@@ -323,16 +324,12 @@
     color: var(--color-text-muted);
   }
 
-  .warning {
+  :global(.model-warning) {
     margin: var(--space-12) 0 0;
-    font-size: var(--text-small);
     line-height: var(--leading-list);
-    color: var(--color-warning);
   }
 
-  .problem {
+  :global(.model-problem) {
     margin: var(--space-12) 0 0;
-    font-size: var(--text-small);
-    color: var(--color-danger);
   }
 </style>

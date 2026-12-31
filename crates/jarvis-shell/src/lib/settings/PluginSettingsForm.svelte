@@ -11,6 +11,7 @@
   import Select from "../ui/Select.svelte";
   import Switch from "../ui/Switch.svelte";
   import TextField from "../ui/TextField.svelte";
+  import Message from "../ui/Message.svelte";
   import { type Draft, draftOf, settingsRefusal, valuesOf } from "./plugin-settings";
 
   let {
@@ -79,7 +80,7 @@
 {#if loaded.kind === "loading"}
   <p class="note" role="status">{texts.functions.settings.loading}</p>
 {:else if loaded.kind === "failed"}
-  <p class="note problem" role="alert">{loaded.text()}</p>
+  <Message tone="error" class="form-note" role="alert">{loaded.text()}</Message>
   <Button onclick={() => void load()}>{texts.functions.retry}</Button>
 {:else}
   {@const secretsSet = loaded.secretsSet}
@@ -123,7 +124,7 @@
 {/if}
 <div role="status">
   {#if notice !== null}
-    <p class="note" class:problem={notice.problem}>{notice.text()}</p>
+    <Message tone={notice.problem ? "error" : "neutral"} class="form-note">{notice.text()}</Message>
   {/if}
 </div>
 
@@ -162,7 +163,7 @@
     color: var(--color-text-muted);
   }
 
-  .problem {
-    color: var(--color-danger);
+  :global(.form-note) {
+    margin: var(--space-16) 0 var(--space-8);
   }
 </style>

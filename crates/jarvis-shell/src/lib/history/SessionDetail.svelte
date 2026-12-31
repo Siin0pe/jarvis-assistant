@@ -19,6 +19,7 @@
   import type { SessionActions } from "./actions.svelte";
   import { groupByDay, timeLabel, whenLabel } from "./days";
   import type { SessionFailure, SessionReader } from "./session.svelte";
+  import Message from "../ui/Message.svelte";
   import { actionsOf, endOf } from "./turns";
 
   let {
@@ -184,7 +185,7 @@
         </div>
       {/if}
       {#if actions.failure !== null}
-        <p class="failure" role="alert">{texts.history.actionFailed[actions.failure]}</p>
+        <Message tone="error" role="alert">{texts.history.actionFailed[actions.failure]}</Message>
       {/if}
     </footer>
   {/if}
@@ -334,11 +335,5 @@
   .confirm p {
     margin: 0;
     font-size: var(--text-body);
-  }
-
-  .failure {
-    margin: 0;
-    font-size: var(--text-small);
-    color: var(--color-danger);
   }
 </style>

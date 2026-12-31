@@ -10,6 +10,7 @@
   import { settingsForLanguage } from "../../settings/language";
   import { texts } from "../../texts";
   import LanguageButtons from "../LanguageButtons.svelte";
+  import Message from "../../ui/Message.svelte";
 
   let {
     settings,
@@ -47,7 +48,7 @@
       onchoose={(language) => void choose(language)}
     />
     {#if problem !== null}
-      <p class="problem" role="alert">{problem}</p>
+      <Message tone="error" class="language-problem" role="alert">{problem}</Message>
     {/if}
   </div>
 {/if}
@@ -57,9 +58,7 @@
     margin-top: var(--space-32);
   }
 
-  .problem {
+  :global(.language-problem) {
     margin: var(--space-12) 0 0;
-    font-size: var(--text-small);
-    color: var(--color-danger);
   }
 </style>

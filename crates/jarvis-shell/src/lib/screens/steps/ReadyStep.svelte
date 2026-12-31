@@ -12,6 +12,7 @@
   import { texts } from "../../texts";
   import Kbd from "../../ui/Kbd.svelte";
   import Row from "../../ui/Row.svelte";
+  import Message from "../../ui/Message.svelte";
 
   let {
     shortcuts = null,
@@ -49,7 +50,7 @@
       {#each rows as row (row.action)}
         <Row as="li" title={texts.keys.actions[row.action]}>
           {#if row.state !== "active"}
-            <p class="note problem">{texts.listening.state[row.state]}</p>
+            <Message tone="error" class="shortcut-state">{texts.listening.state[row.state]}</Message>
           {/if}
           {#snippet actions()}
             <span class="keys">
@@ -140,7 +141,8 @@
     margin: 0;
   }
 
-  .problem {
-    color: var(--color-danger);
+  :global(.shortcut-state) {
+    margin: var(--space-12) 0 0;
+    line-height: var(--leading-list);
   }
 </style>

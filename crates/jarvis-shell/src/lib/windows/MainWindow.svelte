@@ -21,6 +21,7 @@
   import Waiting from "../screens/Waiting.svelte";
   import AutostartQuestion from "../settings/AutostartQuestion.svelte";
   import { drawTheme, ThemeChoice } from "../settings/theme.svelte";
+  import Message from "../ui/Message.svelte";
   import { texts } from "../texts";
   import type { WindowSwitch } from "./switch";
 
@@ -134,7 +135,7 @@
 {/if}
 
 {#if nav.failure !== null}
-  <p class="failure" role="alert">{texts.nav.switchFailed}</p>
+  <Message tone="error" class="switch-failure" role="alert">{texts.nav.switchFailed}</Message>
 {/if}
 
 <style>
@@ -172,15 +173,13 @@
     min-height: 0;
   }
 
-  .failure {
+  :global(.switch-failure) {
     position: fixed;
     left: 50%;
     bottom: var(--space-48);
     transform: translateX(-50%);
     margin: 0;
     padding: var(--space-8) var(--space-12);
-    font-size: var(--text-small);
-    color: var(--color-danger);
     background: var(--color-surface);
     border: var(--stroke-hairline) solid var(--color-danger-line);
   }

@@ -19,6 +19,7 @@
   import { localized } from "../localized";
   import PluginSettingsForm from "./PluginSettingsForm.svelte";
   import ToolList from "./ToolList.svelte";
+  import Message from "../ui/Message.svelte";
 
   let {
     info,
@@ -82,7 +83,7 @@
     <div class="text">
       <h3 id="{id}-name">{name}</h3>
       <p class="description">{localized(meta.description, language)}</p>
-      <p class="meta">{texts.functions.version(meta.version)} · <span class:problem={line.problem}>{line.text}</span></p>
+      <p class="meta">{texts.functions.version(meta.version)} · <Message as="span" tone={line.problem ? "error" : "neutral"}>{line.text}</Message></p>
       {#if !on && alsoOn.length > 0}
         <p class="also">{texts.functions.alsoOn(alsoOn)}</p>
       {/if}
@@ -98,7 +99,7 @@
       }}
     />
   </div>
-  <p class="refusal" role="status">{refusal ?? ""}</p>
+  <Message tone="error" class="function-refusal" role="status">{refusal ?? ""}</Message>
 
   <h4>{texts.functions.access.title}</h4>
   <ul class="access">
@@ -180,12 +181,7 @@
     color: var(--color-accent);
   }
 
-  .refusal {
-    font-size: var(--text-small);
-    color: var(--color-danger);
-  }
-
-  .refusal:not(:empty) {
+  :global(.function-refusal:not(:empty)) {
     padding-top: var(--space-8);
   }
 
@@ -233,9 +229,5 @@
 
   .off .dims {
     opacity: var(--opacity-disabled);
-  }
-
-  .problem {
-    color: var(--color-danger);
   }
 </style>

@@ -21,6 +21,7 @@
   import { choose, type OrbMenuItem, type OrbMenuState } from "../reduced/orb_menu";
   import { drawTheme } from "../settings/theme.svelte";
   import type { HudStore } from "../stores/hud.svelte";
+  import Message from "../ui/Message.svelte";
   import { texts } from "../texts";
   import { quit as endJarvis, type Quit } from "./quit";
   import { windowSizeFor, type WindowFit } from "./fit";
@@ -183,10 +184,10 @@
       </div>
     {/if}
     {#if menuError !== null}
-      <p class="menu-error frame-line" role="alert">{menuError}</p>
+      <Message tone="error" class="menu-error frame-line" role="alert">{menuError}</Message>
     {/if}
     {#if feedFailed}
-      <p class="feed-error frame-line" role="alert">{texts.bridge.feedFailed}</p>
+      <Message tone="error" class="feed-error frame-line" role="alert">{texts.bridge.feedFailed}</Message>
     {/if}
     <OrbButton
       bind:ref={orbButton}
@@ -241,20 +242,16 @@
   }
 
   /* An item the core refused: above the orb, where the menu was. */
-  .menu-error {
+  :global(.menu-error.frame-line) {
     margin: 0;
     padding: var(--space-8) var(--space-16);
-    font-size: var(--text-small);
-    color: var(--color-danger);
     border-color: var(--color-danger-line);
   }
 
-  .feed-error {
+  :global(.feed-error.frame-line) {
     max-width: 340px;
     margin: 0;
     padding: var(--space-8) var(--space-16);
-    font-size: var(--text-small);
-    color: var(--color-danger);
     border-color: var(--color-danger-line);
   }
 

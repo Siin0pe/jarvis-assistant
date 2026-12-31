@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Message from "../ui/Message.svelte";
 // The settings' « Dossier des modèles » row: the folder in use, its size,
 // opening it, moving the models to another folder with progress and cancel,
 // and the missing-disk actions. It sends `modelsFolder.*` and shows what the
@@ -220,7 +221,7 @@ void check(null);
   {#if loading && shown === null}
     <p class="line text-caption">{texts.modelsFolder.loading}</p>
   {:else if readFailed}
-    <p class="line text-caption problem" role="alert">{texts.modelsFolder.loadFailed}</p>
+    <Message tone="error" class="folder-line" role="alert">{texts.modelsFolder.loadFailed}</Message>
   {:else if info !== null}
     <p class="line path">{info.folder}</p>
     <p class="line text-caption">
@@ -230,7 +231,7 @@ void check(null);
       )}
     </p>
     {#if missing}
-      <p class="line text-caption problem">{texts.modelsFolder.missing}</p>
+      <Message tone="error" class="folder-line">{texts.modelsFolder.missing}</Message>
     {/if}
     {#if moving !== null}
       <p class="line text-caption">{texts.modelsFolder.moving(moving.destination)}</p>
@@ -256,10 +257,10 @@ void check(null);
     {:else if cancelled}
       <p class="line text-caption">{texts.modelsFolder.cancelled}</p>
     {:else if failure !== null}
-      <p class="line text-caption problem">{texts.modelsFolder.failed} {failure}</p>
+      <Message tone="error" class="folder-line">{texts.modelsFolder.failed} {failure}</Message>
     {/if}
   {/if}
-  <p class="line text-caption problem">{problem?.() ?? ""}</p>
+  <Message tone="error" class="folder-line">{problem?.() ?? ""}</Message>
   <p class="visually-hidden" role="status">{announcement}</p>
   {#snippet actions()}
     {#if readFailed}
@@ -309,7 +310,11 @@ void check(null);
     font-size: var(--text-small);
   }
 
-  .problem {
-    color: var(--color-danger);
+  :global(.folder-line) {
+    margin: var(--space-4) 0 0;
+  }
+
+  :global(.folder-line:empty) {
+    margin: 0;
   }
 </style>

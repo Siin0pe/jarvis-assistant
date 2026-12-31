@@ -12,6 +12,7 @@
   import Button from "../ui/Button.svelte";
   import { connectionLine, connectionTools, isConnected, isPending, manyToolsWarning } from "./connections";
   import ToolList from "./ToolList.svelte";
+  import Message from "../ui/Message.svelte";
 
   let {
     info,
@@ -80,7 +81,7 @@
     {#if publisher !== null}
       <p class="description">{texts.connections.publisher(publisher)}</p>
     {/if}
-    <p class="meta">{texts.connections.tag} · <span class:problem={line.problem} role="status">{line.text}</span></p>
+    <p class="meta">{texts.connections.tag} · <Message as="span" tone={line.problem ? "error" : "neutral"} role="status">{line.text}</Message></p>
   </div>
   <dl class="address">
     <dt>{connection.kind === "online" ? texts.connections.address : texts.connections.local.program}</dt>
@@ -115,7 +116,7 @@
       </div>
     </div>
   {/if}
-  <p class="refusal" role="status">{refusal ?? ""}</p>
+  <Message tone="error" class="connection-refusal" role="status">{refusal ?? ""}</Message>
 
   <h4>{texts.functions.tabs.tools}</h4>
   {#if connected}
@@ -210,12 +211,7 @@
     gap: var(--space-8);
   }
 
-  .refusal {
-    font-size: var(--text-small);
-    color: var(--color-danger);
-  }
-
-  .refusal:not(:empty) {
+  :global(.connection-refusal:not(:empty)) {
     padding-top: var(--space-8);
   }
 
@@ -228,9 +224,5 @@
   .note {
     font-size: var(--text-small);
     color: var(--color-text-muted);
-  }
-
-  .problem {
-    color: var(--color-danger);
   }
 </style>
