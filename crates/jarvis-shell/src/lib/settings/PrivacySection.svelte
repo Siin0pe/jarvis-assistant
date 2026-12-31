@@ -5,8 +5,7 @@
   // Every change sends the settings whole with `permission.update`, on the
   // core's revision, and the core decides: a refusal leaves the page as the
   // core has it. Opened for the folders (`folders`, a function's window
-  // asking for them, or a folder's deletion the core refused), it scrolls to
-  // them once they are drawn.
+  // asking for them), it scrolls to them once they are drawn.
   import type { Send } from "../bridge/send";
   import { externalClick } from "../bridge/external";
   import { language } from "../language.svelte";
