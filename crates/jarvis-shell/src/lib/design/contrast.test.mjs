@@ -93,8 +93,8 @@ for (const [theme, selector] of Object.entries(THEMES)) {
   });
 
   test(`${theme}: every text color reads on the glass, the core behind it`, () => {
-    // Behind a glass panel: the backdrop, and the core's glow. Where the rings
-    // would reach, the panel is opaque (`fullscreen/stage.ts`).
+    // Behind a glass panel: the backdrop, and the core's glow. The rings never
+    // reach behind one (`fullscreen/geometry.ts`).
     assert.ok(coreGlow, "tokens.css lacks the core's glow");
     const glass = veil(selector, "panel-glass");
     const behind = SURFACES.map((surface) => [`--color-${surface}`, colors[surface]]);

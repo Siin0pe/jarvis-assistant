@@ -1,8 +1,8 @@
-// Where a function's window opens and stays: beside its icon, toward the
+// Where a function's window opens and stays: in its place, then where the
 // room, whole inside the full screen, and where the user left it.
 import { describe, expect, it, vi } from "vitest";
 import type { PluginId } from "../protocol/PluginId";
-import { besideIcon, fit, GAP, inside, PLACES_KEY, WINDOW_SIZE, WindowPlaces } from "./place";
+import { fit, GAP, inside, PLACES_KEY, WINDOW_SIZE, WindowPlaces } from "./place";
 
 const ROOM = { width: 1440, height: 900 };
 const SIZE = fit(ROOM);
@@ -23,29 +23,6 @@ function memory(saved: Record<string, string> = {}): Storage {
   };
 }
 
-describe("besideIcon", () => {
-  const icon = { x: 28, y: 400, width: 44, height: 44 };
-
-  it("opens beside a left bar's icon, its top on the icon's", () => {
-    expect(besideIcon("left", icon, SIZE, ROOM)).toEqual({ x: 28 + 44 + GAP, y: 400 });
-  });
-
-  it("opens to the left of a right bar's icon", () => {
-    const right = { ...icon, x: 1368 };
-    expect(besideIcon("right", right, SIZE, ROOM)).toEqual({ x: 1368 - GAP - SIZE.width, y: 400 });
-  });
-
-  it("opens centred under a top bar's icon", () => {
-    const top = { x: 698, y: 24, width: 44, height: 44 };
-    expect(besideIcon("top", top, SIZE, ROOM)).toEqual({ x: 720 - SIZE.width / 2, y: 24 + 44 + GAP });
-  });
-
-  it("stays whole on the screen when the icon is near an edge", () => {
-    const low = { ...icon, y: 800 };
-    expect(besideIcon("left", low, SIZE, ROOM).y).toBe(ROOM.height - SIZE.height - GAP);
-  });
-});
-
 describe("inside and fit", () => {
   it("keeps a window moved past an edge inside the full screen", () => {
     expect(inside({ x: -300, y: 5000 }, SIZE, ROOM)).toEqual({ x: GAP, y: ROOM.height - SIZE.height - GAP });
@@ -65,7 +42,7 @@ describe("WindowPlaces", () => {
     expect(new WindowPlaces(storage).get("jarvis.files" as PluginId)).toBeNull();
   });
 
-  it("drops a place it cannot read, and the window opens beside its icon", () => {
+  it("drops a place it cannot read, and the window opens in its place", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const saved = { [REMINDERS]: { x: "300", y: 1 }, "jarvis.files": { x: 1, y: 2, z: 3 }, "jarvis.mail": { x: 4, y: 5 } };
     const places = new WindowPlaces(memory({ [PLACES_KEY]: JSON.stringify(saved) }));

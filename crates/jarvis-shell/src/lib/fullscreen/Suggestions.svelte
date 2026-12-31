@@ -65,9 +65,11 @@
   .suggestions {
     position: relative;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: var(--space-8);
+    max-width: 100%;
     min-height: var(--target-compact);
   }
 

@@ -9,15 +9,15 @@
 import { SIZES, sized } from "../../design/scale";
 
 /**
- * Lines of the request (the section's size) shown before it scrolls: `stage.ts`
- * counts them smaller, the answer's spare room holding the difference.
+ * Lines of the request (the section's size) shown before it scrolls: `geometry.ts`
+ * keeps the room under the core.
  */
 export const REQUEST_LINES = 2;
 
-/** Lines of the answer at its full size shown before it scrolls: `stage.ts` keeps room for them. */
+/** Lines of the answer at its full size shown before it scrolls: `geometry.ts` keeps room for them. */
 export const ANSWER_LINES = 4;
 
-/** Under this window height, the answer's box holds fewer lines: the panels need the room. */
+/** Under this window height, the answer's box holds fewer lines: the room under the core is short. */
 export const SHORT_WINDOW = 720;
 
 /** The answer's lines at its full size on a window `height` px high. */
@@ -28,9 +28,13 @@ export function answerLines(height: number): number {
 /** Characters one line holds: `--text-subtitle` (21 px) in Saira Light on `--width-prose` (640 px). */
 const LINE_CHARS = 60;
 
-/** Characters one line holds at the unit `p`: the width grows with it, the text only past its floor. */
-export function lineChars(p: number): number {
-  return Math.floor((LINE_CHARS * SIZES["--text-subtitle"].size * p) / sized("--text-subtitle", p));
+/**
+ * Characters one line holds at the unit `p` in a box `width` px wide: the
+ * reading width grows with the unit, the text only past its floor.
+ */
+export function lineChars(p: number, width = Number.POSITIVE_INFINITY): number {
+  const reading = Math.min(1, width / (640 * p));
+  return Math.floor((LINE_CHARS * SIZES["--text-subtitle"].size * p * reading) / sized("--text-subtitle", p));
 }
 
 /** Characters the four lines hold at the full size, at 1440 × 900. */

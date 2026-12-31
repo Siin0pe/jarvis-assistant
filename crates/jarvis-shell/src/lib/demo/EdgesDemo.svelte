@@ -3,6 +3,7 @@
   // `plugin.list` outcome. One page under four names, so the
   // capture bench reaches each case by name alone:
   // - `?demo=edges`: the web search of the mockup, three icons in the bar;
+  // - `?demo=home`: every zone at once, a message among them;
   // - `?demo=edges_bare`: the same with no plugin listed (no chip; the header's
   //   corner actions stay);
   // - `?demo=edges_starting`: the model loading, then ready;
@@ -20,6 +21,7 @@
   import type { Command } from "../protocol/Command";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { FunctionBar } from "../protocol/FunctionBar";
+  import type { Notice } from "../protocol/Notice";
   import Fullscreen from "../screens/Fullscreen.svelte";
   import { HudStore } from "../stores/hud.svelte";
   import { loadFixture } from "./fixtures";
@@ -30,6 +32,15 @@
   /** The mockup's time, in the machine's time zone, whatever it is. */
   const MOCKUP_TIME = new Date(2026, 11, 1, 9, 42).getTime();
 
+  const HOME_NOTICE: Notice = {
+    id: "demo-home",
+    pluginId: null,
+    level: "info",
+    text: "Rappel : appeler Alex.",
+    spoken: false,
+    actions: [],
+  };
+
   let replay: { store: HudStore; wallClock: Clock } | null = $state(null);
   let failure: string | null = $state(null);
   let stop = () => {};
@@ -37,6 +48,7 @@
   /** Each name's fixture, and whether its core lists plugins. */
   const CASES: Record<string, { fixture: string; plugins: boolean }> = {
     edges: { fixture: "web_search", plugins: true },
+    home: { fixture: "web_search", plugins: true },
     edges_bare: { fixture: "web_search", plugins: false },
     edges_starting: { fixture: "model_starting", plugins: true },
     edges_down: { fixture: "model_down", plugins: true },
@@ -121,6 +133,12 @@
     const settings = replay?.store.state.settings;
     if (bar !== null && replay !== null && settings != null && settings.functionBar !== bar) {
       replay.store.state.settings = { ...settings, functionBar: bar };
+    }
+  });
+
+  $effect(() => {
+    if (search.get("demo") === "home" && replay !== null && replay.store.state.notices.length === 0) {
+      replay.store.state.notices = [HOME_NOTICE];
     }
   });
 

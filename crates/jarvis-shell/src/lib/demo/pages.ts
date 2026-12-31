@@ -88,6 +88,7 @@ export const demoPages: Partial<Record<string, Component>> = {
   edges_starting: EdgesDemo,
   edges_down: EdgesDemo,
   edges_indicators: EdgesDemo,
+  home: EdgesDemo,
   // The notices and the reply, by the orb and full screen.
   reduced_notices: ReducedDemo,
   reduced_answer: ReducedDemo,

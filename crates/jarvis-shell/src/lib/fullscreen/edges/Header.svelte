@@ -37,6 +37,7 @@
     hidden = [],
     credits = {},
     onopenline,
+    cornerHeight = $bindable(0),
   }: {
     /** Jarvis's language, for the date. */
     lang: Lang;
@@ -68,6 +69,8 @@
     credits?: Readonly<Record<PluginId, string>>;
     /** Opens the window of the source a line names. */
     onopenline?: (source: PluginId, anchor: HTMLElement) => void;
+    /** The top right corner's height, under which the right column starts. */
+    cornerHeight?: number;
   } = $props();
 
   let now = $state(0);
@@ -111,7 +114,7 @@
       <HomeLines {lines} {hidden} {now} {lang} {credits} onopen={onopenline} />
     {/if}
   </div>
-  <div class="end">
+  <div class="end" bind:offsetHeight={cornerHeight}>
     <div class="actions">
       <CornerActions {onsettings} {onhistory} {onreduce} {onminimal} {minimal} {hints} {updateReady} />
     </div>

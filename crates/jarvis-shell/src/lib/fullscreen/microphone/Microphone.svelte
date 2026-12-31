@@ -1,6 +1,6 @@
 <script lang="ts">
   // The microphone on the main screen: its icon cuts it, pressed while cut,
-  // and opens it again in the mode it had (`voice.mute`); beside it, a
+  // and opens it again in the mode it had (`voice.mute`); before it, a
   // permanent « Parler » button opens listening (and silences Jarvis when
   // he speaks) with `listen.wake`, disabled with its reason whenever nobody
   // would hear. In push to talk, the held button takes its place. The
@@ -98,6 +98,21 @@
 </script>
 
 <div class="microphone">
+  {#if unavailable === null && mode === "ptt"}
+    <HoldButton {hold} label={listening ? coreTexts.listening.title : texts.microphone.hold} />
+  {:else}
+    <span class="talk" class:listening={unavailable === null && listening}>
+      <Button
+        size="compact"
+        aria-disabled={unavailable !== null || waking ? true : undefined}
+        aria-describedby={error !== null ? `${id}-error` : undefined}
+        onmousedown={(event) => event.preventDefault()}
+        onclick={() => void talk()}
+      >
+        {talkLabel}
+      </Button>
+    </span>
+  {/if}
   <!-- A pointer leaves the focus where it was: Space goes on talking, and a
        text being typed keeps its field. -->
   <!-- The refusal takes the tooltip's place. -->
@@ -114,21 +129,6 @@
     onmousedown={(event) => event.preventDefault()}
     onclick={() => void toggle()}
   />
-  {#if unavailable === null && mode === "ptt"}
-    <HoldButton {hold} label={listening ? coreTexts.listening.title : texts.microphone.hold} />
-  {:else}
-    <span class="talk" class:listening={unavailable === null && listening}>
-      <Button
-        size="compact"
-        aria-disabled={unavailable !== null || waking ? true : undefined}
-        aria-describedby={error !== null ? `${id}-error` : undefined}
-        onmousedown={(event) => event.preventDefault()}
-        onclick={() => void talk()}
-      >
-        {talkLabel}
-      </Button>
-    </span>
-  {/if}
   {#if error !== null}
     <Message id="{id}-error" tone="error" class="microphone-error" role="alert">{error}</Message>
   {/if}

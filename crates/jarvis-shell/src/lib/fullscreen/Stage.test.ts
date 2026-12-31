@@ -9,7 +9,8 @@ import { ENTER, LEAVE } from "../popups/motion";
 import type { EventEnvelope } from "../protocol/EventEnvelope";
 import { HudStore } from "../stores/hud.svelte";
 import { find, render } from "../ui/test/mount";
-import FullScreen from "./FullScreen.svelte";
+import { places } from "./geometry";
+import Stage from "./Stage.svelte";
 
 beforeEach(() => {
   // happy-dom has no 2D context for the central core: one that draws nothing.
@@ -55,7 +56,7 @@ const activityPanel = (root: HTMLElement) => root.querySelector<HTMLElement>(".s
 describe("the full screen's panels", () => {
   it("list the reads of one tool in one box, its second call growing in", async () => {
     const { store, advance } = await replayed(1_200);
-    const root = render(FullScreen, { store, framed: true });
+    const root = render(Stage, { store, framed: true });
     advance(1_270);
     const panel = find(root, ".side.right");
     expect([...panel.querySelectorAll(".rows > li > .inner > .head .label")].map((l) => l.textContent)).toEqual([
@@ -72,7 +73,7 @@ describe("the full screen's panels", () => {
 
   it("keep a panel while it leaves when the next turn starts, then let it go", async () => {
     const { store, advance, receive, origin, last } = await replayed(20_000);
-    const root = render(FullScreen, { store, framed: true });
+    const root = render(Stage, { store, framed: true });
     expect(activityPanel(root)).not.toBeNull();
     const startedAt = origin + 21_000;
     receive({ seq: last + 1, tsMs: startedAt, turnId: "turn-21", event: { type: "turn.started", lang: "fr", input: { source: "text", text: "x" } } });
@@ -83,11 +84,24 @@ describe("the full screen's panels", () => {
     expect(activityPanel(root)).toBeNull();
   });
 
-  it("apply the panel top and height bound passed by the stage", async () => {
+  it("put the core and the panels where the screen says", async () => {
     const { store } = await replayed(20_000);
-    const root = render(FullScreen, { store, framed: true, panelTop: 254, panelMaxHeight: 414 });
-    const screen = find<HTMLElement>(root, ".screen");
-    expect(screen.style.getPropertyValue("--panel-top")).toBe("254px");
-    expect(screen.style.getPropertyValue("--panel-max-height")).toBe("414px");
+    const at = places({
+      width: 1440,
+      height: 900,
+      minimal: false,
+      bar: "left",
+      card: false,
+      notices: false,
+      window: "none",
+      activity: true,
+      cornerHeight: 0,
+      noticesHeight: 0,
+      cardHeight: 0,
+    });
+    const root = render(Stage, { store, framed: true, at });
+    expect(find<HTMLElement>(root, ".core").style.top).toBe(`${at.core.top}px`);
+    expect(find<HTMLElement>(root, ".side.right").style.top).toBe(`${at.activity.top}px`);
+    expect(find<HTMLElement>(root, ".side.right").style.width).toBe(`${at.activity.width}px`);
   });
 });

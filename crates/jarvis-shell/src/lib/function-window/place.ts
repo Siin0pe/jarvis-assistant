@@ -1,10 +1,8 @@
-// Where a function's window sits over the full screen: beside its icon
-// the first time, on the room's side of the bar, then where the user
-// left it, kept per function in the HUD's storage. Every place is kept
+// Where a function's window sits over the full screen: in its place beside the
+// core (`fullscreen/geometry.ts`), then where the user left it, kept per function in the HUD's storage. Every place is kept
 // inside the full screen, so a window moved on a large screen still shows
 // whole on a smaller one.
 
-import type { FunctionBar } from "../protocol/FunctionBar";
 import type { PluginId } from "../protocol/PluginId";
 
 /** A point of the full screen, in px from its top left corner. */
@@ -19,13 +17,10 @@ export interface Size {
   height: number;
 }
 
-/** A box of the full screen: the icon that opens a window. */
-export type Box = Point & Size;
-
 /** A window's size when the full screen has room for it. */
 export const WINDOW_SIZE: Size = { width: 480, height: 440 };
 
-/** The gap between an icon and its window, and between a window and the full screen's edge (`--space-12`). */
+/** The gap between a window and the full screen's edge (`--space-12`). */
 export const GAP = 12;
 
 /** How far an arrow key moves a window (`--space-16`). */
@@ -34,11 +29,11 @@ export const KEY_STEP = 16;
 /** The key of the places in the HUD's storage. */
 export const PLACES_KEY = "jarvis.functionWindows";
 
-/** The window's size on a full screen of `room`: its own, or the room less the gaps. */
-export function fit(room: Size): Size {
+/** The window's size on a full screen of `room`: `wanted`, or the room less the gaps. */
+export function fit(room: Size, wanted: Size = WINDOW_SIZE): Size {
   return {
-    width: Math.max(0, Math.min(WINDOW_SIZE.width, room.width - 2 * GAP)),
-    height: Math.max(0, Math.min(WINDOW_SIZE.height, room.height - 2 * GAP)),
+    width: Math.max(0, Math.min(wanted.width, room.width - 2 * GAP)),
+    height: Math.max(0, Math.min(wanted.height, room.height - 2 * GAP)),
   };
 }
 
@@ -47,21 +42,6 @@ export function inside(point: Point, size: Size, room: Size): Point {
   const keep = (value: number, length: number, total: number) =>
     Math.round(Math.max(GAP, Math.min(value, total - length - GAP)));
   return { x: keep(point.x, size.width, room.width), y: keep(point.y, size.height, room.height) };
-}
-
-/**
- * Where a window opens the first time: beside its icon, toward the room,
- * its top on the icon's top on a side bar, centred under the icon on the
- * top bar.
- */
-export function besideIcon(side: FunctionBar, icon: Box, size: Size, room: Size): Point {
-  const point: Point =
-    side === "left"
-      ? { x: icon.x + icon.width + GAP, y: icon.y }
-      : side === "right"
-        ? { x: icon.x - GAP - size.width, y: icon.y }
-        : { x: icon.x + icon.width / 2 - size.width / 2, y: icon.y + icon.height + GAP };
-  return inside(point, size, room);
 }
 
 /** A point read back from the storage, or `null` when it is not one. */
@@ -76,7 +56,7 @@ function readPoint(value: unknown): Point | null {
  * The places the user left the windows in, by function. They live in the
  * HUD's own storage: where a window sits is the HUD's matter, not a
  * setting of Jarvis. A place that cannot be read is dropped, with a
- * warning, and its window opens beside its icon again.
+ * warning, and its window opens in its place again.
  */
 export class WindowPlaces {
   readonly #storage: Storage | null;

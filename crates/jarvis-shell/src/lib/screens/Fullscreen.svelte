@@ -7,8 +7,10 @@
   // keyboard entry and « Arrêter ». The
   // approval card waits at the bottom right, as near the orb.
   // Behind them, the central core and its panels, fed by
-  // the same store in the app as in the demo. The core's notices
-  // pile up at the top right, with their buttons, and a downloaded update's
+  // the same store in the app as in the demo. Each zone's place comes from
+  // `fullscreen/geometry.ts`: the core moves aside for a card, a message or a
+  // window. The core's notices
+  // pile up in the right column, with their buttons, and a downloaded update's
   // with them; while it waits, the gear leads to « Mises à jour ». Beside the
   // keyboard entry, a button cuts Jarvis's voice and restores it.
   // The minimal view (`display.minimalView`, Ctrl+E) keeps the orb, the
@@ -23,19 +25,10 @@
   import Answer from "../fullscreen/answer/Answer.svelte";
   import Composer from "../fullscreen/answer/Composer.svelte";
   import { canAnswer } from "../fullscreen/answer/entry";
-  import Stage from "../fullscreen/FullScreen.svelte";
+  import Stage from "../fullscreen/Stage.svelte";
   import { coreMode } from "../fullscreen/core/mode";
-  import { linkPoints } from "../fullscreen/links";
-  import { unit } from "../design/scale";
-  import {
-    PANEL_MIN_TOP,
-    chipsFromBottom,
-    narrowCore,
-    panelMaxHeight,
-    panelTop,
-    stageOffset,
-    stageScale,
-  } from "../fullscreen/stage";
+  import { places as zonePlaces, type WindowState } from "../fullscreen/geometry";
+  import { activityRows } from "../fullscreen/panels/activity";
   import { answerLines, lineChars } from "../fullscreen/answer/size";
   import FunctionBar from "../fullscreen/edges/FunctionBar.svelte";
   import Header from "../fullscreen/edges/Header.svelte";
@@ -47,7 +40,7 @@
   import Suggestions from "../fullscreen/Suggestions.svelte";
   import { suggestionsFor } from "../fullscreen/suggestions";
   import FunctionWindow from "../function-window/FunctionWindow.svelte";
-  import { besideIcon, fit, inside, type Point, WindowPlaces } from "../function-window/place";
+  import { inside, type Point, WindowPlaces } from "../function-window/place";
   import NoticeStack from "../notices/NoticeStack.svelte";
   import { readyVersion } from "../notices/update";
   import { currentKeySystem } from "../platform";
@@ -284,8 +277,11 @@
     if (root?.querySelector(".suggestions")?.contains(document.activeElement)) void tick().then(focusHeading);
   });
 
-  /** The open windows, in the order they opened, each at its top left corner. */
-  let windows: { id: PluginId; at: Point }[] = $state([]);
+  /**
+   * The open windows, in the order they opened. `moved` is the corner the user
+   * left one at; `null` keeps it in its place beside the core.
+   */
+  let windows: { id: PluginId; moved: Point | null }[] = $state([]);
   /**
    * The open windows from the back to the front: the last one is on top.
    * Drawn as `z-index`, never by reordering the windows: a frame moved in
@@ -293,45 +289,60 @@
    */
   let stack: PluginId[] = $state([]);
   const room = $derived({ width, height });
-  const size = $derived(fit(room));
   // A function turned off takes its window with it.
   const shown = $derived(
     windows.flatMap((w) => {
       const plugin = windowed(plugins, states).find((p) => p.manifest.plugin.id === w.id);
-      return plugin === undefined ? [] : [{ ...w, plugin, at: inside(w.at, size, room) }];
+      return plugin === undefined ? [] : [{ ...w, plugin }];
     }),
   );
+  const windowState: WindowState = $derived(
+    shown.length === 0 || minimal ? "none" : shown.some((w) => w.moved === null) ? "placed" : "moved",
+  );
+  const card = $derived(send !== undefined && (turn?.permission ?? null) !== null);
+  let noticesOpen = $state(false);
+  let cornerHeight = $state(0);
+  let noticesHeight = $state(0);
+  let cardHeight = $state(0);
+  const at = $derived(
+    zonePlaces({
+      width,
+      height,
+      minimal,
+      bar: side,
+      card,
+      notices: noticesOpen,
+      window: windowState,
+      activity: activityRows(turn, hud?.settings?.language).rows.length > 0,
+      cornerHeight,
+      noticesHeight,
+      cardHeight,
+    }),
+  );
+  const atPoint = (moved: Point | null): Point => (moved === null ? at.window.at : inside(moved, at.window.size, room));
 
-  /** Opens `id`'s window beside `anchor`, where it was left when known. */
-  function openAt(id: PluginId, anchor: HTMLElement): void {
-    const base = root?.getBoundingClientRect() ?? { left: 0, top: 0 };
-    const box = anchor.getBoundingClientRect();
-    const place = { x: box.left - base.left, y: box.top - base.top, width: box.width, height: box.height };
-    const at = places.get(id) ?? besideIcon(side, place, size, room);
-    windows = [...windows, { id, at: inside(at, size, room) }];
+  function openAt(id: PluginId): void {
+    windows = [...windows, { id, moved: places.get(id) }];
     stack = [...stack, id];
   }
 
-  /**
-   * Opens `id`'s window where it was left, or beside its icon; closes it
-   * when open.
-   */
-  function toggle(id: PluginId, button: HTMLElement): void {
+  /** Opens `id`'s window where it was left, or in its place; closes it when open. */
+  function toggle(id: PluginId): void {
     if (windows.some((w) => w.id === id)) {
       close(id);
       return;
     }
-    openAt(id, button);
+    openAt(id);
   }
 
   /** Opens the window a line under the clock names, when its function has one. */
-  function openLine(id: PluginId, anchor: HTMLElement): void {
+  function openLine(id: PluginId): void {
     if (!windowed(plugins, states).some((p) => p.manifest.plugin.id === id)) return;
     if (windows.some((w) => w.id === id)) {
       front(id);
       return;
     }
-    openAt(id, anchor);
+    openAt(id);
   }
 
   /** Closes `id`'s window and gives the focus back to its icon. */
@@ -346,32 +357,20 @@
   }
 
   function move(id: PluginId, to: Point): void {
-    windows = windows.map((w) => (w.id === id ? { id, at: inside(to, size, room) } : w));
+    windows = windows.map((w) => (w.id === id ? { id, moved: inside(to, at.window.size, room) } : w));
   }
 
   function nudge(id: PluginId, by: Point): void {
-    windows = windows.map((w) => (w.id === id ? { id, at: inside({ x: w.at.x + by.x, y: w.at.y + by.y }, size, room) } : w));
+    const from = windows.find((w) => w.id === id);
+    if (from === undefined) return;
+    const now = atPoint(from.moved);
+    move(id, { x: now.x + by.x, y: now.y + by.y });
   }
 
   function moved(id: PluginId): void {
-    const kept = windows.find((w) => w.id === id);
-    if (kept !== undefined) places.set(id, kept.at);
+    const kept = windows.find((w) => w.id === id)?.moved;
+    if (kept != null) places.set(id, kept);
   }
-  // Too narrow for the panels to be linked, on a window that shrinks the
-  // core: the panels keep their own size, and only the core shrinks to fit
-  // between them. A tall window keeps the mockup's sizes.
-  const narrow = $derived(width > 0 && linkPoints("right", width) === null);
-  // The unit the sheet's sizes follow (`main.ts`): the screen is the window.
-  const p = $derived(unit(width, height));
-  const smallCore = $derived(narrow && stageScale(height, p) < 1 ? narrowCore(width, height, p) : null);
-  const scale = $derived(smallCore === null ? stageScale(height, p) : 1);
-  const offset = $derived(smallCore === null ? stageOffset(height, p) : 0);
-  const panelsTop = $derived(smallCore === null ? panelTop(height, p) : PANEL_MIN_TOP);
-  const panelsMaxHeight = $derived(
-    smallCore === null ? panelMaxHeight(height, p) : Math.max(0, height - chipsFromBottom(height, p) - PANEL_MIN_TOP),
-  );
-  // A window either shrinks the core or moves it down, never both.
-  const place = $derived(offset > 0 ? `translateY(${offset}px)` : scale === 1 ? null : `scale(${scale})`);
   // Shown only when the core says so: a setting not yet known counts as off.
   const showTelemetry = $derived(hud?.settings?.showTelemetry === true);
   // Read once by the core at start; shown as the journey's machine step does.
@@ -386,20 +385,11 @@
   bind:this={root}
   bind:clientHeight={height}
   bind:clientWidth={width}
-  style:--chips-from-bottom="{chipsFromBottom(height, p)}px"
+  style:--talk-from-bottom="{height - at.talk.top}px"
 >
   {#if store !== null}
     <!-- First, so the edges below paint over it. -->
-    <div class="stage" style:transform={place}>
-      <Stage
-        {store}
-        framed
-        panelTop={panelsTop}
-        panelMaxHeight={panelsMaxHeight}
-        hidePanels={minimal}
-        narrowCore={smallCore}
-      />
-    </div>
+    <Stage {store} framed {at} hidePanels={minimal} />
   {/if}
 
   <Header
@@ -418,6 +408,7 @@
     hidden={hiddenHomeLines}
     credits={homeCredits}
     onopenline={openLine}
+    bind:cornerHeight
   />
 
   {#if children !== undefined}
@@ -428,9 +419,15 @@
     <FunctionBar {side} {entries} {active} open={windows.map((w) => w.id)} ontoggle={toggle} />
   </div>
 
-  <div class="bottom">
+  <div
+    class="bottom"
+    style:left="{at.talk.left}px"
+    style:width="{at.talk.width}px"
+    style:top="{at.talk.top}px"
+    style:bottom="{at.talk.bottom}px"
+  >
     {#if store !== null}
-      <Answer {turn} {partial} clock={store.clock} {reducedMotion} lines={answerLines(height)} perLine={lineChars(p)} />
+      <Answer {turn} {partial} clock={store.clock} {reducedMotion} lines={answerLines(height)} perLine={lineChars(at.unit, at.talk.width)} />
       {#if showSuggestions}
         <Suggestions {suggestions} send={send ?? coreSend} />
       {/if}
@@ -438,11 +435,12 @@
   </div>
 
   {#each shown as open (open.id)}
-    <div class="window" style:z-index={stack.indexOf(open.id) + 1} hidden={minimal}>
+    <!-- A card that waits is alone beside the core. -->
+    <div class="window" style:z-index={stack.indexOf(open.id) + 1} hidden={minimal || card}>
       <FunctionWindow
         plugin={open.plugin}
-        at={open.at}
-        {size}
+        at={atPoint(open.moved)}
+        size={at.window.size}
         send={send ?? coreSend}
         listen={listen ?? ((listener) => store?.listen(listener) ?? (() => {}))}
         {lang}
@@ -459,18 +457,29 @@
   {/each}
 
   {#if store !== null && send !== undefined}
-    <div class="approval">
+    <!-- Placed by the tokens the other screens share; `geometry.ts` makes room for it. -->
+    <div class="approval" bind:offsetHeight={cardHeight}>
       <Approval {store} {send} />
     </div>
   {/if}
 
   {#if store !== null}
-    <div class="notices">
+    <div
+      class="notices"
+      style:right="{at.side}px"
+      style:top="{at.notices.top}px"
+      style:width="{at.notices.width}px"
+      style:max-height="{at.notices.maxHeight}px"
+      hidden={!at.notices.shown}
+      bind:offsetHeight={noticesHeight}
+    >
       <NoticeStack
         notices={store.state.notices}
         {send}
         actions
         update={store.state.update}
+        room={at.notices.room}
+        onopen={(open) => (noticesOpen = open)}
       />
     </div>
   {/if}
@@ -482,13 +491,7 @@
       <span></span>
     {/if}
     {#if store !== null}
-      <div class="entry">
-        {#if voiceMode !== null && hud?.settings}
-          <!-- Hidden, not unmounted: its held button releases Space's hold when it goes. -->
-          <div hidden={!micShown}>
-            <Microphone mode={voiceMode} coreMode={mode} voice={hud.voice} send={send ?? coreSend} {hold} />
-          </div>
-        {/if}
+      <div class="entry" style:--entry-width="{at.entryWidth}px">
         <!-- Typing waits for the bridge to show what it starts. -->
         <Composer
           {turn}
@@ -505,12 +508,18 @@
     {:else}
       <span></span>
     {/if}
-    <!-- Nothing until the core said whether it answers aloud. -->
-    {#if !minimal && hud !== null && hud.voiceOutput !== null}
-      <VoiceOutput on={hud.voiceOutput} send={send ?? coreSend} />
-    {:else}
-      <span></span>
-    {/if}
+    <div class="toggles">
+      {#if voiceMode !== null && hud?.settings}
+        <!-- Hidden, not unmounted: its held button releases Space's hold when it goes. -->
+        <div hidden={!micShown}>
+          <Microphone mode={voiceMode} coreMode={mode} voice={hud.voice} send={send ?? coreSend} {hold} />
+        </div>
+      {/if}
+      <!-- Nothing until the core said whether it answers aloud. -->
+      {#if !minimal && hud !== null && hud.voiceOutput !== null}
+        <VoiceOutput on={hud.voiceOutput} send={send ?? coreSend} />
+      {/if}
+    </div>
   </footer>
 </div>
 
@@ -527,41 +536,29 @@
     );
   }
 
-  /* Shrunk from the top centre on a window lower than the core needs, so
-     it ends above the chips; moved down on a higher one, so it sits midway
-     between the header and the chips (`stage.ts`). */
-  .stage {
-    position: absolute;
-    inset: 0;
-    transform-origin: 50% 0;
-  }
-
   .content {
     position: absolute;
     left: var(--edge-x);
     right: var(--edge-x);
     top: var(--size-stage-top);
-    bottom: var(--chips-from-bottom);
+    bottom: var(--talk-from-bottom);
     overflow: auto;
   }
 
-  /* The chips `chipsFromBottom` above the bottom, so the request's box and the answer's, each of a fixed number
-     of lines, never reach the footer. */
+  /* The request and the answer, under the core and as wide as its room. */
   .bottom {
     position: absolute;
-    /* 840 px, or the reading width once it is wider: `size.ts` counts the answer's lines on it. */
-    left: max(var(--edge-x), calc(50% - max(var(--size-answer-half), var(--width-prose) / 2)));
-    right: max(var(--edge-x), calc(50% - max(var(--size-answer-half), var(--width-prose) / 2)));
-    top: calc(100% - var(--chips-from-bottom));
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--space-12);
+    gap: var(--space-8);
+    transition: left var(--duration-enter) var(--ease-out);
   }
 
-  /* The bar of functions, midway down a side, or across the top between
-     the header's corners, its icons on the line of the corner actions. */
+  /* The bar of functions, midway down a side, its icons on the line of the
+     corner actions, or across the top between the header's corners. */
   .side {
+    --out: calc(var(--edge-x) - (var(--target-min) - var(--icon)) / 2 - var(--space-4));
     position: absolute;
   }
 
@@ -572,17 +569,23 @@
   }
 
   .side.left {
-    left: var(--space-24);
+    left: var(--out);
   }
 
   .side.right {
-    right: var(--space-24);
+    right: var(--out);
   }
 
   .side.top {
-    top: var(--space-16);
+    top: var(--space-4);
     left: 50%;
     transform: translateX(-50%);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bottom {
+      transition: none;
+    }
   }
 
   /* The windows' layer: over the core and the bar, under the card and the
@@ -613,8 +616,7 @@
 
   .notices {
     position: absolute;
-    right: var(--edge-x);
-    top: var(--size-notices-top);
+    overflow-y: auto;
   }
 
   /*
@@ -629,19 +631,30 @@
     position: absolute;
     left: var(--edge-x);
     right: var(--edge-x);
-    /* Low enough that the two lines of telemetry stay under the
-       longest answer's box. */
-    bottom: var(--space-12);
+    bottom: var(--edge-y);
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: center;
-    gap: var(--space-24);
+    align-items: end;
+    gap: var(--space-16);
     color: var(--color-text-muted);
+  }
+
+  /* The icons line up with the margins, their targets reaching past them. */
+  .toggles {
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    margin: 0 calc((var(--icon) - var(--target-min)) / 2) calc((var(--icon) - var(--target-min)) / 2) 0;
   }
 
   .entry {
     display: flex;
-    align-items: center;
-    gap: var(--space-8);
+    justify-content: center;
+    min-width: var(--entry-width);
+    height: var(--target-min);
+  }
+
+  .entry > :global(.composer) {
+    flex: 1;
   }
 </style>

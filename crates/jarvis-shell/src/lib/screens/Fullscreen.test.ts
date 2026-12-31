@@ -295,7 +295,7 @@ describe("« Arrêter » beside the entry", () => {
 });
 
 describe("« Parler » beside the microphone", () => {
-  it("sits between the microphone icon and « Écrire », follows the core's state, and sends listen.wake", async () => {
+  it("sits before the microphone icon, at the bottom right, follows the core's state, and sends listen.wake", async () => {
     const store = new HudStore({ now: () => 0 });
     const snapshot = startSnapshot();
     store.reload({ ...snapshot, status: { ...snapshot.status, listen: "idle", speaking: false } });
@@ -308,7 +308,7 @@ describe("« Parler » beside the microphone", () => {
     sent.length = 0;
 
     const entryButtons = () =>
-      [...root.querySelectorAll("footer .entry button")].map(
+      [...root.querySelectorAll("footer .entry button, footer .toggles button")].map(
         (b) => b.getAttribute("aria-label") ?? b.textContent?.trim(),
       );
     const receive = (seq: number, event: Event) => {
@@ -316,13 +316,13 @@ describe("« Parler » beside the microphone", () => {
       flushSync();
     };
 
-    expect(entryButtons()).toEqual(["Couper le micro", "Parler", "Écrire"]);
+    expect(entryButtons()).toEqual(["Écrire", "Parler", "Couper le micro"]);
     find<HTMLButtonElement>(root, "footer .talk .button").click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(sent).toEqual([{ type: "listen.wake" }]);
 
     receive(1, { type: "listen.state", state: "active" });
-    expect(entryButtons()).toEqual(["Couper le micro", "Je t'écoute", "Écrire", "Mettre l'écoute en pause"]);
+    expect(entryButtons()).toEqual(["Écrire", "Mettre l'écoute en pause", "Je t'écoute", "Couper le micro"]);
 
     receive(2, { type: "speech.state", speaking: true });
     const speaking = find<HTMLButtonElement>(root, "footer .talk .button");
@@ -587,7 +587,7 @@ describe("the minimal view", () => {
     const { root, receive } = mid(true);
     const entry = () => find(root, ".entry").textContent ?? "";
     expect(entry()).toContain(texts.entry.stop);
-    expect(find(root, ".entry .microphone").closest("[hidden]")).not.toBeNull();
+    expect(find(root, ".toggles .microphone").closest("[hidden]")).not.toBeNull();
 
     receive({ type: "turn.ended", status: "done", latency: { firstTokenMs: 1, firstWordMs: null, totalMs: 1 }, error: null });
     receive({ type: "speech.state", speaking: false }, null);
@@ -595,12 +595,12 @@ describe("the minimal view", () => {
     expect(entry()).not.toContain(texts.entry.pause);
 
     receive({ type: "voice.mode", mode: "muted" }, null);
-    expect(find(root, ".entry .microphone").closest("[hidden]")).toBeNull();
+    expect(find(root, ".toggles .microphone").closest("[hidden]")).toBeNull();
   });
 
   it("says that the microphone is missing or failed", () => {
     const { root, receive } = mid(true);
-    const hidden = () => find(root, ".entry .microphone").closest("[hidden]") !== null;
+    const hidden = () => find(root, ".toggles .microphone").closest("[hidden]") !== null;
     for (const health of [{ state: "no_device" }, { state: "failed", reason: "stream" }] as const) {
       receive({ type: "voice.health", health }, null);
       expect(hidden()).toBe(false);

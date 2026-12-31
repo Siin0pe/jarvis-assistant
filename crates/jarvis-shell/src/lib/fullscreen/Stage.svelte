@@ -19,18 +19,15 @@
   import { activityMoves, panelMotion } from "./panels/motion";
   import SourcesPanel from "./panels/SourcesPanel.svelte";
   import { sourcesOf, type Source } from "./panels/sources";
-  import { LAYOUT, LINK_DROP, linkPoints } from "./links";
   import Links from "../ui/drawing/Links.svelte";
-  import { NARROW_PANELS, panelsOverCore, type NarrowCore } from "./stage";
+  import { places, type Places } from "./geometry";
 
   let {
     store,
     openedAtMs,
     framed = false,
-    panelTop = LAYOUT.panelTop,
-    panelMaxHeight = null,
+    at: given,
     hidePanels = false,
-    narrowCore = null,
   }: {
     store: HudStore;
     /** When the screen opened, on the store's clock; now when not given. */
@@ -41,14 +38,10 @@
      * clock (a stopped demo clock, the core's clock aligned on its snapshot).
      */
     framed?: boolean;
-    /** The panels' top, in the layer's px (`stage.ts`). */
-    panelTop?: number;
-    /** The panels' maximum height, in the layer's px; `null` when unbounded. */
-    panelMaxHeight?: number | null;
+    /** The places of the zones; this screen's own size alone when not given. */
+    at?: Places;
     /** Hides both panels and their links, in the minimal view. */
     hidePanels?: boolean;
-    /** The core's own place when the layer is not scaled (`stage.ts`). */
-    narrowCore?: NarrowCore | null;
   } = $props();
 
   const activity = $derived(activityRows(store.state.turn, store.state.settings?.language));
@@ -56,6 +49,7 @@
   const still = $derived(stillMotion(store.state.settings?.reducedMotion));
 
   let width = $state(1440);
+  let height = $state(900);
 
   // Read once: the entry plays once, from the screen's opening.
   const opened = untrack(() => openedAtMs ?? store.clock.now());
@@ -92,10 +86,30 @@
   );
   const firstSource = $derived(sourcesShown.reduce<number | null>((first, s) => first ?? s.shownAtMs, null));
   const sourcesPanel = $derived(panelMotion(firstSource, heldSources?.leftAtMs ?? null, now, still));
-  const showActivity = $derived(
-    !hidePanels && activityShown.rows.length > 0 && activityPanel.present,
+  const at = $derived(
+    given ??
+      places({
+        width,
+        height,
+        minimal: hidePanels,
+        bar: "left",
+        card: false,
+        notices: false,
+        window: "none",
+        activity: activity.rows.length > 0,
+        cornerHeight: 0,
+        noticesHeight: 0,
+        cardHeight: 0,
+      }),
   );
-  const showSources = $derived(!hidePanels && sourcesShown.length > 0 && sourcesPanel.present);
+  const showActivity = $derived(
+    !hidePanels &&
+      activityShown.rows.length > 0 &&
+      activityPanel.present &&
+      // A panel leaving goes at its place; one the screen has no room for does not show.
+      (at.activity.shown || activity.rows.length === 0),
+  );
+  const showSources = $derived(!hidePanels && sourcesShown.length > 0 && sourcesPanel.present && at.sources.shown);
 
   $effect(() => {
     // A framed screen does not play the entry; less motion (the system's or
@@ -135,9 +149,6 @@
     }
   });
 
-  const left = $derived(linkPoints("left", width, panelTop));
-  const right = $derived(linkPoints("right", width, panelTop));
-  const overCore = $derived(panelsOverCore(width, narrowCore));
   /** How far each panel has come in, its entry and its own motion together. */
   const leftIn = $derived(Math.min(entry.left, sourcesPanel.opacity));
   const rightIn = $derived(Math.min(entry.right, activityPanel.opacity));
@@ -151,41 +162,53 @@
 <div
   class="screen"
   class:bare={framed}
+  class:still
   bind:clientWidth={width}
-  style:--core-top="{LAYOUT.coreTop}px"
-  style:--panel-top="{panelTop}px"
-  style:--panel-max-height={panelMaxHeight === null ? null : `${panelMaxHeight}px`}
-  style:--panel-margin="{narrowCore === null ? LAYOUT.panelMargin : NARROW_PANELS.margin}px"
-  style:--panel-width="{narrowCore === null ? LAYOUT.panelWidth : NARROW_PANELS.width}px"
+  bind:clientHeight={height}
 >
   <Links
     {width}
-    height={Math.max(LAYOUT.coreTop + LAYOUT.coreSize, Math.ceil(panelTop + LINK_DROP))}
+    {height}
     progress={entry.links}
-    left={showSources && left !== null ? { link: left, shown: sourcesPanel.opacity } : null}
-    right={showActivity && right !== null ? { link: right, shown: activityPanel.opacity } : null}
+    left={showSources && at.links.left !== null ? { link: at.links.left, shown: sourcesPanel.opacity } : null}
+    right={showActivity && at.links.right !== null ? { link: at.links.right, shown: activityPanel.opacity } : null}
   />
 
   <div
     class="core"
     style:opacity={entry.core}
-    style:top={narrowCore === null ? null : `${narrowCore.top}px`}
-    style:transform={narrowCore !== null
-      ? `translateX(-50%) scale(${narrowCore.scale})`
-      : entry.core === 1
-        ? null
-        : `translateX(-50%) scale(${0.82 + 0.18 * entry.core}) rotate(${-20 * (1 - entry.core)}deg)`}
+    style:left="{at.core.x}px"
+    style:top="{at.core.top}px"
+    style:transform={entry.core === 1
+      ? `translateX(-50%) scale(${at.core.scale})`
+      : `translateX(-50%) scale(${at.core.scale * (0.82 + 0.18 * entry.core)}) rotate(${-20 * (1 - entry.core)}deg)`}
   >
     <CentralCore {store} />
   </div>
 
   {#if showSources}
-    <div class="side left" class:over-core={overCore} style:opacity={leftIn} style:transform={slide(-1, leftIn)}>
+    <div
+      class="side left"
+      style:left="{at.side}px"
+      style:top="{at.sources.top}px"
+      style:width="{at.sources.width}px"
+      style:max-height="{at.sources.maxHeight}px"
+      style:opacity={leftIn}
+      style:transform={slide(-1, leftIn)}
+    >
       <SourcesPanel sources={sourcesShown} nowMs={now} {still} />
     </div>
   {/if}
   {#if showActivity}
-    <div class="side right" class:over-core={overCore} style:opacity={rightIn} style:transform={slide(1, rightIn)}>
+    <div
+      class="side right"
+      style:right="{at.side}px"
+      style:top="{at.activity.top}px"
+      style:width="{at.activity.width}px"
+      style:max-height="{at.activity.maxHeight}px"
+      style:opacity={rightIn}
+      style:transform={slide(1, rightIn)}
+    >
       <ActivityPanel rows={activityShown.rows} earlier={activityShown.earlier} nowMs={now} {still} />
     </div>
   {/if}
@@ -212,30 +235,21 @@
     background: none;
     overflow: visible;
   }
-  /* Centred across; its top and the panels' places come from `LAYOUT`. */
   .core {
     position: absolute;
-    left: 50%;
-    top: var(--core-top);
-    transform: translateX(-50%);
     transform-origin: 50% 0;
+    transition: left var(--duration-enter) var(--ease-out);
+  }
+  .still .core {
+    transition: none;
   }
   .side {
     position: absolute;
-    top: var(--panel-top);
-    width: var(--panel-width);
     display: flex;
     flex-direction: column;
-    max-height: var(--panel-max-height, none);
   }
   /* A panel past its room keeps its frame and scrolls inside it. */
   .side > :global(*) {
     min-height: 0;
-  }
-  .left {
-    left: var(--panel-margin);
-  }
-  .right {
-    right: var(--panel-margin);
   }
 </style>

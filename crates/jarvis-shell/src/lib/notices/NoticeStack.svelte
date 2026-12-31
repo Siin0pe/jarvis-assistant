@@ -30,6 +30,8 @@
     actions = false,
     update = null,
     closedUpdate = storedClosedVersion,
+    room = NOTICES_SHOWN,
+    onopen,
   }: {
     /** The open notices, oldest first, as the store keeps them. */
     notices: readonly Notice[];
@@ -41,6 +43,10 @@
     update?: UpdateState | null;
     /** Where the version whose update notice was closed is kept. */
     closedUpdate?: ClosedVersion;
+    /** How many messages are shown, the update's among them. */
+    room?: number;
+    /** Told whether any message is open, for the screen to make room. */
+    onopen?: (open: boolean) => void;
   } = $props();
 
   /** The version whose notice the user closed, read once at the start. */
@@ -73,7 +79,9 @@
     }
   }
 
-  const stack = $derived(stackOf(notices, NOTICES_SHOWN - (updateVersion === null ? 0 : 1)));
+  const stack = $derived(stackOf(notices, room - (updateVersion === null ? 0 : 1)));
+  const open = $derived(notices.length > 0 || updateVersion !== null);
+  $effect(() => onopen?.(open));
 
   /** The level's word, for a warning or an error only. */
   function levelWord(level: NoticeLevel): string | undefined {
