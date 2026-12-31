@@ -66,6 +66,7 @@ function permissionCore(updates: Answer[], listed: PermissionSettings[] = [SETTI
       const settings = listed.length > 1 ? (listed.shift() as PermissionSettings) : listed[0];
       return { status: "permission_settings", settings, dataFolder: DATA };
     }
+    if (command.type === "plugin.list") return { status: "plugins", plugins: [] };
     const answer = updates.shift() ?? { status: "accepted" };
     return typeof answer === "function" ? answer(command) : answer;
   });
@@ -81,6 +82,7 @@ function waitingCore(): { send: Send; sent: Command[]; answer: (outcome: Command
     if (command.type === "permission.settings") {
       return Promise.resolve({ status: "permission_settings", settings: SETTINGS, dataFolder: DATA });
     }
+    if (command.type === "plugin.list") return Promise.resolve({ status: "plugins", plugins: [] });
     return new Promise((resolve) => (held.answer = resolve));
   });
   return { send, sent, answer: (outcome) => held.answer(outcome) };
