@@ -52,11 +52,9 @@ pub enum Command {
     #[serde(rename = "status")]
     Status,
     /// Start a turn (EF-02, EF-16). While a turn runs, it is interrupted first and the new one
-    /// continues the same session, as a spoken request does: the user is never told to wait. While
-    /// a card is open, "oui" or "non" answers it instead (reply `accepted`), as when said aloud.
-    /// While a turn runs, a "oui" or "non" that answers nothing (no card open, or a "oui" to a
-    /// card that names untrusted sources, ADR-0030) is refused with `invalid_argument`, its reason
-    /// for the user, and the turn goes on.
+    /// continues the same session, as a spoken request does: the user is never told to wait. A
+    /// typed "oui" or "non" is a request like any other, over an open card too: a card is
+    /// answered by `permission.decide` or aloud.
     ///
     /// Only typed text and the paths of files: the core builds the other
     /// [`UserInput`](crate::UserInput) sources itself (voice from `voice.final`, action from
@@ -66,8 +64,7 @@ pub enum Command {
     TurnSubmit {
         /// The request, as typed; empty when files are sent alone.
         text: String,
-        /// The files the user attached, their paths alone; `null` for none. A request with files
-        /// always starts a turn, its text never answers a card.
+        /// The files the user attached, their paths alone; `null` for none.
         #[serde(deserialize_with = "crate::required::option")]
         attachments: Option<AttachedFiles>,
     },

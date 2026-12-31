@@ -134,7 +134,7 @@ impl Orchestrator {
             .shared
             .lock()
             .said
-            .heard_plans(&turn_id, Some(spoken.at.end_ms));
+            .heard_plans(&turn_id, spoken.at.end_ms);
         let answer = self.cards.decide_open(&turn_id, decision, &heard);
         if answer == SpokenAnswer::Decided {
             self.listen.on_activity().await;
