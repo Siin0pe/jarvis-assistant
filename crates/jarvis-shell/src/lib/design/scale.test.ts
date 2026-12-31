@@ -147,6 +147,15 @@ describe("the design scale", () => {
     }
   });
 
+  // The line's opacity is its disabled look: a muted colour under it would
+  // dim a draft twice.
+  it("dims a disabled main entry once, its text in its own colour", () => {
+    const base = readFileSync(join(shell, "src/lib/design/base.css"), "utf8");
+    const block = /\.hud-field-box\.line:disabled\s*\{([^}]*)\}/.exec(base)?.[1];
+    expect(block).toContain("color: var(--color-text);");
+    expect(block).toContain("opacity: var(--opacity-disabled);");
+  });
+
   // A `var()` of a token that does not exist drops its declaration silently.
   it("names only tokens that exist, in the HUD and in the functions' windows", () => {
     const declarations = (css: string) => [...css.matchAll(/(--[a-z0-9-]+):/g)].map((m) => m[1]);
