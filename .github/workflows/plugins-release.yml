@@ -173,6 +173,8 @@ jobs:
           echo "PREVIOUS=$RUNNER_TEMP/previous/$latest" >> "$GITHUB_ENV"
 
       - name: Write the list
+        env:
+          JARVIS_MICROSOFT_CLIENT_ID: ${{ secrets.JARVIS_MICROSOFT_CLIENT_ID }}
         run: |
           node .github/scripts/plugins-release.mjs list "$RUNNER_TEMP/packages" "$RUNNER_TEMP/list" --repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --pubkey "$PUBKEY" ${PREVIOUS:+--previous "$PREVIOUS"}
 
@@ -190,6 +192,8 @@ jobs:
       # Against the public key the builds embed: a private key that does not
       # match it stops here, before anything is published.
       - name: Check the signed list
+        env:
+          JARVIS_MICROSOFT_CLIENT_ID: ${{ secrets.JARVIS_MICROSOFT_CLIENT_ID }}
         run: |
           node .github/scripts/plugins-release.mjs verify "$RUNNER_TEMP/list" --pubkey "$PUBKEY" ${PREVIOUS:+--previous "$PREVIOUS"}
 
