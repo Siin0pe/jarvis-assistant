@@ -64,9 +64,15 @@ impl CallbackError {
 }
 
 /// The Microsoft Entra codes of a consent that is missing: not given (65001),
-/// declined (65004, which the « need admin approval » page sends back) or an
-/// administrator's to give (90093, 90094).
-const CONSENT_CODES: [&str; 4] = ["AADSTS65001", "AADSTS65004", "AADSTS90093", "AADSTS90094"];
+/// declined (65004, which the « need admin approval » page sends back), an
+/// administrator's to give (90093, 90094) or to ask one for (90095).
+const CONSENT_CODES: [&str; 5] = [
+    "AADSTS65001",
+    "AADSTS65004",
+    "AADSTS90093",
+    "AADSTS90094",
+    "AADSTS90095",
+];
 
 /// The loopback port of one sign-in.
 #[derive(Debug)]

@@ -228,7 +228,7 @@ pub enum ConnectionFailure {
     /// or `.bat` script.
     ArgumentRefused,
     /// A work or school account whose organization has not approved Jarvis:
-    /// only an administrator can (Microsoft 365).
+    /// only an administrator can.
     AdminApprovalNeeded,
 }
 
