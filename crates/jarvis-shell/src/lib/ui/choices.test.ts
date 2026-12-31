@@ -38,11 +38,11 @@ describe("Button", () => {
 });
 
 describe("Segmented", () => {
-  it("is a named group whose held choice alone is pressed and reached by Tab", () => {
+  it("is a named group whose held choice alone is pressed, every choice reached by Tab", () => {
     const root = render(Segmented, { options: OPTIONS, value: "ask", onchoose: vi.fn(), label: "Lire" });
     expect(find(root, '[role="group"]').getAttribute("aria-label")).toBe("Lire");
     expect(buttons(root).map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true", "false"]);
-    expect(buttons(root).map((b) => b.tabIndex)).toEqual([-1, 0, -1]);
+    expect(buttons(root).map((b) => b.tabIndex)).toEqual([0, 0, 0]);
   });
 
   it("moves the focus with the arrows, wrapping, and chooses nothing until a press", () => {
