@@ -219,9 +219,7 @@ fn names(meta: &mut MetaObject) -> Option<BTreeMap<String, String>> {
     };
     let names: BTreeMap<String, String> = raw
         .into_iter()
-        .filter_map(|(id, name)| {
-            jarvis_protocol::connection::cleaned(&name).map(|name| (id, name))
-        })
+        .filter_map(|(id, name)| jarvis_protocol::connection::cleaned(&name).map(|name| (id, name)))
         .collect();
     (!names.is_empty()).then_some(names)
 }

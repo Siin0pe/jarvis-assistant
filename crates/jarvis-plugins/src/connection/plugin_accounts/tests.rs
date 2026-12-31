@@ -222,7 +222,12 @@ async fn a_plugin_account_signs_in_on_localhost() {
     let cancel = CancellationToken::new();
     cancel.cancel();
     let refused = connector
-        .authorize(&PluginId::new("jarvis.outlook"), &account, Lang::Fr, &cancel)
+        .authorize(
+            &PluginId::new("jarvis.outlook"),
+            &account,
+            Lang::Fr,
+            &cancel,
+        )
         .await;
     assert!(refused.is_err(), "a cancelled sign-in is refused");
     let page = opened.lock().clone().expect("the sign-in page opened");
