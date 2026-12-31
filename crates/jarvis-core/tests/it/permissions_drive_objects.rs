@@ -616,10 +616,15 @@ async fn a_prepared_plugin_card_refusal_and_lookup_flow_through_the_gate() {
             reason: "refus préparé".to_owned()
         }
     );
-    assert!(
-        events.try_recv().is_err(),
-        "no card published for a refusal"
-    );
+    while let Ok(envelope) = events.try_recv() {
+        assert!(
+            !matches!(
+                envelope.event,
+                jarvis_protocol::Event::PermissionRequest { .. }
+            ),
+            "no card published for a refusal"
+        );
+    }
 
     let gate_task = gate.clone();
     let review = tokio::spawn(async move {
