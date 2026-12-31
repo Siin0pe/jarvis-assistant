@@ -455,7 +455,7 @@ test("the detect action exposes only the code output", () => {
   assert.deepEqual(declared, ["code"]);
 });
 
-test("workflow jobs wire the detector, module-cycles, supply-chain and coverage", () => {
+test("workflow jobs wire the detector, module-cycles, supply-chain, the release profile and coverage", () => {
   const jobs = new Map();
   let job = null;
   let inJobs = false;
@@ -469,7 +469,7 @@ test("workflow jobs wire the detector, module-cycles, supply-chain and coverage"
     }
     const id = inJobs ? line.match(/^  ([a-z][a-z-]*):$/) : null;
     if (id) {
-      job = { name: null, jobIf: null, detects: false, reads: new Set(), steps: [] };
+      job = { name: null, jobIf: null, detects: false, reads: new Set(), steps: [], profile: [] };
       jobs.set(id[1], job);
       currentStep = null;
       continue;
@@ -480,6 +480,8 @@ test("workflow jobs wire the detector, module-cycles, supply-chain and coverage"
     if (jobName) job.name = jobName[1].trim();
     const jobIf = line.match(/^    if: (.+)$/);
     if (jobIf) job.jobIf = jobIf[1].trim();
+    const profile = line.match(/^      (CARGO_PROFILE_RELEASE_\w+): (.+)$/);
+    if (profile) job.profile.push(`${profile[1]}=${profile[2]}`);
 
     if (/^      - /.test(line)) {
       currentStep = { hasIf: false, run: "" };
@@ -502,7 +504,7 @@ test("workflow jobs wire the detector, module-cycles, supply-chain and coverage"
   // skipped by a job-level `if` (reported as success), stops blocking.
   assert.deepEqual(
     [...jobs.values()].map((each) => each.name),
-    ["Rust", "Module cycles", "Frontend", "Supply chain", "Tauri build", "Rust (Linux)", "Tauri build (Linux)", "Coverage"],
+    ["Rust", "Module cycles", "Frontend", "Supply chain", "Tauri build", "Rust (Linux)", "Tauri build (Linux)", "Release profile", "Coverage"],
   );
   assert.ok(
     jobs.get("module-cycles").steps.some((step) => step.run === "node .github/scripts/check-module-cycles.mjs"),
@@ -514,7 +516,11 @@ test("workflow jobs wire the detector, module-cycles, supply-chain and coverage"
   );
 
   for (const [id, each] of jobs) {
-    if (id === "coverage") {
+    const withoutLto = ['CARGO_PROFILE_RELEASE_LTO="false"', 'CARGO_PROFILE_RELEASE_CODEGEN_UNITS="16"'];
+    assert.deepEqual(each.profile, id.startsWith("tauri-build") ? withoutLto : [], `${id}: release profile`);
+    if (id === "release-profile") {
+      assert.equal(each.jobIf, "github.ref == 'refs/heads/main'");
+    } else if (id === "coverage") {
       assert.equal(each.jobIf, "github.event_name != 'pull_request'");
       assert.equal(each.detects, false, "coverage should not run the detect action");
       assert.deepEqual([...each.reads], []);
@@ -530,4 +536,25 @@ test("workflow jobs wire the detector, module-cycles, supply-chain and coverage"
     .steps.find((step) => step.run === "node .github/scripts/check-agent-docs.mjs");
   assert.ok(agentDocsStep, "supply-chain must run check-agent-docs.mjs");
   assert.equal(agentDocsStep.hasIf, false, "supply-chain check-agent-docs step must run unconditionally");
+
+  // `Release profile` builds every published plugin, the offered ones included.
+  const ciLines = readLines(".github/workflows/ci.yml");
+  const releaseProfile = ciLines.slice(ciLines.indexOf("  release-profile:"), ciLines.indexOf("  coverage:"));
+  assert.ok(
+    releaseProfile.some((line) => line.includes("node .github/scripts/plugins-release.mjs packages")),
+    "release-profile must build the plugins plugins-release.mjs lists",
+  );
+
+  // What users install is built with `[profile.release]` as it is.
+  for (const file of [
+    ".github/workflows/release.yml",
+    ".github/workflows/plugins-release.yml",
+    ".github/actions/plugin-packages/action.yml",
+  ]) {
+    assert.ok(!readLines(file).some((line) => line.includes("CARGO_PROFILE_")), `${file} overrides a build profile`);
+  }
+  // Nor may a workflow-level or step-level setting reach `Release profile`.
+  const inTauriJobs = [...jobs.values()].flatMap((each) => each.profile).length;
+  const inWorkflow = readLines(".github/workflows/ci.yml").filter((line) => line.includes("CARGO_PROFILE_RELEASE_"));
+  assert.equal(inWorkflow.length, inTauriJobs, "ci.yml sets the release profile outside the Tauri build jobs' env");
 });
