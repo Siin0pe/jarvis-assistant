@@ -1,5 +1,5 @@
 //! Deleting a folder that is not empty (ADR-0130), through the agent loop and
-//! the real gate: off, the settings open on the switch and nothing runs; on,
+//! the real gate: off, the result names the switch and nothing runs; on,
 //! a card asks each time, and « oui » answers it.
 
 use crate::support::fakes;
@@ -11,8 +11,7 @@ use std::time::Duration;
 use fakes::{calls, context, run, says, text_of};
 use jarvis_core::{Cards, SpokenAnswer};
 use jarvis_protocol::{
-    Command, CommandOutcome, Event, HudView, PermissionReason, PermissionSettings, ToolAsk,
-    UserDecision,
+    Command, CommandOutcome, Event, PermissionReason, PermissionSettings, ToolAsk, UserDecision,
 };
 use support::{Setup, allowing, next_card, ran, settings, setup};
 
@@ -38,8 +37,8 @@ fn on(settings: PermissionSettings) -> PermissionSettings {
 }
 
 #[tokio::test]
-async fn off_the_settings_open_on_the_switch_once_and_nothing_is_asked_or_run() {
-    // Two folders in one step, the tool set to « Toujours »: one opening.
+async fn off_the_result_names_the_switch_and_nothing_opens_is_asked_or_run() {
+    // Two folders in one step, the tool set to « Toujours ».
     let mut s = deleting(
         &["/real/a/full", "/real/b/full"],
         allowing(&["files.delete"]),
@@ -58,24 +57,20 @@ async fn off_the_settings_open_on_the_switch_once_and_nothing_is_asked_or_run() 
         result.contains("« Supprimer les dossiers remplis »"),
         "{result}"
     );
-    let mut shown = Vec::new();
+    assert!(result.contains("settings page privacy"), "{result}");
     while let Ok(envelope) = s.events.try_recv() {
-        match envelope.event {
-            Event::UiShow { view } => shown.push(view),
-            Event::PermissionRequest { request } => panic!("asked: {request:?}"),
-            _ => {}
-        }
+        assert!(
+            !matches!(
+                envelope.event,
+                Event::UiShow { .. } | Event::PermissionRequest { .. }
+            ),
+            "{envelope:?}"
+        );
     }
-    assert_eq!(
-        shown,
-        [HudView::Settings {
-            page: Some("folders".to_owned())
-        }]
-    );
 }
 
 #[tokio::test]
-async fn off_after_text_from_outside_the_settings_do_not_open() {
+async fn off_after_text_from_outside_the_switch_is_not_named() {
     let mut s = setup(
         vec![
             calls(&[("files.read", r#"{"path":"/real/notes.txt"}"#)]),

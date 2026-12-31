@@ -18,11 +18,6 @@ export const SETTINGS_SECTIONS = [
 /** One section of the settings; also the `page` of `ui.show`. */
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
-/** The `page` of `ui.show` that opens « Confidentialité » on the folders Jarvis
- * may reach, where the switch of a folder's deletion is: the core asks for it
- * when that switch refuses a deletion (`FOLDERS_PAGE` of the core, ADR-0130). */
-export const FOLDERS_PAGE = "folders";
-
 /** The section opened when none, or an unknown one, is asked for: the mockup's. */
 export const DEFAULT_SECTION: SettingsSection = "model";
 
@@ -75,10 +70,7 @@ export function fromView(screen: Screen, view: HudView): Move {
     case "settings":
       return {
         kind: "show",
-        screen:
-          view.page === FOLDERS_PAGE
-            ? { name: "settings", section: "privacy", folders: true }
-            : { name: "settings", section: section(view.page) },
+        screen: { name: "settings", section: section(view.page) },
       };
     case "history":
       return { kind: "show", screen: { name: "history" } };

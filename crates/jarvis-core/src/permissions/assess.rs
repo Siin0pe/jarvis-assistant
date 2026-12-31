@@ -51,7 +51,7 @@ pub(super) enum Assessed {
         reason: String,
     },
     /// It never runs: it deletes a folder that is not empty, and the user has
-    /// not turned that on. The settings open on the switch (ADR-0130).
+    /// not turned that on (ADR-0130).
     FolderDeletionOff(ToolCall),
 }
 
@@ -187,8 +187,8 @@ pub(super) fn assess(
     if effect == Some(Decision::Deny) {
         return refused(call, "a permission rule refuses it".to_owned());
     }
-    // Not a question while the user has not turned it on: Jarvis shows them
-    // the switch instead (ADR-0130).
+    // Not a question while the user has not turned it on: refused, and the
+    // result names the switch (ADR-0130, ADR-0217).
     if filled && !folders.filled_deletion {
         call.decision = Some(Decision::Deny);
         return Assessed::FolderDeletionOff(call);

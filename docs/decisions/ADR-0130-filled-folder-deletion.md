@@ -1,6 +1,6 @@
 # ADR-0130: A filled folder is deleted only once the user allowed it in the settings, asked each time, and goes to the recycle bin
 
-- Status: Proposed; amends point 5 of [ADR-0063](ADR-0063-files-plugin.md) (`files.delete` never removes a tree)
+- Status: Proposed; amends point 5 of [ADR-0063](ADR-0063-files-plugin.md) (`files.delete` never removes a tree); point 4 amended by [ADR-0217](ADR-0217-no-window-opens-by-itself.md)
 - Date: 2026-12-23
 - Ticket: JAR-522
 

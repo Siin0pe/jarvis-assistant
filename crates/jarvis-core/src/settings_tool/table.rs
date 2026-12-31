@@ -34,8 +34,9 @@ pub(crate) struct Setting {
     /// What the model reads beyond the value's type, when its values need
     /// a word.
     note: &'static str,
-    /// Whether asking for it also shows the main window (ADR-0136).
-    pub(crate) shows_window: bool,
+    /// The window's display, whose result says that no window was opened:
+    /// the orb may be up instead.
+    pub(crate) of_window: bool,
     /// Its name on the card and in a notice, in the reader's language.
     pub(crate) name: fn(Lang) -> String,
 }
@@ -109,7 +110,7 @@ const fn direct(
         needs_card: false,
         value,
         note: "",
-        shows_window: false,
+        of_window: false,
         name,
     }
 }
@@ -137,8 +138,8 @@ const fn noting(mut setting: Setting, note: &'static str) -> Setting {
     setting
 }
 
-const fn showing_window(mut setting: Setting) -> Setting {
-    setting.shows_window = true;
+const fn of_window(mut setting: Setting) -> Setting {
+    setting.of_window = true;
     setting
 }
 
@@ -283,7 +284,7 @@ pub(crate) const SETTINGS: &[Setting] = &[
         messages::setting_function_bar,
     ),
     noting(
-        showing_window(direct(
+        of_window(direct(
             "displayMode",
             DISPLAY_MODE,
             ValueKind::Closed(DISPLAY_MODES),
@@ -291,7 +292,7 @@ pub(crate) const SETTINGS: &[Setting] = &[
         )),
         "borderless keeps the task bar visible",
     ),
-    showing_window(direct(
+    of_window(direct(
         "minimalView",
         MINIMAL_VIEW,
         ValueKind::Switch,
