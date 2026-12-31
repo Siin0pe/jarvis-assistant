@@ -4,11 +4,6 @@
 //! request's `pause` does, the conversation kept; « arrête de parler » worded freely makes it
 //! call `turn.stop`, which cuts the voice and ends the turn interrupted.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "test support code outside #[test] functions"
-)]
-
 use crate::support::fakes;
 use crate::support::orchestrator as support;
 
