@@ -2,7 +2,8 @@
   // Jarvis's voice, cut and restored in one click from the footer: the same
   // `voice.output` as the settings' « Réponses à voix haute » (EF-14). Cut,
   // Jarvis answers in writing, and an answer being read goes silent. The
-  // button says what a click does, and changes only when the core's value
+  // button's tooltip says what a click does, its name stays and it is
+  // pressed while cut; it changes only when the core's value
   // does, whoever changed it (here, the settings, the orb's menu or a voice
   // command).
   import type { Send } from "../../bridge/send";
@@ -41,9 +42,10 @@
   <!-- A pointer leaves the focus where it was: Space goes on talking, and a
        text being typed keeps its field. -->
   <IconButton
-    label={on ? texts.voiceOutput.cut : texts.voiceOutput.restore}
+    label={texts.voiceOutput.cut}
+    tipText={on ? texts.voiceOutput.cut : texts.voiceOutput.restore}
     icon={on ? "sound" : "soundoff"}
-    tip="above-end"
+    tip={error === null ? "above-end" : undefined}
     pressed={!on}
     warning={!on}
     aria-disabled={sending ? true : undefined}

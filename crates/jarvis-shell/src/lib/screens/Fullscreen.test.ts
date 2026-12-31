@@ -625,6 +625,11 @@ describe("the minimal view", () => {
   const button = (root: HTMLElement, label: string) => root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
   const ctrlE = (more: KeyboardEventInit = {}) => press("keydown", { key: "e", ctrlKey: true, ...more });
   const { minimalView: MINIMAL, showAll: ALL, settings: SETTINGS } = texts.nav;
+  // The toggle keeps its name; its tooltip says what the next press does.
+  const viewButton = (root: HTMLElement, says: string) => {
+    const found = button(root, MINIMAL);
+    return found?.querySelector(".tooltip")?.textContent === says ? found : null;
+  };
 
   it("is switched during an answer, the text and the draft kept", async () => {
     const { root } = mid(false, "Et dem");
@@ -645,7 +650,7 @@ describe("the minimal view", () => {
     expect(find<HTMLInputElement>(root, ".entry input")).toBe(field);
     expect(field.value).toBe("Et dem");
 
-    button(root, ALL)!.click();
+    viewButton(root, ALL)!.click();
     await settle();
     expect(button(root, SETTINGS)).not.toBeNull();
     expect(find(root, ".side").hidden).toBe(false);
@@ -674,10 +679,10 @@ describe("the minimal view", () => {
     // Once the first is taken: a change on its way would ignore it anyway.
     ctrlE({ repeat: true });
     await settle();
-    expect(button(root, ALL)).not.toBeNull();
+    expect(viewButton(root, ALL)).not.toBeNull();
     ctrlE();
     await settle();
-    expect(button(root, MINIMAL)).not.toBeNull();
+    expect(viewButton(root, MINIMAL)).not.toBeNull();
     const updates = sent.filter((command) => command.type === "settings.update") as Extract<Command, { type: "settings.update" }>[];
     expect(updates.map((command) => command.settings.display.minimalView)).toEqual([true, false]);
     expect(updates.map((command) => command.settings.revision)).toEqual([4, 5]);
@@ -697,7 +702,7 @@ describe("the minimal view", () => {
 
   it("is on from the start when the settings recorded it", () => {
     const { root } = mid(true);
-    expect(button(root, ALL)).not.toBeNull();
+    expect(viewButton(root, ALL)).not.toBeNull();
     expect(button(root, SETTINGS)).toBeNull();
     expect(root.querySelector(".entry .open")).toBeNull();
   });

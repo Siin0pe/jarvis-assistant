@@ -18,6 +18,7 @@
     children,
     size = "default",
     tip,
+    tipText = label,
     pressed,
     warning = false,
     mark = false,
@@ -29,7 +30,10 @@
       size?: "default" | "small";
       /** The side its tooltip opens on; none without it. */
       tip?: TooltipSide;
-      /** A toggle's state; leave out for a button that does not switch. */
+      /** What the tooltip says when it is not the name: a toggle's next press. */
+      tipText?: string;
+      /** A toggle's state; leave out for a button that does not switch. Its
+          `label` then stays the same, pressed or not. */
       pressed?: boolean;
       /** Lit in the warning colour: what it switched off stays off. */
       warning?: boolean;
@@ -43,7 +47,7 @@
     {#if children !== undefined}{@render children()}{:else if icon !== undefined}<Icon name={icon} />{/if}
   </span>
   {#if mark}<span class="mark" aria-hidden="true"></span>{/if}
-  {#if tip !== undefined}<Tooltip side={tip}>{label}</Tooltip>{/if}
+  {#if tip !== undefined}<Tooltip side={tip}>{tipText}</Tooltip>{/if}
 </button>
 
 <style>
@@ -100,8 +104,13 @@
   }
 
   .action[aria-disabled="true"] {
-    opacity: var(--opacity-disabled);
     cursor: not-allowed;
+  }
+
+  /* The drawing dims, not the tooltip nor the focus ring. */
+  .action[aria-disabled="true"] .glyph,
+  .action[aria-disabled="true"] .mark {
+    opacity: var(--opacity-disabled);
   }
 
   /* The ring is a box on the target, not on the drawing, and whole inside it. */

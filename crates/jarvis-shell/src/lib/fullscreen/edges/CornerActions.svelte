@@ -77,7 +77,8 @@
     <!-- A pointer leaves the focus where it was: this button stays, and Space
          would switch the view again instead of talking. -->
     <IconButton
-      label={viewLabel}
+      label={texts.nav.minimalView}
+      tipText={viewLabel}
       icon={minimal ? "restore" : "minimal"}
       tip="below-end"
       pressed={minimal}

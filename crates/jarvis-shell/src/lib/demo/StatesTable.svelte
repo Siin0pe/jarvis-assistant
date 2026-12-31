@@ -63,7 +63,7 @@
 {/snippet}
 
 {#snippet pressedButton(state: DemoState)}
-  <IconButton label="Rétablir le micro" icon="micoff" tip="right" pressed warning aria-disabled={state === "disabled"} />
+  <IconButton label="Couper le micro" tipText="Rétablir le micro" icon="micoff" tip="right" pressed warning aria-disabled={state === "disabled"} />
 {/snippet}
 
 {#snippet closeCross(state: DemoState)}

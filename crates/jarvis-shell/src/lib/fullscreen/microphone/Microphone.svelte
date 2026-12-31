@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The microphone on the main screen: its icon cuts it, name included,
+  // The microphone on the main screen: its icon cuts it, pressed while cut,
   // and opens it again in the mode it had (`voice.mute`); beside it, a
   // permanent « Parler » button opens listening (and silences Jarvis when
   // he speaks) with `listen.wake`, disabled with its reason whenever nobody
@@ -46,7 +46,7 @@
   let error: string | null = $state(null);
   const id = $props.id();
 
-  const label = $derived(muted ? texts.microphone.open : texts.microphone.cut);
+  const nextPress = $derived(muted ? texts.microphone.open : texts.microphone.cut);
   const listening = $derived(coreMode === "listening");
   const unavailable = $derived.by<string | null>(() => {
     if (muted) return texts.microphone.muted;
@@ -102,7 +102,8 @@
   <!-- The refusal takes the tooltip's place. -->
   <IconButton
     class="toggle"
-    {label}
+    label={texts.microphone.cut}
+    tipText={nextPress}
     icon={muted ? "micoff" : "mic"}
     tip={error === null ? "above" : undefined}
     pressed={muted}
