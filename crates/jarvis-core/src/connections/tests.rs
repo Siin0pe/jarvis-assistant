@@ -20,6 +20,7 @@ use super::*;
 use crate::permissions::{OwnFolders, PermissionGate};
 use crate::{PlanFacts, PlanGate};
 
+mod accounts;
 mod fakes;
 mod linked;
 mod local;

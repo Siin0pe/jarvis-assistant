@@ -35,6 +35,7 @@ pub(crate) async fn start_in(data: &Path) -> Box<dyn McpSession> {
             "JARVIS_DATA_DIR".to_owned(),
             data.to_string_lossy().into_owned(),
         )],
+        accounts: None,
     };
     timeout(
         WAIT,

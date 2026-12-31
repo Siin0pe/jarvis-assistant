@@ -3,6 +3,8 @@
 // permission table reads them, and what its server says of its sign-in.
 // Pure: the section and the window that adds one only render these.
 
+import type { AccountInfo } from "../protocol/AccountInfo";
+import type { AccountState } from "../protocol/AccountState";
 import type { CatalogueEntry } from "../protocol/CatalogueEntry";
 import type { CommandError } from "../protocol/CommandError";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
@@ -18,6 +20,39 @@ import { language } from "../language.svelte";
 import { localized } from "../localized";
 import { texts } from "../texts";
 import { level } from "./tools";
+
+/** The key of a plugin account in the list and the store: `pluginId/accountId`. */
+export function accountKey(info: Pick<AccountInfo, "pluginId" | "accountId">): string {
+  return `${info.pluginId}/${info.accountId}`;
+}
+
+/** What the page says of a plugin account's state, and whether it is a problem. */
+export function accountLine(state: AccountState): { text: string; problem: boolean } {
+  switch (state.status) {
+    case "unlinked":
+      return { text: texts.connections.accountUnlinked, problem: false };
+    case "authorizing":
+      return { text: texts.connections.authorizing, problem: false };
+    case "linked":
+      return { text: texts.connections.accountLinked, problem: false };
+    case "failed":
+      return { text: failureText(state.failure, false), problem: true };
+  }
+}
+
+/** Why an `account.*` command was refused, for the user. */
+export function accountRefusal(error: CommandError): string {
+  switch (error.code) {
+    case "unknown_account":
+      return texts.connections.accountRefused.unknown;
+    case "account_failed":
+      return texts.connections.failures[error.failure];
+    case "unavailable":
+      return texts.connections.accountRefused.unavailable;
+    default:
+      return texts.connections.refused.other;
+  }
+}
 
 /** What the page says of a connection's state, and whether it is a problem. */
 export function connectionLine(state: ConnectionState, local = false): { text: string; problem: boolean } {

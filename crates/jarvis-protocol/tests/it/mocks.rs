@@ -114,6 +114,7 @@ async fn engine_registers_and_unregisters_plugins() {
             command: "plugin.exe".into(),
             args: vec![],
             env: vec![("JARVIS_SETTING_REGION".into(), "fr".into())],
+            accounts: None,
         }],
         skills: Vec::new(),
         tools: vec![],

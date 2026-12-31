@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 pub(crate) mod access;
+mod account;
 pub(crate) mod card;
 mod core;
 mod interface;
@@ -21,6 +22,7 @@ mod settings;
 mod validate;
 
 pub use access::{MailUse, PathLookup, ToolAsk, ToolEffect};
+pub use account::AccountDecl;
 pub use card::{CardField, CardFieldKind};
 pub use core::{CORE_PLUGIN, CORE_TOOLS, CoreToolName};
 pub use interface::{FrontSurface, HomeCredit, HomeSurface, PluginWindow};

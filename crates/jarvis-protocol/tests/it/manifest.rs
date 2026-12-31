@@ -317,6 +317,85 @@ fn snake_case_keys_are_refused() {
     ));
 }
 
+/// A manifest with one account, its rights and hosts.
+fn account_manifest(
+    permissions: &str,
+    hosts: &str,
+    accounts: &str,
+) -> Result<PluginManifest, ManifestError> {
+    PluginManifest::from_toml(&format!(
+        "[plugin]\nid = \"jarvis.websearch\"\nname = \"Recherche web\"\ndescription = \"D\"\nversion = \"0.1.0\"\napi = \"1\"\npermissions = {permissions}\nhosts = {hosts}\n\n{accounts}\n[engine]\nskills = \"skills/\"\n"
+    ))
+}
+
+const ACCOUNT: &str = r#"[[accounts]]
+id = "calendar"
+name = { en = "Calendar", fr = "Agenda" }
+authorizationUrl = "https://accounts.example/authorize"
+tokenUrl = "https://api.example/token"
+clientId = "jarvis-example"
+scopes = ["events.read", "events.write"]
+"#;
+
+#[test]
+fn an_account_declares_its_public_client_scopes_and_addresses() {
+    let manifest = account_manifest(
+        "[\"network\"]",
+        "[\"accounts.example\", \"api.example\"]",
+        ACCOUNT,
+    )
+    .unwrap();
+    assert_eq!(manifest.accounts.len(), 1);
+    let account = &manifest.accounts[0];
+    assert_eq!(account.id.as_str(), "calendar");
+    assert_eq!(account.name.get(jarvis_protocol::Lang::Fr), "Agenda");
+    assert_eq!(account.client_id, "jarvis-example");
+    assert_eq!(account.scopes, ["events.read", "events.write"]);
+}
+
+#[test]
+fn an_account_needs_the_network_right_and_its_declared_hosts() {
+    assert!(matches!(
+        account_manifest("[]", "[]", ACCOUNT),
+        Err(ManifestError::AccountWithoutNetwork(_))
+    ));
+    assert!(matches!(
+        account_manifest("[\"network\"]", "[\"accounts.example\"]", ACCOUNT),
+        Err(ManifestError::AccountHostNotDeclared { .. })
+    ));
+    assert!(matches!(
+        account_manifest(
+            "[\"network\"]",
+            "[]",
+            &ACCOUNT.replace(
+                "scopes = [\"events.read\", \"events.write\"]",
+                "scopes = []"
+            )
+        ),
+        Err(ManifestError::BadAccount(_))
+    ));
+    assert!(matches!(
+        account_manifest(
+            "[\"network\"]",
+            "[]",
+            &ACCOUNT.replace("clientId = \"jarvis-example\"", "clientId = \"\"")
+        ),
+        Err(ManifestError::BadAccount(_))
+    ));
+}
+
+#[test]
+fn an_account_id_is_declared_once() {
+    let twice = format!("{ACCOUNT}\n{ACCOUNT}");
+    assert!(matches!(
+        account_manifest("[\"network\"]", "[]", &twice),
+        Err(ManifestError::Duplicate {
+            kind: DuplicateKind::Account,
+            ..
+        })
+    ));
+}
+
 #[test]
 fn path_lookup_parses_in_toml_and_requires_paths_without_confirm() {
     let valid = format!(

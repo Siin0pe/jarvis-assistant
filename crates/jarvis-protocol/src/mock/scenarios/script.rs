@@ -107,6 +107,7 @@ fn outside_turn(event: &Event) -> bool {
             | Event::PluginState { .. }
             | Event::ConnectionState { .. }
             | Event::ConnectionRemoved { .. }
+            | Event::AccountState { .. }
             | Event::ThemeChanged { .. }
             | Event::SettingsChanged { .. }
             | Event::UpdateState { .. }

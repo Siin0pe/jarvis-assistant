@@ -4,9 +4,11 @@ use crate::units::Millis;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::connection::ConnectionState;
+use crate::connection::{AccountState, ConnectionState};
 use crate::home::HomeEntry;
-use crate::ids::{ConnectionId, ModelProfileId, NoticeId, PlanId, PluginId, ToolCallId, TurnId};
+use crate::ids::{
+    AccountId, ConnectionId, ModelProfileId, NoticeId, PlanId, PluginId, ToolCallId, TurnId,
+};
 use crate::model::ModelHealth;
 use crate::model_install::ModelInstall;
 use crate::notice::Notice;
@@ -59,6 +61,7 @@ pub const EVENT_TYPES: &[&str] = &[
     "modelsFolder.state",
     "connection.state",
     "connection.removed",
+    "account.state",
 ];
 
 /// An event with what every component needs to join logs (ENF-10).
@@ -274,6 +277,16 @@ pub enum Event {
     ConnectionRemoved {
         /// The connection.
         connection_id: ConnectionId,
+    },
+    /// A plugin account changed state (`account.link`, `account.unlink`).
+    #[serde(rename = "account.state")]
+    AccountState {
+        /// The plugin that declares it.
+        plugin_id: PluginId,
+        /// The account.
+        account_id: AccountId,
+        /// Where it stands now.
+        state: AccountState,
     },
     /// The model server changed state: cold start, crash, restart (ENF-05).
     #[serde(rename = "model.health")]

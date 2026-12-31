@@ -16,7 +16,8 @@ use std::sync::Arc;
 use futures::future;
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Engine, NoticeLevel, PluginId, PluginInfo,
-    PluginPermission, PluginState, PluginStore, Requirements, SettingDecl, SettingValue,
+    PluginPermission, PluginState, PluginStore, PluginTokens, Requirements, SettingDecl,
+    SettingValue,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
@@ -102,8 +103,19 @@ impl PluginHost {
                 relay: Mutex::new(None),
                 changes: tokio::sync::Mutex::new(()),
                 state_changed: tokio::sync::Notify::new(),
+                accounts: std::sync::OnceLock::new(),
             }),
         }
+    }
+
+    /// Gives the host the port that lends the plugins' servers their linked
+    /// accounts' short tokens at each call.
+    #[must_use]
+    pub fn with_accounts(self, accounts: PluginTokens) -> Self {
+        if self.inner.accounts.set(accounts).is_err() {
+            tracing::warn!("the plugin host already lends accounts");
+        }
+        self
     }
 
     /// Relays the plugins' notices, then starts the enabled plugins with the

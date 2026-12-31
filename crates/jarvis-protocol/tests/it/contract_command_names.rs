@@ -3,10 +3,10 @@
 //! One case per variant, so a rename or a `name()` arm that drifts fails here.
 
 use jarvis_protocol::{
-    Command, ConnectionArgument, ConnectionCommand, ConnectionEnvName, ConnectionEnvValue,
-    ConnectionEnvVariable, ConnectionId, ConnectionText, ConnectionUrl, HudScreen, JarvisFolder,
-    Lang, MemoryId, ModelProfileId, NoticeId, OnboardingStep, PageSize, PermissionSettings, PlanId,
-    PluginId, SessionId, ShortcutAction, Theme, TurnId, UserDecision,
+    AccountId, Command, ConnectionArgument, ConnectionCommand, ConnectionEnvName,
+    ConnectionEnvValue, ConnectionEnvVariable, ConnectionId, ConnectionText, ConnectionUrl,
+    HudScreen, JarvisFolder, Lang, MemoryId, ModelProfileId, NoticeId, OnboardingStep, PageSize,
+    PermissionSettings, PlanId, PluginId, SessionId, ShortcutAction, Theme, TurnId, UserDecision,
 };
 use serde_json::json;
 
@@ -282,6 +282,21 @@ fn commands_use_spec_names() {
             },
             "hud.show",
         ),
+        (Command::AccountList, "account.list"),
+        (
+            Command::AccountLink {
+                plugin_id: plugin(),
+                account_id: AccountId::new("calendar"),
+            },
+            "account.link",
+        ),
+        (
+            Command::AccountUnlink {
+                plugin_id: plugin(),
+                account_id: AccountId::new("calendar"),
+            },
+            "account.unlink",
+        ),
     ];
     let mut covered = [false; COMMANDS];
     for (command, name) in cases {
@@ -369,8 +384,11 @@ const fn variant(command: &Command) -> usize {
         Command::ConversationSuspend => 66,
         Command::DisplayScreens => 67,
         Command::ConnectionAddLocal { .. } => 24,
+        Command::AccountList => 68,
+        Command::AccountLink { .. } => 69,
+        Command::AccountUnlink { .. } => 70,
     }
 }
 
 /// How many commands [`variant`] numbers.
-const COMMANDS: usize = 68;
+const COMMANDS: usize = 71;

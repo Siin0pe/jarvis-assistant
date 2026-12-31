@@ -47,6 +47,7 @@ async fn a_reminder_is_created_listed_answered_and_saved_locally() {
             "JARVIS_DATA_DIR".to_owned(),
             data.path().to_string_lossy().into_owned(),
         )],
+        accounts: None,
     };
     let session = timeout(
         WAIT,
@@ -204,6 +205,7 @@ async fn a_reminder_missed_before_the_start_rings_at_once() {
             "JARVIS_DATA_DIR".to_owned(),
             data.path().to_string_lossy().into_owned(),
         )],
+        accounts: None,
     };
     let session = timeout(
         WAIT,
@@ -260,6 +262,7 @@ async fn the_users_words_check_and_add_the_time_once_a_turn() {
             "JARVIS_DATA_DIR".to_owned(),
             data.path().to_string_lossy().into_owned(),
         )],
+        accounts: None,
     };
     let session = timeout(
         WAIT,

@@ -4,9 +4,9 @@
 use std::collections::BTreeMap;
 
 use jarvis_protocol::{
-    Awaits, Lang, Localized, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_LANG, MCP_META_NAMES,
-    MCP_META_SAID, MCP_META_TURN_ID, MCP_META_UNRUN, SaidResult, SaidTurn, ToolCall, ToolCallId,
-    ToolContent, ToolOutcome, ToolResult, ToolSpec, TurnId,
+    AccountToken, Awaits, Lang, Localized, MCP_META_ACCOUNTS, MCP_META_ANSWER, MCP_META_AWAITS,
+    MCP_META_LANG, MCP_META_NAMES, MCP_META_SAID, MCP_META_TURN_ID, MCP_META_UNRUN, SaidResult,
+    SaidTurn, ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolResult, ToolSpec, TurnId,
 };
 use rmcp::model::{
     CallToolRequestParams, CallToolResult, ContentBlock, MetaObject, RequestMetaObject, Tool,
@@ -72,6 +72,27 @@ pub(crate) fn add_said(params: &mut CallToolRequestParams, said: &[SaidTurn]) {
     if let (Some(meta), Ok(said)) = (&mut params.meta, serde_json::to_value(said)) {
         meta.0.0.insert(MCP_META_SAID.to_owned(), said);
     }
+}
+
+/// Adds the short tokens of the plugin's linked accounts to `params` in
+/// `_meta["jarvis/accounts"]`, keeping the turn's id, language and words.
+pub(crate) fn add_accounts(params: &mut CallToolRequestParams, tokens: &[AccountToken]) {
+    if tokens.is_empty() {
+        return;
+    }
+    let mut accounts = serde_json::Map::with_capacity(tokens.len());
+    for token in tokens {
+        accounts.insert(
+            token.account_id.as_str().to_owned(),
+            Value::String(token.token.clone()),
+        );
+    }
+    let meta = params
+        .meta
+        .get_or_insert_with(|| RequestMetaObject(MetaObject(serde_json::Map::new())));
+    meta.0
+        .0
+        .insert(MCP_META_ACCOUNTS.to_owned(), Value::Object(accounts));
 }
 
 fn turn_meta(turn_id: &TurnId, lang: Lang) -> RequestMetaObject {
@@ -225,13 +246,14 @@ fn unsupported(kind: &str) -> ToolContent {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::PluginId;
+    use jarvis_protocol::{AccountId, AccountToken, MCP_META_ACCOUNTS, PluginId};
     use serde_json::json;
 
     use super::{
         BTreeMap, CallToolResult, Lang, MCP_META_LANG, MCP_META_SAID, MCP_META_TURN_ID,
         MCP_META_UNRUN, SaidTurn, Tool, ToolCall, ToolCallId, ToolContent, ToolOutcome, TurnId,
-        Value, add_said, call_params, said_result, tool_result, tool_spec, translated_params,
+        Value, add_accounts, add_said, call_params, said_result, tool_result, tool_spec,
+        translated_params,
     };
 
     fn call(arguments: Value) -> ToolCall {
@@ -280,6 +302,34 @@ mod tests {
         let wire = serde_json::to_value(&translated).unwrap();
         assert_eq!(wire["_meta"][MCP_META_TURN_ID], "t-8");
         assert_eq!(wire["_meta"][MCP_META_LANG], "fr");
+    }
+
+    #[test]
+    fn account_tokens_join_meta_without_losing_the_turn_language_or_words() {
+        let mut params = call_params(
+            &TurnId::new("t-10"),
+            Lang::Fr,
+            &call(json!({ "text": "hi" })),
+        )
+        .unwrap();
+        let said = SaidTurn {
+            said: "oui".to_owned(),
+            ..SaidTurn::default()
+        };
+        add_said(&mut params, &[said]);
+        add_accounts(
+            &mut params,
+            &[AccountToken {
+                account_id: AccountId::new("calendar"),
+                token: "short-secret".to_owned(),
+            }],
+        );
+        let wire = serde_json::to_value(&params).unwrap();
+        assert_eq!(wire["_meta"][MCP_META_ACCOUNTS]["calendar"], "short-secret");
+        assert_eq!(wire["_meta"][MCP_META_TURN_ID], "t-10");
+        assert_eq!(wire["_meta"][MCP_META_LANG], "fr");
+        assert_eq!(wire["_meta"][MCP_META_SAID][0]["said"], "oui");
+        assert!(wire["arguments"].get("accounts").is_none());
     }
 
     #[test]

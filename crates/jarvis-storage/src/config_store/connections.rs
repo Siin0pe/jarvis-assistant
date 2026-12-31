@@ -17,16 +17,27 @@ use crate::secrets::Secrets;
 /// The table of `config.toml` that holds the connections.
 const TABLE: &str = "connections";
 
-/// The name of a connection's secret in the credential store: under the
-/// owner of its tools, which no plugin id can be.
+/// The owner of `id` in the credential store: a plugin account's own key
+/// (`plugin:...`), else the owner of a connection's tools, which no plugin
+/// id can be.
+fn owner(id: &ConnectionId) -> String {
+    if id.as_str().starts_with("plugin:") {
+        id.as_str().to_owned()
+    } else {
+        id.owner().as_str().to_owned()
+    }
+}
+
+/// The name of a connection's secret in the credential store: under its
+/// owner, `/oauth` for its sign-in and `/env/<name>` for a local variable.
 fn secret_name(id: &ConnectionId, secret: &ConnectionSecret) -> String {
     match secret {
-        ConnectionSecret::OAuth => format!("{}/oauth", id.owner().as_str()),
+        ConnectionSecret::OAuth => format!("{}/oauth", owner(id)),
         ConnectionSecret::OAuthPart { generation, index } => {
-            format!("{}/oauth/{generation}/{index}", id.owner().as_str())
+            format!("{}/oauth/{generation}/{index}", owner(id))
         }
         ConnectionSecret::Environment(name) => {
-            format!("{}/env/{}", id.owner().as_str(), name.as_str())
+            format!("{}/env/{}", owner(id), name.as_str())
         }
     }
 }
@@ -278,6 +289,11 @@ mod tests {
             secret_name(&id, &ConnectionSecret::OAuthPart { generation, index })
         };
         assert_eq!(part(1, 2), "mcp:c1/oauth/1/2");
+        let account = ConnectionId::new("plugin:jarvis.echo:echo");
+        assert_eq!(
+            secret_name(&account, &ConnectionSecret::OAuth),
+            "plugin:jarvis.echo:echo/oauth"
+        );
         let names = [
             secret_name(&id, &ConnectionSecret::OAuth),
             part(0, 0),

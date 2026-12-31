@@ -76,6 +76,10 @@ string_id!(
     /// A server or service of the catalogue.
     CatalogueId
 );
+string_id!(
+    /// An account a plugin declares (`[[accounts]]`).
+    AccountId
+);
 
 #[cfg(test)]
 mod tests {

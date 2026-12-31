@@ -31,10 +31,12 @@ fn entry(id: &str, name: &str, state: PluginState) -> (PluginId, Entry) {
             front: None,
             home: None,
             settings: Vec::new(),
+            accounts: Vec::new(),
         },
         engine: None,
         enabled: false,
         icon_svg: None,
+        team: true,
     });
     let mut item = Entry::new(plugin);
     item.state = state;

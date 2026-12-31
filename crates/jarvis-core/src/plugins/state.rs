@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use jarvis_protocol::{Engine, PluginId, PluginState, PluginStore, Requirements};
+use jarvis_protocol::{Engine, PluginId, PluginState, PluginStore, PluginTokens, Requirements};
 use parking_lot::Mutex;
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
@@ -72,4 +72,6 @@ pub(super) struct Inner {
     /// wait for a newly enabled plugin's tools to be registered without
     /// polling (JAR-415).
     pub(super) state_changed: Notify,
+    /// Where the plugins' servers get their linked accounts' short tokens.
+    pub(super) accounts: std::sync::OnceLock<PluginTokens>,
 }

@@ -25,6 +25,7 @@
 //!     command: "jarvis-echo".to_owned(),
 //!     args: Vec::new(),
 //!     env: Vec::new(),
+//!     accounts: None,
 //! };
 //! let session = StdioLauncher
 //!     .start(&PluginId::new("jarvis.echo"), &server, notices)
@@ -118,13 +119,16 @@ impl McpLauncher for StdioLauncher {
             .map_err(|err| failed(format!("tools/list failed: {}", describe::request(&err))))?;
         let tools = tools.into_iter().map(convert::tool_spec).collect();
         tracing::info!(plugin_id = %plugin_id, server = %server.name, "plugin server started");
-        Ok(Box::new(RmcpSession::run(
-            plugin_id.clone(),
-            server.name.clone(),
-            tools,
-            Some(child),
-            service,
-            stop,
-        )))
+        Ok(Box::new(
+            RmcpSession::run(
+                plugin_id.clone(),
+                server.name.clone(),
+                tools,
+                Some(child),
+                service,
+                stop,
+            )
+            .with_accounts(server.accounts.clone()),
+        ))
     }
 }

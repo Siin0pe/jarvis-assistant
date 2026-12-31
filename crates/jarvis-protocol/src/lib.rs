@@ -85,17 +85,18 @@ pub use chat::{
 };
 pub use command::{Command, CommandError, CommandOutcome, CoreStatus, HudScreen};
 pub use connection::{
-    ACCOUNT_ADDRESS_MAX_CHARS, AccountAddress, CONNECTION_ENV_MAX, CONNECTION_ENV_VALUE_MAX_CHARS,
-    CONNECTION_OWNER_PREFIX, CONNECTION_PROGRAM_MAX_BYTES, CONNECTION_TEXT_MAX_CHARS,
-    CONNECTION_URL_MAX_BYTES, CatalogueEntry, CatalogueId, CatalogueSignIn, ClientRegistration,
-    ConnectError, Connection, ConnectionArgument, ConnectionAuthorization, ConnectionCard,
-    ConnectionChange, ConnectionCommand, ConnectionConsent, ConnectionEnvName, ConnectionEnvValue,
+    ACCOUNT_ADDRESS_MAX_CHARS, AccountAddress, AccountConnector, AccountInfo, AccountState,
+    AccountToken, CONNECTION_ENV_MAX, CONNECTION_ENV_VALUE_MAX_CHARS, CONNECTION_OWNER_PREFIX,
+    CONNECTION_PROGRAM_MAX_BYTES, CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES,
+    CatalogueEntry, CatalogueId, CatalogueSignIn, ClientRegistration, ConnectError, Connection,
+    ConnectionArgument, ConnectionAuthorization, ConnectionCard, ConnectionChange,
+    ConnectionCommand, ConnectionConsent, ConnectionEnvName, ConnectionEnvValue,
     ConnectionEnvVariable, ConnectionFailure, ConnectionInfo, ConnectionInputError,
     ConnectionMetadata, ConnectionReading, ConnectionSearch, ConnectionSecret, ConnectionState,
     ConnectionStore, ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, FoundServer,
     KnownIds, KnownServer, KnownServices, KnownSuggestion, KnownTool, McpConnector,
-    OfficialService, RegistryEntry, RegistryError, RegistryRemote, SERVICE_ICON_MAX_CHARS,
-    ServerOrigin, ServerRegistry, ServiceIcon, ServiceLink, validate_local,
+    OfficialService, PluginAccounts, PluginTokens, RegistryEntry, RegistryError, RegistryRemote,
+    SERVICE_ICON_MAX_CHARS, ServerOrigin, ServerRegistry, ServiceIcon, ServiceLink, validate_local,
 };
 pub use context_size::ContextSize;
 pub use cpu::{CpuProbe, Hardware};
@@ -117,8 +118,8 @@ pub use i18n::{
     MessageArgs, PluginCatalogues,
 };
 pub use ids::{
-    ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId,
-    TurnId,
+    AccountId, ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId,
+    ToolCallId, TurnId,
 };
 pub use mcp::{
     AttachedServer, CallCard, CallObject, CallRefusal, CardDetail, McpLauncher, McpSession,
@@ -157,11 +158,12 @@ pub use permission::{
 };
 pub use pipe::{Hello, PipeFrame, check_version};
 pub use plugin::{
-    CORE_PLUGIN, CORE_TOOLS, CardField, CardFieldKind, CoreToolName, DuplicateKind, EngineSurface,
-    FileOpener, FrontSurface, HomeCredit, HomeSurface, MailUse, ManifestError, McpServerDecl,
-    PLUGIN_API, PathLookup, PluginInfo, PluginManifest, PluginMeta, PluginPermission, PluginState,
-    PluginWindow, RequirementError, Requirements, SUGGESTION_MAX_CHARS, SettingDecl, SettingKind,
-    SettingValue, ToolAsk, ToolEffect, ToolPolicy, ToolRules,
+    AccountDecl, CORE_PLUGIN, CORE_TOOLS, CardField, CardFieldKind, CoreToolName, DuplicateKind,
+    EngineSurface, FileOpener, FrontSurface, HomeCredit, HomeSurface, MailUse, ManifestError,
+    McpServerDecl, PLUGIN_API, PathLookup, PluginInfo, PluginManifest, PluginMeta,
+    PluginPermission, PluginState, PluginWindow, RequirementError, Requirements,
+    SUGGESTION_MAX_CHARS, SettingDecl, SettingKind, SettingValue, ToolAsk, ToolEffect, ToolPolicy,
+    ToolRules,
 };
 pub use process::ProcessExit;
 pub use said::{SaidResult, SaidTurn};
@@ -170,9 +172,9 @@ pub use settings::{AudioDevice, CoreSettings, FunctionBar, QuietHours, SettingsE
 pub use shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 pub use theme::{Appearance, Theme};
 pub use tool::{
-    Awaits, Localized, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_LANG, MCP_META_NAMES,
-    MCP_META_SAID, MCP_META_TURN_ID, MCP_META_UNRUN, ToolCall, ToolContent, ToolLabel, ToolOutcome,
-    ToolResult, ToolSpec, Undo, link_line, link_line_len,
+    Awaits, Localized, MCP_META_ACCOUNTS, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_LANG,
+    MCP_META_NAMES, MCP_META_SAID, MCP_META_TURN_ID, MCP_META_UNRUN, ToolCall, ToolContent,
+    ToolLabel, ToolOutcome, ToolResult, ToolSpec, Undo, link_line, link_line_len,
 };
 pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, LaunchSettings, McpServerSpec,
@@ -196,4 +198,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 103;
+pub const PROTOCOL_VERSION: u32 = 104;

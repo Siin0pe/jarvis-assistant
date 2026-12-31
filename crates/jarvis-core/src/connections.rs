@@ -16,8 +16,8 @@
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Connection, ConnectionConsent, ConnectionId,
-    ConnectionInfo, ConnectionState, ConnectionStore, ConnectionText, ConnectionUrl,
+    AccountConnector, Command, CommandError, CommandOutcome, Connection, ConnectionConsent,
+    ConnectionId, ConnectionInfo, ConnectionState, ConnectionStore, ConnectionText, ConnectionUrl,
     ConnectionVault, Event, KnownServices, McpConnector, ServerHost,
 };
 use parking_lot::Mutex;
@@ -26,6 +26,7 @@ use uuid::Uuid;
 use crate::events::EventBus;
 use crate::permissions::PermissionGate;
 
+mod accounts;
 mod linked;
 mod local;
 mod policy;
@@ -82,7 +83,9 @@ impl ConnectionHost {
                 permissions: std::sync::OnceLock::new(),
                 vault: std::sync::OnceLock::new(),
                 consent: std::sync::OnceLock::new(),
+                account_connector: std::sync::OnceLock::new(),
                 entries: Mutex::new(entries),
+                accounts: Mutex::new(Vec::new()),
                 changes: tokio::sync::Mutex::new(()),
             }),
         }
@@ -104,6 +107,16 @@ impl ConnectionHost {
     pub fn with_vault(self, vault: Arc<dyn ConnectionVault>) -> Self {
         if self.inner.vault.set(vault).is_err() {
             tracing::warn!("the connection host already has a vault");
+        }
+        self
+    }
+
+    /// Gives the host the connector that signs plugins in to their accounts
+    /// and lends their short tokens; without it, `account.*` is unavailable.
+    #[must_use]
+    pub fn with_accounts(self, connector: Arc<dyn AccountConnector>) -> Self {
+        if self.inner.account_connector.set(connector).is_err() {
+            tracing::warn!("the connection host already has an account connector");
         }
         self
     }
@@ -400,6 +413,17 @@ impl ConnectionHost {
                 done(self.disconnect(&connection_id).await)
             }
             Command::ConnectionRemove { connection_id } => done(self.remove(&connection_id).await),
+            Command::AccountList => CommandOutcome::Accounts {
+                accounts: self.list_accounts().await,
+            },
+            Command::AccountLink {
+                plugin_id,
+                account_id,
+            } => done(self.link_account(&plugin_id, &account_id)),
+            Command::AccountUnlink {
+                plugin_id,
+                account_id,
+            } => done(self.unlink_account(&plugin_id, &account_id).await),
             other => return Err(other),
         })
     }

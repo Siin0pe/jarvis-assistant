@@ -259,6 +259,7 @@ where
                 | CommandOutcome::Connection { .. }
                 | CommandOutcome::ConnectionMetadata { .. }
                 | CommandOutcome::ConnectionSearch { .. }
+                | CommandOutcome::Accounts { .. }
                 | CommandOutcome::PluginSettings { .. }
                 | CommandOutcome::PermissionSettings { .. }
                 | CommandOutcome::Shortcuts { .. }

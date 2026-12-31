@@ -14,8 +14,8 @@ use crate::connection::{
 use crate::folder::JarvisFolder;
 use crate::history::{HistoryCursor, PageSize};
 use crate::ids::{
-    ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId,
-    TurnId,
+    AccountId, ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId,
+    ToolCallId, TurnId,
 };
 use crate::memory::MemoryCursor;
 use crate::onboarding::OnboardingStep;
@@ -514,5 +514,26 @@ pub enum Command {
     ConnectionRemove {
         /// The connection.
         connection_id: ConnectionId,
+    },
+    /// List the accounts the plugins of the team declare, with their state.
+    #[serde(rename = "account.list")]
+    AccountList,
+    /// Sign in to a plugin's account: opens the service's page in the
+    /// browser. Answered at once; `account.state` follows each step.
+    #[serde(rename = "account.link")]
+    AccountLink {
+        /// The plugin that declares it.
+        plugin_id: PluginId,
+        /// The account.
+        account_id: AccountId,
+    },
+    /// Sign out of a plugin's account and stop lending its token at once;
+    /// `account.state` follows with `unlinked`.
+    #[serde(rename = "account.unlink")]
+    AccountUnlink {
+        /// The plugin that declares it.
+        plugin_id: PluginId,
+        /// The account.
+        account_id: AccountId,
     },
 }

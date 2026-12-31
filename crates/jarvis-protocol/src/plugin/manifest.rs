@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::access::{MailUse, PathLookup, ToolEffect};
+use super::account::AccountDecl;
 use super::card::CardField;
 use super::interface::{FrontSurface, HomeSurface, english_or_table};
 use super::settings::SettingDecl;
@@ -44,6 +45,10 @@ pub struct PluginManifest {
     /// Settings the user fills in the HUD (`[[settings]]`).
     #[serde(default)]
     pub settings: Vec<SettingDecl>,
+    /// The accounts the plugin needs (`[[accounts]]`): the core signs in and
+    /// lends a short token per call.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub accounts: Vec<AccountDecl>,
 }
 
 /// `[plugin]` section.

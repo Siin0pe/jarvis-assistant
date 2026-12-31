@@ -158,6 +158,7 @@ impl PluginManifest {
             return Err(ManifestError::NoDescription(meta.id.to_string()));
         }
         self.validate_requires()?;
+        self.validate_accounts()?;
         if !meta.hosts.is_empty() && !meta.permissions.contains(&PluginPermission::Network) {
             return Err(ManifestError::HostsWithoutNetwork(meta.id.to_string()));
         }
@@ -218,6 +219,54 @@ impl PluginManifest {
                 .is_some_and(is_slug);
             if !well_formed || required.as_str() == CORE_PLUGIN {
                 return Err(ManifestError::BadRequirement(required.to_string()));
+            }
+        }
+        Ok(())
+    }
+
+    /// Each account a plugin declares: a slug, a label, the network right,
+    /// its endpoints in the declared hosts, a public client and its scopes.
+    fn validate_accounts(&self) -> Result<(), ManifestError> {
+        let meta = &self.plugin;
+        unique(
+            DuplicateKind::Account,
+            self.accounts.iter().map(|account| account.id.as_str()),
+        )?;
+        for account in &self.accounts {
+            if !is_slug(account.id.as_str())
+                || account.name.values().any(|text| text.trim().is_empty())
+            {
+                return Err(ManifestError::BadAccount(account.id.to_string()));
+            }
+            if !meta.permissions.contains(&PluginPermission::Network) {
+                return Err(ManifestError::AccountWithoutNetwork(meta.id.to_string()));
+            }
+            for url in [&account.authorization_url, &account.token_url] {
+                let host = url::Url::parse(url.as_str())
+                    .ok()
+                    .and_then(|url| url.host_str().map(str::to_owned))
+                    .unwrap_or_default();
+                if !meta.hosts.is_empty() && !meta.hosts.contains(&host) {
+                    return Err(ManifestError::AccountHostNotDeclared {
+                        account: account.id.to_string(),
+                        host,
+                    });
+                }
+            }
+            if account.client_id.is_empty()
+                || account
+                    .client_id
+                    .chars()
+                    .any(|c| c.is_control() || c.is_whitespace())
+                || account.scopes.is_empty()
+                || account.scopes.iter().any(|scope| {
+                    scope.is_empty()
+                        || !scope
+                            .chars()
+                            .all(|c| matches!(c as u32, 0x21 | 0x23..=0x5B | 0x5D..=0x7E))
+                })
+            {
+                return Err(ManifestError::BadAccount(account.id.to_string()));
             }
         }
         Ok(())

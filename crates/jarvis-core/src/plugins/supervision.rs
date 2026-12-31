@@ -201,12 +201,17 @@ async fn start(
     decls: &[SettingDecl],
     spec: &PluginEngineSpec,
 ) -> Result<Started, StartError> {
-    let Some(spec) = settings::launch_spec(&inner.store, decls, spec)
+    let Some(mut spec) = settings::launch_spec(&inner.store, decls, spec)
         .await
         .map_err(StartError::Settings)?
     else {
         return Ok(Started::NeedsSettings);
     };
+    if let Some(accounts) = inner.accounts.get() {
+        for server in &mut spec.servers {
+            server.accounts = Some(accounts.clone());
+        }
+    }
     inner
         .engine
         .register(spec)

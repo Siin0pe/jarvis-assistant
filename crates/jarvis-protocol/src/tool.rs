@@ -458,6 +458,10 @@ pub const MCP_META_TURN_ID: &str = "jarvis/turnId";
 /// `tools/call` (`"fr"` or `"en"`, [`Lang::code`], ADR-0169).
 pub const MCP_META_LANG: &str = "jarvis/lang";
 
+/// `_meta["jarvis/accounts"]`: the short tokens of a plugin's linked
+/// accounts at one call, by account id. Never logged, shown or returned.
+pub const MCP_META_ACCOUNTS: &str = "jarvis/accounts";
+
 /// Key of the MCP `_meta` field carrying what the user said, a list of
 /// [`SaidTurn`](crate::SaidTurn), on a `tools/call` to a tool declaring
 /// `hearsRequest` (ADR-0182, ADR-0191).
@@ -484,9 +488,9 @@ pub const MCP_META_UNRUN: &str = "jarvis/unrun";
 mod tests {
     use super::{
         AWAITED_ARGUMENTS_BYTES, AWAITED_QUESTION_CHARS, Awaits, BTreeMap, Config, Lang, Localized,
-        MCP_META_LANG, MCP_META_NAMES, MCP_META_SAID, MCP_META_TURN_ID, MCP_META_UNRUN, TS,
-        ToolCallId, ToolContent, ToolLabel, ToolOutcome, ToolResult, Value, link_line,
-        link_line_len,
+        MCP_META_ACCOUNTS, MCP_META_LANG, MCP_META_NAMES, MCP_META_SAID, MCP_META_TURN_ID,
+        MCP_META_UNRUN, TS, ToolCallId, ToolContent, ToolLabel, ToolOutcome, ToolResult, Value,
+        link_line, link_line_len,
     };
 
     #[test]
@@ -653,6 +657,7 @@ mod tests {
         assert_eq!(MCP_META_SAID, "jarvis/said");
         assert_eq!(MCP_META_NAMES, "jarvis/names");
         assert_eq!(MCP_META_UNRUN, "jarvis/unrun");
+        assert_eq!(MCP_META_ACCOUNTS, "jarvis/accounts");
     }
 
     #[test]

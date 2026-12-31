@@ -14,12 +14,13 @@
 //! `quiet_mcp`).
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
     ClientRegistration, ConnectError, Connection, ConnectionAuthorization, ConnectionFailure,
-    ConnectionMetadata, ConnectionUrl, ConnectionVault, Lang, McpConnector, McpSession,
+    ConnectionId, ConnectionMetadata, ConnectionUrl, ConnectionVault, Lang, McpConnector,
+    McpSession,
 };
 use reqwest::Client;
 use reqwest::redirect::Policy;
@@ -47,6 +48,7 @@ mod google;
 mod known;
 mod local;
 mod microsoft;
+mod plugin_accounts;
 mod registered;
 mod registry;
 mod vault;
@@ -79,6 +81,21 @@ pub const AUTHORIZATION_WAIT: Duration = Duration::from_secs(600);
 /// unreachable: 30 s, a tool's time (spec §6.2).
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// What is cached in memory for one linked plugin account: the short token
+/// and the scopes it was granted for.
+#[derive(Clone)]
+pub(crate) struct CachedToken {
+    access: String,
+    until: Instant,
+    scopes: Vec<String>,
+}
+
+impl std::fmt::Debug for CachedToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CachedToken").finish_non_exhaustive()
+    }
+}
+
 /// Reaches the connections' servers over Streamable HTTP and signs in to
 /// them in the browser.
 pub struct HttpConnector {
@@ -88,6 +105,11 @@ pub struct HttpConnector {
     /// Outlook, which no MCP server serves (ADR-0189).
     microsoft: Microsoft,
     authorization_wait: Duration,
+    /// The short tokens of the plugins' linked accounts, in memory only.
+    account_tokens: parking_lot::Mutex<std::collections::HashMap<ConnectionId, CachedToken>>,
+    /// One lock per plugin account around its cache and refresh.
+    account_locks:
+        parking_lot::Mutex<std::collections::HashMap<ConnectionId, Arc<tokio::sync::Mutex<()>>>>,
 }
 
 impl std::fmt::Debug for HttpConnector {
@@ -109,6 +131,8 @@ impl HttpConnector {
             registered: Vec::new(),
             microsoft: Microsoft::new(None),
             authorization_wait: AUTHORIZATION_WAIT,
+            account_tokens: parking_lot::Mutex::new(std::collections::HashMap::new()),
+            account_locks: parking_lot::Mutex::new(std::collections::HashMap::new()),
         }
     }
 

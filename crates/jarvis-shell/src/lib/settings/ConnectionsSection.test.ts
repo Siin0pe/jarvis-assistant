@@ -6,6 +6,8 @@
 import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
+import type { AccountInfo } from "../protocol/AccountInfo";
+import type { AccountState } from "../protocol/AccountState";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { ConnectionInfo } from "../protocol/ConnectionInfo";
@@ -68,6 +70,14 @@ async function settle(): Promise<void> {
   flushSync();
 }
 
+const ACCOUNT: AccountInfo = {
+  pluginId: "jarvis.websearch",
+  accountId: "echo",
+  name: { en: "Echo account" },
+  scopes: ["echo.read"],
+  state: { status: "unlinked" },
+};
+
 const BASE: Answers = {
   "plugin.list": { status: "plugins", plugins: [WEB] },
   "connection.list": { status: "connections", connections: [AGENDA] },
@@ -88,6 +98,17 @@ function publish(store: HudStore, state: ConnectionState | null, connectionId = 
       ? { type: "connection.removed" as const, connectionId }
       : { type: "connection.state" as const, connectionId, state };
   store.receive({ seq, tsMs: seq, turnId: null, event });
+  flushSync();
+}
+
+function publishAccount(
+  store: HudStore,
+  state: AccountState,
+  pluginId = "jarvis.websearch",
+  accountId = "echo",
+): void {
+  const seq = (store.state.seq ?? 0) + 1;
+  store.receive({ seq, tsMs: seq, turnId: null, event: { type: "account.state", pluginId, accountId, state } });
   flushSync();
 }
 
@@ -306,5 +327,40 @@ describe("connections in « Fonctions »", () => {
     await settle();
     publish(store, null);
     expect(root.textContent).not.toContain("Agenda");
+  });
+
+  it("lists a plugin account under Connexions, links it and unlinks it", async () => {
+    const { root, sent, store } = mount({
+      "account.list": { status: "accounts", accounts: [ACCOUNT] },
+      "account.link": { status: "accepted" },
+      "account.unlink": { status: "accepted" },
+    });
+    await settle();
+    const row = [...root.querySelectorAll<HTMLButtonElement>("button.choose")].find((one) =>
+      one.textContent?.includes("Echo account"),
+    );
+    expect(row?.textContent).toContain("Compte · Déconnecté");
+    row?.click();
+    flushSync();
+    expect(find(root, ".card .scopes").textContent).toContain("echo.read");
+
+    button(root, "Se connecter").click();
+    await settle();
+    expect(sent.at(-1)).toEqual({
+      type: "account.link",
+      pluginId: "jarvis.websearch",
+      accountId: "echo",
+    });
+
+    publishAccount(store, { status: "linked" });
+    expect(find(root, ".card .meta").textContent).toContain("Connecté");
+
+    button(root, "Se déconnecter").click();
+    await settle();
+    expect(sent.at(-1)).toEqual({
+      type: "account.unlink",
+      pluginId: "jarvis.websearch",
+      accountId: "echo",
+    });
   });
 });

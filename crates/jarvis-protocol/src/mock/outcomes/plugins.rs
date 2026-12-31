@@ -111,6 +111,7 @@ fn plugin(
             front: None,
             home: None,
             settings: Vec::new(),
+            accounts: Vec::new(),
         },
         state: PluginState::Running,
         icon_svg: Some(icon(name)),
