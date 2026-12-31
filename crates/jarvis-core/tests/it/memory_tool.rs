@@ -245,15 +245,14 @@ async fn a_preference_is_listed_with_its_kind_and_recalled_by_the_next_turn() {
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].kind, MemoryKind::Preference);
 
-    // The next request shares a word with it: the prompt carries the
-    // preference as it carries a past request.
+    // The next request is told the preference whatever it asks.
     run(&mut s, "Des réponses courtes, s'il te plaît.").await;
     let prompt = last_told(&s);
     assert!(prompt.contains(&format!("\n- {PREFERENCE}]")), "{prompt}");
 }
 
 #[tokio::test]
-async fn a_procedure_asks_a_card_even_when_allowed_always_and_is_recalled_for_the_task() {
+async fn a_procedure_asks_a_card_even_when_allowed_always_and_is_recalled_whatever_is_asked() {
     let mut s = setup(
         vec![
             remember_procedure(TASK, STEPS),
@@ -302,20 +301,19 @@ async fn a_procedure_asks_a_card_even_when_allowed_always_and_is_recalled_for_th
     assert_eq!(told.len(), 1, "{told:?}");
     assert!(told[0].contains(TASK), "{told:?}");
 
-    // Matching request (plural and without accent): recalled under the
-    // procedures heading.
-    run(&mut s, "Fais-moi des fiches de revision sur la chimie.").await;
-    let prompt = last_told(&s);
-    assert!(
-        prompt.contains("follow their steps for this request:"),
-        "{prompt}"
-    );
-    assert!(prompt.contains(&format!("\n- {TASK}: {STEPS}")), "{prompt}");
-
-    // Unrelated request: not recalled.
-    run(&mut s, "Quel temps fait-il ?").await;
-    let unrelated = last_told(&s);
-    assert!(!unrelated.contains(STEPS), "{unrelated}");
+    // Every request reads the procedure under the procedures heading.
+    for request in [
+        "Fais-moi des fiches de revision sur la chimie.",
+        "Quel temps fait-il ?",
+    ] {
+        run(&mut s, request).await;
+        let prompt = last_told(&s);
+        assert!(
+            prompt.contains("follow their steps when the task matches:"),
+            "{prompt}"
+        );
+        assert!(prompt.contains(&format!("\n- {TASK}: {STEPS}")), "{prompt}");
+    }
 }
 
 #[tokio::test]

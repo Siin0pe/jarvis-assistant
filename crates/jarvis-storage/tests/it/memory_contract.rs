@@ -1,5 +1,5 @@
-//! The long-term memory through the public API: the recall's
-//! bound, the atomic batch, the re-remembered item, and the port's errors.
+//! The long-term memory through the public API: the recall's order and bound,
+//! the atomic batch, the re-remembered item, and the port's errors.
 
 use jarvis_protocol::{
     MemoryCursor, MemoryId, MemoryItem, MemoryKind, MemoryRewrite, MemoryStore, PageSize,
@@ -42,17 +42,16 @@ fn page(size: u32) -> PageSize {
 #[test]
 fn recall_with_zero_items_is_empty() {
     let mut db = Database::open_in_memory().unwrap();
-    db.remember(&[item("m1", MemoryKind::Request, "joue du jazz", None, 1)])
+    db.remember(&[item("m1", MemoryKind::Preference, "joue du jazz", None, 1)])
         .unwrap();
-    assert_eq!(db.recall("jazz", 0).unwrap(), []);
+    assert_eq!(db.recall(0).unwrap(), []);
 }
 
 #[test]
-fn preferences_are_recalled_whatever_is_asked_before_the_requests() {
+fn preferences_and_procedures_are_recalled_newest_first_within_the_bound() {
     let mut db = Database::open_in_memory().unwrap();
     db.remember(&[
         item("jazz", MemoryKind::Request, "joue du jazz", None, 9),
-        item("rock", MemoryKind::Request, "joue du rock", None, 8),
         item("name", MemoryKind::Preference, "s'appelle Alex", None, 1),
         item(
             "nuts",
@@ -61,19 +60,20 @@ fn preferences_are_recalled_whatever_is_asked_before_the_requests() {
             None,
             2,
         ),
-        item("likes", MemoryKind::Preference, "aime le jazz", None, 0),
+        item("likes", MemoryKind::Preference, "aime le jazz", None, 3),
+        procedure("sheet", "fiche", "un plan", 4),
     ])
     .unwrap();
     let recalled = |k| -> Vec<String> {
-        let items = db.recall("mets du jazz", k).unwrap();
+        let items = db.recall(k).unwrap();
         items.iter().map(|item| item.id.as_str().into()).collect()
     };
     assert_eq!(
         recalled(9),
-        ["likes", "nuts", "name", "jazz", "rock"],
-        "the preference that shares a word, the others newest first, then the requests"
+        ["sheet", "likes", "nuts", "name"],
+        "preferences and procedures come newest first, without the request"
     );
-    assert_eq!(recalled(2), ["likes", "nuts"], "the bound holds");
+    assert_eq!(recalled(2), ["sheet", "likes"], "the bound holds");
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn a_batch_with_an_impossible_date_is_not_kept_at_all() {
         Err(StorageError::Timestamp(u64::MAX))
     ));
     assert_eq!(db.list_memory(None, page(10)).unwrap().total, 0);
-    assert_eq!(db.recall("jazz", 4).unwrap(), []);
+    assert_eq!(db.recall(4).unwrap(), []);
 }
 
 #[test]
@@ -220,43 +220,38 @@ fn a_memory_page_that_holds_every_item_has_no_next() {
 }
 
 #[test]
-fn recall_of_equally_relevant_items_lists_the_newest_first() {
+fn recall_of_items_at_the_same_millisecond_orders_by_id() {
     let mut db = Database::open_in_memory().unwrap();
-    // Same length, same word: FTS5's BM25 rates them alike, so the date
-    // decides.
     db.remember(&[
-        item("old", MemoryKind::Request, "jazz aa", None, 1),
-        item("new", MemoryKind::Request, "jazz bb", None, 5),
+        item("old", MemoryKind::Preference, "jazz aa", None, 1),
+        item("new", MemoryKind::Preference, "jazz bb", None, 5),
+        item("a", MemoryKind::Preference, "jazz cc", None, 5),
     ])
     .unwrap();
 
-    let found = db.recall("jazz", 4).unwrap();
+    let found = db.recall(4).unwrap();
     let ids: Vec<&str> = found.iter().map(|item| item.id.as_str()).collect();
-    assert_eq!(ids, ["new", "old"]);
+    assert_eq!(ids, ["a", "new", "old"]);
 }
 
 #[test]
-fn a_corrected_item_keeps_its_place_and_is_found_by_its_new_words_only() {
+fn a_corrected_item_keeps_its_place_and_is_recalled_with_its_new_text() {
     let mut db = Database::open_in_memory().unwrap();
     save(&mut db, &session("s1", &["a"], 1_000)).unwrap();
     db.remember(&[item(
         "m1",
-        MemoryKind::Request,
-        "mets du jazz",
+        MemoryKind::Preference,
+        "aime le café",
         Some("s1"),
         5,
     )])
     .unwrap();
 
-    let rewrite = db.update_memory(&MemoryId::new("m1"), "mets du rock");
+    let rewrite = db.update_memory(&MemoryId::new("m1"), "sois bref");
 
     assert_eq!(rewrite.unwrap(), MemoryRewrite::Done);
-    let corrected = item("m1", MemoryKind::Request, "mets du rock", Some("s1"), 5);
-    assert_eq!(db.recall("jazz", 4).unwrap(), []);
-    assert_eq!(
-        db.recall("rock", 4).unwrap(),
-        std::slice::from_ref(&corrected)
-    );
+    let corrected = item("m1", MemoryKind::Preference, "sois bref", Some("s1"), 5);
+    assert_eq!(db.recall(4).unwrap(), std::slice::from_ref(&corrected));
     assert_eq!(
         db.memory_item(&MemoryId::new("m1")).unwrap(),
         Some(corrected)
@@ -280,22 +275,23 @@ fn a_correction_to_another_items_text_or_of_no_item_changes_nothing() {
     assert_eq!(unknown.unwrap(), MemoryRewrite::Unknown);
     assert_eq!(same.unwrap(), MemoryRewrite::Done);
     assert_eq!(db.list_memory(None, page(10)).unwrap().items, kept);
-    assert_eq!(db.recall("jazz", 4).unwrap(), &kept[..1]);
+    assert_eq!(db.recall(4).unwrap(), []);
 }
 
 #[test]
-fn procedures_replace_by_task_and_two_tasks_may_share_the_same_steps() {
+fn procedures_replace_only_by_exact_task_and_two_tasks_may_share_the_same_steps() {
     let mut db = Database::open_in_memory().unwrap();
     db.remember(&[
         procedure("p1", "fiche de révision", "un plan", 1),
         procedure("p2", "Fiches de revision", "un plan puis des exemples", 2),
         procedure("p3", "résumé", "un plan puis des exemples", 3),
+        procedure("p4", "fiche de révision", "un plan puis un titre", 4),
         item(
             "r1",
             MemoryKind::Request,
             "un plan puis des exemples",
             None,
-            4,
+            5,
         ),
     ])
     .unwrap();
@@ -309,10 +305,11 @@ fn procedures_replace_by_task_and_two_tasks_may_share_the_same_steps() {
                 MemoryKind::Request,
                 "un plan puis des exemples",
                 None,
-                4
+                5
             ),
+            procedure("p1", "fiche de révision", "un plan puis un titre", 4),
             procedure("p3", "résumé", "un plan puis des exemples", 3),
-            procedure("p1", "Fiches de revision", "un plan puis des exemples", 2),
+            procedure("p2", "Fiches de revision", "un plan puis des exemples", 2),
         ]
     );
     // Editing a procedure to another task's steps succeeds; editing a request
@@ -330,7 +327,7 @@ fn procedures_replace_by_task_and_two_tasks_may_share_the_same_steps() {
 }
 
 #[test]
-fn procedures_are_recalled_before_preferences_only_when_every_task_word_matches() {
+fn preferences_and_procedures_are_recalled_regardless_of_words_newest_first() {
     let mut db = Database::open_in_memory().unwrap();
     db.remember(&[
         item(
@@ -343,34 +340,27 @@ fn procedures_are_recalled_before_preferences_only_when_every_task_word_matches(
         item("pref", MemoryKind::Preference, "sois bref", None, 8),
         procedure("sheet", "fiche de révision", "un plan puis un exemple", 1),
         procedure("summary", "résumé", "trois points clés", 2),
+        procedure("latest", "cuisine", "un plat puis un dessert", 10),
+        procedure("oldest", "ancien", "vieux", 0),
     ])
     .unwrap();
 
-    let ids = |query: &str, k: usize| -> Vec<String> {
-        db.recall(query, k)
+    let ids = |k: usize| -> Vec<String> {
+        db.recall(k)
             .unwrap()
             .into_iter()
             .map(|item| item.id.as_str().to_owned())
             .collect()
     };
     assert_eq!(
-        ids("Fais-moi des fiches de revision sur la chimie", 4),
-        ["sheet", "pref", "req"],
-        "matching procedure comes before preferences and requests"
+        ids(4),
+        ["latest", "pref", "summary", "sheet"],
+        "newest first, whatever the words, without the request"
     );
+    assert_eq!(ids(2), ["latest", "pref"], "the bound keeps the newest");
     assert_eq!(
-        ids("fais une fiche sur la chimie", 4),
-        ["pref", "req"],
-        "partial task match does not recall the procedure"
-    );
-    assert_eq!(
-        ids("donne trois points clés", 4),
-        ["pref"],
-        "words in the steps alone do not recall the procedure"
-    );
-    assert_eq!(
-        ids("Fais-moi des fiches de revision", 1),
-        ["sheet"],
-        "the bound keeps the matching procedure ahead of preferences"
+        ids(5),
+        ["latest", "pref", "summary", "sheet", "oldest"],
+        "the oldest is left out past the bound"
     );
 }

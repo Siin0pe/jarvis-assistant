@@ -91,12 +91,12 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
         id: "jarvis.office".to_owned(),
         description: "Lit et modifie tes documents Word, PowerPoint et Excel.".to_owned(),
     }];
-    // As many recalled requests as the memory gives, each as long as
+    // As many recalled preferences as the memory gives, each as long as
     // it keeps (four-byte characters fill its bytes as well as any).
     let memories: Vec<MemoryItem> = (0..crate::memory::RECALL_K)
         .map(|n| MemoryItem {
             id: jarvis_protocol::MemoryId::new(n.to_string()),
-            kind: jarvis_protocol::MemoryKind::Request,
+            kind: jarvis_protocol::MemoryKind::Preference,
             content: "😀".repeat(jarvis_protocol::MEMORY_ITEM_MAX_BYTES / 4),
             task: None,
             source_session: None,

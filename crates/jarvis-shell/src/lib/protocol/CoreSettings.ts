@@ -93,9 +93,9 @@ recognitionModel: RecognitionModel,
 thinking: boolean, 
 /**
  * Jarvis remembers the requests of a closed conversation and recalls
- * the relevant ones in the next (EF-29, « Retenir tes
- * demandes »), `true` by default. Off, nothing new is kept and nothing
- * is recalled; what was kept stays listed until it is erased.
+ * the newest preferences and procedures in the next (EF-29, « Retenir
+ * tes demandes »), `true` by default. Off, nothing new is kept and
+ * nothing is recalled; what was kept stays listed until it is erased.
  */
 memory: boolean, 
 /**

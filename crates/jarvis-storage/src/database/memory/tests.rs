@@ -57,21 +57,25 @@ fn a_request_remembered_as_a_preference_takes_its_kind_and_keeps_it() {
 #[test]
 fn memory_remember_forget_clear() {
     let mut db = with_session();
-    db.remember(&[item("m1", "aime le café", 1), item("m2", "joue du jazz", 2)])
-        .unwrap();
+    let first = MemoryItem {
+        kind: MemoryKind::Preference,
+        ..item("m1", "aime le café", 1)
+    };
+    let second = MemoryItem {
+        kind: MemoryKind::Preference,
+        ..item("m2", "joue du jazz", 2)
+    };
+    db.remember(&[first.clone(), second.clone()]).unwrap();
     let all = db.list_memory(None, page(10)).unwrap();
-    assert_eq!(
-        all.items,
-        [item("m2", "joue du jazz", 2), item("m1", "aime le café", 1)]
-    );
+    assert_eq!(all.items, [second.clone(), first]);
     assert_eq!((all.total, all.next), (2, None));
     assert!(db.forget(&MemoryId::new("m1")).unwrap());
     assert!(!db.forget(&MemoryId::new("m1")).unwrap());
-    assert_eq!(db.recall("café", 4).unwrap(), []);
+    assert_eq!(db.recall(4).unwrap(), [second]);
     assert_eq!(search_entries(&db), 1);
     db.clear_memory().unwrap();
     assert_eq!(db.list_memory(None, page(10)).unwrap().total, 0);
-    assert_eq!(db.recall("jazz", 4).unwrap(), []);
+    assert_eq!(db.recall(4).unwrap(), []);
     assert_eq!(search_entries(&db), 0);
 }
 
@@ -82,11 +86,8 @@ fn a_request_remembered_again_is_kept_once_with_its_new_date() {
     db.remember(&[item("m2", "mets du jazz", 5)]).unwrap();
     let all = db.list_memory(None, page(10)).unwrap();
     assert_eq!(all.items, [item("m1", "mets du jazz", 5)]);
-    // The search index follows: one entry, found once.
-    assert_eq!(
-        db.recall("jazz", 4).unwrap(),
-        [item("m1", "mets du jazz", 5)]
-    );
+    // The search index follows: one entry for the one item.
+    assert_eq!(search_entries(&db), 1);
 }
 
 #[test]
@@ -98,77 +99,35 @@ fn an_item_of_a_session_not_in_the_history_keeps_no_session() {
 }
 
 #[test]
-fn recall_ranks_by_shared_words_ignoring_case_and_accents() {
+fn recall_lists_the_newest_preferences_and_procedures_without_requests() {
     let mut db = with_session();
-    db.remember(&[
-        item("m1", "Rappelle-moi d'appeler Léa", 1),
-        item("m2", "Quelle météo demain à Paris", 2),
-        item("m3", "Quelle météo demain à Lyon", 3),
-        item("m4", "Joue du jazz", 4),
-    ])
-    .unwrap();
-    let found = db.recall("meteo LYON", 4).unwrap();
-    let ids: Vec<&str> = found.iter().map(|item| item.id.as_str()).collect();
-    // m3 shares both words, m2 one: m3 first; m1 and m4 none.
-    assert_eq!(ids, ["m3", "m2"]);
-    assert_eq!(db.recall("meteo lyon", 1).unwrap().len(), 1);
-    assert_eq!(db.recall("lea", 4).unwrap()[0].id.as_str(), "m1");
-}
-
-/// A request woken by name carries it: the name matches no past request,
-/// and takes neither a preference nor a procedure that names Jarvis away.
-#[test]
-fn recall_searches_past_requests_without_jarvis_s_name() {
-    let mut db = with_session();
-    let preference = MemoryItem {
+    let preference = |id: &str, content: &str, at: u64| MemoryItem {
         kind: MemoryKind::Preference,
-        ..item("m1", "appelle-moi Alex", 1)
+        ..item(id, content, at)
     };
-    let procedure = MemoryItem {
+    let procedure = |id: &str, task: &str, content: &str, at: u64| MemoryItem {
         kind: MemoryKind::Procedure,
-        task: Some("saluer Jarvis".to_owned()),
-        ..item("m2", "dis bonjour", 2)
+        task: Some(task.into()),
+        ..item(id, content, at)
     };
     db.remember(&[
-        preference.clone(),
-        procedure.clone(),
-        item("m3", "Jarvis, envoie un mail", 3),
-        item("m4", "J'ai rangé la cave", 4),
+        preference("m1", "appelle-moi Alex", 1),
+        procedure("p1", "fiche", "un plan", 2),
+        item("r1", "joue du jazz", 3),
+        preference("m2", "sois bref", 4),
+        procedure("p2", "resume", "trois points", 5),
     ])
     .unwrap();
-    assert_eq!(
-        db.recall("Jarvis, mets du jazz", 4).unwrap(),
-        std::slice::from_ref(&preference)
-    );
-    assert_eq!(
-        db.recall("J'arvis, mets du jazz", 4).unwrap(),
-        std::slice::from_ref(&preference)
-    );
-    assert_eq!(
-        db.recall("Jarvis.", 4).unwrap(),
-        std::slice::from_ref(&preference)
-    );
-    assert_eq!(
-        db.recall("Jarvis, saluer Jarvis", 4).unwrap(),
-        [procedure, preference]
-    );
-}
-
-#[test]
-fn recall_reads_no_syntax_from_the_query() {
-    let mut db = with_session();
-    db.remember(&[item("m1", "joue du jazz", 1)]).unwrap();
-    for query in [
-        "jazz\" OR \"x",
-        "jazz*",
-        "content:jazz",
-        "NEAR(jazz)",
-        "-jazz",
-    ] {
-        assert_eq!(db.recall(query, 4).unwrap().len(), 1, "{query}");
-    }
-    assert_eq!(db.recall(" ?! ", 4).unwrap(), []);
-    assert_eq!(db.recall("AND", 4).unwrap(), []);
+    let ids = |k| -> Vec<String> {
+        db.recall(k)
+            .unwrap()
+            .into_iter()
+            .map(|item| item.id.as_str().to_owned())
+            .collect()
+    };
+    assert_eq!(ids(10), ["p2", "m2", "p1", "m1"]);
+    assert_eq!(ids(2), ["p2", "m2"]);
+    assert_eq!(ids(0), Vec::<String>::new());
 }
 
 #[test]
@@ -250,7 +209,7 @@ fn memory_kinds_are_stored_as_their_wire_text() {
 }
 
 #[test]
-fn replacing_a_procedure_updates_its_search_entry_in_place() {
+fn replacing_a_procedure_needs_the_exact_task_and_updates_its_search_entry() {
     let mut db = with_session();
     let procedure = |id: &str, task: &str, content: &str, at: u64| MemoryItem {
         id: MemoryId::new(id),
@@ -264,12 +223,17 @@ fn replacing_a_procedure_updates_its_search_entry_in_place() {
         .unwrap();
     db.remember(&[procedure("p2", "Fiches", "un plan puis des exemples", 2)])
         .unwrap();
+    db.remember(&[procedure("p3", "fiche", "un plan puis un titre", 3)])
+        .unwrap();
     let listed = db.list_memory(None, page(10)).unwrap();
     assert_eq!(
         listed.items,
-        [procedure("p1", "Fiches", "un plan puis des exemples", 2)]
+        [
+            procedure("p1", "fiche", "un plan puis un titre", 3),
+            procedure("p2", "Fiches", "un plan puis des exemples", 2),
+        ]
     );
-    assert_eq!(search_entries(&db), 1);
+    assert_eq!(search_entries(&db), 2);
 }
 
 #[test]
@@ -285,7 +249,7 @@ fn unknown_memory_kind_is_an_error() {
         db.list_memory(None, page(10)),
         Err(StorageError::Sqlite(_))
     ));
-    assert!(matches!(db.recall("x", 4), Err(StorageError::Sqlite(_))));
+    assert!(matches!(db.recall(4), Err(StorageError::Sqlite(_))));
 }
 
 #[test]

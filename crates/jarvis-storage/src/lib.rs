@@ -24,7 +24,7 @@
 //!     source_session: None,
 //!     created_at_ms: Timestamp::new(0),
 //! }])?;
-//! assert_eq!(db.recall("short", 4)?.len(), 1);
+//! assert_eq!(db.recall(4)?.len(), 1);
 //! # Ok::<(), jarvis_storage::StorageError>(())
 //! ```
 

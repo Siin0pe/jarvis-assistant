@@ -154,7 +154,7 @@ async fn a_clear_waits_for_the_write_a_list_is_awaiting() {
 }
 
 /// A preference the model remembered is kept under its own kind, dated
-/// by the clock, and recalled by its words as a request is.
+/// by the clock, and recalled on the next turn whatever is asked.
 #[tokio::test]
 async fn a_remembered_preference_is_kept_with_its_kind_and_recalled() {
     use jarvis_protocol::mock::MockMemoryStore;
@@ -176,14 +176,14 @@ async fn a_remembered_preference_is_kept_with_its_kind_and_recalled() {
     assert_eq!(kept[0].content, "je préfère les réponses courtes");
     assert_eq!(kept[0].created_at_ms, jarvis_protocol::Timestamp::new(7));
     assert_eq!(
-        memory.recall("des réponses courtes").await,
+        memory.recall().await,
         kept,
-        "a preference is recalled like a request"
+        "a preference is recalled whatever is asked"
     );
 }
 
 #[tokio::test]
-async fn a_remembered_procedure_is_kept_with_its_task_and_recalled_when_asked() {
+async fn a_remembered_procedure_is_kept_with_its_task_and_recalled_whatever_is_asked() {
     use jarvis_protocol::mock::MockMemoryStore;
 
     let store = Arc::new(MockMemoryStore::new());
@@ -203,13 +203,41 @@ async fn a_remembered_procedure_is_kept_with_its_task_and_recalled_when_asked() 
     assert_eq!(kept[0].kind, MemoryKind::Procedure);
     assert_eq!(kept[0].task.as_deref(), Some("fiche de révision"));
     assert_eq!(kept[0].content, "fais un plan puis ajoute des exemples");
+    assert_eq!(memory.recall().await, kept);
+}
+
+#[tokio::test]
+async fn recall_keeps_the_newest_preferences_and_procedures_and_drops_the_oldest() {
+    use jarvis_protocol::mock::MockMemoryStore;
+
+    let store = Arc::new(MockMemoryStore::new());
+    let memory = Memory::new(store);
+    for at in 1..=5 {
+        assert_eq!(
+            memory
+                .remember_preference(
+                    format!("préférence {at}"),
+                    jarvis_protocol::Timestamp::new(at),
+                )
+                .await,
+            Ok(true)
+        );
+    }
+    let contents: Vec<String> = memory
+        .recall()
+        .await
+        .into_iter()
+        .map(|item| item.content)
+        .collect();
     assert_eq!(
-        memory
-            .recall("Fais-moi des fiches de revision sur l'histoire")
-            .await,
-        kept
+        contents,
+        [
+            "préférence 5",
+            "préférence 4",
+            "préférence 3",
+            "préférence 2"
+        ]
     );
-    assert_eq!(memory.recall("fais une fiche").await, []);
 }
 
 #[tokio::test]
@@ -286,8 +314,8 @@ impl MemoryStore for HeldStore {
         self.inner.remember(items)
     }
 
-    fn recall(&self, query: &str, k: usize) -> Result<Vec<MemoryItem>, StoreError> {
-        self.inner.recall(query, k)
+    fn recall(&self, k: usize) -> Result<Vec<MemoryItem>, StoreError> {
+        self.inner.recall(k)
     }
 
     fn list(

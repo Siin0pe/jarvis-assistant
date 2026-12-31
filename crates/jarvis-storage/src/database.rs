@@ -355,6 +355,100 @@ mod tests {
     }
 
     #[test]
+    fn a_frozen_v6_database_keeps_all_its_memories() {
+        use jarvis_protocol::{MemoryId, MemoryItem, MemoryKind, PageSize, Timestamp};
+
+        // Frozen schema of a database already at `user_version = 6` on a
+        // user's machine, with existing memories of every kind.
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("jarvis.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE sessions (
+                    id             TEXT PRIMARY KEY NOT NULL,
+                    profile        TEXT NOT NULL,
+                    preview        TEXT NOT NULL,
+                    created_at_ms  INTEGER NOT NULL,
+                    updated_at_ms  INTEGER NOT NULL,
+                    preview_folded TEXT NOT NULL DEFAULT ''
+                ) STRICT;
+                CREATE INDEX sessions_by_update ON sessions (updated_at_ms DESC);
+
+                CREATE TABLE turns (
+                    id            TEXT PRIMARY KEY NOT NULL,
+                    session_id    TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+                    position      INTEGER NOT NULL,
+                    started_at_ms INTEGER NOT NULL,
+                    data          TEXT NOT NULL,
+                    UNIQUE (session_id, position)
+                ) STRICT;
+
+                CREATE TABLE memory_items (
+                    id             TEXT PRIMARY KEY NOT NULL,
+                    kind           TEXT NOT NULL,
+                    content        TEXT NOT NULL,
+                    task           TEXT,
+                    source_session TEXT REFERENCES sessions (id) ON DELETE SET NULL,
+                    created_at_ms  INTEGER NOT NULL
+                ) STRICT;
+                CREATE INDEX memory_by_source ON memory_items (source_session);
+                CREATE INDEX memory_by_date ON memory_items (created_at_ms DESC, id);
+                CREATE INDEX memory_by_content ON memory_items (content);
+                CREATE INDEX memory_by_procedure_task ON memory_items (task)
+                    WHERE kind = 'procedure';
+
+                CREATE VIRTUAL TABLE memory_search USING fts5 (
+                    id UNINDEXED,
+                    content,
+                    tokenize = 'unicode61 remove_diacritics 2'
+                );
+                CREATE TRIGGER memory_search_insert AFTER INSERT ON memory_items BEGIN
+                    INSERT INTO memory_search (id, content) VALUES (new.id, new.content);
+                END;
+
+                INSERT INTO memory_items (id, kind, content, task, created_at_ms) VALUES
+                    ('r1', 'request', 'fais une fiche', NULL, 1),
+                    ('p1', 'procedure', 'un plan', 'fiche', 2),
+                    ('m1', 'preference', 'sois bref', NULL, 3);
+
+                PRAGMA user_version = 6;",
+            )
+            .unwrap();
+        }
+
+        let mut db = Database::open(&path).unwrap();
+        let page = db.list_memory(None, PageSize::new(10).unwrap()).unwrap();
+        assert_eq!(page.total, 3);
+        let ids: Vec<&str> = page.items.iter().map(|item| item.id.as_str()).collect();
+        assert_eq!(ids, ["m1", "p1", "r1"]);
+        let recalled = db.recall(4).unwrap();
+        let recalled: Vec<&str> = recalled.iter().map(|item| item.id.as_str()).collect();
+        assert_eq!(recalled, ["m1", "p1"]);
+
+        let procedure = |id: &str, task: &str, content: &str, at: u64| MemoryItem {
+            id: MemoryId::new(id),
+            kind: MemoryKind::Procedure,
+            content: content.into(),
+            task: Some(task.into()),
+            source_session: None,
+            created_at_ms: Timestamp::new(at),
+        };
+        db.remember(&[procedure("p2", "Fiche", "trois points", 4)])
+            .unwrap();
+        db.remember(&[procedure("p3", "fiche", "un plan puis un exemple", 5)])
+            .unwrap();
+        let page = db.list_memory(None, PageSize::new(10).unwrap()).unwrap();
+        assert_eq!(page.total, 4);
+        assert_eq!(
+            page.items[0],
+            procedure("p1", "fiche", "un plan puis un exemple", 5)
+        );
+        let ids: Vec<&str> = page.items.iter().map(|item| item.id.as_str()).collect();
+        assert_eq!(ids, ["p1", "p2", "m1", "r1"]);
+    }
+
+    #[test]
     fn migrations_are_valid() {
         assert!(MIGRATIONS.validate().is_ok());
     }

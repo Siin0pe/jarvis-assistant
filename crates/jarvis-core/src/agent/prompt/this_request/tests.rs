@@ -32,10 +32,10 @@ fn the_applications_context_is_told() {
 }
 
 #[test]
-fn lists_the_recalled_requests_as_context_only() {
+fn lists_the_recalled_preferences_as_context_only() {
     let item = |content: &str| MemoryItem {
         id: jarvis_protocol::MemoryId::new(content),
-        kind: jarvis_protocol::MemoryKind::Request,
+        kind: jarvis_protocol::MemoryKind::Preference,
         content: content.to_owned(),
         task: None,
         source_session: None,
@@ -76,6 +76,7 @@ fn lists_recalled_procedures_under_their_own_heading_before_other_memories() {
         "{PROCEDURES}\n- fiche de révision: un plan puis des exemples\n{RECALLED}\n- sois bref]"
     );
     assert!(both.contains(&expected), "{both}");
+    assert!(PROCEDURES.contains("when the task matches"), "{PROCEDURES}");
 
     let only_procedure = told(&context, &[procedure]);
     assert!(only_procedure.contains(PROCEDURES), "{only_procedure}");

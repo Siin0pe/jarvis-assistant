@@ -6,8 +6,6 @@ use crate::units::Timestamp;
 use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
-use unicode_normalization::UnicodeNormalization;
-use unicode_normalization::char::is_combining_mark;
 
 use crate::history::PageSize;
 use crate::ids::{MemoryId, SessionId};
@@ -110,9 +108,9 @@ pub enum MemoryRewrite {
 }
 
 /// Keeps the memory items (EF-29): the core's `Memory` remembers a closed
-/// session's requests through it, recalls the most relevant ones for a
-/// turn, and lists, corrects and erases them for the settings. Implemented by
-/// `jarvis-storage`.
+/// session's requests through it, recalls the newest preferences and
+/// procedures for a turn, and lists, corrects and erases them for the
+/// settings. Implemented by `jarvis-storage`.
 ///
 /// Blocking SQLite I/O: an async caller runs it on a blocking thread.
 pub trait MemoryStore: Send + Sync {
@@ -126,16 +124,14 @@ pub trait MemoryStore: Send + Sync {
     /// [`StoreError::Write`] when the database cannot be written.
     fn remember(&self, items: &[MemoryItem]) -> Result<(), StoreError>;
 
-    /// At most `k` items: the procedures whose task words all appear in
-    /// `query` (plural and accents folded), then the preferences, which hold
-    /// whatever is asked, then the requests sharing words with `query`, the
-    /// most relevant first in each kind.
+    /// At most `k` items: the preferences and procedures, newest first;
+    /// requests are never recalled.
     ///
     /// # Errors
     ///
     /// [`StoreError::Read`] when the database cannot be read, or holds a
     /// value Jarvis cannot read.
-    fn recall(&self, query: &str, k: usize) -> Result<Vec<MemoryItem>, StoreError>;
+    fn recall(&self, k: usize) -> Result<Vec<MemoryItem>, StoreError>;
 
     /// One page of the items, newest first, starting after `after`.
     ///
@@ -179,65 +175,9 @@ pub trait MemoryStore: Send + Sync {
     fn clear(&self) -> Result<(), StoreError>;
 }
 
-/// Whether every word of `task` is in `request`, ignoring case and accents
-/// and accepting a plural for its singular.
-#[must_use]
-pub fn task_words_match(task: &str, request: &str) -> bool {
-    let wanted = words(task);
-    if wanted.is_empty() {
-        return false;
-    }
-    let asked = words(request);
-    wanted
-        .iter()
-        .all(|word| asked.iter().any(|candidate| same_word(word, candidate)))
-}
-
-/// Whether two procedure tasks name the same task, ignoring case, accents
-/// and a plural `s` or `x`.
-#[must_use]
-pub fn same_task(a: &str, b: &str) -> bool {
-    let first = words(a);
-    let second = words(b);
-    !first.is_empty()
-        && first.len() == second.len()
-        && first
-            .iter()
-            .zip(&second)
-            .all(|(left, right)| same_word(left, right))
-}
-
-/// The words of `text`, without accents and lowercase.
-fn words(text: &str) -> Vec<String> {
-    let folded: String = text
-        .nfd()
-        .filter(|c| !is_combining_mark(*c))
-        .flat_map(char::to_lowercase)
-        .collect();
-    folded
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .map(str::to_owned)
-        .collect()
-}
-
-/// Whether two folded words are one word or its plural.
-fn same_word(a: &str, b: &str) -> bool {
-    stem(a) == stem(b)
-}
-
-/// `word` without a final French or English plural `s` or `x`.
-fn stem(word: &str) -> &str {
-    if word.chars().count() > 2 && word.ends_with(['s', 'x']) {
-        &word[..word.len() - 1]
-    } else {
-        word
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{MemoryCursor, MemoryId, MemoryItem, MemoryKind, same_task, task_words_match};
+    use super::{MemoryCursor, MemoryId, MemoryItem, MemoryKind};
 
     #[test]
     fn a_memory_kind_name_is_what_serde_writes_and_reads_back() {
@@ -250,31 +190,6 @@ mod tests {
             assert_eq!(MemoryKind::from_name(kind.as_str()), Some(kind));
         }
         assert_eq!(MemoryKind::from_name("Preference"), None);
-    }
-
-    #[test]
-    fn a_task_matches_when_every_word_is_in_the_request_plural_and_accents_included() {
-        assert!(task_words_match(
-            "fiche de révision",
-            "Fais-moi des fiches de revision"
-        ));
-        assert!(task_words_match("résumé", "fais un resumes"));
-        assert!(task_words_match("fiches", "une fiche"));
-        assert!(task_words_match("plan", "mon plan de revision"));
-        assert!(!task_words_match("fiche de révision", "fais une fiche"));
-        assert!(!task_words_match("fiche de révision", "révise"));
-        assert!(!task_words_match("", "n'importe quoi"));
-        assert!(!task_words_match("fiche", "?"));
-    }
-
-    #[test]
-    fn same_task_ignores_case_accents_and_plurals() {
-        assert!(same_task("Fiche de révision", "fiches de revision"));
-        assert!(same_task("résumé", "resumes"));
-        assert!(!same_task("fiche", "fiche de révision"));
-        assert!(!same_task("fiche", "résumé"));
-        assert!(!same_task("", ""));
-        assert!(!same_task("???", "???"));
     }
 
     #[test]
