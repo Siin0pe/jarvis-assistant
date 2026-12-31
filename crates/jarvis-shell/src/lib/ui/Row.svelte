@@ -10,6 +10,7 @@
   import type { Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
   import ListItem from "./ListItem.svelte";
+  import Message from "./Message.svelte";
 
   type Ids = [id: string, helpId: string | undefined];
 
@@ -66,7 +67,7 @@
   {:else if title !== undefined}
     <span class="title" id={titleId}>{title}</span>
   {/if}
-  {#if help}<span class="help text-caption" class:warning={tone === "warning"} class:problem={tone === "problem"} id={helpId}>{help}</span>{/if}
+  {#if help}<Message as="span" tone={tone === "problem" ? "error" : tone === "warning" ? "wait" : "neutral"} class="help" id={helpId}>{help}</Message>{/if}
 {/snippet}
 
 {#if stacked}
@@ -87,7 +88,7 @@
       {/if}
       {@render children?.()}
       {#if status !== undefined}
-        <p class="status text-caption" class:problem role="status">{status ?? ""}</p>
+        <Message tone={problem ? "error" : "neutral"} class="status" role="status">{status ?? ""}</Message>
       {/if}
     </div>
     {#if control || actions}
@@ -129,12 +130,12 @@
   }
 
   .eyebrow,
-  .title,
-  .help {
+  .title {
     display: block;
   }
 
-  .help {
+  .text :global(.help) {
+    display: block;
     font-weight: var(--weight-regular);
   }
 
@@ -147,16 +148,7 @@
     cursor: pointer;
   }
 
-  .help.warning {
-    color: var(--color-warning);
-  }
-
-  .help.problem,
-  .status.problem {
-    color: var(--color-danger);
-  }
-
-  .status {
+  .text :global(.status) {
     margin: 0;
   }
 

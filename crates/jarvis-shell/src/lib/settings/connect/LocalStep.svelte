@@ -10,7 +10,7 @@
   import TextField from "../../ui/TextField.svelte";
   import { failureText, NAME_MAX, refusalOf } from "../connections";
   import Actions from "./Actions.svelte";
-  import AlertBox from "./AlertBox.svelte";
+  import Message from "../../ui/Message.svelte";
   import { isFilled, type LocalDraft, type LocalProblem } from "./local";
   import Spinner from "./Spinner.svelte";
 
@@ -124,7 +124,7 @@
   <Button size="compact" bind:ref={more} onclick={() => void addVariable()}>{local.addVariable}</Button>
 </fieldset>
 {#if why !== null}
-  <AlertBox title={why} />
+  <Message boxed tone="error" role="alert">{why}</Message>
 {/if}
 {#if working}
   <Spinner text={local.confirming} {reducedMotion} />

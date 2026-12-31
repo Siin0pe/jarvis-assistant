@@ -15,6 +15,7 @@
   import type { CoreMode } from "../core/mode";
   import type { Hold } from "./hold";
   import HoldButton from "./HoldButton.svelte";
+  import Message from "../../ui/Message.svelte";
   import { playTone as playHudTone, type PlayTone } from "./tones";
 
   let {
@@ -129,7 +130,7 @@
     </span>
   {/if}
   {#if error !== null}
-    <p id="{id}-error" class="error" role="alert">{error}</p>
+    <Message id="{id}-error" tone="error" class="microphone-error" role="alert">{error}</Message>
   {/if}
 </div>
 
@@ -149,13 +150,11 @@
     background: var(--color-accent-fill);
   }
 
-  .error {
+  :global(.microphone-error) {
     position: absolute;
     bottom: 100%;
     left: 0;
     margin: 0 0 var(--space-4);
     white-space: nowrap;
-    font-size: var(--text-small);
-    color: var(--color-danger);
   }
 </style>

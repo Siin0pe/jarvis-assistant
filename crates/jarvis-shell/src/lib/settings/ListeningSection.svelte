@@ -20,6 +20,7 @@
   import Row from "../ui/Row.svelte";
   import RecognitionRow from "./RecognitionRow.svelte";
   import ShortcutCard from "./ShortcutCard.svelte";
+  import Message from "../ui/Message.svelte";
   import { ACTIONS, autoPauseOptions, settingsRefusal, shortcutOf, shortcutRefusal } from "./listening";
   import { newest } from "./revision";
 
@@ -126,7 +127,7 @@
   <h2 id="listening-title" class="text-title">{texts.listening.title}</h2>
 
   {#if statuses === null && listed.kind === "failed"}
-    <p class="note problem" role="alert">{texts.listening.loadFailed}</p>
+    <Message tone="error" class="listening-problem" role="alert">{texts.listening.loadFailed}</Message>
     <Button onclick={() => void loadShortcuts()}>{texts.listening.retry}</Button>
   {:else if statuses === null}
     <p class="note" role="status">{texts.listening.loading}</p>
@@ -164,9 +165,9 @@
   </div>
   <div class="live" role="status">
     {#if pauseRefusal !== null}
-      <p class="note problem">{pauseRefusal()}</p>
+      <Message tone="error" class="listening-problem">{pauseRefusal()}</Message>
     {:else if core === null && read.kind === "failed"}
-      <p class="note problem">{texts.listening.autoPause.loadFailed}</p>
+      <Message tone="error" class="listening-problem">{texts.listening.autoPause.loadFailed}</Message>
     {/if}
   </div>
 </section>
@@ -182,7 +183,7 @@
     color: var(--color-text-muted);
   }
 
-  .problem {
-    color: var(--color-danger);
+  :global(.listening-problem) {
+    margin: var(--space-16) 0 0;
   }
 </style>

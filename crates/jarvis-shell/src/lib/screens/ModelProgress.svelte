@@ -14,6 +14,7 @@
   import ProgressBar from "../ui/ProgressBar.svelte";
   import Row from "../ui/Row.svelte";
   import StatusBadge from "../ui/StatusBadge.svelte";
+  import Message from "../ui/Message.svelte";
   import { installRows, progressText, progressValue, remainingText, rowSize } from "./onboarding";
 
   let {
@@ -112,7 +113,7 @@
   {/if}
 
   {#if install?.error != null}
-    <p class="problem" role="alert">{texts.onboarding.failures[install.error]}</p>
+    <Message tone="error" class="download-problem" role="alert">{texts.onboarding.failures[install.error]}</Message>
   {/if}
 
   <ul class="items">
@@ -162,7 +163,7 @@
   {/if}
 
   {#if problem !== null}
-    <p class="problem" role="alert">{problem()}</p>
+    <Message tone="error" class="download-problem" role="alert">{problem()}</Message>
   {/if}
 </div>
 
@@ -212,7 +213,7 @@
   }
 
   .compact .state-line,
-  .compact .problem {
+  .compact :global(.download-problem) {
     margin-top: var(--space-12);
     font-size: var(--text-small);
   }
@@ -248,10 +249,8 @@
     margin-top: var(--space-12);
   }
 
-  .problem {
+  :global(.download-problem) {
     margin: var(--space-16) 0 0;
-    font-size: var(--text-body);
-    color: var(--color-danger);
   }
 
   .state-line {

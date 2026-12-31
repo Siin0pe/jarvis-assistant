@@ -11,6 +11,7 @@
   import type { PermissionRequest } from "../protocol/PermissionRequest";
   import type { UserDecision } from "../protocol/UserDecision";
   import { language } from "../language.svelte";
+  import Message from "../ui/Message.svelte";
   import { localized } from "../localized";
   import { texts } from "../texts";
   import { askedCalls, connectionCard, enterRuns, keyAnswer, question, quoted, voiceHint } from "./card";
@@ -213,7 +214,7 @@
   {/if}
 
   {#if error !== null}
-    <p class="error" role="alert">{error}</p>
+    <Message tone="error" role="alert">{error}</Message>
   {/if}
   {#if hint !== null}
     <p class="hint">{hint === "both" ? texts.approval.voiceBoth : texts.approval.voiceNo}</p>
@@ -348,11 +349,6 @@
   .earlier-id {
     font-size: var(--text-small);
     color: var(--color-text-soft);
-  }
-
-  .error {
-    font-size: var(--text-small);
-    color: var(--color-danger);
   }
 
   .answers {

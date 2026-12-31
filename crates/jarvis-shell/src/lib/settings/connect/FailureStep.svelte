@@ -4,7 +4,7 @@
   import { texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import Actions from "./Actions.svelte";
-  import AlertBox from "./AlertBox.svelte";
+  import Message from "../../ui/Message.svelte";
 
   let {
     title,
@@ -23,7 +23,7 @@
   } = $props();
 </script>
 
-<AlertBox {title} {advice} />
+<Message boxed tone="error" role="alert" {advice}>{title}</Message>
 <Actions>
   {#if onretry !== null}
     <Button variant="primary" onclick={onretry}>

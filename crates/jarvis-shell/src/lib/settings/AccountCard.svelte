@@ -8,6 +8,7 @@
   import { localized } from "../localized";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
+  import Message from "../ui/Message.svelte";
   import { accountLine } from "./connections";
 
   let {
@@ -46,7 +47,7 @@
   <div class="head">
     <h3 id="{id}-name">{localized(info.name, language)}</h3>
     <p class="description">{pluginName}</p>
-    <p class="meta">{texts.connections.accountTag} · <span class:problem={line.problem} role="status">{line.text}</span></p>
+    <p class="meta">{texts.connections.accountTag} · <Message as="span" tone={line.problem ? "error" : "neutral"} role="status">{line.text}</Message></p>
   </div>
   <p class="scopes">{texts.connections.accountScopes(info.scopes.join(", "))}</p>
   {#if pending}
@@ -63,7 +64,7 @@
       </Button>
     {/if}
   </div>
-  <p class="refusal" role="status">{refusal ?? ""}</p>
+  <Message tone="error" class="account-refusal" role="status">{refusal ?? ""}</Message>
 </section>
 
 <style>
@@ -115,16 +116,7 @@
     padding-top: var(--space-16);
   }
 
-  .refusal {
-    font-size: var(--text-small);
-    color: var(--color-danger);
-  }
-
-  .refusal:not(:empty) {
+  :global(.account-refusal:not(:empty)) {
     padding-top: var(--space-8);
-  }
-
-  .problem {
-    color: var(--color-danger);
   }
 </style>

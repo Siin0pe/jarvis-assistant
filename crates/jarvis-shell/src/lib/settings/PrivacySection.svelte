@@ -19,6 +19,7 @@
   import Button from "../ui/Button.svelte";
   import Row from "../ui/Row.svelte";
   import PermissionFolders from "./PermissionFolders.svelte";
+  import Message from "../ui/Message.svelte";
   import { accepted, refusalText, withFolderDeletion, withForbidden, withoutForbidden } from "./permissions";
 
   let {
@@ -197,7 +198,7 @@
       </Row>
     </ul>
     {#if folderFailed}
-      <p class="problem" role="alert">{texts.privacy.openFailed}</p>
+      <Message tone="error" class="privacy-problem" role="alert">{texts.privacy.openFailed}</Message>
     {/if}
   </section>
 
@@ -205,7 +206,7 @@
     {#if loaded.kind === "loading"}
       <p class="note" role="status">{texts.permissions.loading}</p>
     {:else if loaded.kind === "failed"}
-      <p class="note problem" role="alert">{texts.permissions.loadFailed}</p>
+      <Message tone="error" class="privacy-note" role="alert">{texts.permissions.loadFailed}</Message>
       <Button onclick={() => void load()}>{texts.permissions.retry}</Button>
     {:else}
       <PermissionFolders
@@ -219,7 +220,7 @@
     {/if}
     <div role="status">
       {#if notice !== null}
-        <p class="note" class:problem={notice.problem}>{notice.text()}</p>
+        <Message tone={notice.problem ? "error" : "neutral"} class="privacy-note">{notice.text()}</Message>
       {/if}
     </div>
   </div>
@@ -264,10 +265,8 @@
     padding: 0;
   }
 
-  .problem {
+  :global(.privacy-problem) {
     margin: var(--space-12) 0 0;
-    font-size: var(--text-small);
-    color: var(--color-danger);
   }
 
   .note {
@@ -276,7 +275,7 @@
     color: var(--color-text-muted);
   }
 
-  .note.problem {
-    color: var(--color-danger);
+  :global(.privacy-note) {
+    margin: var(--space-16) 0 0;
   }
 </style>

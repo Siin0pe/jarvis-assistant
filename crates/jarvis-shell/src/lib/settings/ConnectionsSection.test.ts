@@ -171,7 +171,7 @@ describe("connections in « Fonctions »", () => {
 
     row?.click();
     flushSync();
-    expect(find(root, ".card .meta .problem").textContent).toBe(texts.connections.local.failures.timed_out);
+    expect(find(root, '.card .meta [data-tone="error"]').textContent).toBe(texts.connections.local.failures.timed_out);
     expect(find(root, ".card dt").textContent).toBe(texts.connections.local.program);
   });
 
@@ -195,7 +195,7 @@ describe("connections in « Fonctions »", () => {
   it("offers to try again after a refused or expired sign-in", async () => {
     const { root, store } = await openAgenda();
     publish(store, { status: "failed", failure: "authorization_refused" });
-    expect(find(root, ".card .meta .problem").textContent).toBe("Connexion refusée.");
+    expect(find(root, '.card .meta [data-tone="error"]').textContent).toBe("Connexion refusée.");
     expect(hasButton(root, "Réessayer")).toBe(true);
 
     publish(store, { status: "failed", failure: "authorization_timed_out" });

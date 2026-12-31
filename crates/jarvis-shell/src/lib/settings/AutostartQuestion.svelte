@@ -7,6 +7,7 @@
   import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Panel from "../ui/Panel.svelte";
+  import Message from "../ui/Message.svelte";
   import { askAutostart } from "./autostart";
 
   let { send }: { send: Send } = $props();
@@ -49,7 +50,7 @@
 {#if ask}
   <div class="question">
     <Panel title={texts.autostart.question} look="line">
-      <p class="problem" role="status">{problem?.() ?? ""}</p>
+      <Message tone="error" class="autostart-problem" role="status">{problem?.() ?? ""}</Message>
       <div class="buttons">
         <Button variant="primary" aria-disabled={busy} onclick={() => void answer(true)}>{texts.autostart.yes}</Button>
         <Button aria-disabled={busy} onclick={() => void answer(false)}>{texts.autostart.no}</Button>
@@ -75,11 +76,11 @@
     line-height: 1.5;
   }
 
-  .problem {
-    color: var(--color-danger);
+  :global(.autostart-problem) {
+    line-height: 1.5;
   }
 
-  .problem:not(:empty) {
+  :global(.autostart-problem:not(:empty)) {
     margin-top: var(--space-8);
   }
 

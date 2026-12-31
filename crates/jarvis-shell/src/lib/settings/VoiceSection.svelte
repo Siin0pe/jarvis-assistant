@@ -23,6 +23,7 @@
   import Select from "../ui/Select.svelte";
   import Row from "../ui/Row.svelte";
   import Switch from "../ui/Switch.svelte";
+  import Message from "../ui/Message.svelte";
   import { newest } from "./revision";
   import { playSample as playShippedSample, type PlaySample } from "./voice-sample";
   import {
@@ -219,7 +220,7 @@
   {#if loaded.kind === "loading" && shown === null}
     <p class="note" role="status">{texts.voice.loading}</p>
   {:else if shown === null}
-    <p class="note problem" role="alert">{texts.voice.loadFailed}</p>
+    <Message tone="error" class="voice-note" role="alert">{texts.voice.loadFailed}</Message>
     <Button onclick={() => void load()}>{texts.voice.retry}</Button>
   {:else}
     {#key resets}
@@ -296,10 +297,10 @@
 
   <div class="live" role="status">
     {#if refusal !== null}
-      <p class="note problem">{refusal()}</p>
+      <Message tone="error" class="voice-note">{refusal()}</Message>
     {/if}
     {#if testSaid !== null}
-      <p class="note" class:problem={testSaid.failed}>{testSaid.text}</p>
+      <Message tone={testSaid.failed ? "error" : "neutral"} class="voice-note">{testSaid.text}</Message>
     {/if}
   </div>
 </section>
@@ -344,7 +345,7 @@
     color: var(--color-text-muted);
   }
 
-  .problem {
-    color: var(--color-danger);
+  :global(.voice-note) {
+    margin: var(--space-16) 0 0;
   }
 </style>

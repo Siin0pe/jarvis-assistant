@@ -10,6 +10,7 @@
   import { type Sentence, texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import Row from "../../ui/Row.svelte";
+  import Message from "../../ui/Message.svelte";
   import { pickFolder, type PickFolder } from "../pick";
   import { volumeText } from "../volume";
 
@@ -87,7 +88,7 @@
   </ul>
 
   {#if report.lighterModel}
-    <p class="lighter" role="status">{texts.journey.folderStep.lighter}</p>
+    <Message tone="wait" class="lighter" role="status">{texts.journey.folderStep.lighter}</Message>
   {/if}
 
   {#if report.changeable}
@@ -99,7 +100,7 @@
 {/if}
 
 {#if problem !== null}
-  <p class="problem" role="alert">{problem()}</p>
+  <Message tone="error" class="folder-problem" role="alert">{problem()}</Message>
 {/if}
 
 <style>
@@ -131,12 +132,10 @@
     color: var(--color-text-muted);
   }
 
-  .lighter {
+  :global(.lighter) {
     max-width: 560px;
     margin: var(--space-16) 0 0;
-    font-size: var(--text-small);
     line-height: var(--leading-list);
-    color: var(--color-warning);
   }
 
   .reading {
@@ -146,10 +145,8 @@
     color: var(--color-text-muted);
   }
 
-  .problem {
+  :global(.folder-problem) {
     max-width: 560px;
     margin: var(--space-16) 0 0;
-    font-size: var(--text-small);
-    color: var(--color-danger);
   }
 </style>

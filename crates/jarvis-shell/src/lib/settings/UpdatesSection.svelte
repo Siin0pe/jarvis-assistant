@@ -18,6 +18,7 @@
   import Checkbox from "../ui/Checkbox.svelte";
   import ProgressBar from "../ui/ProgressBar.svelte";
   import Row from "../ui/Row.svelte";
+  import Message from "../ui/Message.svelte";
   import {
     checkedAtText,
     commandRefusal,
@@ -269,7 +270,7 @@
 
   <div class="options">
     {#if autoCheck === null && loaded.kind === "failed"}
-      <p class="note problem" role="alert">{texts.updates.settingsFailed}</p>
+      <Message tone="error" role="alert">{texts.updates.settingsFailed}</Message>
       <Button size="compact" onclick={() => void loadSettings()}>{texts.updates.retry}</Button>
     {:else if autoCheck === null}
       <p class="note" role="status">{texts.updates.loadingSettings}</p>
@@ -296,10 +297,10 @@
 
   <div class="live" role="status">
     {#if commandError !== null}
-      <p class="note problem">{commandError()}</p>
+      <Message tone="error">{commandError()}</Message>
     {/if}
     {#if refusal !== null}
-      <p class="note problem">{refusal()}</p>
+      <Message tone="error">{refusal()}</Message>
     {/if}
   </div>
 </section>
@@ -421,10 +422,6 @@
     margin: 0;
     font-size: var(--text-small);
     color: var(--color-text-muted);
-  }
-
-  .problem {
-    color: var(--color-danger);
   }
 
   .live {

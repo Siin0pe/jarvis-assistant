@@ -11,6 +11,7 @@
   import Button from "../ui/Button.svelte";
   import Row from "../ui/Row.svelte";
   import Segmented from "../ui/Segmented.svelte";
+  import Message from "../ui/Message.svelte";
   import { LEVELS, toolLines } from "./tools";
 
   let {
@@ -40,7 +41,7 @@
   <p class="note">{texts.functions.noTools}</p>
 {:else if settings === null}
   {#if permissionsFailed}
-    <p class="note problem" role="alert">{texts.functions.permissionsFailed}</p>
+    <Message tone="error" class="tools-note" role="alert">{texts.functions.permissionsFailed}</Message>
     <Button onclick={onretry}>{texts.functions.retry}</Button>
   {:else}
     <p class="note" role="status">{texts.permissions.loading}</p>
@@ -81,7 +82,7 @@
 {/if}
 <div role="status">
   {#if notice !== null}
-    <p class="note" class:problem={notice.problem}>{notice.text}</p>
+    <Message tone={notice.problem ? "error" : "neutral"} class="tools-note">{notice.text}</Message>
   {/if}
 </div>
 
@@ -111,7 +112,7 @@
     color: var(--color-text-muted);
   }
 
-  .problem {
-    color: var(--color-danger);
+  :global(.tools-note) {
+    margin: var(--space-16) 0 var(--space-8);
   }
 </style>

@@ -7,6 +7,7 @@
   import type { Send } from "../bridge/send";
   import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
+  import Message from "../ui/Message.svelte";
   import { refusal } from "./answer/entry";
   import type { Suggestion } from "./suggestions";
 
@@ -56,7 +57,7 @@
     </Button>
   {/each}
   {#if error !== null}
-    <p class="error" role="alert">{error()}</p>
+    <Message tone="error" class="suggestions-error" role="alert">{error()}</Message>
   {/if}
 </div>
 
@@ -70,14 +71,12 @@
     min-height: var(--target-compact);
   }
 
-  .error {
+  :global(.suggestions-error) {
     position: absolute;
     top: 100%;
     left: 50%;
     transform: translateX(-50%);
     margin: var(--space-4) 0 0;
     white-space: nowrap;
-    font-size: var(--text-small);
-    color: var(--color-danger);
   }
 </style>

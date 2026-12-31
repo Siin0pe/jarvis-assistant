@@ -44,6 +44,7 @@
   import ModelStep from "./steps/ModelStep.svelte";
   import ReadyStep from "./steps/ReadyStep.svelte";
   import VoiceStep from "./steps/VoiceStep.svelte";
+  import Message from "../ui/Message.svelte";
 
   let {
     journey,
@@ -299,7 +300,7 @@
   <footer class="foot">
     <p class="visually-hidden" role="status">{announcement}</p>
     {#if problem !== null}
-      <p class="problem" role="alert">{problem()}</p>
+      <Message tone="error" class="journey-problem" role="alert">{problem()}</Message>
     {/if}
     <div class="actions">
       <Button onclick={previous} disabled={before === null} aria-disabled={pending !== null}>
@@ -468,10 +469,8 @@
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
-  .problem {
+  :global(.journey-problem) {
     margin: 0 auto 0 0;
-    font-size: var(--text-body);
-    color: var(--color-danger);
   }
 
   .actions {

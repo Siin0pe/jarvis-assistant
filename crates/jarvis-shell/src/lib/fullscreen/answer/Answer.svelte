@@ -28,6 +28,7 @@
   import AnswerPanel from "./AnswerPanel.svelte";
   import { Follow, atBottom } from "./follow";
   import { FrameTime } from "./frames.svelte";
+  import Message from "../../ui/Message.svelte";
   import { Reveal, WORD_FADE_MS, WORD_STEP_MS, opacityAt, shownCount } from "./reveal";
   import { filesOf, requestOf } from "./request";
   import { ANSWER_LINES, REQUEST_LINES, answerSize } from "./size";
@@ -239,11 +240,12 @@
             {#each { length: settled }, i}{@render word(i)}{/each}{#each { length: count - settled }, j}{@render word(
                 settled + j,
                 opacityAt(schedule.times[settled + j] ?? 0, frame.now),
-              )}{/each}{#if running || (written && count === 0 && ending === null)}<span class="caret" aria-hidden="true">▍</span>{/if}<span
+              )}{/each}{#if running || (written && count === 0 && ending === null)}<span class="caret" aria-hidden="true">▍</span>{/if}<Message
+                as="span"
+                tone={ending?.failed ? "error" : "neutral"}
                 class="ending"
-                class:failed={ending?.failed ?? false}
                 lang={language()}
-                role="status">{ending?.text ?? ""}</span
+                role="status">{ending?.text ?? ""}</Message
               >
           </p>
           <!-- Mounted before its first line, so a screen reader hears it. -->
@@ -442,13 +444,4 @@
     }
   }
 
-  /* After the last word, in the answer's line: no line of its own to take. */
-  .ending {
-    font-size: var(--text-body);
-    color: var(--color-text-muted);
-  }
-
-  .ending.failed {
-    color: var(--color-danger);
-  }
-</style>
+  /* After the last word, in the answer's line: no line of its own to take. */</style>

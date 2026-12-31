@@ -9,6 +9,7 @@
   import type { Send } from "../../bridge/send";
   import { texts } from "../../texts";
   import IconButton from "../../ui/IconButton.svelte";
+  import Message from "../../ui/Message.svelte";
 
   let {
     on,
@@ -54,7 +55,7 @@
     onclick={() => void toggle()}
   />
   {#if error !== null}
-    <p id="{id}-error" class="error" role="alert">{error}</p>
+    <Message id="{id}-error" tone="error" class="voice-output-error" role="alert">{error}</Message>
   {/if}
 </div>
 
@@ -64,7 +65,7 @@
     justify-self: start;
   }
 
-  .error {
+  :global(.voice-output-error) {
     position: absolute;
     bottom: 100%;
     /* Wider than the button: it grows over the entry, never past the
@@ -72,7 +73,5 @@
     right: 0;
     margin: 0 0 var(--space-4);
     white-space: nowrap;
-    font-size: var(--text-small);
-    color: var(--color-danger);
   }
 </style>

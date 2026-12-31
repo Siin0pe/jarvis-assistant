@@ -22,6 +22,7 @@
   import Button from "../ui/Button.svelte";
   import Card from "../ui/Card.svelte";
   import FileChips from "../ui/FileChips.svelte";
+  import Message from "../ui/Message.svelte";
 
   let {
     store,
@@ -224,7 +225,7 @@
       </div>
     {/if}
     <div class="footer">
-      <p class="ending" class:failed={ending?.failed ?? false} role="status">{ending?.text ?? ""}</p>
+      <Message tone={ending?.failed ? "error" : "neutral"} class="ending" role="status">{ending?.text ?? ""}</Message>
       <Button size="compact" onclick={close}>{texts.popups.close}</Button>
     </div>
   </Card>
@@ -282,15 +283,5 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-12);
-  }
-
-  .ending {
-    margin: 0;
-    font-size: var(--text-small);
-    color: var(--color-text-muted);
-  }
-
-  .ending.failed {
-    color: var(--color-danger);
   }
 </style>

@@ -22,6 +22,7 @@
   import { cardState, modelStatus, profileCard, profileFiles, refusalText } from "./model";
   import GraphicsRow from "./GraphicsRow.svelte";
   import ScreenReadingRow from "./ScreenReadingRow.svelte";
+  import Message from "../ui/Message.svelte";
 
   let { hud, send }: { hud: HudState; send: Send } = $props();
 
@@ -183,7 +184,7 @@
   {#if listed.kind === "loading"}
     <p class="note" role="status">{texts.model.loading}</p>
   {:else if listed.kind === "failed"}
-    <p class="note problem" role="alert">{texts.model.loadFailed}</p>
+    <Message tone="error" class="section-problem" role="alert">{texts.model.loadFailed}</Message>
     <Button onclick={() => void load()}>{texts.model.retry}</Button>
   {:else}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -231,7 +232,7 @@
             </div>
           {:else if view.kind === "problem"}
             <div class="detail">
-              <p class="note problem">{view.text}</p>
+              <Message tone="error" class="section-problem">{view.text}</Message>
             </div>
           {/if}
         </div>
@@ -251,13 +252,13 @@
   <div class="live" role="status">
     <p class="visually-hidden">{announcement}</p>
     {#if refusal !== null}
-      <p class="note problem">{refusal()}</p>
+      <Message tone="error" class="section-problem">{refusal()}</Message>
     {/if}
     {#if status?.kind === "progress"}
       <p class="note">{status.text}</p>
       <ProgressBar label={status.text} value={status.share} {still} />
     {:else if status?.kind === "problem"}
-      <p class="note problem">{status.text}</p>
+      <Message tone="error" class="section-problem">{status.text}</Message>
     {/if}
   </div>
 </section>
@@ -302,8 +303,12 @@
     color: var(--color-text-muted);
   }
 
-  .problem {
-    color: var(--color-danger);
+  :global(.section-problem) {
+    margin: var(--space-16) 0 0;
+  }
+
+  .detail :global(.section-problem) {
+    margin: 0;
   }
 
   .apply {

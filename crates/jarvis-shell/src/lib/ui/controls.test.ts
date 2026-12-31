@@ -185,7 +185,7 @@ describe("Row in a narrow window", () => {
 
   it("keeps a function's line clickable to its edges, and dim when it is off", () => {
     expect(functionRow).toMatch(/\.choose\) \{\s*min-height: var\(--target-min\);\s*padding: var\(--space-12\);/);
-    expect(functionRow).toMatch(/\.off \.help:not\(\.problem\)\) \{\s*color: var\(--color-text-muted\);/);
+    expect(functionRow).toMatch(/\.off \.help:not\(\[data-tone="error"\]\)\) \{\s*color: var\(--color-text-muted\);/);
   });
 
   it("gives the restart demo the row it scrolls to", () => {

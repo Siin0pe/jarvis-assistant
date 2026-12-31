@@ -23,6 +23,7 @@
   import FileChips from "../../ui/FileChips.svelte";
   import TextArea from "../../ui/TextArea.svelte";
   import TextField from "../../ui/TextField.svelte";
+  import Message from "../../ui/Message.svelte";
   import { takesKeys } from "../keys";
   import { joined, pickFiles } from "./attachments";
   import { isImage, pastedBy, readClipboard, saveImage, type Pasted } from "./clipboard";
@@ -311,7 +312,7 @@
   {#if files.length > 0 || error !== null}
     <div class="above">
       {#if error !== null}
-        <p id="{id}-error" class="error" role="alert">{error()}</p>
+        <Message id="{id}-error" tone="error" class="composer-error" role="alert">{error()}</Message>
       {/if}
       {#if open && files.length > 0}
         <FileChips paths={files} {busy} onremove={remove} />
@@ -368,10 +369,7 @@
     background: var(--color-surface);
   }
 
-  .error {
-    margin: 0;
+  :global(.composer-error) {
     text-align: center;
-    font-size: var(--text-small);
-    color: var(--color-danger);
   }
 </style>
