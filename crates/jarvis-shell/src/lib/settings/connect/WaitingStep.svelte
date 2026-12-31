@@ -37,7 +37,7 @@
 
 <Spinner text={signingIn ? texts.connections.authorizingHint : texts.connections.connecting} {reducedMotion} />
 {#if signingIn}
-  <p>{texts.connections.dialog.pageOpened(who)}</p>
+  <p class="text-caption">{texts.connections.dialog.pageOpened(who)}</p>
 {/if}
 <Actions>
   {#if signingIn}
@@ -49,7 +49,6 @@
 <style>
   p {
     margin: 0;
-    font-size: var(--text-small);
     color: var(--color-text-soft);
   }
 </style>

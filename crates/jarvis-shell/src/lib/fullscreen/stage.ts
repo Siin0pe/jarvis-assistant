@@ -20,9 +20,9 @@ function bottomParts(p: number) {
     chips: sized("--target-compact", p),
     /** The gap between the chips, the request and the answer. */
     gap: sized("--space-12", p),
-    /** The request's box: `REQUEST_LINES` lines of the body text at a leading of 1.5. */
+    /** `REQUEST_LINES` lines of room for the request. */
     request: REQUEST_LINES * sized("--text-body", p) * 1.5,
-    /** One line of the answer: the title's size at a leading of 1.4. */
+    /** One line of room under the core: the request's and the answer's boxes fit inside. */
     answerLine: sized("--text-title", p) * 1.4,
     /** The footer's two lines of telemetry (60 px from the bottom), and 12 px above them. */
     footer: (60 + 12) * p,

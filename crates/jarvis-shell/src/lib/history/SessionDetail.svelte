@@ -83,25 +83,25 @@
 </script>
 
 {#snippet timeOf(ms: number)}
-  <time datetime={new Date(ms).toISOString()}>{timeLabel(ms)}</time>
+  <time class="text-caption" datetime={new Date(ms).toISOString()}>{timeLabel(ms)}</time>
 {/snippet}
 
 <div class="detail" aria-busy={reader.loading} tabindex="-1" bind:this={detail}>
   {#if reader.loading}
-    <p class="note" role="status">{texts.history.sessionLoading}</p>
+    <p class="note text-body" role="status">{texts.history.sessionLoading}</p>
   {:else if reader.failure !== null}
-    <p class="note" role="alert">{failures[reader.failure]}</p>
+    <p class="note text-body" role="alert">{failures[reader.failure]}</p>
   {:else if reader.session !== null}
     {@const session = reader.session}
     {@const days = groupByDay(session.turns, (turn) => turn.startedAtMs, nowMs)}
     <article aria-labelledby="{detailId}-title">
       <header>
-        <h1 id="{detailId}-title" class="text-title" lang={title(session).lang}>{title(session).text}</h1>
-        <p class="meta">{whenLabel(session.updatedAtMs, nowMs)}</p>
+        <h1 id="{detailId}-title" class="text-subtitle weight-semibold leading-title" lang={title(session).lang}>{title(session).text}</h1>
+        <p class="meta text-body">{whenLabel(session.updatedAtMs, nowMs)}</p>
       </header>
       {#each days as day (day.key)}
         {#if days.length > 1}
-          <h2>{day.label}</h2>
+          <h2 class="text-caption">{day.label}</h2>
         {/if}
         {#each day.items as turn (turn.id)}
           {@const actions = actionsOf(turn)}
@@ -110,13 +110,13 @@
           <section class="turn">
             {#if turn.input.source === "notice"}
               <div class="message">
-                <p class="notice"><span>{texts.history.notice}</span> <span class="said" lang={turn.lang}>{turn.input.text}</span></p>
+                <p class="notice text-caption"><span>{texts.history.notice}</span> <span class="said" lang={turn.lang}>{turn.input.text}</span></p>
                 {@render timeOf(turn.startedAtMs)}
               </div>
             {:else}
               <div class="message asked">
                 {#if turn.input.text !== ""}
-                  <p class="request" lang={turn.lang}>{turn.input.text}</p>
+                  <p class="request text-body" lang={turn.lang}>{turn.input.text}</p>
                 {/if}
                 {#if files.length > 0}
                   <div class="files"><FileChips paths={files} /></div>
@@ -125,7 +125,7 @@
               </div>
             {/if}
             {#if actions.length > 0}
-              <ul class="actions" aria-label={texts.history.actionsLabel}>
+              <ul class="actions text-caption" aria-label={texts.history.actionsLabel}>
                 {#each actions as action (action.id)}
                   <li class:receipt={action.receipt}>
                     {#if action.receipt}<ReceiptLine
@@ -139,21 +139,21 @@
             {/if}
             {#if turn.output !== ""}
               <div class="message">
-                <p class="answer" lang={turn.lang}>{shownText(turn.output)}</p>
+                <p class="answer text-body" lang={turn.lang}>{shownText(turn.output)}</p>
                 {#if turn.endedAtMs !== null}
                   {@render timeOf(turn.endedAtMs)}
                 {/if}
               </div>
             {/if}
             {#if end !== null}
-              <p class="end">{texts.history.end[end]}</p>
+              <p class="end text-caption">{texts.history.end[end]}</p>
             {/if}
           </section>
         {/each}
       {/each}
     </article>
   {:else if listed}
-    <p class="note">{texts.history.pick}</p>
+    <p class="note text-body">{texts.history.pick}</p>
   {/if}
 
   {#if reader.session !== null}
@@ -218,7 +218,6 @@
 
   .meta {
     margin: var(--space-4) 0 0;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -230,8 +229,6 @@
 
   h2 {
     margin: 0;
-    font-size: var(--text-small);
-    font-weight: inherit;
     text-align: center;
     color: var(--color-text-muted);
   }
@@ -248,16 +245,13 @@
   }
 
   time {
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
   .request {
-    max-width: 520px;
+    max-width: var(--width-prose);
     margin: 0;
     padding: var(--space-12) var(--space-16);
-    font-size: var(--text-body);
-    line-height: var(--leading-body);
     white-space: pre-wrap;
     background: var(--color-surface-raised);
     border-radius: var(--radius);
@@ -265,12 +259,11 @@
 
   /* Between the bubble it belongs to and its time. */
   .files {
-    max-width: 520px;
+    max-width: var(--width-prose);
   }
 
   .notice {
     margin: 0;
-    font-size: var(--text-small);
     color: var(--color-text-soft);
   }
 
@@ -285,7 +278,6 @@
     margin: 0;
     padding: 0 0 0 var(--space-4);
     list-style: none;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -295,22 +287,18 @@
   }
 
   .answer {
-    max-width: 620px;
+    max-width: var(--width-prose);
     margin: 0;
-    font-size: var(--text-body);
-    line-height: var(--leading-answer);
     white-space: pre-wrap;
   }
 
   .end {
     margin: 0;
-    font-size: var(--text-small);
     color: var(--color-warning);
   }
 
   .note {
     margin: 0;
-    font-size: var(--text-body);
     color: var(--color-text-muted);
   }
 
@@ -334,6 +322,5 @@
 
   .confirm p {
     margin: 0;
-    font-size: var(--text-body);
   }
 </style>

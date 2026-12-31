@@ -3,7 +3,7 @@
   let { message, hint, onclick }: { message: string; hint: string; onclick: () => void } = $props();
 </script>
 
-<button type="button" class="unfold" title={hint} {onclick}>{message}</button>
+<button type="button" class="unfold text-body" title={hint} {onclick}>{message}</button>
 
 <style>
   button {
@@ -13,8 +13,6 @@
     border: 0;
     background: none;
     text-align: left;
-    font: inherit;
-    font-size: var(--text-body);
     color: var(--color-text-soft);
     white-space: nowrap;
     overflow: hidden;

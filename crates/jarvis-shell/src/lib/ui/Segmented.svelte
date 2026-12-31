@@ -41,7 +41,7 @@
   {#each options as option, index (option.value)}
     <button
       type="button"
-      class={optionClass}
+      class={["text-body weight-medium leading-title", optionClass]}
       aria-pressed={option.value === value}
       aria-disabled={disabled}
       onkeydown={(event) => onkeydown(event, index)}
@@ -67,8 +67,6 @@
     background: transparent;
     color: var(--color-text);
     font-family: var(--button-font, var(--font-condensed));
-    font-size: var(--text-body);
-    font-weight: var(--weight-medium);
     letter-spacing: var(--button-tracking, var(--tracking-button));
     white-space: nowrap;
     cursor: pointer;

@@ -23,6 +23,7 @@ export interface Size {
 export const SIZES = {
   "--space-12": { size: 12, floor: 0 },
   "--text-body": { size: 14, floor: 13 },
+  "--text-subtitle": { size: 21, floor: 18 },
   "--text-title": { size: 28, floor: 23 },
   "--target-compact": { size: 32, floor: 28 },
 } as const satisfies Record<string, Size>;

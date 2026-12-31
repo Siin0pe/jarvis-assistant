@@ -38,13 +38,13 @@
 </script>
 
 {#if tools.length === 0}
-  <p class="note">{texts.functions.noTools}</p>
+  <p class="note text-caption">{texts.functions.noTools}</p>
 {:else if settings === null}
   {#if permissionsFailed}
     <Message tone="error" class="tools-note" role="alert">{texts.functions.permissionsFailed}</Message>
     <Button onclick={onretry}>{texts.functions.retry}</Button>
   {:else}
-    <p class="note" role="status">{texts.permissions.loading}</p>
+    <p class="note text-caption" role="status">{texts.permissions.loading}</p>
   {/if}
 {:else}
   <ul class="tools">
@@ -108,7 +108,6 @@
 
   .note {
     margin: var(--space-16) 0 var(--space-8);
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 

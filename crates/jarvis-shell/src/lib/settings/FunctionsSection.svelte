@@ -381,20 +381,20 @@
 </script>
 
 <div class="head">
-  <p class="lead">{texts.functions.lead}</p>
+  <p class="lead text-body">{texts.functions.lead}</p>
   {#if listed.kind === "ready" && plugins.length + connections.length + accountRows.length > 0}
-    <p class="count">{texts.functions.count(onCount, plugins.length + connections.length + accountRows.length)}</p>
+    <p class="count text-caption">{texts.functions.count(onCount, plugins.length + connections.length + accountRows.length)}</p>
   {/if}
 </div>
 {#if listed.kind === "loading"}
-  <p class="note" role="status">{texts.functions.loading}</p>
+  <p class="note text-caption" role="status">{texts.functions.loading}</p>
 {:else if listed.kind === "missing"}
-  <p class="note">{texts.functions.missing}</p>
+  <p class="note text-caption">{texts.functions.missing}</p>
 {:else if listed.kind === "failed"}
   <Message tone="error" class="functions-problem" role="alert">{texts.functions.loadFailed}</Message>
   <Button onclick={() => void load()}>{texts.functions.retry}</Button>
 {:else if plugins.length === 0 && connections.length === 0 && accountRows.length === 0}
-  <p class="note">{texts.functions.none}</p>
+  <p class="note text-caption">{texts.functions.none}</p>
   <Button onclick={() => (adding = true)}>{texts.connections.add}</Button>
 {:else}
   <div class="manager">
@@ -504,16 +504,12 @@
   }
 
   .lead {
-    max-width: 60ch;
     margin: 0;
-    font-size: var(--text-body);
-    line-height: var(--leading-body);
     color: var(--color-text-soft);
   }
 
   .count {
     margin: 0;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -528,7 +524,6 @@
 
   .note {
     margin: var(--space-16) 0 var(--space-8);
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 

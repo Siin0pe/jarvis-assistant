@@ -217,6 +217,18 @@
   --switch-height: 26px;
   --switch-inset: 3px;
 
+  /* Widths: a card, a message, a column of reading, a page, a window's
+     navigation column and a list's. */
+  --width-card: max(348px, 384 * var(--p));
+  --width-notice: max(300px, 340 * var(--p));
+  --width-prose: calc(640 * var(--p));
+  --width-page: calc(1200 * var(--p));
+  --width-nav: calc(240 * var(--p));
+  --width-list: calc(340 * var(--p));
+  /* The two columns of a narrow window. */
+  --width-nav-narrow: calc(200 * var(--p));
+  --width-list-narrow: calc(270 * var(--p));
+
   /* Motion */
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-fade: ease-out;
@@ -250,8 +262,9 @@
   --text-subtitle: max(18px, 21 * var(--p));
   --text-title: max(23px, 28 * var(--p));
 
+  --leading-cap: 0.72;
+  --leading-one: 1;
   --leading-title: 1.2;
   --leading-list: 1.35;
-  --leading-answer: 1.4;
   --leading-body: 1.5;
 }

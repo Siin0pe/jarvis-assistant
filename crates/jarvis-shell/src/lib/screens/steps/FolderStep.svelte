@@ -63,7 +63,7 @@
 </script>
 
 {#if report === null}
-  <p class="reading">{texts.journey.folderStep.reading}</p>
+  <p class="reading text-body">{texts.journey.folderStep.reading}</p>
 {:else}
   {#snippet part(title: string, value: string, path = false)}
     <Row as="li" {title}>
@@ -94,7 +94,7 @@
   {#if report.changeable}
     <div class="actions">
       <Button onclick={() => void change()} aria-disabled={busy}>{texts.journey.folderStep.change}</Button>
-      <p class="note">{texts.journey.folderStep.note}</p>
+      <p class="note text-caption">{texts.journey.folderStep.note}</p>
     </div>
   {/if}
 {/if}
@@ -105,7 +105,7 @@
 
 <style>
   .parts {
-    max-width: 560px;
+    max-width: var(--width-prose);
     margin: var(--space-24) 0 0;
     padding: 0;
     list-style: none;
@@ -121,32 +121,28 @@
   }
 
   .actions {
-    max-width: 560px;
+    max-width: var(--width-prose);
     margin-top: var(--space-24);
   }
 
   .note {
     margin: var(--space-8) 0 0;
-    font-size: var(--text-small);
-    line-height: var(--leading-list);
     color: var(--color-text-muted);
   }
 
   :global(.lighter) {
-    max-width: 560px;
+    max-width: var(--width-prose);
     margin: var(--space-16) 0 0;
-    line-height: var(--leading-list);
   }
 
   .reading {
-    max-width: 560px;
+    max-width: var(--width-prose);
     margin: var(--space-24) 0 0;
-    font-size: var(--text-body);
     color: var(--color-text-muted);
   }
 
   :global(.folder-problem) {
-    max-width: 560px;
+    max-width: var(--width-prose);
     margin: var(--space-16) 0 0;
   }
 </style>

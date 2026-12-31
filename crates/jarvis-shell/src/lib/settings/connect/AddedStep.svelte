@@ -26,7 +26,7 @@
   tag={connected ? texts.connections.dialog.addedConnected : texts.connections.dialog.added}
   trusted
 />
-<p>{texts.connections.dialog.addedHint}</p>
+<p class="text-caption">{texts.connections.dialog.addedHint}</p>
 <Actions>
   <Button variant="primary" onclick={onshow}>{texts.connections.dialog.seePage}</Button>
   <Button onclick={onanother}>{texts.connections.dialog.another}</Button>
@@ -35,7 +35,6 @@
 <style>
   p {
     margin: 0;
-    font-size: var(--text-small);
     color: var(--color-text-soft);
   }
 </style>

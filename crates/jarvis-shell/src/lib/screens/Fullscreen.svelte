@@ -549,8 +549,9 @@
      of lines, never reach the footer. */
   .bottom {
     position: absolute;
-    left: max(var(--edge-x), calc(50% - 420px));
-    right: max(var(--edge-x), calc(50% - 420px));
+    /* 840 px, or the reading width once it is wider: `size.ts` counts the answer's lines on it. */
+    left: max(var(--edge-x), calc(50% - max(420px, var(--width-prose) / 2)));
+    right: max(var(--edge-x), calc(50% - max(420px, var(--width-prose) / 2)));
     top: calc(100% - var(--chips-from-bottom));
     display: flex;
     flex-direction: column;
@@ -629,6 +630,7 @@
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     gap: var(--space-24);
+    color: var(--color-text-muted);
   }
 
   .entry {

@@ -45,13 +45,13 @@
 
 <section class="card" aria-labelledby="{id}-name">
   <div class="head">
-    <h3 id="{id}-name">{localized(info.name, language)}</h3>
-    <p class="description">{pluginName}</p>
-    <p class="meta">{texts.connections.accountTag} · <Message as="span" tone={line.problem ? "error" : "neutral"} role="status">{line.text}</Message></p>
+    <h3 class="text-section" id="{id}-name">{localized(info.name, language)}</h3>
+    <p class="description text-body">{pluginName}</p>
+    <p class="meta text-caption">{texts.connections.accountTag} · <Message as="span" tone={line.problem ? "error" : "neutral"} role="status">{line.text}</Message></p>
   </div>
-  <p class="scopes">{texts.connections.accountScopes(info.scopes.join(", "))}</p>
+  <p class="scopes text-caption">{texts.connections.accountScopes(info.scopes.join(", "))}</p>
   {#if pending}
-    <p class="hint">{texts.connections.authorizingHint}</p>
+    <p class="hint text-caption">{texts.connections.authorizingHint}</p>
   {/if}
   <div class="actions">
     {#if linked || pending}
@@ -78,34 +78,23 @@
     margin: 0;
   }
 
-  h3 {
-    font-size: var(--text-heading);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-title);
-  }
-
   .description {
     margin-top: var(--space-4);
-    font-size: var(--text-body);
-    line-height: var(--leading-body);
     color: var(--color-text-soft);
   }
 
   .meta {
     margin-top: var(--space-4);
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
   .scopes {
     padding-top: var(--space-16);
-    font-size: var(--text-small);
     color: var(--color-text-soft);
   }
 
   .hint {
     padding-top: var(--space-8);
-    font-size: var(--text-small);
     color: var(--color-accent);
   }
 

@@ -66,18 +66,12 @@
   .question {
     position: fixed;
     left: calc(var(--space-24) + var(--space-16) + var(--space-48));
-    top: 120px;
+    top: calc(120 * var(--p));
     width: min(360px, calc(50% - 192px));
   }
 
   p {
     margin: 0;
-    font-size: var(--text-small);
-    line-height: 1.5;
-  }
-
-  :global(.autostart-problem) {
-    line-height: 1.5;
   }
 
   :global(.autostart-problem:not(:empty)) {

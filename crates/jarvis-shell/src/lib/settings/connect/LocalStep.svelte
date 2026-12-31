@@ -84,7 +84,7 @@
   bind:value={draft.command}
   {onkeydown}
 />
-<p id="{id}-program-help" class="hint">{local.programHelp}</p>
+<p id="{id}-program-help" class="hint text-caption">{local.programHelp}</p>
 <TextArea
   label={local.args}
   showLabel
@@ -94,9 +94,9 @@
   aria-describedby="{id}-args-help"
   bind:value={draft.args}
 />
-<p id="{id}-args-help" class="hint">{local.argsHelp}</p>
+<p id="{id}-args-help" class="hint text-caption">{local.argsHelp}</p>
 <fieldset bind:this={rows}>
-  <legend>{local.variables}</legend>
+  <legend class="text-caption">{local.variables}</legend>
   {#each draft.env as variable, index (variable)}
     <div class="variable">
       <TextField
@@ -120,7 +120,7 @@
       </Button>
     </div>
   {/each}
-  <p class="hint">{local.variablesHelp}</p>
+  <p class="hint text-caption">{local.variablesHelp}</p>
   <Button size="compact" bind:ref={more} onclick={() => void addVariable()}>{local.addVariable}</Button>
 </fieldset>
 {#if why !== null}
@@ -143,12 +143,10 @@
 <style>
   .hint {
     margin: calc(-1 * var(--space-8)) 0 0;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
   legend {
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 

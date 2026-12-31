@@ -7,7 +7,7 @@ import Button from "./Button.svelte";
 import ListItem from "./ListItem.svelte";
 import listItem from "./ListItem.svelte?raw";
 import Segmented from "./Segmented.svelte";
-import row from "./Row.svelte?raw";
+import Row from "./Row.svelte";
 import segmented from "./Segmented.svelte?raw";
 import Tabs from "./Tabs.svelte";
 import { find, render, text } from "./test/mount";
@@ -108,6 +108,9 @@ describe("their style", () => {
   });
 
   it("keeps the second line of the chosen function at the regular weight", () => {
-    expect(row).toMatch(/\.text :global\(\.help\) \{[^}]*font-weight: var\(--weight-regular\);/);
+    const root = render(Row, { title: "Fichiers", help: "Lit un dossier.", onchoose: vi.fn(), current: true });
+    expect([...find(root, ".help").classList]).toContain("text-caption");
+    expect([...find(root, ".title").classList]).toContain("weight-medium");
+    expect([...find(root, ".help").classList]).not.toContain("weight-medium");
   });
 });

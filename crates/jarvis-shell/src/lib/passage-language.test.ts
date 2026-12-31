@@ -147,7 +147,7 @@ describe("the language of each passage", () => {
   it("is the turn's on the whole answer's panel, its subtitle too", () => {
     const root = render(AnswerPanel, { request: "Read", text: "Done.", lang: "en", receipts: [], onclose: () => {} });
     expect(lang(root, ".subtitle")).toBe("en");
-    expect(lang(root, ".text-answer")).toBe("en");
+    expect(lang(root, ".whole")).toBe("en");
   });
 
   it("is the step's on the core's caption", () => {

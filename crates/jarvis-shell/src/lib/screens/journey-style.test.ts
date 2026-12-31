@@ -41,7 +41,7 @@ describe("the journey's frame", () => {
 
   it("centres the step's column inside the area and pads it, so the last line clears the footer", () => {
     const column = declarations(journey, ".column");
-    expect(column["max-width"]).toBe("760px");
+    expect(column["max-width"]).toBe("calc(var(--width-prose) + 2 * var(--space-48))");
     expect(column["min-height"]).toBe("100%");
     expect(column.margin).toBe("0 auto");
     expect(column.padding).toBe("var(--space-48)");
@@ -75,5 +75,14 @@ describe("the model step's rows", () => {
     // What a model brings is the card's help line; its download takes its colour.
     expect(declarations(modelStep, ".facts, .reason").color).toBe(declarations(radioCard, ".description").color);
     expect(declarations(modelStep, ".reason").color).toBe("var(--color-warning)");
+  });
+});
+
+describe("the rail of a narrow window", () => {
+  // In a 200 px column, a wide padding pushes « téléchargement » out of its
+  // step, and the download under the steps out of sight.
+  it("narrows its padding so the steps' words hold", () => {
+    const narrow = /@media \(max-width: 1199px\)\s*\{\s*\.rail\s*\{([^}]*)\}/.exec(journey)?.[1];
+    expect(narrow).toContain("padding: var(--space-24) var(--space-12);");
   });
 });

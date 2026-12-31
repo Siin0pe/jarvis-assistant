@@ -100,7 +100,44 @@ a:hover {
   outline-offset: var(--focus-offset);
 }
 
-/* Text styles of the mockups. */
+/* A form control takes the text of what holds it, then of its role class. */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+/*
+ * The text styles, one per role of the mockup. A component picks a role and
+ * writes no size, weight nor line height of its own (`scale.test.ts`); its
+ * colour stays its own, but the eyebrow's and the figure's accent.
+ */
+.text-caption {
+  font-size: var(--text-small);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
+}
+
+.text-body {
+  font-size: var(--text-body);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
+}
+
+.text-section {
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-title);
+  line-height: var(--leading-title);
+}
+
+.text-subtitle {
+  font-size: var(--text-subtitle);
+  font-weight: var(--weight-light);
+  line-height: var(--leading-list);
+}
 
 .text-title {
   font-size: var(--text-title);
@@ -109,45 +146,58 @@ a:hover {
   line-height: var(--leading-title);
 }
 
-.text-heading {
-  font-size: var(--text-heading);
-  font-weight: var(--weight-semibold);
-}
-
-.text-section {
+.text-eyebrow {
   font-family: var(--font-condensed);
   font-size: var(--text-body);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-regular);
   letter-spacing: var(--tracking-condensed);
+  line-height: var(--leading-title);
   color: var(--color-accent);
 }
 
-.text-answer {
+.text-figure {
   font-size: var(--text-title);
   font-weight: var(--weight-light);
-  line-height: var(--leading-answer);
+  line-height: var(--leading-one);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-accent);
 }
 
-.text-body {
-  font-size: var(--text-body);
+/* What a control or a state changes in its role: after the roles, to win. */
+.weight-light {
+  font-weight: var(--weight-light);
+}
+
+.weight-regular {
+  font-weight: var(--weight-regular);
+}
+
+.weight-medium {
+  font-weight: var(--weight-medium);
+}
+
+.weight-semibold {
+  font-weight: var(--weight-semibold);
+}
+
+.leading-cap {
+  line-height: var(--leading-cap);
+}
+
+.leading-one {
+  line-height: var(--leading-one);
+}
+
+.leading-title {
+  line-height: var(--leading-title);
+}
+
+.leading-body {
   line-height: var(--leading-body);
 }
 
-.text-small {
-  font-size: var(--text-small);
+.leading-list {
   line-height: var(--leading-list);
-}
-
-.text-caption {
-  font-size: var(--text-small);
-  color: var(--color-text-muted);
-}
-
-.text-label {
-  font-family: var(--font-condensed);
-  font-size: var(--text-small);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-condensed);
 }
 
 /*
@@ -329,6 +379,10 @@ a:hover {
   background: var(--color-surface-raised);
   color: var(--color-text);
   font: var(--weight-regular) var(--text-body) var(--font-sans);
+}
+
+textarea.hud-field-box {
+  line-height: var(--leading-body);
 }
 
 .hud-field-box::placeholder {

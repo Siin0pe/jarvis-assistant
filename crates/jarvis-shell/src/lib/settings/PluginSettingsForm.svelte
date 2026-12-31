@@ -78,7 +78,7 @@
 </script>
 
 {#if loaded.kind === "loading"}
-  <p class="note" role="status">{texts.functions.settings.loading}</p>
+  <p class="note text-caption" role="status">{texts.functions.settings.loading}</p>
 {:else if loaded.kind === "failed"}
   <Message tone="error" class="form-note" role="alert">{loaded.text()}</Message>
   <Button onclick={() => void load()}>{texts.functions.retry}</Button>
@@ -87,7 +87,7 @@
   <form onsubmit={(event) => void save(event)}>
     {#each decls as decl (decl.key)}
       <div class="field">
-        <label for="{id}-{decl.key}">{decl.label[language] ?? decl.label.en}</label>
+        <label class="text-body" for="{id}-{decl.key}">{decl.label[language] ?? decl.label.en}</label>
         {#if decl.kind === "bool"}
           <Switch
             id="{id}-{decl.key}"
@@ -147,10 +147,6 @@
     border-top: 0;
   }
 
-  label {
-    font-size: var(--text-body);
-  }
-
   .actions {
     display: flex;
     justify-content: flex-end;
@@ -159,7 +155,6 @@
 
   .note {
     margin: var(--space-16) 0 var(--space-8);
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 

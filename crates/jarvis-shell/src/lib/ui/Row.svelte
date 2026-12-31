@@ -61,23 +61,23 @@
 </script>
 
 {#snippet heading()}
-  {#if eyebrow}<span class="eyebrow text-small">{eyebrow}</span>{/if}
+  {#if eyebrow}<span class="eyebrow text-eyebrow">{eyebrow}</span>{/if}
   {#if control && !onchoose}
-    <label class="title" for={id}>{title}</label>
+    <label class={["title", { "weight-medium": onchoose }]} for={id}>{title}</label>
   {:else if title !== undefined}
-    <span class="title" id={titleId}>{title}</span>
+    <span class={["title", { "weight-medium": onchoose }]} id={titleId}>{title}</span>
   {/if}
   {#if help}<Message as="span" tone={tone === "problem" ? "error" : tone === "warning" ? "wait" : "neutral"} class="help" id={helpId}>{help}</Message>{/if}
 {/snippet}
 
 {#if stacked}
-  <div class={["field", extra]} {...rest}>
+  <div class={["field text-body", extra]} {...rest}>
     <label for={id}>{title}</label>
     <div class="control">{@render control?.(id, helpId)}</div>
     {#if help}<p id={helpId} class="help text-caption">{help}</p>{/if}
   </div>
 {:else}
-  <svelte:element this={as} class={["row", extra]} {...rest}>
+  <svelte:element this={as} class={["row text-body", extra]} {...rest}>
     <div class="text">
       {#if onchoose}
         <ListItem stack bare class="choose" aria-current={current ? "true" : undefined} onclick={onchoose}>
@@ -107,7 +107,6 @@
     gap: var(--space-16);
     padding: var(--space-12) 0;
     border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
-    font-size: var(--text-body);
   }
 
   .text {
@@ -136,12 +135,6 @@
 
   .text :global(.help) {
     display: block;
-    font-weight: var(--weight-regular);
-  }
-
-  .eyebrow {
-    color: var(--color-accent);
-    font-weight: var(--weight-medium);
   }
 
   label {
@@ -158,16 +151,10 @@
     padding: 0;
   }
 
-  .text :global(.choose .title) {
-    font-weight: var(--weight-medium);
-  }
-
   .field {
     display: flex;
     flex-direction: column;
     width: 100%;
-    font-size: var(--text-body);
-    line-height: var(--leading-body);
     color: var(--color-text);
   }
 
@@ -179,5 +166,6 @@
 
   .field .help {
     margin: var(--space-4) 0 0;
+    color: var(--color-text-muted);
   }
 </style>

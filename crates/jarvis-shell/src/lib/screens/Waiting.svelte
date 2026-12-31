@@ -71,7 +71,7 @@
       {/if}
       {#if line !== null}
         <Card class="answer" failed={line.failed} enter={false}>
-          <p class="text">{line.text}</p>
+          <p class="text text-body">{line.text}</p>
           <Button size="compact" onclick={() => nav.open(FULLSCREEN)}>{texts.answer.show}</Button>
         </Card>
       {/if}
@@ -130,7 +130,6 @@
 
   .text {
     margin: 0;
-    font-size: var(--text-body);
     color: var(--color-text);
   }
 

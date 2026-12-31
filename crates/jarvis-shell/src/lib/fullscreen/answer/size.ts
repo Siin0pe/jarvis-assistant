@@ -1,39 +1,42 @@
 // How large the full screen writes an answer, and how many lines
 // the request and the answer each show before they scroll. The
-// full screen writes the answer at 28 px on lines of 820 px, and its box holds
-// `ANSWER_LINES` of them; a longer answer is written smaller, so more of it
-// reads without scrolling, and the box never grows over the footer. The
-// size follows the words received: it changes once, when they pass what
-// the box's lines hold, the text easing to its new size.
+// full screen writes the answer in the subtitle's size on lines of the reading
+// width, and its box holds `ANSWER_LINES` of them; a longer answer is written
+// in the body's size, so more of it reads without scrolling, and the box never
+// grows over the footer. The size follows the words received: it changes once,
+// when they pass what the box's lines hold, the text easing to its new size.
 
 import { SIZES, sized } from "../../design/scale";
 
-/** Lines of the request (the body text) shown before it scrolls: `stage.ts` keeps room for them. */
+/**
+ * Lines of the request (the section's size) shown before it scrolls: `stage.ts`
+ * counts them smaller, the answer's spare room holding the difference.
+ */
 export const REQUEST_LINES = 2;
 
-/** Lines of the answer at 28 px shown before it scrolls: `stage.ts` keeps room for them. */
+/** Lines of the answer at its full size shown before it scrolls: `stage.ts` keeps room for them. */
 export const ANSWER_LINES = 4;
 
 /** Under this window height, the answer's box holds fewer lines: the panels need the room. */
 export const SHORT_WINDOW = 720;
 
-/** The answer's lines at 28 px on a window `height` px high. */
+/** The answer's lines at its full size on a window `height` px high. */
 export function answerLines(height: number): number {
   return height > 0 && height < SHORT_WINDOW ? 2 : ANSWER_LINES;
 }
 
-/** Characters one line holds: `--text-title` (28 px) in Saira Light on `.answer`'s 820 px. */
-const LINE_CHARS = 58;
+/** Characters one line holds: `--text-subtitle` (21 px) in Saira Light on `--width-prose` (640 px). */
+const LINE_CHARS = 60;
 
-/** Characters one line holds at the unit `p`: the title grows with it, the 820 px box does not. */
+/** Characters one line holds at the unit `p`: the width grows with it, the text only past its floor. */
 export function lineChars(p: number): number {
-  return Math.floor((LINE_CHARS * SIZES["--text-title"].size) / sized("--text-title", p));
+  return Math.floor((LINE_CHARS * SIZES["--text-subtitle"].size * p) / sized("--text-subtitle", p));
 }
 
 /** Characters the four lines hold at the full size, at 1440 × 900. */
 export const FULL_SIZE_CHARS = ANSWER_LINES * LINE_CHARS;
 
-/** The answer's size: full, or smaller for a long answer. */
+/** The answer's size: the subtitle's, or the body's for a long answer. */
 export type AnswerSize = "full" | "compact";
 
 /**

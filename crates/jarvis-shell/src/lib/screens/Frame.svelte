@@ -17,7 +17,7 @@
     title,
     titleHidden = false,
     showLabel = true,
-    sideWidth = "240px",
+    column = "nav",
     side,
     children,
   }: {
@@ -30,8 +30,8 @@
     titleHidden?: boolean;
     /** Shows `label` as the side's title (the settings' mockup); the history has none. */
     showLabel?: boolean;
-    /** The side's width: the settings' 240 px, the history's 340 px. */
-    sideWidth?: string;
+    /** Which column the side takes: a navigation, or a list of what it holds. */
+    column?: "nav" | "list";
     /** The side navigation's entries. */
     side?: Snippet;
     /** The screen's content. */
@@ -53,10 +53,10 @@
 </script>
 
 <div class="backdrop">
-  <div class="panel" style:--side-width={sideWidth}>
+  <div class={["panel", column]}>
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <nav aria-label={label} {onkeydown}>
-      {#if showLabel}<p class="side-title">{label}</p>{/if}
+      {#if showLabel}<p class="side-title text-body weight-semibold">{label}</p>{/if}
       {@render side?.()}
       <ListItem class="back" onclick={() => void nav.back()}>{texts.nav.back}</ListItem>
     </nav>
@@ -78,7 +78,8 @@
   }
 
   .panel {
-    width: min(1200px, calc(100% - 2 * var(--space-32)));
+    --side-width: var(--width-nav);
+    width: min(var(--width-page), calc(100% - 2 * var(--edge-x)));
     height: min(780px, calc(100% - 2 * var(--space-32)));
     display: grid;
     grid-template-columns: var(--side-width) minmax(0, 1fr);
@@ -90,6 +91,20 @@
     background: var(--color-surface);
     border-radius: var(--radius);
     box-shadow: var(--shadow-popup);
+  }
+
+  .panel.list {
+    --side-width: var(--width-list);
+  }
+
+  @media (max-width: 1199px) {
+    .panel {
+      --side-width: var(--width-nav-narrow);
+    }
+
+    .panel.list {
+      --side-width: var(--width-list-narrow);
+    }
   }
 
   nav {
@@ -126,7 +141,5 @@
   .side-title {
     margin: 0;
     padding: 0 var(--space-12) var(--space-12);
-    font-size: var(--text-body);
-    font-weight: var(--weight-semibold);
   }
 </style>

@@ -50,7 +50,7 @@
   }
 </script>
 
-<p id="{id}-title" class="title">{title}</p>
+<p id="{id}-title" class="title text-caption">{title}</p>
 <ul bind:this={list} {id} role="listbox" aria-labelledby="{id}-title">
   {#each choices as choice, index (choice.key)}
     <li
@@ -63,10 +63,10 @@
     >
       <ServiceIcon icon={choice.icon} letter={choice.letter} />
       <div class="about">
-        <p class="name">{choice.name}</p>
-        <p class="what" class:warned={choice.warned}>{choice.what}</p>
+        <p class="name weight-semibold">{choice.name}</p>
+        <p class="what text-caption" class:warned={choice.warned}>{choice.what}</p>
       </div>
-      <span class:done={choice.done} class="go">{choice.go}</span>
+      <span class:done={choice.done} class="go text-caption">{choice.go}</span>
     </li>
   {/each}
 </ul>
@@ -79,7 +79,6 @@
 
   .title {
     font-family: var(--font-condensed);
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -114,12 +113,7 @@
     min-width: 0;
   }
 
-  .name {
-    font-weight: var(--weight-semibold);
-  }
-
   .what {
-    font-size: var(--text-small);
     color: var(--color-text-soft);
     overflow-wrap: anywhere;
   }
@@ -130,7 +124,6 @@
 
   .go {
     font-family: var(--font-condensed);
-    font-size: var(--text-small);
     color: var(--color-accent);
   }
 

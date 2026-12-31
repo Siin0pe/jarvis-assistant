@@ -18,7 +18,7 @@
   const dialog = texts.connections.dialog;
 </script>
 
-<dl>
+<dl class="text-caption">
   <dt>{texts.connections.address}</dt>
   <dd>{url}</dd>
   {#if foundIn !== null}
@@ -43,7 +43,6 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     gap: var(--space-8) var(--space-16);
-    font-size: var(--text-small);
   }
 
   dt {

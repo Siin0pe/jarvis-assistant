@@ -36,6 +36,7 @@
 <div class="tabs" role="tablist" aria-label={label}>
   {#each tabs as tab, index (tab.value)}
     <button
+      class="text-body weight-semibold"
       type="button"
       role="tab"
       id="{id}-tab-{tab.value}"
@@ -60,9 +61,6 @@
   button {
     min-height: var(--target-min);
     padding: var(--space-8) var(--space-12);
-    font: inherit;
-    font-size: var(--text-body);
-    font-weight: var(--weight-semibold);
     color: var(--color-text-muted);
     background: transparent;
     border: 0;

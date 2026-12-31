@@ -105,8 +105,8 @@
     <h1 class="visually-hidden" tabindex="-1" use:focusOnMount>{texts.brand.name}</h1>
     {#if !minimal}
       <time class="clock" datetime={clock.datetime}>
-        <span class="time num">{clock.time}</span>
-        <span class="date">{clock.date}</span>
+        <span class="time num text-title weight-light leading-cap">{clock.time}</span>
+        <span class="date text-caption">{clock.date}</span>
       </time>
       <HomeLines {lines} {hidden} {now} {lang} {credits} onopen={onopenline} />
     {/if}
@@ -115,16 +115,16 @@
     <div class="actions">
       <CornerActions {onsettings} {onhistory} {onreduce} {onminimal} {minimal} {hints} {updateReady} />
     </div>
-    {#if problem !== null}<p class="model danger" role="alert">{problem}</p>{/if}
+    {#if problem !== null}<p class="model danger text-caption" role="alert">{problem}</p>{/if}
     <!-- Always there, so a screen reader announces a change of state; the
          share of a download is shown, not announced at each percent. -->
     <div role="status">
       {#if line !== null}
-        <p class="model {line.tone}">
+        <p class="model {line.tone} text-caption">
           {texts.modelState[line.state]}{#if line.percent !== null}<span class="num" aria-hidden="true"
               >&nbsp;{line.percent}&nbsp;%</span
             >{/if}
-          {#if line.hint !== null}<span class="reason">{line.hint}</span>{/if}
+          {#if line.hint !== null}<span class="reason weight-regular">{line.hint}</span>{/if}
         </p>
       {/if}
     </div>
@@ -173,8 +173,6 @@
     gap: var(--space-4);
     max-width: 280px;
     margin-top: var(--space-4);
-    font-size: var(--text-small);
-    font-weight: var(--weight-regular);
     text-align: right;
   }
 
@@ -205,7 +203,6 @@
 
   .reason {
     flex-basis: 100%;
-    font-weight: var(--weight-regular);
     color: var(--color-text-muted);
   }
 
@@ -221,16 +218,14 @@
     align-items: flex-start;
   }
 
+  /* The mockup's room under digits set with no line spacing. */
   .time {
-    font-size: var(--text-title);
-    font-weight: var(--weight-light);
-    line-height: 1;
+    margin-bottom: var(--space-12);
+    letter-spacing: normal;
   }
 
   .date {
     margin-top: var(--space-4);
-    font-size: var(--text-heading);
-    line-height: var(--leading-list);
     color: var(--color-text-muted);
   }
 </style>
