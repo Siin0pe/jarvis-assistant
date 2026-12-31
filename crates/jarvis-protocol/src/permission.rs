@@ -319,9 +319,8 @@ pub struct PermissionSettings {
     /// reads as empty.
     pub forbidden_folders: Vec<String>,
     /// Whether Jarvis may delete a folder that is not empty (ADR-0130). Off,
-    /// such a call is refused with no question and the settings open on this
-    /// switch; on, it is asked each time. Off unless the user turns it on; a
-    /// `permissions.toml` without it reads as off.
+    /// such a call is refused with no question; on, it is asked each time. Off
+    /// unless the user turns it on; a `permissions.toml` without it reads as off.
     pub folder_deletion: bool,
 }
 

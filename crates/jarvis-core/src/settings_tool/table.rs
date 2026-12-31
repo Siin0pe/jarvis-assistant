@@ -34,8 +34,6 @@ pub(crate) struct Setting {
     /// What the model reads beyond the value's type, when its values need
     /// a word.
     note: &'static str,
-    /// Whether asking for it also shows the main window (ADR-0136).
-    pub(crate) shows_window: bool,
     /// Its name on the card and in a notice, in the reader's language.
     pub(crate) name: fn(Lang) -> String,
 }
@@ -109,7 +107,6 @@ const fn direct(
         needs_card: false,
         value,
         note: "",
-        shows_window: false,
         name,
     }
 }
@@ -134,11 +131,6 @@ const fn delay(key: &'static str, target: Target, name: fn(Lang) -> String) -> S
 
 const fn noting(mut setting: Setting, note: &'static str) -> Setting {
     setting.note = note;
-    setting
-}
-
-const fn showing_window(mut setting: Setting) -> Setting {
-    setting.shows_window = true;
     setting
 }
 
@@ -283,20 +275,20 @@ pub(crate) const SETTINGS: &[Setting] = &[
         messages::setting_function_bar,
     ),
     noting(
-        showing_window(direct(
+        direct(
             "displayMode",
             DISPLAY_MODE,
             ValueKind::Closed(DISPLAY_MODES),
             messages::setting_display_mode,
-        )),
+        ),
         "borderless keeps the task bar visible",
     ),
-    showing_window(direct(
+    direct(
         "minimalView",
         MINIMAL_VIEW,
         ValueKind::Switch,
         messages::setting_minimal_view,
-    )),
+    ),
     direct(
         "shortcutWake",
         Target::Shortcut(ShortcutAction::Wake),

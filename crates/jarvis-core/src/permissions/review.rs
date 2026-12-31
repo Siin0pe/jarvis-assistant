@@ -8,8 +8,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use jarvis_protocol::{
     CONNECTION_OWNER_PREFIX, CallCard, CallObject, CallRefusal, CardField, CardFieldKind, Decision,
-    Event, HudView, Lang, MailUse, McpSession, ObjectKind, ObjectTool, PlanId, PlannedCall,
-    PluginId, ToolCall, ToolCallId, ToolOutcome, ToolPlan, ToolPolicy, ToolRules, TurnId,
+    Event, Lang, MailUse, McpSession, ObjectKind, ObjectTool, PlanId, PlannedCall, PluginId,
+    ToolCall, ToolCallId, ToolOutcome, ToolPlan, ToolPolicy, ToolRules, TurnId,
 };
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
@@ -37,15 +37,10 @@ fn keeps_recipients(state: &State, call: &ToolCall) -> bool {
     })
 }
 
-/// The place of the HUD's settings where the user lets Jarvis delete a
-/// folder that is not empty: « Accès aux dossiers », in « Confidentialité »
-/// (`FOLDERS_PAGE` of `nav/screen.ts`).
-const FOLDERS_PAGE: &str = "folders";
-
 /// What the model reads when such a deletion is off. `switch`: the name, as
-/// the HUD shows it, of the switch the settings opened on; `None` after text
-/// from outside, which may be what asks for the deletion: the settings stay
-/// closed, and Jarvis does not push the user to the switch.
+/// the HUD shows it, of the switch that blocks it; `None` after text from
+/// outside, which may be what asks for the deletion: Jarvis does not push the
+/// user to the switch.
 fn folder_deletion_off_reason(switch: Option<&str>) -> String {
     let next = switch.map_or_else(
         || {
@@ -54,10 +49,7 @@ fn folder_deletion_off_reason(switch: Option<&str>) -> String {
                 .to_owned()
         },
         |switch| {
-            format!(
-                "Their settings are now open on the switch that allows it, « {switch} »: tell \
-                 them in one sentence to turn it on, then to ask again"
-            )
+            format!("The setting that blocks it is « {switch} », off, on the settings page privacy")
         },
     );
     format!(
@@ -68,20 +60,17 @@ fn folder_deletion_off_reason(switch: Option<&str>) -> String {
 
 impl PermissionGate {
     /// Separates the planned calls, with each as Jarvis says it in the same order,
-    /// from the ones refused with no question. The settings open when one
-    /// needs the switch of a filled folder's deletion.
+    /// from the ones refused with no question.
     fn sort(
         &self,
-        turn_id: &TurnId,
         assessed: Vec<Assessed>,
         facts: &PlanFacts<'_>,
     ) -> (Vec<PlannedCall>, Vec<String>, Vec<Reviewed>) {
         let mut reviewed = Vec::with_capacity(assessed.len());
         let mut planned = Vec::with_capacity(assessed.len());
         let mut said = Vec::with_capacity(assessed.len());
-        let mut folder_deletion_off = false;
-        // Text from outside may be what asks for the deletion: it does not
-        // bring the user to the switch (ADR-0130).
+        // Text from outside may be what asks for the deletion: the switch is
+        // not named then (ADR-0130).
         let switch = facts
             .untrusted_sources
             .is_empty()
@@ -96,34 +85,15 @@ impl PermissionGate {
                     call,
                     verdict: Verdict::Refuse { reason },
                 }),
-                Assessed::FolderDeletionOff(call) => {
-                    folder_deletion_off = true;
-                    reviewed.push(Reviewed {
-                        call,
-                        verdict: Verdict::Refuse {
-                            reason: folder_deletion_off_reason(switch.as_deref()),
-                        },
-                    });
-                }
+                Assessed::FolderDeletionOff(call) => reviewed.push(Reviewed {
+                    call,
+                    verdict: Verdict::Refuse {
+                        reason: folder_deletion_off_reason(switch.as_deref()),
+                    },
+                }),
             }
         }
-        if folder_deletion_off && switch.is_some() {
-            self.show_folder_deletion(turn_id);
-        }
         (planned, said, reviewed)
-    }
-
-    /// Opens the settings on the switch that allows deleting a filled folder:
-    /// the user reads it as Jarvis tells them of it, once for the step.
-    fn show_folder_deletion(&self, turn_id: &TurnId) {
-        self.inner.bus.publish(
-            Some(turn_id.clone()),
-            Event::UiShow {
-                view: HudView::Settings {
-                    page: Some(FOLDERS_PAGE.to_owned()),
-                },
-            },
-        );
     }
 }
 
@@ -140,7 +110,7 @@ impl PlanGate for PermissionGate {
         let assessed = self
             .assess_with(Arc::clone(&state), calls, facts.lang)
             .await;
-        let (mut planned, mut said, mut reviewed) = self.sort(turn_id, assessed, facts);
+        let (mut planned, mut said, mut reviewed) = self.sort(assessed, facts);
         // A procedure cannot be created or changed after text from outside
         // (ADR-0183): refused without a card.
         untrusted::refuse_procedures_after_untrusted(
@@ -589,15 +559,10 @@ fn refuse_call(reviewed: &mut Vec<Reviewed>, mut call: ToolCall, reason: String)
 
 #[cfg(test)]
 mod tests {
-    use super::{FOLDERS_PAGE, Lang, messages};
+    use super::{Lang, messages};
 
     #[test]
-    fn the_switch_is_where_and_as_the_hud_has_it() {
-        let screen = include_str!("../../../jarvis-shell/src/lib/nav/screen.ts");
-        assert!(
-            screen.contains(&format!("FOLDERS_PAGE = \"{FOLDERS_PAGE}\"")),
-            "the page the HUD opens on the folders"
-        );
+    fn the_switch_is_named_as_the_hud_has_it() {
         for (lang, texts) in [
             (
                 Lang::Fr,

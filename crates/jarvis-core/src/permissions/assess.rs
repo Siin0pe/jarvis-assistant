@@ -51,7 +51,7 @@ pub(super) enum Assessed {
         reason: String,
     },
     /// It never runs: it deletes a folder that is not empty, and the user has
-    /// not turned that on. The settings open on the switch (ADR-0130).
+    /// not turned that on (ADR-0130).
     FolderDeletionOff(ToolCall),
 }
 

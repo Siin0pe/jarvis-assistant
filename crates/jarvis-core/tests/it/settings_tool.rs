@@ -102,7 +102,7 @@ fn displayed(seen: &[EventEnvelope]) -> Vec<Result<DisplayMode, HudView>> {
 }
 
 #[tokio::test]
-async fn a_display_mode_asked_for_shows_the_window_even_when_it_is_the_one_in_use() {
+async fn a_display_mode_asked_for_opens_nothing_and_gives_the_new_state() {
     let mut s = setup(
         vec![
             set("displayMode", "\"windowed\""),
@@ -117,31 +117,22 @@ async fn a_display_mode_asked_for_shows_the_window_even_when_it_is_the_one_in_us
     let seen = run(&mut s, "stp met jarvis en fenetre normale").await;
 
     assert!(!asked(&seen), "{seen:?}");
-    // The mode first, so the window comes back in it; no other setting
-    // brings the window.
     assert_eq!(
         displayed(&seen),
-        [
-            Ok(DisplayMode::Windowed),
-            Err(HudView::Fullscreen),
-            Err(HudView::Fullscreen),
-            Ok(DisplayMode::Windowed),
-        ]
+        [Ok(DisplayMode::Windowed), Ok(DisplayMode::Windowed)]
     );
-    let shown = "Jarvis's own window is shown, not the orb: only if the user asked for the small \
-                 round orb, open it with ui.show.";
     let results = results(&s.model);
     assert_eq!(
         results[..2],
         [
-            format!("displayMode was \"fullscreen\", now \"windowed\". {shown}"),
-            format!("displayMode is already \"windowed\". {shown}"),
+            "displayMode was \"fullscreen\", now \"windowed\"",
+            "displayMode is already \"windowed\"",
         ]
     );
 }
 
 #[tokio::test]
-async fn the_minimal_view_asked_for_changes_at_once_and_shows_the_window() {
+async fn the_minimal_view_asked_for_changes_at_once_and_opens_nothing() {
     let mut s = setup(
         vec![set("minimalView", "true"), says(&["Voilà."])],
         settings(),
@@ -153,13 +144,12 @@ async fn the_minimal_view_asked_for_changes_at_once_and_shows_the_window() {
     assert!(!asked(&seen), "{seen:?}");
     assert!(s.orchestrator.settings().display.minimal_view);
     assert!(s.store.settings().unwrap().display.minimal_view);
-    // From the orb, the change would not be seen.
-    assert!(seen.iter().any(|envelope| matches!(
-        envelope.event,
-        Event::UiShow {
-            view: HudView::Fullscreen
-        }
-    )));
+    assert!(
+        !seen
+            .iter()
+            .any(|envelope| matches!(envelope.event, Event::UiShow { .. })),
+        "{seen:?}"
+    );
 }
 
 #[tokio::test]

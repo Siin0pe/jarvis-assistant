@@ -445,7 +445,7 @@ const BENCH = [
   S("settings.set", "settings.set", "enleve ta bordure mais garde la barre des taches"),
   S("settings.set", ["settings.set", "settings.get"], "j'aimerais jarvis dans une fenetre normale"),
   // The mode just changed: neither undone nor asked again.
-  S("(none)", [], "Repasse en fenêtré.", [], { after: step("settings.set", { key: "displayMode", value: "windowed" }, 'displayMode was "fullscreen", now "windowed". Jarvis\'s own window is shown, not the orb: only if the user asked for the small round orb, open it with ui.show.') }),
+  S("(none)", [], "Repasse en fenêtré.", [], { after: step("settings.set", { key: "displayMode", value: "windowed" }, 'displayMode was "fullscreen", now "windowed"') }),
   S("settings.set", ["settings.set", "settings.get"], "Mets-toi en mode fenêtré."),
   S("settings.set", ["settings.set", "settings.get"], "Coupe ta voix, réponds-moi par écrit maintenant."),
   S("settings.set", ["settings.set", "settings.get"], "Active le mode réflexion."),
