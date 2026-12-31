@@ -369,6 +369,7 @@ a:hover {
 }
 
 .hud-field-box.line:disabled {
+  color: var(--color-text);
   opacity: var(--opacity-disabled);
 }
 
