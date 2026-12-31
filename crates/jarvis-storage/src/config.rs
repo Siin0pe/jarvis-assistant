@@ -456,8 +456,7 @@ fn migrate_legacy_display(table: &mut toml::Table) -> bool {
     let connections: Vec<String> = table
         .get("connections")
         .and_then(toml::Value::as_table)
-        .map(|connections| connections.keys().cloned().collect())
-        .unwrap_or_default();
+        .map_or_else(Vec::new, |connections| connections.keys().cloned().collect());
     let Some(display) = table
         .get_mut("settings")
         .and_then(toml::Value::as_table_mut)
@@ -478,13 +477,12 @@ fn migrate_legacy_display(table: &mut toml::Table) -> bool {
         let mut hidden: Vec<String> = display
             .get("hiddenHomeLines")
             .and_then(toml::Value::as_array)
-            .map(|lines| {
+            .map_or_else(Vec::new, |lines| {
                 lines
                     .iter()
                     .filter_map(|value| value.as_str().map(str::to_owned))
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         hidden.push("jarvis.reminders".to_owned());
         hidden.extend(connections.into_iter().map(|id| format!("mcp:{id}")));
         hidden.sort();
