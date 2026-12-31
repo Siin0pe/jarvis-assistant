@@ -9,8 +9,6 @@ pub(super) const PHRASES: &[(DirectCommand, &[&str])] = &[
         &["thanks", "thank you", "that's all", "never mind"],
     ),
     (DirectCommand::EndSession, &["stop listening", "goodbye"]),
-    (DirectCommand::Repeat, &["repeat"]),
-    (DirectCommand::Shorter, &["shorter"]),
     (DirectCommand::Yes, &["yes"]),
     (DirectCommand::No, &["no"]),
     (
@@ -20,7 +18,6 @@ pub(super) const PHRASES: &[(DirectCommand, &[&str])] = &[
     (DirectCommand::MuteVoice, &["text only", "mute your voice"]),
     (DirectCommand::UnmuteVoice, &["speak again", "voice on"]),
     (DirectCommand::Relaunch, &["yes restart it", "restart it"]),
-    (DirectCommand::Presence, &["are you there"]),
 ];
 
 /// Sounds of someone who hesitates, in English.

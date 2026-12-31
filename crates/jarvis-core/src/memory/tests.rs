@@ -59,7 +59,7 @@ fn keeps_each_request_answered_to_its_end_once() {
         done("t6", text("   ")),
         done("t7", text(&long)),
         done("t8", text("oui")),
-        done("t9", text("Plus court.")),
+        done("t9", text("Au revoir.")),
         turn("t10", text(&fits), TurnStatus::Done, 7),
         done("t11", text("Jarvis.")),
     ];

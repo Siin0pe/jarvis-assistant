@@ -6,8 +6,7 @@ use proptest::sample::select;
 use super::{DirectCommand, HESITATIONS, PHRASES, SPLIT_PHRASES, STOP, is_spoken_name, words};
 
 use DirectCommand::{
-    CloseFollowUp, EndSession, Interrupt, MuteVoice, NewConversation, No, Presence, Repeat,
-    Shorter, UnmuteVoice, Yes,
+    CloseFollowUp, EndSession, Interrupt, MuteVoice, NewConversation, No, UnmuteVoice, Yes,
 };
 
 mod card;
@@ -36,11 +35,6 @@ fn recognizes_each_family_as_a_transcript_writes_it() {
         ("Au revoir Jarvis.", EndSession),
         ("Stop listening.", EndSession),
         ("Goodbye!", EndSession),
-        ("Répète.", Repeat),
-        ("Jarvis, répète !", Repeat),
-        ("Repeat.", Repeat),
-        ("Plus court.", Shorter),
-        ("Shorter.", Shorter),
         ("Oui.", Yes),
         ("Yes!", Yes),
         ("Non.", No),
@@ -59,11 +53,6 @@ fn recognizes_each_family_as_a_transcript_writes_it() {
         ("Remets ta voix.", UnmuteVoice),
         ("Speak again.", UnmuteVoice),
         ("Voice on.", UnmuteVoice),
-        ("Jarvis, es-tu là ?", Presence),
-        ("Es-tu là, Jarvis ?", Presence),
-        ("Tu es là ?", Presence),
-        ("Jarvis, tu es là ?", Presence),
-        ("Are you there?", Presence),
     ] {
         assert_eq!(DirectCommand::recognize(text), Some(command), "{text}");
     }
@@ -125,6 +114,22 @@ fn removed_stop_and_pause_phrases_go_to_the_model() {
         "Stop answering.",
         "Laisse-moi tranquille.",
         "Leave me alone!",
+    ] {
+        assert_eq!(DirectCommand::recognize(text), None, "{text}");
+    }
+}
+
+#[test]
+fn a_phrase_about_the_answer_or_jarvis_goes_to_the_model() {
+    for text in [
+        "Répète.",
+        "Jarvis, répète !",
+        "Repeat.",
+        "Plus court.",
+        "Shorter.",
+        "Jarvis, es-tu là ?",
+        "Tu es là ?",
+        "Are you there?",
     ] {
         assert_eq!(DirectCommand::recognize(text), None, "{text}");
     }

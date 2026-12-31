@@ -7,8 +7,8 @@
   // Shown only for a turn running or seen while the reduced window is visible
   // (`store.listen` catches short turns that start and finish in one batch,
   // before any `$effect` runs), or still spoken aloud when the window appears.
-  // Hidden while an approval card is open, reopened by « répète » spoken under
-  // a fresh speech id, and forgotten when the window hides. Never takes focus.
+  // Hidden while an approval card is open, reopened by speech under an id other
+  // than the turn's, and forgotten when the window hides. Never takes focus.
   import { untrack } from "svelte";
   import { endingOf } from "../fullscreen/answer/ending";
   import { Follow, atBottom } from "../fullscreen/answer/follow";
@@ -71,15 +71,14 @@
         if (!sameTurn(currentTurn, dismissed)) dismissed = null;
         return;
       }
-      // « répète » speaks the last answer under a fresh non-null id; a voice
-      // test publishes `turnId: null` and never reopens a reply.
+      // Speech under a non-null id other than the turn's reopens it; a voice
+      // test publishes `turnId: null` and never does.
       if (
         event.type === "speech.state" &&
         event.speaking &&
         turnId !== null &&
         turnId !== currentTurn.id &&
-        // The core repeats the last turn that answered: a turn with no text is
-        // not the one being said.
+        // A turn with no text has no answer to show again.
         currentTurn.text.trim() !== ""
       ) {
         kept = currentTurn;

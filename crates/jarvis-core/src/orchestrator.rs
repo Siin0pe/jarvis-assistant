@@ -322,18 +322,16 @@ impl Orchestrator {
         input: UserInput,
         spoken: Option<spoken::SpokenAt>,
     ) -> Result<TurnId, CommandError> {
-        self.start_with(input, spoken, None, None).await
+        self.start_with(input, spoken, None).await
     }
 
-    /// [`start`](Self::start), with `instruction` added to the system
-    /// prompt of this turn only (« plus court »), or `action`, the one call
-    /// the turn runs without the model (`tool.run`). Refused while an update
-    /// is installed, before anything changes.
+    /// [`start`](Self::start), with `action`, the one call the turn runs
+    /// without the model (`tool.run`), if any. Refused while an update is
+    /// installed, before anything changes.
     async fn start_with(
         &self,
         input: UserInput,
         spoken: Option<spoken::SpokenAt>,
-        instruction: Option<&'static str>,
         action: Option<RequestedAction>,
     ) -> Result<TurnId, CommandError> {
         // Serializes turn starts without waiting for the previous turn's task
@@ -357,15 +355,6 @@ impl Orchestrator {
             .shared
             .lock()
             .begin_request(input, profile, spoken, card);
-        // Read in the history this turn gets: a session closed meanwhile
-        // leaves no answer to shorten.
-        let answered = context
-            .history
-            .iter()
-            .any(|turn| !turn.output.trim().is_empty());
-        context
-            .extra_context
-            .extend(instruction.filter(|_| answered).map(str::to_owned));
         context.action = action;
         Ok(self.launch(&mut running, context).await)
     }

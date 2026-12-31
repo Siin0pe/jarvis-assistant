@@ -47,7 +47,7 @@ pub struct TurnContext {
     /// The active model profile (`baseUrl`, model, context size), EF-12.
     pub profile: ModelProfile,
     /// Context the core gives the model with this request only
-    /// (« plus court » asks to shorten the last answer), read-only.
+    /// (the calls a card it closed asked for), read-only.
     /// Plugins receive no turn hook.
     pub extra_context: Vec<String>,
     /// Now, in milliseconds since the Unix epoch, and the IANA time zone:

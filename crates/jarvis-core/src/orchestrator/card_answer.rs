@@ -120,13 +120,10 @@ impl Orchestrator {
             DirectCommand::Interrupt
             | DirectCommand::CloseFollowUp
             | DirectCommand::EndSession
-            | DirectCommand::Repeat
-            | DirectCommand::Shorter
             | DirectCommand::NewConversation
             | DirectCommand::MuteVoice
             | DirectCommand::UnmuteVoice
-            | DirectCommand::Relaunch
-            | DirectCommand::Presence => return None,
+            | DirectCommand::Relaunch => return None,
         };
         let turn_id = self.running_turn().await?;
         if decision != UserDecision::Deny

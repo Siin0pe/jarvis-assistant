@@ -110,7 +110,7 @@ describe("each state of the orb, from the core's events", () => {
     expect(orbState(after(active, started, delta, speaking, call, delta))).toBe("speaking");
   });
 
-  it("speaking while another id speaks during a turn (« répète »), thinking once it stops", () => {
+  it("speaking while another id speaks during a turn, thinking once it stops", () => {
     const state = after(active, started, delta);
     apply(state, { seq: 10, tsMs: 2_000, turnId: "speech-9", event: speaking });
     expect(orbState(state)).toBe("speaking");

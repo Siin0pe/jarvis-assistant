@@ -81,9 +81,7 @@ macro_rules! messages {
 
 messages! {
     paused() => "paused";
-    here() => "here";
     goodbye() => "goodbye";
-    nothing_said() => "nothing-said";
     still_answering() => "still-answering";
     confirm_on_screen() => "confirm-on-screen";
     no_card_open() => "no-card-open";

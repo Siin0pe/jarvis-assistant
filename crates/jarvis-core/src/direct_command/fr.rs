@@ -12,8 +12,6 @@ pub(super) const PHRASES: &[(DirectCommand, &[&str])] = &[
         DirectCommand::EndSession,
         &["arrête d'écouter", "au revoir"],
     ),
-    (DirectCommand::Repeat, &["répète"]),
-    (DirectCommand::Shorter, &["plus court"]),
     (DirectCommand::Yes, &["oui"]),
     (DirectCommand::No, &["non"]),
     (
@@ -26,7 +24,6 @@ pub(super) const PHRASES: &[(DirectCommand, &[&str])] = &[
     ),
     (DirectCommand::UnmuteVoice, &["reparle", "remets ta voix"]),
     (DirectCommand::Relaunch, &["oui relance-le", "relance-le"]),
-    (DirectCommand::Presence, &["es-tu là", "tu es là"]),
 ];
 
 /// Sounds of someone who hesitates, in French.
