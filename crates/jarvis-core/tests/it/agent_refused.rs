@@ -144,7 +144,10 @@ async fn the_model_finishes_the_rest_of_the_request_after_a_non() {
     )
     .await;
 
-    assert_eq!(said(&events), "Je ne l'annule pas ; voici le rappel : Pain.");
+    assert_eq!(
+        said(&events),
+        "Je ne l'annule pas ; voici le rappel : Pain."
+    );
     assert_eq!(tools.called(), ["reminders.list"]);
     assert_eq!(model.requests().len(), 3);
 }

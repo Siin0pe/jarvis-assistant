@@ -221,8 +221,14 @@ async fn a_non_to_another_tool_keeps_the_awaited_question() {
         says(&["C'est correct."]),
     ];
     let tools = study();
-    let (said, requests) =
-        heard(vec![asked()], "Quelle heure est-il ?", answers, &tools, gate).await;
+    let (said, requests) = heard(
+        vec![asked()],
+        "Quelle heure est-il ?",
+        answers,
+        &tools,
+        gate,
+    )
+    .await;
     assert_eq!(said, "C'est correct.");
     assert_eq!(requests.len(), 4);
     assert_eq!(tools.called(), [ANSWER]);
