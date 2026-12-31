@@ -7,6 +7,7 @@ use jarvis_ooxml::{Package, fixture};
 use tokio_util::sync::CancellationToken;
 
 use super::{edit, read};
+use crate::edit::Occurrences;
 use crate::error::OfficeError;
 use crate::powerpoint::PresentationEdit;
 
@@ -69,6 +70,7 @@ fn replace(slide: i32, find: &str, replace: &str) -> PresentationEdit {
         slide,
         find: find.to_owned(),
         replace: replace.to_owned(),
+        which: Occurrences::All,
     }
 }
 
@@ -139,6 +141,22 @@ fn a_text_cut_in_runs_is_replaced_in_the_look_of_its_first_letter() {
         fixture::part(&path, "ppt/slides/slide1.xml").unwrap(),
         before
     );
+}
+
+#[test]
+fn a_first_replacement_changes_the_first_occurrence_of_the_slide_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = deck(dir.path(), "");
+    let first = PresentationEdit::Replace {
+        slide: 1,
+        find: "Bilan".to_owned(),
+        replace: "Point".to_owned(),
+        which: Occurrences::First,
+    };
+    change(&path, &first).unwrap();
+    assert_eq!(texts(&path, 1)[0].1, "Point 2026 & suite");
+    assert_eq!(texts(&path, 1)[1].1, "Un\nBilan, page 1\n");
+    assert_eq!(texts(&path, 1)[2].1, "Bilan");
 }
 
 #[test]

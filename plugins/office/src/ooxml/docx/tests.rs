@@ -5,7 +5,7 @@ use std::path::Path;
 use tokio_util::sync::CancellationToken;
 
 use super::{Format, OfficeError, WORD_PART, edit_at, read};
-use crate::edit::Edit;
+use crate::edit::{Edit, Occurrences};
 use jarvis_ooxml::fixture;
 
 const DATE: &str = "2026-12-09T05:35:00Z";
@@ -18,6 +18,7 @@ fn replace(find: &str, replace: &str) -> Edit {
     Edit::Replace {
         find: find.to_owned(),
         replace: replace.to_owned(),
+        which: Occurrences::All,
     }
 }
 
@@ -42,6 +43,33 @@ fn a_closed_document_reads_its_visible_text() {
     assert_eq!(
         read(text_of(&path)).expect("the document reads"),
         "Bonjour\nnouveau\ncellule"
+    );
+}
+
+#[test]
+fn a_first_replacement_changes_the_first_occurrence_only() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let body = concat!(
+        r"<w:p><w:r><w:t>un un</w:t></w:r></w:p>",
+        r"<w:p><w:r><w:t>un</w:t></w:r></w:p>"
+    );
+    let path =
+        fixture::write(dir.path(), &fixture::document(body)).expect("the fixture is written");
+    let report = edit_at(
+        text_of(&path),
+        &Edit::Replace {
+            find: "un".to_owned(),
+            replace: "deux".to_owned(),
+            which: Occurrences::First,
+        },
+        &CancellationToken::new(),
+        DATE.to_owned(),
+    )
+    .expect("the edit applies");
+    assert_eq!(report, "Replaced the first occurrence of \"un\".");
+    assert_eq!(
+        read(text_of(&path)).expect("the document reads"),
+        "deux un\nun"
     );
 }
 

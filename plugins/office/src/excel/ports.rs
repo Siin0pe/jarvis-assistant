@@ -33,12 +33,11 @@ pub(crate) struct Sheet {
     pub(crate) cells: Option<Vec<Cell>>,
 }
 
-/// The most digits a value may hold and still be written as a number: Excel
+/// The most digits a number may hold: Excel
 /// keeps 15 significant digits and zeroes the rest.
 const MAX_NUMBER_DIGITS: usize = 15;
 
-/// A value the model gives: a plain number when it reads as one, text
-/// otherwise.
+/// A value to write, of the kind the model said.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum CellValue {
     /// A finite number, written as a number.
@@ -48,41 +47,45 @@ pub(crate) enum CellValue {
 }
 
 impl CellValue {
-    /// Reads a value: a plain number without a leading zero or `+` and at most
-    /// 15 digits stays a number; anything else stays text.
-    #[must_use]
-    pub(crate) fn parse(text: String) -> Self {
-        if is_plain_number(&text)
-            && let Ok(number) = text.parse::<f64>()
-            && number.is_finite()
-        {
-            Self::Number(number)
-        } else {
-            Self::Text(text)
+    /// The number `text` writes: digits, an optional `-`, and `.` or `,`
+    /// before the decimals.
+    ///
+    /// # Errors
+    ///
+    /// [`OfficeError::Invalid`] when `text` is not written that way, starts
+    /// with a zero a number would lose, or holds more than
+    /// [`MAX_NUMBER_DIGITS`] digits.
+    pub(crate) fn number(text: &str) -> Result<Self, OfficeError> {
+        let not_a_number = || {
+            OfficeError::Invalid(format!(
+                "{text:?} is not a number: digits, an optional '-', and '.' or ',' before \
+                 the decimals"
+            ))
+        };
+        let body = text.strip_prefix('-').unwrap_or(text);
+        let (whole, fraction) = match body.split_once(['.', ',']) {
+            Some((whole, fraction)) if !fraction.is_empty() => (whole, fraction),
+            Some(_) => return Err(not_a_number()),
+            None => (body, ""),
+        };
+        let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+        if whole.is_empty() || !digits(whole) || !digits(fraction) {
+            return Err(not_a_number());
         }
-    }
-}
-
-/// Whether `text` is a plain decimal number without a leading zero or `+`,
-/// and at most [`MAX_NUMBER_DIGITS`] digits.
-fn is_plain_number(text: &str) -> bool {
-    let body = text.strip_prefix('-').unwrap_or(text);
-    let (whole, fraction) = match body.split_once('.') {
-        Some((whole, fraction)) => {
-            if fraction.is_empty() || !fraction.bytes().all(|byte| byte.is_ascii_digit()) {
-                return false;
-            }
-            (whole, fraction)
+        if whole.len() > 1 && whole.starts_with('0') {
+            return Err(OfficeError::Invalid(format!(
+                "a number would lose the leading zero of {text:?}"
+            )));
         }
-        None => (body, ""),
-    };
-    if whole.is_empty() || !whole.bytes().all(|byte| byte.is_ascii_digit()) {
-        return false;
+        let count = whole.len() + fraction.len();
+        if count > MAX_NUMBER_DIGITS {
+            return Err(OfficeError::Invalid(format!(
+                "Excel keeps {MAX_NUMBER_DIGITS} digits of a number, {text:?} has {count}"
+            )));
+        }
+        let number = text.replace(',', ".").parse().map_err(|_| not_a_number())?;
+        Ok(Self::Number(number))
     }
-    if whole.len() > 1 && whole.starts_with('0') {
-        return false;
-    }
-    whole.len() + fraction.len() <= MAX_NUMBER_DIGITS
 }
 
 /// Prepares `text` for Excel's `Value2` property so Excel keeps it as text
@@ -168,57 +171,48 @@ mod tests {
     use super::{CellValue, com_text};
 
     #[test]
-    fn a_value_that_reads_as_a_number_is_a_number() {
-        assert_eq!(CellValue::parse("0".to_owned()), CellValue::Number(0.0));
-        assert_eq!(CellValue::parse("42".to_owned()), CellValue::Number(42.0));
-        assert_eq!(CellValue::parse("-1.5".to_owned()), CellValue::Number(-1.5));
-        assert_eq!(CellValue::parse("0.5".to_owned()), CellValue::Number(0.5));
-        assert_eq!(CellValue::parse("-0.5".to_owned()), CellValue::Number(-0.5));
-        assert_eq!(
-            CellValue::parse("123456789012345".to_owned()),
-            CellValue::Number(123_456_789_012_345.0)
-        );
-        assert_eq!(
-            CellValue::parse("1234567890.12345".to_owned()),
-            CellValue::Number(1_234_567_890.123_45)
-        );
-    }
-
-    #[test]
-    fn leading_zeros_plus_signs_and_long_numbers_stay_text() {
-        for text in [
-            "007",
-            "0612",
-            "00",
-            "-07",
-            "00.5",
-            "+33",
-            "+1",
-            "+0.5",
-            "1234567890123456",
-            "1234567890.123456",
-            "-1234567890123456",
+    fn a_number_takes_a_point_or_a_comma() {
+        for (text, number) in [
+            ("0", 0.0),
+            ("42", 42.0),
+            ("-1.5", -1.5),
+            ("12,5", 12.5),
+            ("-0,5", -0.5),
+            ("123456789012345", 123_456_789_012_345.0),
+            ("1234567890,12345", 1_234_567_890.123_45),
         ] {
             assert_eq!(
-                CellValue::parse(text.to_owned()),
-                CellValue::Text(text.to_owned()),
+                CellValue::number(text).expect(text),
+                CellValue::Number(number),
                 "{text}"
             );
         }
     }
 
     #[test]
-    fn anything_else_is_text() {
-        assert_eq!(
-            CellValue::parse("bonjour".to_owned()),
-            CellValue::Text("bonjour".to_owned())
-        );
-        for text in ["NaN", "inf", " 42", "42 ", "", "-", ".5", "1.", "1e5"] {
-            assert_eq!(
-                CellValue::parse(text.to_owned()),
-                CellValue::Text(text.to_owned()),
-                "{text}"
-            );
+    fn a_number_of_more_than_15_digits_is_refused_with_its_reason() {
+        for text in ["1234567890123456", "1234567890,123456", "-1234567890123456"] {
+            let error = CellValue::number(text).expect_err(text).to_string();
+            assert!(error.contains("Excel keeps 15 digits"), "{text}: {error}");
+        }
+    }
+
+    #[test]
+    fn a_leading_zero_is_not_a_number() {
+        for text in ["007", "0612345678", "00", "-07", "00,5"] {
+            let error = CellValue::number(text).expect_err(text).to_string();
+            assert!(error.contains("leading zero"), "{text}: {error}");
+        }
+    }
+
+    #[test]
+    fn anything_else_is_not_a_number() {
+        for text in [
+            "bonjour", "+33", "06 12", "NaN", "inf", " 42", "42 ", "", "-", ".5", "1.", "1,",
+            "1,000,5", "1e5",
+        ] {
+            let error = CellValue::number(text).expect_err(text).to_string();
+            assert!(error.contains("is not a number"), "{text}: {error}");
         }
     }
 

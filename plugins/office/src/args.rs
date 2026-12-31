@@ -4,10 +4,9 @@
 use jarvis_protocol::connection::{is_invisible, reorders_text};
 use serde::Deserialize;
 
-use crate::edit::Edit;
+use crate::edit::{Edit, Occurrences};
 use crate::error::OfficeError;
 use crate::excel::{Area, CellContent, CellValue, CellWrite, check_cell, check_range};
-use crate::format::Format;
 use crate::powerpoint::PresentationEdit;
 
 /// What `docx.read` takes.
@@ -23,34 +22,14 @@ pub(crate) struct DocumentArgs {
 #[serde(deny_unknown_fields)]
 pub(crate) struct EmptyArgs {}
 
-/// What `docx.edit` takes: one of `replace`, `insert` or `format`.
+/// What `docx.edit` takes.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct EditArgs {
     /// The document's window name, or its full path.
     pub(crate) document: String,
     /// The change to make.
-    action: Action,
-    /// The text to find, for `replace` and `format`.
-    find: Option<String>,
-    /// The text that replaces every occurrence, for `replace`.
-    replace: Option<String>,
-    /// The text to insert at the end, for `insert`.
-    text: Option<String>,
-    /// The formatting to apply, for `format`.
-    format: Option<Format>,
-}
-
-/// The three changes `docx.edit` offers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum Action {
-    /// Find and replace every occurrence.
-    Replace,
-    /// Add text at the end of the document.
-    Insert,
-    /// Format every occurrence of a text.
-    Format,
+    change: Edit,
 }
 
 impl EditArgs {
@@ -58,10 +37,10 @@ impl EditArgs {
     ///
     /// # Errors
     ///
-    /// [`OfficeError::Invalid`] when the action's own argument is missing,
-    /// blank where it must not be, or not a usable format.
+    /// [`OfficeError::Invalid`] when a text that must not be empty is, or the
+    /// format is not a usable one.
     pub(crate) fn plan(self) -> Result<Edit, OfficeError> {
-        word_change(self.action, self.find, self.replace, self.text, self.format)
+        word_change(self.change)
     }
 }
 
@@ -81,15 +60,7 @@ pub(crate) struct FileEditArgs {
     /// The file's full path.
     pub(crate) path: String,
     /// The change to make.
-    action: Action,
-    /// The text to find, for `replace` and `format`.
-    find: Option<String>,
-    /// The text that replaces every occurrence, for `replace`.
-    replace: Option<String>,
-    /// The text to insert at the end, for `insert`.
-    text: Option<String>,
-    /// The formatting to apply, for `format`.
-    format: Option<Format>,
+    change: Edit,
 }
 
 impl FileEditArgs {
@@ -99,40 +70,21 @@ impl FileEditArgs {
     ///
     /// As [`EditArgs::plan`].
     pub(crate) fn plan(self) -> Result<Edit, OfficeError> {
-        word_change(self.action, self.find, self.replace, self.text, self.format)
+        word_change(self.change)
     }
 }
 
 /// The change a Word edit asks for, whatever names the document.
-fn word_change(
-    action: Action,
-    find: Option<String>,
-    replace: Option<String>,
-    text: Option<String>,
-    format: Option<Format>,
-) -> Result<Edit, OfficeError> {
-    let edit = match action {
-        Action::Replace => Edit::Replace {
-            find: required(find, "find")?,
-            replace: replace.ok_or_else(|| {
-                OfficeError::Invalid("replace is required for a replacement".to_owned())
-            })?,
-        },
-        Action::Insert => Edit::Insert {
-            text: required(text, "text")?,
-        },
-        Action::Format => {
-            let format = format.ok_or_else(|| {
-                OfficeError::Invalid("format is required for a format change".to_owned())
-            })?;
+fn word_change(change: Edit) -> Result<Edit, OfficeError> {
+    match &change {
+        Edit::Replace { find, .. } => required(find, "find")?,
+        Edit::Insert { text } => required(text, "text")?,
+        Edit::Format { find, format } => {
             format.check()?;
-            Edit::Format {
-                find: required(find, "find")?,
-                format,
-            }
+            required(find, "find")?;
         }
-    };
-    Ok(edit)
+    }
+    Ok(change)
 }
 
 /// What `pptx.read` takes: a presentation, and maybe one slide.
@@ -185,34 +137,38 @@ fn slide_number(slide: Option<i32>) -> Result<Option<i32>, OfficeError> {
     Ok(slide)
 }
 
-/// What `pptx.edit` takes: one of `replace` or `insert` on one slide.
+/// What `pptx.edit` takes: one change on one slide.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PptxEditArgs {
     /// The presentation's window name, or its full path.
     pub(crate) document: String,
-    /// The change to make.
-    action: PptxAction,
     /// The slide's number, 1-based.
     slide: i32,
-    /// The text to find, for `replace`.
-    find: Option<String>,
-    /// The text that replaces every occurrence, for `replace`.
-    replace: Option<String>,
-    /// The text to append, for `insert`.
-    text: Option<String>,
-    /// The shape's index on the slide, 1-based, for `insert`.
-    shape: Option<i32>,
+    /// The change to make.
+    change: SlideChange,
 }
 
-/// The two changes `pptx.edit` offers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum PptxAction {
-    /// Find and replace every occurrence on the slide.
-    Replace,
+/// The two changes `pptx.edit` offers, each with the fields it needs.
+#[derive(Debug, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum SlideChange {
+    /// Find and replace on the slide.
+    Replace {
+        /// The text to find.
+        find: String,
+        /// The text that takes its place.
+        replace: String,
+        /// Which occurrences change.
+        which: Occurrences,
+    },
     /// Append text to one shape.
-    Insert,
+    Insert {
+        /// The shape's index on the slide, 1-based.
+        shape: i32,
+        /// The text to append.
+        text: String,
+    },
 }
 
 impl PptxEditArgs {
@@ -220,17 +176,10 @@ impl PptxEditArgs {
     ///
     /// # Errors
     ///
-    /// [`OfficeError::Invalid`] when the slide or shape is not 1 or more, or
-    /// the action's own argument is missing or empty.
+    /// [`OfficeError::Invalid`] when the slide or shape is not 1 or more, or a
+    /// text that must not be empty is.
     pub(crate) fn plan(self) -> Result<PresentationEdit, OfficeError> {
-        slide_change(
-            self.action,
-            self.slide,
-            self.find,
-            self.replace,
-            self.text,
-            self.shape,
-        )
+        slide_change(self.slide, self.change)
     }
 }
 
@@ -240,18 +189,10 @@ impl PptxEditArgs {
 pub(crate) struct PptxFileEditArgs {
     /// The file's full path.
     path: String,
-    /// The change to make.
-    action: PptxAction,
     /// The slide's number, 1-based.
     slide: i32,
-    /// The text to find, for `replace`.
-    find: Option<String>,
-    /// The text that replaces every occurrence, for `replace`.
-    replace: Option<String>,
-    /// The text to append, for `insert`.
-    text: Option<String>,
-    /// The shape's index on the slide, 1-based, for `insert`.
-    shape: Option<i32>,
+    /// The change to make.
+    change: SlideChange,
 }
 
 impl PptxFileEditArgs {
@@ -261,48 +202,33 @@ impl PptxFileEditArgs {
     ///
     /// As [`PptxEditArgs::plan`].
     pub(crate) fn plan(self) -> Result<(String, PresentationEdit), OfficeError> {
-        let change = slide_change(
-            self.action,
-            self.slide,
-            self.find,
-            self.replace,
-            self.text,
-            self.shape,
-        )?;
-        Ok((self.path, change))
+        Ok((self.path, slide_change(self.slide, self.change)?))
     }
 }
 
 /// The change a call asks for, whatever names the presentation.
-fn slide_change(
-    action: PptxAction,
-    slide: i32,
-    find: Option<String>,
-    replace: Option<String>,
-    text: Option<String>,
-    shape: Option<i32>,
-) -> Result<PresentationEdit, OfficeError> {
+fn slide_change(slide: i32, change: SlideChange) -> Result<PresentationEdit, OfficeError> {
     slide_number(Some(slide))?;
-    match action {
-        PptxAction::Replace => Ok(PresentationEdit::Replace {
-            slide,
-            find: required(find, "find")?,
-            replace: replace.ok_or_else(|| {
-                OfficeError::Invalid("replace is required for a replacement".to_owned())
-            })?,
-        }),
-        PptxAction::Insert => {
-            let shape = shape.ok_or_else(|| {
-                OfficeError::Invalid("shape is required for an insertion".to_owned())
-            })?;
+    match change {
+        SlideChange::Replace {
+            find,
+            replace,
+            which,
+        } => {
+            required(&find, "find")?;
+            Ok(PresentationEdit::Replace {
+                slide,
+                find,
+                replace,
+                which,
+            })
+        }
+        SlideChange::Insert { shape, text } => {
             if shape < 1 {
                 return Err(OfficeError::Invalid("shape must be 1 or more".to_owned()));
             }
-            Ok(PresentationEdit::Insert {
-                slide,
-                shape,
-                text: required(text, "text")?,
-            })
+            required(&text, "text")?;
+            Ok(PresentationEdit::Insert { slide, shape, text })
         }
     }
 }
@@ -376,6 +302,28 @@ const FORMULA_TOOL: &str = "xlsx.write_formula";
 /// The formula tool for a closed Excel file.
 const FILE_FORMULA_TOOL: &str = "xlsx.write_formula_file";
 
+/// What one cell is set to, as the model says it.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CellInput {
+    /// Whether the value is a number or a text.
+    #[serde(rename = "type")]
+    kind: ValueKind,
+    /// The value, as the model writes it.
+    value: String,
+}
+
+/// The two kinds of value a cell takes; a formula has tools of its own, which
+/// ask on a card each time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ValueKind {
+    /// Written as a number.
+    Number,
+    /// Written as text.
+    Text,
+}
+
 /// What `xlsx.write` takes: one cell's value.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -386,8 +334,8 @@ pub(crate) struct XlsxWriteArgs {
     sheet: String,
     /// The cell's `A1` address.
     cell: String,
-    /// The value to write, as text or as a plain number.
-    value: String,
+    /// The value to write.
+    content: CellInput,
 }
 
 impl XlsxWriteArgs {
@@ -396,11 +344,12 @@ impl XlsxWriteArgs {
     /// # Errors
     ///
     /// [`OfficeError::Invalid`] when the sheet is blank, the cell is not an
-    /// `A1` reference, the value starts with `=`, or an argument shown on the
-    /// card holds control, invisible or reading-order characters.
+    /// `A1` reference, the value starts with `=` or is not the number it is
+    /// said to be, or an argument shown on the card holds control, invisible or
+    /// reading-order characters.
     pub(crate) fn plan(self) -> Result<(String, CellWrite), OfficeError> {
         check_shown(&self.document, "document")?;
-        let write = cell_value_write(self.sheet, &self.cell, self.value, FORMULA_TOOL)?;
+        let write = cell_value_write(self.sheet, &self.cell, self.content, FORMULA_TOOL)?;
         Ok((self.document, write))
     }
 }
@@ -445,8 +394,8 @@ pub(crate) struct XlsxFileWriteArgs {
     sheet: String,
     /// The cell's `A1` address.
     cell: String,
-    /// The value to write, as text or as a plain number.
-    value: String,
+    /// The value to write.
+    content: CellInput,
 }
 
 impl XlsxFileWriteArgs {
@@ -457,7 +406,7 @@ impl XlsxFileWriteArgs {
     /// As [`XlsxWriteArgs::plan`].
     pub(crate) fn plan(self) -> Result<(String, CellWrite), OfficeError> {
         check_shown(&self.path, "path")?;
-        let write = cell_value_write(self.sheet, &self.cell, self.value, FILE_FORMULA_TOOL)?;
+        let write = cell_value_write(self.sheet, &self.cell, self.content, FILE_FORMULA_TOOL)?;
         Ok((self.path, write))
     }
 }
@@ -494,21 +443,26 @@ impl XlsxFileWriteFormulaArgs {
 fn cell_value_write(
     sheet: String,
     cell: &str,
-    value: String,
+    content: CellInput,
     formula_tool: &str,
 ) -> Result<CellWrite, OfficeError> {
     check_sheet(&sheet)?;
     let cell = check_cell(cell)?;
+    let CellInput { kind, value } = content;
     check_shown(&value, "value")?;
     if value.trim_start().starts_with('=') {
         return Err(OfficeError::Invalid(format!(
             "a value cannot start with '=': write a formula with {formula_tool}"
         )));
     }
+    let value = match kind {
+        ValueKind::Number => CellValue::number(&value)?,
+        ValueKind::Text => CellValue::Text(value),
+    };
     Ok(CellWrite {
         sheet,
         cell,
-        content: CellContent::Value(CellValue::parse(value)),
+        content: CellContent::Value(value),
     })
 }
 
@@ -565,11 +519,12 @@ fn check_shown(text: &str, field: &str) -> Result<(), OfficeError> {
     Ok(())
 }
 
-/// A required text that is not empty.
-fn required(value: Option<String>, name: &str) -> Result<String, OfficeError> {
-    value
-        .filter(|text| !text.is_empty())
-        .ok_or_else(|| OfficeError::Invalid(format!("{name} is required and cannot be empty")))
+/// Refuses an empty text where one is needed.
+fn required(value: &str, name: &str) -> Result<(), OfficeError> {
+    if value.is_empty() {
+        return Err(OfficeError::Invalid(format!("{name} cannot be empty")));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -45,9 +45,9 @@ pub(super) fn tools() -> Vec<Tool> {
             "Edit the main body of an open Word document (headers, footers, footnotes \
              and endnotes are not touched). Track Changes is forced on before any \
              change and the document's previous setting is restored afterwards. \
-             'replace' replaces every occurrence of 'find' with 'replace'; 'insert' \
-             adds 'text' at the end; 'format' applies the 'format' values to every \
-             occurrence of 'find'. Existing formatting is kept. The document is named \
+             'replace' replaces every occurrence of 'find' with 'replace', or the first \
+             one; 'insert' adds 'text' at the end; 'format' applies the 'format' \
+             values to every occurrence of 'find'. Existing formatting is kept. The document is named \
              by its window name or by its full path.",
             rmcp::object!({
                 "type": "object",
@@ -56,44 +56,53 @@ pub(super) fn tools() -> Vec<Tool> {
                         "type": "string",
                         "description": "The document's window name, or its full path."
                     },
-                    "action": {
-                        "type": "string",
-                        "enum": ["replace", "insert", "format"],
-                        "description": "The change to make."
-                    },
-                    "find": {
-                        "type": "string",
-                        "description": "The text to find, for 'replace' and 'format'."
-                    },
-                    "replace": {
-                        "type": "string",
-                        "description": "The text that replaces every occurrence, for 'replace'. Empty deletes it."
-                    },
-                    "text": {
-                        "type": "string",
-                        "description": "The text to add at the end of the document, for 'insert'."
-                    },
-                    "format": {
+                    "change": {
                         "type": "object",
-                        "description": "The formatting to apply to every occurrence, for 'format'.",
+                        "description": "The change to make: 'replace' takes find, replace and which; 'insert' takes text; 'format' takes find and format.",
                         "properties": {
-                            "bold": { "type": "boolean" },
-                            "italic": { "type": "boolean" },
-                            "underline": { "type": "boolean" },
-                            "font": {
+                            "kind": { "type": "string", "enum": ["replace", "insert", "format"] },
+                            "find": {
                                 "type": "string",
-                                "description": "The font's name, for example Calibri."
+                                "description": "The text to find, for 'replace' and 'format'."
                             },
-                            "size": {
-                                "type": "number",
-                                "minimum": 1,
-                                "description": "The font's size in points."
+                            "replace": {
+                                "type": "string",
+                                "description": "The text that takes its place, for 'replace'. Empty deletes it."
+                            },
+                            "which": {
+                                "type": "string",
+                                "enum": ["all", "first"],
+                                "description": "Every occurrence or the first one, for 'replace'."
+                            },
+                            "text": {
+                                "type": "string",
+                                "description": "The text to add at the end of the document, for 'insert'."
+                            },
+                            "format": {
+                                "type": "object",
+                                "description": "The formatting to apply to every occurrence, for 'format'.",
+                                "properties": {
+                                    "bold": { "type": "boolean" },
+                                    "italic": { "type": "boolean" },
+                                    "underline": { "type": "boolean" },
+                                    "font": {
+                                        "type": "string",
+                                        "description": "The font's name, for example Calibri."
+                                    },
+                                    "size": {
+                                        "type": "number",
+                                        "minimum": 1,
+                                        "description": "The font's size in points."
+                                    }
+                                },
+                                "additionalProperties": false
                             }
                         },
+                        "required": ["kind"],
                         "additionalProperties": false
                     }
                 },
-                "required": ["document", "action"],
+                "required": ["document", "change"],
                 "additionalProperties": false
             }),
         ),
@@ -122,7 +131,8 @@ pub(super) fn tools() -> Vec<Tool> {
              the file, with no Office needed (headers, footers, footnotes and endnotes \
              are not touched). Every change is written as a tracked change by Jarvis, \
              which the user can accept or reject in Word. 'replace' replaces every \
-             occurrence of 'find' with 'replace'; 'insert' adds 'text' at the end; \
+             occurrence of 'find' with 'replace', or the first one; 'insert' adds \
+             'text' at the end; \
              'format' applies the 'format' values to every occurrence of 'find'. \
              Existing formatting is kept, and a read-only file is refused. A document \
              open in Word is edited with docx.edit, never with this tool.",
@@ -133,44 +143,53 @@ pub(super) fn tools() -> Vec<Tool> {
                         "type": "string",
                         "description": "The .docx file's full path."
                     },
-                    "action": {
-                        "type": "string",
-                        "enum": ["replace", "insert", "format"],
-                        "description": "The change to make."
-                    },
-                    "find": {
-                        "type": "string",
-                        "description": "The text to find, for 'replace' and 'format'."
-                    },
-                    "replace": {
-                        "type": "string",
-                        "description": "The text that replaces every occurrence, for 'replace'. Empty deletes it."
-                    },
-                    "text": {
-                        "type": "string",
-                        "description": "The text to add at the end of the document, for 'insert'."
-                    },
-                    "format": {
+                    "change": {
                         "type": "object",
-                        "description": "The formatting to apply to every occurrence, for 'format'.",
+                        "description": "The change to make: 'replace' takes find, replace and which; 'insert' takes text; 'format' takes find and format.",
                         "properties": {
-                            "bold": { "type": "boolean" },
-                            "italic": { "type": "boolean" },
-                            "underline": { "type": "boolean" },
-                            "font": {
+                            "kind": { "type": "string", "enum": ["replace", "insert", "format"] },
+                            "find": {
                                 "type": "string",
-                                "description": "The font's name, for example Calibri."
+                                "description": "The text to find, for 'replace' and 'format'."
                             },
-                            "size": {
-                                "type": "number",
-                                "minimum": 1,
-                                "description": "The font's size in points."
+                            "replace": {
+                                "type": "string",
+                                "description": "The text that takes its place, for 'replace'. Empty deletes it."
+                            },
+                            "which": {
+                                "type": "string",
+                                "enum": ["all", "first"],
+                                "description": "Every occurrence or the first one, for 'replace'."
+                            },
+                            "text": {
+                                "type": "string",
+                                "description": "The text to add at the end of the document, for 'insert'."
+                            },
+                            "format": {
+                                "type": "object",
+                                "description": "The formatting to apply to every occurrence, for 'format'.",
+                                "properties": {
+                                    "bold": { "type": "boolean" },
+                                    "italic": { "type": "boolean" },
+                                    "underline": { "type": "boolean" },
+                                    "font": {
+                                        "type": "string",
+                                        "description": "The font's name, for example Calibri."
+                                    },
+                                    "size": {
+                                        "type": "number",
+                                        "minimum": 1,
+                                        "description": "The font's size in points."
+                                    }
+                                },
+                                "additionalProperties": false
                             }
                         },
+                        "required": ["kind"],
                         "additionalProperties": false
                     }
                 },
-                "required": ["path", "action"],
+                "required": ["path", "change"],
                 "additionalProperties": false
             }),
         ),
@@ -202,8 +221,8 @@ pub(super) fn tools() -> Vec<Tool> {
             OfficeTool::PptxEdit.name(),
             "Edit one slide of an open PowerPoint presentation, keeping the formatting \
              of the text it touches. 'replace' replaces every occurrence of 'find' with \
-             'replace' on the slide; 'insert' appends 'text' to the shape numbered \
-             'shape', as pptx.read lists it. The presentation is named by its window \
+             'replace' on the slide, or the first one; 'insert' appends 'text' to the shape \
+             numbered 'shape', as pptx.read lists it. The presentation is named by its window \
              name or by its full path.",
             rmcp::object!({
                 "type": "object",
@@ -212,35 +231,44 @@ pub(super) fn tools() -> Vec<Tool> {
                         "type": "string",
                         "description": "The presentation's window name, or its full path."
                     },
-                    "action": {
-                        "type": "string",
-                        "enum": ["replace", "insert"],
-                        "description": "The change to make."
-                    },
                     "slide": {
                         "type": "integer",
                         "minimum": 1,
                         "description": "The slide's number, 1-based, as pptx.read gives it."
                     },
-                    "find": {
-                        "type": "string",
-                        "description": "The text to find, for 'replace'."
-                    },
-                    "replace": {
-                        "type": "string",
-                        "description": "The text that replaces every occurrence, for 'replace'. Empty deletes it."
-                    },
-                    "text": {
-                        "type": "string",
-                        "description": "The text to append to the shape, for 'insert'."
-                    },
-                    "shape": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "description": "The shape's index on the slide, as pptx.read gives it, for 'insert'."
+                    "change": {
+                        "type": "object",
+                        "description": "The change to make: 'replace' takes find, replace and which; 'insert' takes shape and text.",
+                        "properties": {
+                            "kind": { "type": "string", "enum": ["replace", "insert"] },
+                            "find": {
+                                "type": "string",
+                                "description": "The text to find, for 'replace'."
+                            },
+                            "replace": {
+                                "type": "string",
+                                "description": "The text that takes its place, for 'replace'. Empty deletes it."
+                            },
+                            "which": {
+                                "type": "string",
+                                "enum": ["all", "first"],
+                                "description": "Every occurrence on the slide or the first one, for 'replace'."
+                            },
+                            "shape": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "description": "The shape's index on the slide, as the presentation's reading gives it, for 'insert'."
+                            },
+                            "text": {
+                                "type": "string",
+                                "description": "The text to append to the shape, for 'insert'."
+                            }
+                        },
+                        "required": ["kind"],
+                        "additionalProperties": false
                     }
                 },
-                "required": ["document", "action", "slide"],
+                "required": ["document", "slide", "change"],
                 "additionalProperties": false
             }),
         ),
@@ -275,8 +303,8 @@ pub(super) fn tools() -> Vec<Tool> {
             OfficeTool::XlsxWrite.name(),
             "Set one cell of an open Excel workbook to a text or a number, keeping the \
              cell's formatting. A value starting with '=' is refused: use \
-             xlsx.write_formula for a formula. A plain number without a leading zero or \
-             '+' and at most 15 digits is written as a number, everything else as text. \
+             xlsx.write_formula for a formula. 'content' says whether the value is a \
+             number or a text; a number holds at most 15 digits. \
              The workbook is named by its window name or by its full path.",
             rmcp::object!({
                 "type": "object",
@@ -293,12 +321,25 @@ pub(super) fn tools() -> Vec<Tool> {
                         "type": "string",
                         "description": "The cell's A1 address, for example B2."
                     },
-                    "value": {
-                        "type": "string",
-                        "description": "The value to write: a plain number or text, never starting with '='."
+                    "content": {
+                        "type": "object",
+                        "description": "What the cell holds.",
+                        "properties": {
+                            "type": {
+                                "type": "string",
+                                "enum": ["number", "text"],
+                                "description": "'number' for a quantity or an amount; 'text' for anything else, a phone number or a code with leading zeros included."
+                            },
+                            "value": {
+                                "type": "string",
+                                "description": "The value, never starting with '='. A number is digits, with '.' or ',' before the decimals and no thousands separator."
+                            }
+                        },
+                        "required": ["type", "value"],
+                        "additionalProperties": false
                     }
                 },
-                "required": ["document", "sheet", "cell", "value"],
+                "required": ["document", "sheet", "cell", "content"],
                 "additionalProperties": false
             }),
         ),
@@ -364,8 +405,8 @@ pub(super) fn tools() -> Vec<Tool> {
             "Set one cell of an Excel file that is not open in Excel to a text or a \
              number, directly in the file, with no Office needed. Everything else in \
              the file is kept. A value starting with '=' is refused: use \
-             xlsx.write_formula_file for a formula. A workbook open in Excel is changed \
-             with xlsx.write, never with this tool.",
+             xlsx.write_formula_file for a formula. 'content' says whether the value is \
+             a number or a text. A workbook open in Excel is changed with xlsx.write, never with this tool.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
@@ -381,12 +422,25 @@ pub(super) fn tools() -> Vec<Tool> {
                         "type": "string",
                         "description": "The cell's A1 address, for example B2."
                     },
-                    "value": {
-                        "type": "string",
-                        "description": "The value to write: a plain number or text, never starting with '='."
+                    "content": {
+                        "type": "object",
+                        "description": "What the cell holds.",
+                        "properties": {
+                            "type": {
+                                "type": "string",
+                                "enum": ["number", "text"],
+                                "description": "'number' for a quantity or an amount; 'text' for anything else, a phone number or a code with leading zeros included."
+                            },
+                            "value": {
+                                "type": "string",
+                                "description": "The value, never starting with '='. A number is digits, with '.' or ',' before the decimals and no thousands separator."
+                            }
+                        },
+                        "required": ["type", "value"],
+                        "additionalProperties": false
                     }
                 },
-                "required": ["path", "sheet", "cell", "value"],
+                "required": ["path", "sheet", "cell", "content"],
                 "additionalProperties": false
             }),
         ),
@@ -448,8 +502,8 @@ pub(super) fn tools() -> Vec<Tool> {
             OfficeTool::PptxEditFile.name(),
             "Edit one slide of a PowerPoint file that is not open in PowerPoint, directly in \
              the file, with no Office needed. 'replace' replaces every occurrence of 'find' \
-             on the slide; 'insert' appends 'text' to the shape numbered 'shape', as \
-             pptx.read_file lists it. Existing formatting is kept. A presentation open in \
+             on the slide, or the first one; 'insert' appends 'text' to the shape numbered \
+             'shape', as pptx.read_file lists it. Existing formatting is kept. A presentation open in \
              PowerPoint is edited with pptx.edit, never with this tool.",
             rmcp::object!({
                 "type": "object",
@@ -458,35 +512,44 @@ pub(super) fn tools() -> Vec<Tool> {
                         "type": "string",
                         "description": "The PowerPoint file's full path."
                     },
-                    "action": {
-                        "type": "string",
-                        "enum": ["replace", "insert"],
-                        "description": "The change to make."
-                    },
                     "slide": {
                         "type": "integer",
                         "minimum": 1,
                         "description": "The slide's number, 1-based."
                     },
-                    "find": {
-                        "type": "string",
-                        "description": "The text to find, for 'replace'."
-                    },
-                    "replace": {
-                        "type": "string",
-                        "description": "The text that replaces it, for 'replace'. Empty deletes it."
-                    },
-                    "text": {
-                        "type": "string",
-                        "description": "The text to append, for 'insert'."
-                    },
-                    "shape": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "description": "The shape's index on the slide, for 'insert'."
+                    "change": {
+                        "type": "object",
+                        "description": "The change to make: 'replace' takes find, replace and which; 'insert' takes shape and text.",
+                        "properties": {
+                            "kind": { "type": "string", "enum": ["replace", "insert"] },
+                            "find": {
+                                "type": "string",
+                                "description": "The text to find, for 'replace'."
+                            },
+                            "replace": {
+                                "type": "string",
+                                "description": "The text that takes its place, for 'replace'. Empty deletes it."
+                            },
+                            "which": {
+                                "type": "string",
+                                "enum": ["all", "first"],
+                                "description": "Every occurrence on the slide or the first one, for 'replace'."
+                            },
+                            "shape": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "description": "The shape's index on the slide, as the presentation's reading gives it, for 'insert'."
+                            },
+                            "text": {
+                                "type": "string",
+                                "description": "The text to append to the shape, for 'insert'."
+                            }
+                        },
+                        "required": ["kind"],
+                        "additionalProperties": false
                     }
                 },
-                "required": ["path", "action", "slide"],
+                "required": ["path", "slide", "change"],
                 "additionalProperties": false
             }),
         ),

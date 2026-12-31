@@ -1,20 +1,52 @@
 //! A Word edit: what a `docx.edit` asks, and the rule that the change is made
 //! with Track Changes on and the user's setting restored afterwards.
 
+use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
 use crate::error::OfficeError;
 use crate::format::Format;
 
-/// The change one call asks for.
-#[derive(Debug, Clone, PartialEq)]
+/// Which occurrences of a text a replacement changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Occurrences {
+    /// Every one.
+    All,
+    /// The first one only.
+    First,
+}
+
+impl Occurrences {
+    /// At most how many occurrences this changes.
+    pub(crate) fn limit(self) -> usize {
+        match self {
+            Self::All => usize::MAX,
+            Self::First => 1,
+        }
+    }
+
+    /// How the line that tells the model what changed names them.
+    pub(crate) fn words(self) -> &'static str {
+        match self {
+            Self::All => "every occurrence",
+            Self::First => "the first occurrence",
+        }
+    }
+}
+
+/// The change one call asks for, each kind with the fields it needs.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum Edit {
-    /// Replaces every occurrence of `find` with `replace`.
+    /// Replaces occurrences of `find` with `replace`.
     Replace {
         /// The text to find.
         find: String,
         /// The text that takes its place.
         replace: String,
+        /// Which occurrences change.
+        which: Occurrences,
     },
     /// Inserts text at the end of the document.
     Insert {
@@ -47,13 +79,13 @@ pub(crate) trait Document {
     /// `OfficeError::App` when Word refuses the change.
     fn set_track_changes(&self, on: bool) -> Result<(), OfficeError>;
 
-    /// Replaces every occurrence of `find`, with Track Changes on.
+    /// Replaces the occurrences `which` names of `find`, with Track Changes on.
     ///
     /// # Errors
     ///
     /// `OfficeError::NotFound` when nothing matches, and
     /// `OfficeError::App` when Word refuses the change.
-    fn replace(&self, find: &str, replace: &str) -> Result<(), OfficeError>;
+    fn replace(&self, find: &str, replace: &str, which: Occurrences) -> Result<(), OfficeError>;
 
     /// Inserts `text` at the end of the document, with Track Changes on.
     ///
@@ -104,9 +136,13 @@ pub(crate) fn apply_edit(
 /// The change, and the line that tells the model what it did.
 fn apply_one(document: &dyn Document, edit: &Edit) -> Result<String, OfficeError> {
     match edit {
-        Edit::Replace { find, replace } => {
-            document.replace(find, replace)?;
-            Ok(format!("Replaced every occurrence of {find:?}."))
+        Edit::Replace {
+            find,
+            replace,
+            which,
+        } => {
+            document.replace(find, replace, *which)?;
+            Ok(format!("Replaced {} of {find:?}.", which.words()))
         }
         Edit::Insert { text } => {
             document.insert(text)?;
@@ -123,7 +159,7 @@ fn apply_one(document: &dyn Document, edit: &Edit) -> Result<String, OfficeError
 mod tests {
     use std::cell::{Cell, RefCell};
 
-    use super::{CancellationToken, Document, Edit, Format, OfficeError, apply_edit};
+    use super::{CancellationToken, Document, Edit, Format, Occurrences, OfficeError, apply_edit};
 
     /// A document that records what an edit asks of it.
     #[derive(Debug, Default)]
@@ -149,10 +185,15 @@ mod tests {
             Ok(())
         }
 
-        fn replace(&self, find: &str, replace: &str) -> Result<(), OfficeError> {
+        fn replace(
+            &self,
+            find: &str,
+            replace: &str,
+            which: Occurrences,
+        ) -> Result<(), OfficeError> {
             self.calls
                 .borrow_mut()
-                .push(format!("replace:{find}:{replace}"));
+                .push(format!("replace:{find}:{replace}:{which:?}"));
             if self.fail_replace {
                 return Err(OfficeError::Invalid(
                     "the replacement was refused".to_owned(),
@@ -176,6 +217,7 @@ mod tests {
         Edit::Replace {
             find: find.to_owned(),
             replace: replace.to_owned(),
+            which: Occurrences::All,
         }
     }
 

@@ -12,7 +12,7 @@ use tokio_util::sync::CancellationToken;
 use super::ports::Word;
 use crate::com::{Dispatch, Value, with_app};
 use crate::document::{Kind, OpenDocument, Selector};
-use crate::edit::{Document, Edit, apply_edit};
+use crate::edit::{Document, Edit, Occurrences, apply_edit};
 use crate::error::OfficeError;
 use crate::format::Format;
 use crate::paths::matches;
@@ -20,6 +20,9 @@ use crate::paths::matches;
 /// Word's automation name, and how a refusal names it.
 const PROGID: &str = "Word.Application";
 const APP: &str = "Word";
+
+/// `wdReplaceOne` in Word's object model.
+const WD_REPLACE_ONE: i32 = 1;
 
 /// `wdReplaceAll` in Word's object model.
 const WD_REPLACE_ALL: i32 = 2;
@@ -155,7 +158,11 @@ impl Document for WordDocument {
         self.document.put("TrackRevisions", Value::boolean(on))
     }
 
-    fn replace(&self, find: &str, replace: &str) -> Result<(), OfficeError> {
+    fn replace(&self, find: &str, replace: &str, which: Occurrences) -> Result<(), OfficeError> {
+        let scope = match which {
+            Occurrences::All => WD_REPLACE_ALL,
+            Occurrences::First => WD_REPLACE_ONE,
+        };
         let pattern = word_text(find, "text to find")?;
         let replacement = word_text(replace, "replacement")?;
         let content = self.document.get("Content")?.object()?;
@@ -166,7 +173,7 @@ impl Document for WordDocument {
                 vec![
                     ("FindText", Value::string(&pattern)),
                     ("ReplaceWith", Value::string(&replacement)),
-                    ("Replace", Value::integer(WD_REPLACE_ALL)),
+                    ("Replace", Value::integer(scope)),
                     ("Wrap", Value::integer(WD_FIND_STOP)),
                 ],
             )?

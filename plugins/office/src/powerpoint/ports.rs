@@ -5,6 +5,7 @@ use std::fmt;
 use tokio_util::sync::CancellationToken;
 
 use crate::document::{OpenDocument, Selector};
+use crate::edit::Occurrences;
 use crate::error::OfficeError;
 
 /// One shape of a slide that holds text.
@@ -28,7 +29,7 @@ pub(crate) struct Slide {
 /// One change `pptx.edit` asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum PresentationEdit {
-    /// Replaces every occurrence of `find` on `slide` with `replace`.
+    /// Replaces occurrences of `find` on `slide` with `replace`.
     Replace {
         /// The slide's number.
         slide: i32,
@@ -36,6 +37,8 @@ pub(crate) enum PresentationEdit {
         find: String,
         /// The text that takes its place.
         replace: String,
+        /// Which occurrences change.
+        which: Occurrences,
     },
     /// Appends `text` to the shape `shape` of `slide`.
     Insert {

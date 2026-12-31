@@ -2,10 +2,11 @@ use rmcp::handler::server::tool::parse_json_object;
 use serde_json::{Map, Value, json};
 
 use super::{
-    CellContent, CellValue, DocumentArgs, Edit, EditArgs, EmptyArgs, Format, PptxEditArgs,
-    PptxReadArgs, PresentationEdit, XlsxFileWriteArgs, XlsxFileWriteFormulaArgs, XlsxReadArgs,
-    XlsxWriteArgs, XlsxWriteFormulaArgs,
+    CellContent, CellValue, DocumentArgs, Edit, EditArgs, EmptyArgs, Occurrences, OfficeError,
+    PptxEditArgs, PptxReadArgs, PresentationEdit, XlsxFileWriteArgs, XlsxFileWriteFormulaArgs,
+    XlsxReadArgs, XlsxWriteArgs, XlsxWriteFormulaArgs,
 };
+use crate::format::Format;
 
 fn args(value: Value) -> Map<String, Value> {
     serde_json::from_value(value).expect("an object")
@@ -38,100 +39,99 @@ fn a_read_needs_a_document() {
 }
 
 #[test]
-fn an_unknown_action_is_refused() {
+fn an_unknown_change_is_refused() {
     let result = parse_json_object::<EditArgs>(args(json!({
         "document": "a.docx",
-        "action": "delete",
-        "find": "x"
+        "change": { "kind": "delete", "find": "x" }
     })));
     assert!(result.is_err());
     let result = parse_json_object::<PptxEditArgs>(args(json!({
         "document": "a.pptx",
-        "action": "delete",
-        "slide": 1
+        "slide": 1,
+        "change": { "kind": "delete" }
     })));
     assert!(result.is_err());
 }
 
-#[test]
-fn a_replacement_needs_both_texts_but_may_replace_with_nothing() {
-    let missing_find = parse_json_object::<EditArgs>(args(json!({
-        "document": "a.docx",
-        "action": "replace",
-        "replace": "new"
-    })))
-    .expect("the shape is right")
-    .plan();
-    assert!(missing_find.is_err());
-
-    let missing_replace = parse_json_object::<EditArgs>(args(json!({
-        "document": "a.docx",
-        "action": "replace",
-        "find": "old"
-    })))
-    .expect("the shape is right")
-    .plan();
-    assert!(missing_replace.is_err());
-
-    let deleted = parse_json_object::<EditArgs>(args(json!({
-        "document": "a.docx",
-        "action": "replace",
-        "find": "old",
-        "replace": ""
-    })))
-    .expect("the shape is right")
-    .plan()
-    .expect("an empty replacement deletes the text");
-    assert_eq!(
-        deleted,
-        Edit::Replace {
-            find: "old".to_owned(),
-            replace: String::new(),
-        }
-    );
+/// The refusal of a change that lacks `field`, as the model reads it.
+fn word_refusal(change: &Value) -> String {
+    parse_json_object::<EditArgs>(args(json!({ "document": "a.docx", "change": change })))
+        .expect_err("a field is missing")
+        .message
+        .into_owned()
 }
 
 #[test]
-fn an_insert_needs_text() {
-    let result = parse_json_object::<EditArgs>(args(json!({
-        "document": "a.docx",
-        "action": "insert"
-    })))
-    .expect("the shape is right")
-    .plan();
-    assert!(result.is_err());
+fn a_word_change_missing_a_field_is_refused_naming_it() {
+    for (change, field) in [
+        (
+            json!({ "kind": "replace", "replace": "b", "which": "all" }),
+            "find",
+        ),
+        (
+            json!({ "kind": "replace", "find": "a", "which": "all" }),
+            "replace",
+        ),
+        (
+            json!({ "kind": "replace", "find": "a", "replace": "b" }),
+            "which",
+        ),
+        (json!({ "kind": "insert" }), "text"),
+        (
+            json!({ "kind": "format", "format": { "bold": true } }),
+            "find",
+        ),
+        (json!({ "kind": "format", "find": "a" }), "format"),
+    ] {
+        let message = word_refusal(&change);
+        assert!(
+            message.contains(&format!("missing field `{field}`")),
+            "{change}: {message}"
+        );
+    }
 }
 
 #[test]
-fn a_format_needs_a_text_and_something_to_change() {
-    let no_format = parse_json_object::<EditArgs>(args(json!({
-        "document": "a.docx",
-        "action": "format",
-        "find": "old"
-    })))
-    .expect("the shape is right")
-    .plan();
-    assert!(no_format.is_err());
+fn a_field_of_another_change_is_refused() {
+    let message = word_refusal(&json!({ "kind": "insert", "text": "a", "find": "b" }));
+    assert!(message.contains("unknown field `find`"), "{message}");
+}
 
-    let empty_format = parse_json_object::<EditArgs>(args(json!({
-        "document": "a.docx",
-        "action": "format",
-        "find": "old",
-        "format": {}
-    })))
-    .expect("the shape is right")
-    .plan();
-    assert!(empty_format.is_err());
+fn word_plan(change: &Value) -> Result<Edit, OfficeError> {
+    parse_json_object::<EditArgs>(args(json!({ "document": "a.docx", "change": change })))
+        .expect("the shape is right")
+        .plan()
+}
 
-    let bold = parse_json_object::<EditArgs>(args(json!({
-        "document": "a.docx",
-        "action": "format",
-        "find": "old",
-        "format": { "bold": true }
-    })))
-    .expect("the shape is right")
-    .plan()
-    .expect("a known field is enough");
+#[test]
+fn a_replacement_says_which_occurrences_and_may_replace_with_nothing() {
+    for (which, expected) in [("all", Occurrences::All), ("first", Occurrences::First)] {
+        let edit =
+            word_plan(&json!({ "kind": "replace", "find": "old", "replace": "", "which": which }))
+                .expect("an empty replacement deletes the text");
+        assert_eq!(
+            edit,
+            Edit::Replace {
+                find: "old".to_owned(),
+                replace: String::new(),
+                which: expected,
+            }
+        );
+    }
+}
+
+#[test]
+fn an_empty_text_or_format_is_refused() {
+    for change in [
+        json!({ "kind": "replace", "find": "", "replace": "b", "which": "all" }),
+        json!({ "kind": "insert", "text": "" }),
+        json!({ "kind": "format", "find": "", "format": { "bold": true } }),
+        json!({ "kind": "format", "find": "old", "format": {} }),
+    ] {
+        assert!(word_plan(&change).is_err(), "{change}");
+    }
+    let bold = word_plan(&json!({ "kind": "format", "find": "old", "format": { "bold": true } }))
+        .expect("a known field is enough");
     assert_eq!(
         bold,
         Edit::Format {
@@ -165,78 +165,59 @@ fn a_pptx_read_takes_a_positive_slide() {
     assert!(zero.slide().is_err());
 }
 
-#[test]
-fn a_pptx_replacement_needs_a_find_and_may_replace_with_nothing() {
-    let missing_find = parse_json_object::<PptxEditArgs>(args(json!({
+fn pptx_plan(change: &Value) -> Result<PresentationEdit, String> {
+    parse_json_object::<PptxEditArgs>(args(json!({
         "document": "a.pptx",
-        "action": "replace",
         "slide": 1,
-        "replace": "new"
+        "change": change
     })))
-    .expect("the shape is right")
-    .plan();
-    assert!(missing_find.is_err());
-
-    let deleted = parse_json_object::<PptxEditArgs>(args(json!({
-        "document": "a.pptx",
-        "action": "replace",
-        "slide": 1,
-        "find": "old",
-        "replace": ""
-    })))
-    .expect("the shape is right")
+    .map_err(|error| error.message.into_owned())?
     .plan()
-    .expect("an empty replacement deletes the text");
-    assert_eq!(
-        deleted,
-        PresentationEdit::Replace {
-            slide: 1,
-            find: "old".to_owned(),
-            replace: String::new(),
-        }
-    );
+    .map_err(|error| error.to_string())
 }
 
 #[test]
-fn a_pptx_insert_needs_text_and_a_shape() {
-    let no_shape = parse_json_object::<PptxEditArgs>(args(json!({
-        "document": "a.pptx",
-        "action": "insert",
-        "slide": 1,
-        "text": "hello"
-    })))
-    .expect("the shape is right")
-    .plan();
-    assert!(no_shape.is_err());
+fn a_pptx_change_missing_a_field_is_refused_naming_it() {
+    for (change, field) in [
+        (
+            json!({ "kind": "replace", "replace": "b", "which": "all" }),
+            "find",
+        ),
+        (
+            json!({ "kind": "replace", "find": "a", "replace": "b" }),
+            "which",
+        ),
+        (json!({ "kind": "insert", "text": "hello" }), "shape"),
+        (json!({ "kind": "insert", "shape": 2 }), "text"),
+    ] {
+        let message = pptx_plan(&change).expect_err("a field is missing");
+        assert!(
+            message.contains(&format!("missing field `{field}`")),
+            "{change}: {message}"
+        );
+    }
+}
 
-    let no_text = parse_json_object::<PptxEditArgs>(args(json!({
-        "document": "a.pptx",
-        "action": "insert",
-        "slide": 1,
-        "shape": 2
-    })))
-    .expect("the shape is right")
-    .plan();
-    assert!(no_text.is_err());
-
-    let insert = parse_json_object::<PptxEditArgs>(args(json!({
-        "document": "a.pptx",
-        "action": "insert",
-        "slide": 1,
-        "shape": 2,
-        "text": "hello"
-    })))
-    .expect("the shape is right")
-    .plan()
-    .expect("a shape and a text are enough");
+#[test]
+fn a_pptx_change_keeps_what_it_says() {
     assert_eq!(
-        insert,
-        PresentationEdit::Insert {
+        pptx_plan(&json!({ "kind": "replace", "find": "old", "replace": "", "which": "first" })),
+        Ok(PresentationEdit::Replace {
+            slide: 1,
+            find: "old".to_owned(),
+            replace: String::new(),
+            which: Occurrences::First,
+        })
+    );
+    assert_eq!(
+        pptx_plan(&json!({ "kind": "insert", "shape": 2, "text": "hello" })),
+        Ok(PresentationEdit::Insert {
             slide: 1,
             shape: 2,
             text: "hello".to_owned(),
-        }
+        })
     );
+    assert!(pptx_plan(&json!({ "kind": "insert", "shape": 0, "text": "hello" })).is_err());
 }
 
 #[test]
@@ -289,6 +270,18 @@ fn an_xlsx_write_takes_only_a_value_and_refuses_formulas() {
     })));
     assert!(missing.is_err());
 
+    let no_type = parse_json_object::<XlsxWriteArgs>(args(json!({
+        "document": "a.xlsx",
+        "sheet": "Feuille1",
+        "cell": "A1",
+        "content": { "value": "1" }
+    })))
+    .expect_err("the type is required");
+    assert!(
+        no_type.message.contains("missing field `type`"),
+        "{no_type:?}"
+    );
+
     let formula_field = parse_json_object::<XlsxWriteArgs>(args(json!({
         "document": "a.xlsx",
         "sheet": "Feuille1",
@@ -301,7 +294,7 @@ fn an_xlsx_write_takes_only_a_value_and_refuses_formulas() {
         "document": "a.xlsx",
         "sheet": "Feuille1",
         "cell": "A1",
-        "value": "1",
+        "content": { "type": "text", "value": "1" },
         "formula": "=1+1"
     })));
     assert!(both.is_err());
@@ -311,7 +304,7 @@ fn an_xlsx_write_takes_only_a_value_and_refuses_formulas() {
             "document": "a.xlsx",
             "sheet": "Feuille1",
             "cell": "A1",
-            "value": raw
+            "content": { "type": "text", "value": raw }
         })))
         .expect("the shape is right")
         .plan();
@@ -321,39 +314,55 @@ fn an_xlsx_write_takes_only_a_value_and_refuses_formulas() {
             "path": "/tmp/a.xlsx",
             "sheet": "Feuille1",
             "cell": "A1",
-            "value": raw
+            "content": { "type": "text", "value": raw }
         })))
         .expect("the shape is right")
         .plan();
         assert!(file.is_err(), "{raw:?}");
     }
 
-    let (_, value) = parse_json_object::<XlsxWriteArgs>(args(json!({
-        "document": "a.xlsx",
-        "sheet": "Feuille1",
-        "cell": "A1",
-        "value": "42"
-    })))
-    .expect("the shape is right")
-    .plan()
-    .expect("a value is enough");
-    assert_eq!(value.content, CellContent::Value(CellValue::Number(42.0)));
-
-    for text in ["0612", "+33"] {
+    for (kind, text, expected) in [
+        ("number", "12,5", CellValue::Number(12.5)),
+        ("number", "42", CellValue::Number(42.0)),
+        ("text", "42", CellValue::Text("42".to_owned())),
+        ("text", "007", CellValue::Text("007".to_owned())),
+        (
+            "text",
+            "06 12 34 56 78",
+            CellValue::Text("06 12 34 56 78".to_owned()),
+        ),
+        (
+            "text",
+            "+33612345678",
+            CellValue::Text("+33612345678".to_owned()),
+        ),
+    ] {
         let (_, written) = parse_json_object::<XlsxWriteArgs>(args(json!({
             "document": "a.xlsx",
             "sheet": "Feuille1",
             "cell": "A1",
-            "value": text
+            "content": { "type": kind, "value": text }
         })))
         .expect("the shape is right")
         .plan()
-        .expect("stays text");
+        .expect("the value is of its type");
         assert_eq!(
             written.content,
-            CellContent::Value(CellValue::Text(text.to_owned()))
+            CellContent::Value(expected),
+            "{kind} {text}"
         );
     }
+
+    let long = parse_json_object::<XlsxWriteArgs>(args(json!({
+        "document": "a.xlsx",
+        "sheet": "Feuille1",
+        "cell": "A1",
+        "content": { "type": "number", "value": "1234567890123456" }
+    })))
+    .expect("the shape is right")
+    .plan()
+    .expect_err("16 digits are refused");
+    assert!(long.to_string().contains("15 digits"), "{long}");
 }
 
 #[test]
@@ -390,7 +399,7 @@ fn an_xlsx_formula_write_requires_a_formula_starting_with_equals() {
         "document": "a.xlsx",
         "sheet": "Feuille1",
         "cell": "B2",
-        "value": "42"
+        "content": { "type": "number", "value": "42" }
     })));
     assert!(value_field.is_err());
 
@@ -398,7 +407,7 @@ fn an_xlsx_formula_write_requires_a_formula_starting_with_equals() {
         "document": "a.xlsx",
         "sheet": "Feuille1",
         "cell": "A0",
-        "value": "1"
+        "content": { "type": "number", "value": "1" }
     })))
     .expect("the shape is right")
     .plan();
@@ -433,7 +442,7 @@ fn xlsx_writes_refuse_hidden_reordering_and_control_characters_but_keep_emoji() 
             "document": "a.xlsx",
             "sheet": "Feuille1",
             "cell": "A1",
-            "value": bad
+            "content": { "type": "text", "value": bad }
         })))
         .expect("the shape is right")
         .plan();
@@ -443,7 +452,7 @@ fn xlsx_writes_refuse_hidden_reordering_and_control_characters_but_keep_emoji() 
             "document": "a.xlsx",
             "sheet": bad,
             "cell": "A1",
-            "value": "ok"
+            "content": { "type": "text", "value": "ok" }
         })))
         .expect("the shape is right")
         .plan();
@@ -465,7 +474,7 @@ fn xlsx_writes_refuse_hidden_reordering_and_control_characters_but_keep_emoji() 
             "document": "a.xlsx",
             "sheet": "Feuille1",
             "cell": "A1",
-            "value": emoji
+            "content": { "type": "text", "value": emoji }
         })))
         .expect("the shape is right")
         .plan()

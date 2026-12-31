@@ -12,6 +12,7 @@ use tokio_util::sync::CancellationToken;
 use super::ports::{PowerPoint, PresentationEdit, Shape, Slide};
 use crate::com::{Dispatch, Value, with_app};
 use crate::document::{Kind, OpenDocument, Selector};
+use crate::edit::Occurrences;
 use crate::error::OfficeError;
 use crate::paths::matches;
 
@@ -67,9 +68,10 @@ impl PowerPoint for SystemPowerPoint {
                     slide,
                     find,
                     replace,
+                    which,
                 } => {
                     let number = checked_slide(*slide, count)?;
-                    replace_on_slide(&deck, number, find, replace, cancel)
+                    replace_on_slide(&deck, number, find, replace, *which, cancel)
                 }
                 PresentationEdit::Insert { slide, shape, text } => {
                     let number = checked_slide(*slide, count)?;
@@ -162,12 +164,13 @@ fn text_of(shape: &Dispatch) -> Result<String, OfficeError> {
     text_range(shape)?.get("Text")?.text()
 }
 
-/// Replaces every occurrence on one slide, shape by shape.
+/// Replaces the occurrences `which` names on one slide, shape by shape.
 fn replace_on_slide(
     deck: &Dispatch,
     slide_number: i32,
     find: &str,
     replace: &str,
+    which: Occurrences,
     cancel: &CancellationToken,
 ) -> Result<String, OfficeError> {
     let slide = deck
@@ -186,19 +189,24 @@ fn replace_on_slide(
         if !shape.get("HasTextFrame")?.truth()? {
             continue;
         }
-        if replace_in_shape(&text_range(&shape)?, find, replace, cancel)? {
+        let range = text_range(&shape)?;
+        if replace_in_shape(&range, find, replace, which.limit(), cancel)? {
             changed += 1;
+            if which == Occurrences::First {
+                break;
+            }
         }
     }
     if changed == 0 {
         return Err(OfficeError::NotFound(find.to_owned()));
     }
     Ok(format!(
-        "Replaced every occurrence of {find:?} on slide {slide_number}."
+        "Replaced {} of {find:?} on slide {slide_number}.",
+        which.words()
     ))
 }
 
-/// Replaces every occurrence in one text range. `Replace` changes the first
+/// Replaces at most `limit` occurrences in one text range. `Replace` changes the first
 /// match after a position and answers `Nothing` when there is none, so each
 /// round starts where the last replacement ended: a replacement that holds
 /// the text it replaces is not found again.
@@ -206,11 +214,12 @@ fn replace_in_shape(
     range: &Dispatch,
     find: &str,
     replace: &str,
+    limit: usize,
     cancel: &CancellationToken,
 ) -> Result<bool, OfficeError> {
     let mut after = 0;
     let mut replaced = 0_usize;
-    while replaced < REPLACE_LIMIT {
+    while replaced < limit.min(REPLACE_LIMIT) {
         if cancel.is_cancelled() {
             return Err(OfficeError::Cancelled);
         }

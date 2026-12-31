@@ -5,17 +5,25 @@ use super::format::format_rpr;
 use super::mark::Mark;
 use super::names::WordElement;
 use super::run::{occurrences_of, push_deleted, push_inserted, push_run, run_view, without_change};
+use crate::edit::Occurrences;
 use crate::error::OfficeError;
 use crate::format::Format;
 use jarvis_ooxml::xml::{Element, Node};
 
-/// Replaces every occurrence of `find` in every paragraph, returning how many
-/// occurrences were changed.
+/// Replaces the occurrences `which` names of `find`, paragraph after
+/// paragraph, returning how many were changed.
 #[must_use]
-pub(super) fn replace_in(root: &mut Element, find: &str, replace: &str, mark: &mut Mark) -> usize {
+pub(super) fn replace_in(
+    root: &mut Element,
+    find: &str,
+    replace: &str,
+    which: Occurrences,
+    mark: &mut Mark,
+) -> usize {
     let mut changed = 0;
+    let mut left = which.limit();
     for_each_paragraph(root, &mut |paragraph| {
-        changed += replace_in_container(paragraph, find, replace, mark);
+        changed += replace_in_container(paragraph, find, replace, &mut left, mark);
     });
     changed
 }
@@ -66,6 +74,7 @@ fn replace_in_container(
     container: &mut Element,
     find: &str,
     replace: &str,
+    left: &mut usize,
     mark: &mut Mark,
 ) -> usize {
     let mut changed = 0;
@@ -76,19 +85,19 @@ fn replace_in_container(
         match node {
             Node::Element(element) if run_view(&element).is_some() => group.push(element),
             Node::Element(mut element) => {
-                changed += flush_replace(&mut group, find, replace, mark, &mut kept);
+                changed += flush_replace(&mut group, find, replace, left, mark, &mut kept);
                 if is_wrapper(&element.name) {
-                    changed += replace_in_container(&mut element, find, replace, mark);
+                    changed += replace_in_container(&mut element, find, replace, left, mark);
                 }
                 kept.push(Node::Element(element));
             }
             other => {
-                changed += flush_replace(&mut group, find, replace, mark, &mut kept);
+                changed += flush_replace(&mut group, find, replace, left, mark, &mut kept);
                 kept.push(other);
             }
         }
     }
-    changed += flush_replace(&mut group, find, replace, mark, &mut kept);
+    changed += flush_replace(&mut group, find, replace, left, mark, &mut kept);
     container.children = kept;
     changed
 }
@@ -130,6 +139,7 @@ fn flush_replace(
     group: &mut Vec<Element>,
     find: &str,
     replace: &str,
+    left: &mut usize,
     mark: &mut Mark,
     out: &mut Vec<Node>,
 ) -> usize {
@@ -147,7 +157,9 @@ fn flush_replace(
         full.push_str(&run.text);
         ranges.push((start, full.len()));
     }
-    let occurrences = occurrences_of(&full, find);
+    let mut occurrences = occurrences_of(&full, find);
+    occurrences.truncate(*left);
+    *left -= occurrences.len();
     if occurrences.is_empty() {
         out.extend(group.drain(..).map(Node::Element));
         return 0;
