@@ -10,11 +10,12 @@ use async_trait::async_trait;
 use jarvis_core::{BuiltinPlugin, Clock, PathLookup, PathResolver};
 use jarvis_protocol::{
     CallCard, CallRefusal, ConnectError, Connection, ConnectionId, ConnectionMetadata,
-    ConnectionStore, ConnectionUrl, HomeSurface, Lang, Localized, McpConnector, McpLauncher,
-    McpServerSpec, McpSession, NextEventRequest, NoticeSender, PLUGIN_API, PermissionSettings,
-    PermissionStore, PluginEngineSpec, PluginId, PluginManifest, PluginMeta, PluginPermission,
-    PluginStore, ProcessExit, RecordedSettings, SecretValues, SettingDecl, SettingValue,
-    StoreError, Timestamp, ToolCall, ToolOutcome, ToolResult, ToolSpec, TurnId, UpcomingItem,
+    ConnectionStore, ConnectionUrl, HomeLine, HomeSurface, Lang, Localized, McpConnector,
+    McpLauncher, McpServerSpec, McpSession, NextEventRequest, NoticeSender, PLUGIN_API,
+    PermissionSettings, PermissionStore, PluginEngineSpec, PluginId, PluginManifest, PluginMeta,
+    PluginPermission, PluginStore, ProcessExit, RecordedSettings, SecretValues, SettingDecl,
+    SettingValue, StoreError, Timestamp, ToolCall, ToolOutcome, ToolResult, ToolSpec, TurnId,
+    UpcomingItem,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -125,8 +126,13 @@ impl CalendarControl {
         self.reads.load(Ordering::SeqCst)
     }
 
-    pub(crate) fn set_next(&self, item: Option<UpcomingItem>) {
-        *self.next.lock() = item;
+    pub(crate) fn set_next(&self, item: Option<HomeLine>) {
+        *self.next.lock() = item.and_then(|line| {
+            Some(UpcomingItem {
+                at_ms: line.until_ms?,
+                title: line.text.get(Lang::En).to_owned(),
+            })
+        });
     }
 
     pub(crate) fn hold_next(&self) -> (Arc<Notify>, Arc<Notify>) {
