@@ -31,7 +31,7 @@ clipboard-win.workspace = true
 # The selected text, read by UI Automation: Apache-2.0. 0.25 shares the
 # `windows` 0.62 of the lockfile; 0.26 would bring a second copy. Its
 # default features stay: it does not build without them.
-uiautomation = "0.25.3"
+uiautomation = "0.26.0"
 # The keys and the foreground window: MIT, rust-version 1.87, no dependency.
 # Exact, since each 0.0.x may break. Not for COM: its start releases an
 # apartment it did not open, and its values panic on a type it lacks.
