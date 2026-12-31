@@ -42,6 +42,7 @@ use jiff::civil::DateTime;
 use serde::Deserialize;
 
 use self::day::{names_a_day, names_a_day_but_today, names_another_time};
+pub(crate) use self::delay::after as delay_after;
 use self::named_day::NamedDay;
 pub use self::refusal::{MissingWhen, WrongDay};
 use self::words::{normalize, split};

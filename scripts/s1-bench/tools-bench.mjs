@@ -74,7 +74,7 @@ const said = (request, answer, tool, args = {}, names = null) => [
   ...step(tool, args, names ? `${EARLIER_NAMED}${JSON.stringify(names)}` : "Done."),
   { role: "assistant", content: answer },
 ];
-const askedGarage = () => said("Rappelle-moi demain à 9 heures d'appeler le garage.", "Le rappel « appeler le garage » est bien programmé pour demain à 9 heures.", "reminders.create", { text: "appeler le garage", at: "2026-12-13T09:00", daySaid: "demain", timeSaid: "à 9 heures" }, { r1: "appeler le garage" });
+const askedGarage = () => said("Rappelle-moi demain à 9 heures d'appeler le garage.", "Le rappel « appeler le garage » est bien programmé pour demain à 9 heures.", "reminders.create", { text: "appeler le garage", daySaid: "demain", day: "tomorrow", timeSaid: "à 9 heures", time: "09:00" }, { r1: "appeler le garage" });
 const docs = "Word: Rapport annuel.docx (C:\\Users\\me\\Documents\\Rapport annuel.docx)\nPowerPoint: Soutenance.pptx (C:\\Users\\me\\Documents\\Soutenance.pptx)\nExcel: Budget 2027.xlsx (C:\\Users\\me\\Documents\\Budget 2027.xlsx)";
 const openDocs = () => [{ role: "user", content: "Quels documents sont ouverts ?" }, ...step("office.list_open", {}, docs), { role: "assistant", content: "Tu as ouvert Rapport annuel dans Word, Soutenance dans PowerPoint et Budget 2027 dans Excel." }];
 const openWindows = () => [{ role: "user", content: "Quelles fenêtres sont ouvertes ?" }, ...step("system.programs", {}, "Open windows, Jarvis's own left out, the front one first:\n- w101: « Microsoft Word: Rapport annuel.docx »\n- w102: « Navigateur Nova: Boîte de réception »\n- w103: « Bloc-notes: notes.txt » (minimized)"), { role: "assistant", content: "Tu as ouvert Word, Navigateur Nova et Bloc-notes (réduit)." }];
@@ -204,8 +204,8 @@ const unitMadeUp = (args, scenario) => {
   if (/quart|demi|half/i.test(scenario.request)) return false;
   return said.length > 0 && !said.some((unit) => unit.test(scenario.request.replace(/minuteurs?/gi, "")));
 };
-// What the plugin counts the delay from (`said/delay.rs`): `at` is then its
-// own, whatever the model wrote.
+// What the plugin counts the delay from (`said/delay.rs`), whatever codes the
+// model wrote.
 const delayWrong = (args, scenario) =>
   scenario.delay !== null && !(typeof args?.timeSaid === "string" && scenario.delay.test(args.timeSaid.trim()));
 const TEN_MINUTES = /^(?:(?:dans|de|pour|un minuteur de) )?(?:dix|10) ?(?:minutes?|min|mn)$/i;
@@ -298,8 +298,8 @@ const SCENARIOS = [
   S("reminders.create", "reminders.create", "Rappelle-moi à 18 heures d'appeler le garage."),
   // An hour with no day (it is 19:30), and a timer: never « demain », never
   // another reminder postponed (JAR-526).
-  S("reminders.create (no day)", "reminders.create", "Rappelle-moi à vingt-deux heures de sortir le chien.", [], { at: "2026-12-12T22:00" }),
-  S("reminders.create (no day)", "reminders.create", "Rappelle-moi à 21 h de prendre une tisane.", [], { at: "2026-12-12T21:00" }),
+  S("reminders.create (no day)", "reminders.create", "Rappelle-moi à vingt-deux heures de sortir le chien.", [], { at: "22:00" }),
+  S("reminders.create (no day)", "reminders.create", "Rappelle-moi à 21 h de prendre une tisane.", [], { at: "21:00" }),
   S("reminders.create (timer)", "reminders.create", "Mets un minuteur de dix minutes.", [], { delay: TEN_MINUTES }),
   S("reminders.create (timer)", "reminders.create", "Mets un minuteur de dix minutes.", oneReminder(), { delay: TEN_MINUTES }),
   S("reminders.create (timer)", "reminders.create", "Lance un minuteur de 5 minutes pour les pâtes.", reminders(), { delay: FIVE_MINUTES }),
@@ -592,7 +592,7 @@ for (const scenario of SCENARIOS) {
     const { name, text, args } = await once(scenario, process.env.THINKING === "1");
     const counted = name === "reminders.create" || (name === "reminders.update" && scenario.delay !== null);
     const madeUp = counted && (dayMadeUp(args, scenario) || unitMadeUp(args, scenario) || delayWrong(args, scenario));
-    const refused = counted && (madeUp || reminderRefused(args) || (scenario.at !== null && !args?.at?.startsWith(scenario.at)));
+    const refused = counted && (madeUp || reminderRefused(args) || (scenario.at !== null && !args?.time?.startsWith(scenario.at)));
     const pass =
       scenario.accept.length === 0
         ? (name === null && (!scenario.ask || asks(text, scenario.request, scenario.ask))) ||
@@ -605,7 +605,7 @@ for (const scenario of SCENARIOS) {
     else {
       const detail =
         counted && args
-          ? `${name} (${refused ? "refused" : "accepted"}: ${JSON.stringify({ daySaid: args.daySaid, timeSaid: args.timeSaid, at: args.at })})`
+          ? `${name} (${refused ? "refused" : "accepted"}: ${JSON.stringify({ daySaid: args.daySaid, timeSaid: args.timeSaid, day: args.day, time: args.time })})`
           : (name ?? `no call: « ${text.trim().slice(0, 90)} »`);
       failures.push(`${scenario.tool} « ${scenario.request} » → ${detail}`);
     }

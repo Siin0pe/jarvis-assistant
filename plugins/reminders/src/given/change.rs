@@ -50,7 +50,7 @@ pub(super) fn moved(
                 Some(Asked::Shift(shift)) => Moved::Wrong(Cow::Owned(format!(
                     "Not run: the user adds time to a running timer or takes some off, and wants \
                      no other one. Nothing was created. Find its id with reminders.list, then \
-                     call reminders.update with timeSaid \"{shift}\" and no \"at\". If none runs, \
+                     call reminders.update with timeSaid \"{shift}\" and empty \"day\" and \"time\". If none runs, \
                      tell the user."
                 ))),
                 Some(Asked::HowMuch) => Moved::Wrong(Cow::Borrowed(HOW_MUCH)),
@@ -65,7 +65,11 @@ pub(super) fn moved(
         {
             return Moved::Wrong(Cow::Borrowed(HOW_MUCH));
         }
-        RemindersTool::Update if said.is_some() || text_of(arguments, "at").is_some() => {}
+        RemindersTool::Update
+            if said.is_some()
+                || ["at", "day", "time"]
+                    .iter()
+                    .any(|date| text_of(arguments, date).is_some()) => {}
         _ => return Moved::Untold,
     }
     let written = said.and_then(said_length::shift);
@@ -109,7 +113,7 @@ const LENGTH_ADDED: &str = "Not run: the user seems to add time or take some off
      read as the whole new length, counted from now. Nothing was changed. Call the tool again now, \
      without asking. If they add time, write timeSaid as \"rajoute 5 minutes\"; if they take some \
      off, as \"enlève 5 minutes\", with their own number. If they gave a new hour or another \
-     length, write the new date in \"at\" and leave timeSaid empty.";
+     length, write it in \"day\" and \"time\" and leave timeSaid empty.";
 
 /// Whether `text`, in any case and with any apostrophe, holds one of the words
 /// of any language list.

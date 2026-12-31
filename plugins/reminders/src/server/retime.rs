@@ -8,6 +8,7 @@ use jiff::ZonedDateTime;
 use jiff::civil::DateTime;
 
 use super::args::UpdateArgs;
+use crate::day_code::{self, Moment};
 use crate::error::RemindersError;
 use crate::model::{self, Reminder, Repeat};
 use crate::said::WrongDay;
@@ -24,6 +25,48 @@ pub(super) enum NewDate {
     Counted(ZonedDateTime),
     /// The time it had, moved by what the user adds or takes off.
     Shifted(ZonedDateTime),
+}
+
+/// Writes in `arguments` the date their codes give `reminder` at `now_ms`,
+/// keeping the day or the hour they leave empty, and returns the instant a
+/// duration ends.
+///
+/// # Errors
+///
+/// [`RemindersError::Invalid`] when a code cannot be read, and the errors of
+/// the reminder's stored date or time zone.
+pub(super) fn write_at(
+    reminder: &Reminder,
+    arguments: &mut UpdateArgs,
+    now_ms: u64,
+) -> Result<Option<ZonedDateTime>, RemindersError> {
+    if arguments.day.trim().is_empty() && arguments.time.trim().is_empty() {
+        return Ok(None);
+    }
+    let zone = arguments.time_zone.as_ref().unwrap_or(&reminder.time_zone);
+    let now = model::local(now_ms, zone)?;
+    let kept = match store::next_ms(reminder)? {
+        Some(next) => model::local(next, zone)?.datetime(),
+        None => reminder.start()?,
+    };
+    // Words for an hour with no code for it: the old hour would be wrong.
+    let keeps_time = !arguments.said().has_time();
+    let moment = day_code::moment(
+        &arguments.day,
+        &arguments.time,
+        &now,
+        Some(kept),
+        keeps_time,
+    )?;
+    let Some(moment) = moment else {
+        return Ok(None);
+    };
+    arguments.at = Some(moment.datetime().to_string());
+    let once = arguments.repeat.unwrap_or(reminder.repeat) == Repeat::Once;
+    Ok(match moment {
+        Moment::After(ends) if once => Some(ends),
+        Moment::After(_) | Moment::At(_) => None,
+    })
 }
 
 /// The date `arguments` give `reminder`, at `now_ms`.
