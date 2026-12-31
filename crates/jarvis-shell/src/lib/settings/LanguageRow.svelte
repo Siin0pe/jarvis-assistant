@@ -11,7 +11,7 @@
   import type { HudState } from "../stores/hud";
   import { texts } from "../texts";
   import Select, { type SelectOption } from "../ui/Select.svelte";
-  import SettingRow from "../ui/SettingRow.svelte";
+  import Row from "../ui/Row.svelte";
   import { SettingChoice } from "./choice.svelte";
   import { settingsForLanguage } from "./language";
 
@@ -44,7 +44,7 @@
   void choice.load();
 </script>
 
-<SettingRow label={texts.language.title} help={problem ?? unknown}>
+<Row title={texts.language.title} help={problem ?? unknown}>
   {#snippet control(id, helpId)}
     <Select
       {id}
@@ -59,4 +59,4 @@
       }}
     />
   {/snippet}
-</SettingRow>
+</Row>

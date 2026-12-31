@@ -10,6 +10,7 @@
   import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Kbd from "../ui/Kbd.svelte";
+  import Row from "../ui/Row.svelte";
   import { recorded, stateNote } from "./listening";
 
   interface Props {
@@ -92,9 +93,19 @@
   }
 </script>
 
-<div class="command" class:recording>
-  <div class="head">
-    <span class="say">{command.say}</span>
+<Row class="command" title={command.say} help={command.help}>
+  <div class="live" role="status">
+    {#if recording}
+      <p class="note text-caption">{sending ? texts.listening.sending : texts.listening.recording}</p>
+    {/if}
+    {#if refusal !== null}
+      <p class="note text-caption problem">{refusal()}</p>
+    {/if}
+  </div>
+  {#if note !== null}
+    <p class="note text-caption problem">{note}</p>
+  {/if}
+  {#snippet actions()}
     <span class="keys">
       {#if recording}
         <span class="waiting" aria-hidden="true">
@@ -121,49 +132,10 @@
         {recording ? texts.listening.cancel : texts.listening.edit}
       </Button>
     </span>
-  </div>
-  <span class="help">{command.help}</span>
-  <div class="live" role="status">
-    {#if recording}
-      <p class="note">{sending ? texts.listening.sending : texts.listening.recording}</p>
-    {/if}
-    {#if refusal !== null}
-      <p class="note problem">{refusal()}</p>
-    {/if}
-  </div>
-  {#if note !== null}
-    <p class="note problem">{note}</p>
-  {/if}
-</div>
+  {/snippet}
+</Row>
 
 <style>
-  /* The mockup's `.cmd` card. */
-  .command {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-8);
-    padding: var(--space-16);
-    border: var(--stroke-hairline) solid var(--color-line-faint);
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
-  }
-
-  .command.recording {
-    border-color: var(--color-accent);
-  }
-
-  .head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--space-12);
-  }
-
-  .say {
-    font-size: var(--text-body);
-    font-weight: var(--weight-medium);
-  }
-
   .keys,
   .kbds,
   .waiting {
@@ -182,19 +154,8 @@
     font-size: var(--text-small);
   }
 
-  .help {
-    font-size: var(--text-small);
-    color: var(--color-text-muted);
-  }
-
   .note {
-    margin: 0;
-    font-size: var(--text-small);
-    color: var(--color-text-muted);
-  }
-
-  .live:not(:has(p)) {
-    display: none;
+    margin: var(--space-4) 0 0;
   }
 
   .problem {

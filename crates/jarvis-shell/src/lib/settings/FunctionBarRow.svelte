@@ -9,7 +9,7 @@
   import type { HudState } from "../stores/hud";
   import { texts } from "../texts";
   import Select, { type SelectOption } from "../ui/Select.svelte";
-  import SettingRow from "../ui/SettingRow.svelte";
+  import Row from "../ui/Row.svelte";
   import { SettingChoice } from "./choice.svelte";
 
   let { hud, send }: { hud: HudState; send: Send } = $props();
@@ -40,8 +40,8 @@
   void choice.load();
 </script>
 
-<SettingRow
-  label={texts.functionBar.title}
+<Row
+  title={texts.functionBar.title}
   help={problem ?? (choice.failed && choice.shown === null ? texts.functionBar.unknown : undefined)}
 >
   {#snippet control(id, helpId)}
@@ -58,4 +58,4 @@
       }}
     />
   {/snippet}
-</SettingRow>
+</Row>

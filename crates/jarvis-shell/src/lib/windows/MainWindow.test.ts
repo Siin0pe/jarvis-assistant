@@ -349,7 +349,7 @@ describe("MainWindow outside the demo", () => {
     flushSync();
 
     const rows = [...root.querySelectorAll(".shortcuts .row")].map((row) => ({
-      action: row.querySelector(".action")?.textContent,
+      action: row.querySelector(".title")?.textContent,
       spoken: row.querySelector(".visually-hidden")?.textContent,
     }));
     expect(rows).toEqual([

@@ -116,6 +116,7 @@ export const pluginTexts = {
   general: {
     /** The journey opened again from the settings (ADR-0072 point 6). */
     restart: {
+      get title() { return msg("functions-general-restart-title"); },
       get action() { return msg("functions-general-restart-action"); },
       get opening() { return msg("functions-general-restart-opening"); },
       get refused() { return msg("functions-general-restart-refused"); },

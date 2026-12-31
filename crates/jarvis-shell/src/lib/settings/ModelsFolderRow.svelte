@@ -12,6 +12,7 @@ import { stillMotion } from "../still";
 import { type Sentence, texts } from "../texts";
 import Button from "../ui/Button.svelte";
 import ProgressBar from "../ui/ProgressBar.svelte";
+import Row from "../ui/Row.svelte";
 import { volumeText } from "../screens/volume";
 import type { PickFolder } from "./models-folder";
 import { pickFolder, refusalText } from "./models-folder";
@@ -215,35 +216,33 @@ async function cancel(): Promise<void> {
 void check(null);
 </script>
 
-<div class="row models-folder">
-  <div class="text">
-    <span class="label">{texts.modelsFolder.title}</span>
+<Row class="models-folder" title={texts.modelsFolder.title}>
     {#if loading && shown === null}
-      <p class="note">{texts.modelsFolder.loading}</p>
+      <p class="line text-caption">{texts.modelsFolder.loading}</p>
     {:else if readFailed}
-      <p class="problem" role="alert">{texts.modelsFolder.loadFailed}</p>
+      <p class="line text-caption problem" role="alert">{texts.modelsFolder.loadFailed}</p>
     {:else if info !== null}
-      <p class="path">{info.folder}</p>
-      <p class="note">
+      <p class="line path">{info.folder}</p>
+      <p class="line text-caption">
         {texts.modelsFolder.size(
           volumeText(info.sizeBytes),
           info.freeBytes === null ? null : volumeText(info.freeBytes),
         )}
       </p>
       {#if missing}
-        <p class="note problem">{texts.modelsFolder.missing}</p>
+        <p class="line text-caption problem">{texts.modelsFolder.missing}</p>
       {/if}
       {#if moving !== null}
-        <p class="status">{texts.modelsFolder.moving(moving.destination)}</p>
+        <p class="line text-caption">{texts.modelsFolder.moving(moving.destination)}</p>
         {#if plan !== null}
-          <p class="note">
+          <p class="line text-caption">
             {texts.modelsFolder.places(
               volumeText(plan.neededBytes),
               plan.freeBytes === null ? null : volumeText(plan.freeBytes),
             )}
           </p>
         {/if}
-        <p class="note">
+        <p class="line text-caption">
           {texts.modelsFolder.progress(volumeText(moving.doneBytes), volumeText(moving.totalBytes))}
         </p>
         <ProgressBar
@@ -253,17 +252,16 @@ void check(null);
           {still}
         />
       {:else if restarting !== null}
-        <p class="status">{texts.modelsFolder.restarting}</p>
+        <p class="line text-caption">{texts.modelsFolder.restarting}</p>
       {:else if cancelled}
-        <p class="status">{texts.modelsFolder.cancelled}</p>
+        <p class="line text-caption">{texts.modelsFolder.cancelled}</p>
       {:else if failure !== null}
-        <p class="status problem">{texts.modelsFolder.failed} {failure}</p>
+        <p class="line text-caption problem">{texts.modelsFolder.failed} {failure}</p>
       {/if}
     {/if}
-    <p class="status problem">{problem?.() ?? ""}</p>
+    <p class="line text-caption problem">{problem?.() ?? ""}</p>
     <p class="visually-hidden" role="status">{announcement}</p>
-  </div>
-  <div class="actions">
+  {#snippet actions()}
     {#if readFailed}
       <Button size="compact" aria-disabled={busy} onclick={() => void check(null)}>
         {texts.modelsFolder.retry}
@@ -295,58 +293,19 @@ void check(null);
         </Button>
       {/if}
     {/if}
-  </div>
-</div>
+  {/snippet}
+</Row>
 
 <style>
-  .row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-16);
-    align-items: start;
-    padding: var(--space-16) 0;
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .row:last-child {
-    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .text {
-    min-width: 0;
-  }
-
-  .label {
-    font-size: var(--text-heading);
-    font-weight: var(--weight-semibold);
-  }
-
-  p {
-    margin: 0;
+  .line {
+    margin: var(--space-4) 0 0;
   }
 
   .path {
-    margin-top: var(--space-4);
     font-size: var(--text-small);
-    overflow-wrap: anywhere;
-  }
-
-  .note,
-  .status {
-    margin-top: var(--space-4);
-    font-size: var(--text-small);
-    color: var(--color-text-muted);
   }
 
   .problem {
     color: var(--color-danger);
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--space-8);
-    max-width: 320px;
   }
 </style>

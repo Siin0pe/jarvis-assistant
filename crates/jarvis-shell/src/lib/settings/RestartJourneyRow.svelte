@@ -7,6 +7,7 @@
   import type { CommandError } from "../protocol/CommandError";
   import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
+  import Row from "../ui/Row.svelte";
 
   let { send }: { send: Send } = $props();
 
@@ -37,33 +38,10 @@
   }
 </script>
 
-<div class="row restart">
-  <Button aria-disabled={busy} onclick={() => void restart()}>
-    {busy ? texts.general.restart.opening : texts.general.restart.action}
-  </Button>
-  <p class="status problem" role="status">{problem?.() ?? ""}</p>
-</div>
-
-<style>
-  /* The button alone on its row, where the others put a label and a switch. */
-  .row {
-    display: flex;
-    align-items: center;
-    gap: var(--space-16);
-    padding: var(--space-16) 0;
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .row:last-child {
-    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .status {
-    margin: 0;
-    font-size: var(--text-small);
-  }
-
-  .problem {
-    color: var(--color-danger);
-  }
-</style>
+<Row title={texts.general.restart.title} status={problem?.() ?? null} problem>
+  {#snippet actions(titleId)}
+    <Button aria-disabled={busy} aria-describedby={titleId} onclick={() => void restart()}>
+      {busy ? texts.general.restart.opening : texts.general.restart.action}
+    </Button>
+  {/snippet}
+</Row>

@@ -7,7 +7,7 @@ import RadioCard from "./RadioCard.svelte";
 import Select from "./Select.svelte";
 import Switch from "./Switch.svelte";
 import TextField from "./TextField.svelte";
-import SettingRowFixture from "./test/SettingRowFixture.svelte";
+import RowFixture from "./test/RowFixture.svelte";
 import { find, render, text } from "./test/mount";
 
 describe("Switch", () => {
@@ -135,16 +135,34 @@ describe("TextField", () => {
   });
 });
 
-describe("SettingRow", () => {
-  it("names its control by its label, and describes it by its help", () => {
-    const root = render(SettingRowFixture, { help: "Lit les réponses." });
+describe("Row", () => {
+  it("names its control by its title, and describes it by its help, read after the title", () => {
+    const root = render(RowFixture, { help: "Lit les réponses." });
     const input = find<HTMLInputElement>(root, "input");
     expect(input.labels?.[0]?.textContent).toBe("Répondre à voix haute");
-    expect(find(root, `#${input.getAttribute("aria-describedby")}`).textContent).toBe("Lit les réponses.");
+    const help = find(root, `#${input.getAttribute("aria-describedby")}`);
+    expect(help.textContent).toBe("Lit les réponses.");
+    expect(input.labels?.[0]?.nextElementSibling).toBe(help);
   });
 
   it("describes nothing without help", () => {
-    const input = find(render(SettingRowFixture, {}), "input");
+    const input = find(render(RowFixture, {}), "input");
     expect(input.hasAttribute("aria-describedby")).toBe(false);
+  });
+
+  it("asks for a switch's move on a click on its title, and leaves the switch where it is", () => {
+    const onchange = vi.fn();
+    const root = render(RowFixture, { onchange });
+    find<HTMLLabelElement>(root, "label").click();
+    flushSync();
+    expect(onchange).toHaveBeenCalledWith(true);
+    expect(find<HTMLInputElement>(root, "input").checked).toBe(false);
+  });
+
+  it("makes no label of a button's title, which describes the button", () => {
+    const root = render(RowFixture, { button: true });
+    expect(root.querySelector("label")).toBeNull();
+    const button = find(root, "button");
+    expect(find(root, `#${button.getAttribute("aria-describedby")}`).textContent).toBe("Répondre à voix haute");
   });
 });

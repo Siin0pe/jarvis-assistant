@@ -98,7 +98,7 @@ function updates(sent: Command[]): PermissionSettings[] {
 }
 
 function paths(root: HTMLElement): string[] {
-  return [...root.querySelectorAll(".path")].map((element) => element.textContent?.trim() ?? "");
+  return [...root.querySelectorAll(".path .title")].map((element) => element.textContent?.trim() ?? "");
 }
 
 function labelled(root: HTMLElement, label: string): HTMLButtonElement {

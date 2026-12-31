@@ -8,6 +8,7 @@
   // core alone decides.
   import type { MachineState } from "../../protocol/MachineState";
   import { texts } from "../../texts";
+  import Row from "../../ui/Row.svelte";
   import { machineView } from "./machine";
 
   let { machine }: { machine: MachineState | null } = $props();
@@ -21,18 +22,16 @@
   {#if view.parts.length > 0}
     <ul class="parts">
       {#each view.parts as part (part.key)}
-        <li class="part {part.key}">
-          <div class="what">
-            <span class="label">{part.label}</span>
-            {#if part.name !== null}<span class="name">{part.name}</span>{/if}
-            {#if part.detail !== null}<span class="detail">{part.detail}</span>{/if}
-          </div>
-          {#if part.figures.length > 0}
-            <p class="figures">
-              {#each part.figures as figure (figure.unit)}<span class="figure"><span class="value">{figure.value}</span> <span class="unit">{figure.unit}</span></span>{/each}
-            </p>
-          {/if}
-        </li>
+        <Row as="li" class="part {part.key}" title={part.label} help={part.name}>
+          {#if part.detail !== null}<span class="detail text-caption">{part.detail}</span>{/if}
+          {#snippet actions()}
+            {#if part.figures.length > 0}
+              <p class="figures">
+                {#each part.figures as figure (figure.unit)}<span class="figure"><span class="value">{figure.value}</span> <span class="unit">{figure.unit}</span></span>{/each}
+              </p>
+            {/if}
+          {/snippet}
+        </Row>
       {/each}
     </ul>
   {/if}
@@ -50,43 +49,8 @@
     list-style: none;
   }
 
-  .part {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--space-24);
-    padding: var(--space-16) 0;
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .part:last-child {
-    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .what {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    min-width: 0;
-  }
-
-  .label {
-    font-size: var(--text-small);
-    line-height: var(--leading-list);
-    color: var(--color-text-muted);
-  }
-
-  .name {
-    font-size: var(--text-heading);
-    font-weight: var(--weight-medium);
-    line-height: var(--leading-list);
-    color: var(--color-text);
-  }
-
   .detail {
-    font-size: var(--text-small);
-    line-height: var(--leading-list);
-    color: var(--color-text-muted);
+    display: block;
   }
 
   .figures {

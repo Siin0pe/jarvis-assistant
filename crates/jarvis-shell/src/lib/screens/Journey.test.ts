@@ -308,8 +308,8 @@ describe("the journey's frame", () => {
     const root = render(Journey, { journey: machineStep(machine()) });
 
     const parts = [...root.querySelectorAll(".part")].map((part) => [
-      part.querySelector(".label")?.textContent,
-      part.querySelector(".name")?.textContent ?? null,
+      part.querySelector(".title")?.textContent,
+      part.querySelector(".help")?.textContent ?? null,
       part.querySelector(".detail")?.textContent ?? null,
       [...part.querySelectorAll(".figure")].map((figure) => figure.textContent),
     ]);
@@ -324,7 +324,7 @@ describe("the journey's frame", () => {
   it("draws nothing of a processor or a memory the system did not give", () => {
     const root = render(Journey, { journey: machineStep(machine({ processor: null, memoryTotalMib: null })) });
 
-    expect([...root.querySelectorAll(".part .label")].map((label) => label.textContent)).toEqual([
+    expect([...root.querySelectorAll(".part .title")].map((label) => label.textContent)).toEqual([
       "Carte graphique",
     ]);
   });
@@ -332,7 +332,7 @@ describe("the journey's frame", () => {
   it("sends the choice to the next step without a graphics card", () => {
     const root = render(Journey, { journey: machineStep(machine({ card: null })) });
 
-    expect([...root.querySelectorAll(".part .label")].map((label) => label.textContent)).toEqual([
+    expect([...root.querySelectorAll(".part .title")].map((label) => label.textContent)).toEqual([
       "Processeur",
       "Mémoire vive",
     ]);
@@ -345,7 +345,7 @@ describe("the journey's frame", () => {
     const card = { name: "NVIDIA GeForce RTX 5080", backend: "cuda" as const, vramTotalMib: null, vramFreeMib: null, driverVersion: null };
     const root = render(Journey, { journey: machineStep(machine({ card })) });
 
-    expect(find(root, ".part.card .name").textContent).toBe("NVIDIA GeForce RTX 5080");
+    expect(find(root, ".part.card .help").textContent).toBe("NVIDIA GeForce RTX 5080");
     expect(root.querySelector(".part.card .figure")).toBeNull();
     expect(root.querySelector(".part.card .detail")).toBeNull();
     expect(find(root, ".advice").textContent).toBe(
@@ -851,7 +851,7 @@ describe("the journey's frame", () => {
     });
 
     const rows = [...root.querySelectorAll(".shortcuts .row")].map((row) => ({
-      action: row.querySelector(".action")?.textContent,
+      action: row.querySelector(".title")?.textContent,
       keys: [...row.querySelectorAll(".kbds kbd")].map((key) => key.textContent),
       spoken: row.querySelector(".visually-hidden")?.textContent,
     }));

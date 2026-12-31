@@ -43,7 +43,7 @@ describe("the folder step", () => {
   it("shows the disk, the folder, its free space and the space needed", () => {
     const root = render(FolderStep, { journey: journey(REPORT) });
 
-    expect([...root.querySelectorAll(".label")].map((one) => one.textContent)).toEqual([
+    expect([...root.querySelectorAll(".title")].map((one) => one.textContent)).toEqual([
       "Disque",
       "Dossier",
       "Place libre",

@@ -101,7 +101,7 @@ async function mounted(
 /** The row of one memory, by the text it shows. */
 function row(root: HTMLElement, content: string): HTMLElement {
   const found = [...root.querySelectorAll<HTMLElement>("li.item")].find((li) =>
-    li.querySelector(".content")?.textContent?.includes(content),
+    li.querySelector(".title")?.textContent?.includes(content),
   );
   if (!found) throw new Error(`no row ${content}`);
   return found;
@@ -114,7 +114,7 @@ function button(root: HTMLElement, label: string): HTMLButtonElement {
   return found;
 }
 
-const contents = (root: HTMLElement) => [...root.querySelectorAll("li.item")].map((li) => li.querySelector(".content")?.textContent);
+const contents = (root: HTMLElement) => [...root.querySelectorAll("li.item")].map((li) => li.querySelector(".title")?.textContent);
 
 const memoryListCalls = (sent: Command[]) => sent.filter((c) => c.type === "memory.list");
 
@@ -525,10 +525,10 @@ describe("MemorySection, correcting a memory", () => {
     const root = await mounted(send);
 
     const entry = row(root, "Fais d'abord un plan");
-    expect(entry.querySelector(".task")?.textContent).toBe("Procédure · fiche de révision");
+    expect(entry.querySelector(".eyebrow")?.textContent).toBe("Procédure · fiche de révision");
 
     const field = await correct(root, "Fais d'abord un plan");
-    expect(find(root, "li.item .task").textContent).toBe("Procédure · fiche de révision");
+    expect(find(root, "li.item .eyebrow").textContent).toBe("Procédure · fiche de révision");
 
     await type(field, "Fais un plan, des exemples et un résumé.", "Enter");
 
@@ -538,7 +538,7 @@ describe("MemorySection, correcting a memory", () => {
       content: "Fais un plan, des exemples et un résumé.",
     });
     const updated = row(root, "un résumé");
-    expect(updated.querySelector(".task")?.textContent).toBe("Procédure · fiche de révision");
+    expect(updated.querySelector(".eyebrow")?.textContent).toBe("Procédure · fiche de révision");
   });
 });
 

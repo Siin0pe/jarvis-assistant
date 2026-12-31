@@ -2,7 +2,7 @@
   // One list of « Affichage »: it stays on `selected`, what the core holds,
   // unless the choice made was taken.
   import Select, { type SelectOption } from "../ui/Select.svelte";
-  import SettingRow from "../ui/SettingRow.svelte";
+  import Row from "../ui/Row.svelte";
   import type { DisplayChoice, DisplayField } from "./display.svelte";
 
   let {
@@ -40,7 +40,7 @@
   }
 </script>
 
-<SettingRow {label} help={problem ?? help}>
+<Row title={label} help={problem ?? help}>
   {#snippet control(id, helpId)}
     <Select
       {id}
@@ -53,4 +53,4 @@
       onchange={(event) => void choose(event.currentTarget.value as T)}
     />
   {/snippet}
-</SettingRow>
+</Row>

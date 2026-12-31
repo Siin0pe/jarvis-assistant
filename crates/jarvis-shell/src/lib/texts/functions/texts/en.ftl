@@ -52,6 +52,7 @@ functions-functions-settings-secretSet = Saved
 functions-functions-settings-refused-unavailable = This function cannot be set up right now.
 functions-functions-settings-refused-invalid = Jarvis refuses these values.
 functions-functions-settings-refused-other = The change could not be made. Try again in a moment.
+functions-general-restart-title = First launch
 functions-general-restart-action = Run the welcome again
 functions-general-restart-opening = Opening the welcome…
 functions-general-restart-refused = Jarvis could not open the welcome again.

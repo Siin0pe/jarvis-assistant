@@ -127,7 +127,7 @@ describe("connections in « Fonctions »", () => {
     const { root, store } = mount();
     await settle();
     const rows = [...root.querySelectorAll(".row")];
-    expect(rows.map((row) => row.querySelector(".name")?.textContent)).toEqual(["Recherche web", "Agenda"]);
+    expect(rows.map((row) => row.querySelector(".title")?.textContent)).toEqual(["Recherche web", "Agenda"]);
     expect(rows[1].textContent).toContain("Connexion · Déconnectée");
     expect(root.textContent).toContain("1 activée sur 2");
 

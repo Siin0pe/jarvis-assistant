@@ -13,7 +13,7 @@
   import type { RecognitionModel } from "../protocol/RecognitionModel";
   import { texts } from "../texts";
   import Select from "../ui/Select.svelte";
-  import SettingRow from "../ui/SettingRow.svelte";
+  import Row from "../ui/Row.svelte";
   import { SettingChoice } from "./choice.svelte";
   import { isRecognitionModel, recognitionDownload, recognitionOptions } from "./recognition";
 
@@ -62,7 +62,7 @@
   void choice.load();
 </script>
 
-<SettingRow label={texts.recognition.label} help={problem ?? download ?? texts.recognition.help} {stacked}>
+<Row title={texts.recognition.label} help={problem ?? download ?? texts.recognition.help} {stacked}>
   {#snippet control(id, helpId)}
     <Select
       {id}
@@ -78,4 +78,4 @@
       }}
     />
   {/snippet}
-</SettingRow>
+</Row>
