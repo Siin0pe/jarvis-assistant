@@ -12,8 +12,10 @@ use std::sync::Arc;
 use jarvis_protocol::{
     CommandError, CommandOutcome, HistoryCursor, PageSize, SessionId, StoreError,
 };
+use tokio::sync::MutexGuard;
 
 use super::Orchestrator;
+use super::running::Slot;
 use crate::sessions::OpenSession;
 
 impl Orchestrator {
@@ -29,8 +31,11 @@ impl Orchestrator {
     /// listening was stopped, and the session closes as `listen.stop`
     /// closes it, unless a wake, an exchange or a turn came meanwhile.
     pub(super) async fn end_session_at_rest(&self) {
+        // Read with the running lock held: a request that took it first
+        // cleared the conversation's end by starting its turn.
+        let running = self.running.lock().await;
         if self.listen.take_session_due() {
-            self.close_session().await;
+            self.close_held(running).await;
         }
     }
 
@@ -41,16 +46,21 @@ impl Orchestrator {
     /// requests in the background, once the history wrote them (EF-29,
     /// ADR-0039): the close never waits for the disk.
     pub async fn close_session(&self) {
-        let closed = {
-            // Held while the session changes: no turn starts in between, and
-            // any draining turn task finishes before the session is replaced
-            // or Jarvis shuts down (ADR-0165).
-            let _running = self.interrupt_held().await;
-            self.wait_draining().await;
-            let profile = self.profiles.active();
-            self.settle_pending_switch();
-            self.shared.lock().take(&profile)
-        };
+        let running = self.running.lock().await;
+        self.close_held(running).await;
+    }
+
+    /// [`close_session`](Self::close_session), with the running lock taken by
+    /// the caller. It is held while the session changes: no turn starts in
+    /// between, and any draining turn task finishes before the session is
+    /// replaced or Jarvis shuts down (ADR-0165).
+    async fn close_held(&self, mut running: MutexGuard<'_, Slot>) {
+        self.end_turn_in(&mut running).await;
+        self.wait_draining().await;
+        let profile = self.profiles.active();
+        self.settle_pending_switch();
+        let closed = self.shared.lock().take(&profile);
+        drop(running);
         self.remember(&closed);
     }
 

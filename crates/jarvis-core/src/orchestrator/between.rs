@@ -42,7 +42,7 @@ impl BetweenAnswers for Orchestrator {
 }
 
 impl Orchestrator {
-    /// [`interrupt_held`](Self::interrupt_held) for a change an update
+    /// Ends the turn and keeps the running lock, for a change an update
     /// being installed refuses (the conversation, the model): checked before
     /// anything is cut, under the lock the change keeps, and waits for any
     /// draining turn task to finish before the change applies (ADR-0165).
