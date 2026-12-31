@@ -42,8 +42,8 @@ pub(in crate::agent) fn request_parts(input: &UserInput) -> Result<Vec<ToolConte
     })
 }
 
-/// Whether `text` of a request is the paths of its files. They came from outside with the files: what a name holds was not
-/// given by the user.
+/// Whether `text` of a request is the paths of its files. They came from
+/// outside with the files: what a name holds was not given by the user.
 pub(in crate::agent) fn is_attached_paths(text: &str) -> bool {
     text.starts_with(ATTACHED)
 }
