@@ -170,15 +170,6 @@ pub enum ManifestError {
     /// A setting whose options or default do not match its kind.
     #[error("setting {0}: options or default do not match its kind")]
     BadSetting(String),
-    /// A tool of a plugin not allowed to receive the user's words declares
-    /// `hearsRequest` (ADR-0182, ADR-0191).
-    #[error("plugin {plugin} tool {tool} may not declare hearsRequest")]
-    HearsRequestReserved {
-        /// The plugin id.
-        plugin: String,
-        /// The tool name.
-        tool: String,
-    },
     /// A tool that sets `pathLookup` without declaring any `paths`.
     #[error("tool {0} says pathLookup without paths")]
     PathLookupWithoutPaths(String),

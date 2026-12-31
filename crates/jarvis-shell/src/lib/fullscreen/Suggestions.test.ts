@@ -38,7 +38,6 @@ function tool(name: string, suggestion?: Localized): ToolPolicy {
     ids: [],
     alwaysAllowBy: null,
     untrustedOutput: false,
-    hearsRequest: false,
     opens: [],
     ...(suggestion === undefined ? {} : { suggestion }),
   };

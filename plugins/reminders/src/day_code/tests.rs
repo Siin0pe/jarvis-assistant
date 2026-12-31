@@ -2,7 +2,9 @@ use jiff::civil::{Date, DateTime, Weekday, date};
 use jiff::tz::TimeZone;
 use jiff::{ToSpan as _, ZonedDateTime};
 
-use super::{Moment, moment};
+use std::time::Duration;
+
+use super::{Moment, Shift, moment, shift};
 
 fn now(day: Date) -> ZonedDateTime {
     let zone = TimeZone::get("Europe/Paris").expect("a zone");
@@ -10,7 +12,7 @@ fn now(day: Date) -> ZonedDateTime {
 }
 
 fn at(day: &str, time: &str, now: &ZonedDateTime) -> Option<DateTime> {
-    let found = moment(day, time, now, None, false).expect("codes read");
+    let found = moment(day, time, now, None).expect("codes read");
     found.map(|moment| moment.datetime())
 }
 
@@ -58,7 +60,7 @@ fn a_duration_counts_from_now() {
         ("PT10M", date(2026, 12, 31).at(13, 10, 0, 0)),
         ("PT11H30M", date(2027, 1, 1).at(0, 30, 0, 0)),
     ] {
-        let found = moment("", time, &now, None, false).expect("read");
+        let found = moment("", time, &now, None).expect("read");
         assert!(matches!(found, Some(Moment::After(_))), "{time}");
         assert_eq!(at("today", time, &now), Some(expected), "{time}");
     }
@@ -69,7 +71,7 @@ fn a_change_keeps_what_its_codes_leave_empty() {
     let now = now(date(2026, 12, 27));
     let kept = Some(date(2027, 1, 4).at(8, 30, 0, 0));
     let changed = |day, time| {
-        let found = moment(day, time, &now, kept, true).expect("read");
+        let found = moment(day, time, &now, kept).expect("read");
         found.map(|moment| moment.datetime())
     };
     assert_eq!(changed("", ""), None);
@@ -80,7 +82,7 @@ fn a_change_keeps_what_its_codes_leave_empty() {
     );
     // Its day has passed: the hour is the next time it comes.
     let rung = Some(date(2026, 12, 20).at(8, 30, 0, 0));
-    let found = moment("", "15:00", &now, rung, true).expect("read");
+    let found = moment("", "15:00", &now, rung).expect("read");
     assert_eq!(
         found.map(|moment| moment.datetime()),
         Some(date(2026, 12, 27).at(15, 0, 0, 0))
@@ -99,9 +101,21 @@ fn a_code_that_cannot_be_read_is_refused() {
         ("", "PT0M"),
         ("tomorrow", "PT10M"),
     ] {
-        assert!(
-            moment(day, time, &now, None, false).is_err(),
-            "{day} {time}"
-        );
+        assert!(moment(day, time, &now, None).is_err(), "{day} {time}");
+    }
+}
+
+#[test]
+fn a_signed_duration_adds_or_takes_off() {
+    let five = Duration::from_secs(300);
+    for (code, less) in [("+PT5M", false), ("-PT5M", true)] {
+        let found = shift(code).expect("read");
+        assert_eq!(found, Some(Shift { less, length: five }), "{code}");
+    }
+    for code in ["PT5M", "15:00", ""] {
+        assert_eq!(shift(code).expect("read"), None, "{code}");
+    }
+    for code in ["+5", "-", "+PT0M", "+-PT5M"] {
+        assert!(shift(code).is_err(), "{code}");
     }
 }

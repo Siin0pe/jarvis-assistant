@@ -7,10 +7,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use jarvis_protocol::{
-    Localized, MCP_META_ANSWER, MCP_META_NAMES, MCP_META_SAID, MCP_META_TURN_ID, MCP_META_UNRUN,
-    SaidTurn,
-};
+use jarvis_protocol::{Localized, MCP_META_ANSWER, MCP_META_NAMES, MCP_META_TURN_ID};
 use parking_lot::Mutex;
 use rmcp::ServerHandler;
 use rmcp::handler::server::tool::parse_json_object;
@@ -19,20 +16,17 @@ use rmcp::model::{
     ListToolsResult, MetaObject, PaginatedRequestParams, ServerCapabilities, ServerConfig,
 };
 use rmcp::service::{NotificationContext, RequestContext, RoleServer};
-use serde::Deserialize as _;
 use serde_json::{Map, Value};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
+use crate::day_code::{self, Shift};
 use crate::error::RemindersError;
-use crate::given;
 use crate::model::{Repeat, system_zone};
 use crate::names::RemindersTool;
 use crate::period::Period;
 use crate::ring::{self, Reminders, SNOOZE_MINUTES};
-use crate::said::SaidTime;
-use crate::said_length::Shift;
 use crate::spoken;
 use crate::store::{Change, NewReminder, Store};
 use crate::wanted::{lines, names};
@@ -55,7 +49,7 @@ const NOTICES_KEPT: usize = 8;
 const COUNTED_FROM_NOW: &str = " It rings after that delay, counted from now. The user only needs \
      to hear that it is set, with the delay they gave: list nothing, and say no other date.";
 
-/// What the model reads after a reminder moved by what the user adds or takes
+/// What the model reads after a reminder moved by the time added to it or taken
 /// off.
 const COUNTED_FROM_ITS_END: &str = " The time was added to its old end, or taken off it. The user \
      only needs to hear the new time: list nothing, and work nothing out.";
@@ -137,12 +131,6 @@ impl RemindersServer {
         if cancel.is_cancelled() {
             return Err(cancelled());
         }
-        if let Err(missing) = arguments.said().check(arguments.repeat.needs_day()) {
-            return Ok(failure(&missing.into()));
-        }
-        if arguments.repeat == Repeat::Once && arguments.said().comes_back() {
-            return Ok(failure(&RemindersError::NoRepeat));
-        }
         let zone = match arguments.time_zone.take() {
             Some(zone) => zone,
             None => system_zone().map_err(|error| invalid(&error))?,
@@ -154,7 +142,6 @@ impl RemindersServer {
             Err(error) => return Ok(failure(&error)),
         };
         let (delayed, at) = (first.delayed, first.at);
-        let timer = arguments.said().names_a_timer(&arguments.text);
         let new = NewReminder {
             text: arguments.text,
             at,
@@ -167,19 +154,16 @@ impl RemindersServer {
             let mut state = self.reminders.state.lock().await;
             let done = match &delayed {
                 Some(at) => {
-                    let others = if timer {
-                        state.timers_running(now)
-                    } else {
-                        Ok(String::new())
-                    };
-                    others.and_then(|others| {
-                        let text = state.create_at(new, at.timestamp(), now, id.clone())?;
-                        Ok(format!("{text}{COUNTED_FROM_NOW}{others}"))
-                    })
+                    state
+                        .create_at(new, at.timestamp(), now, id.clone())
+                        .map(|mut text| {
+                            text.push_str(COUNTED_FROM_NOW);
+                            text
+                        })
                 }
                 None => state.create(new, now, id.clone()),
             };
-            let said = created_answer(&state, &id, timer, now);
+            let said = created_answer(&state, &id, now);
             let names = reminder_name(&state, &id);
             (done, said, names)
         };
@@ -208,7 +192,7 @@ impl RemindersServer {
         turn: Option<&str>,
         cancel: &CancellationToken,
     ) -> Result<CallToolResponse, ErrorData> {
-        let mut arguments: UpdateArgs = parse_json_object(arguments)?;
+        let arguments: UpdateArgs = parse_json_object(arguments)?;
         if cancel.is_cancelled() {
             return Err(cancelled());
         }
@@ -223,22 +207,14 @@ impl RemindersServer {
             else {
                 return Ok(failure(&RemindersError::Unknown(arguments.id)));
             };
-            let added = turn.zip(arguments.time_said.as_ref().and_then(SaidTime::shift));
+            let shift = day_code::shift(&arguments.time).ok().flatten();
+            let added = turn.zip(shift);
             if added.is_some_and(|(turn, by)| self.added.lock().holds(turn, &arguments.id, by)) {
                 return Ok(failure(&RemindersError::AlreadyAdded));
             }
-            let codes = retime::write_at(reminder, &mut arguments, now);
-            let words = retime::new_date(reminder, &arguments, now);
-            let date = match (codes, words) {
-                // A code read wrong counts only when the words give no date.
-                (
-                    Err(wrong),
-                    Ok(NewDate::Kept | NewDate::At(_)) | Err(RemindersError::NoNewDate),
-                )
-                | (_, Err(wrong)) => return Ok(failure(&wrong)),
-                // A duration ends at its instant, not at a local time.
-                (Ok(Some(ends)), Ok(NewDate::At(_))) => NewDate::Counted(ends),
-                (_, Ok(date)) => date,
+            let date = match retime::new_date(reminder, &arguments, now) {
+                Ok(date) => date,
+                Err(wrong) => return Ok(failure(&wrong)),
             };
             let (at, ends) = match date {
                 NewDate::Kept => (None, None),
@@ -378,7 +354,7 @@ impl ServerHandler for RemindersServer {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        let mut arguments = request.arguments.unwrap_or_default();
+        let arguments = request.arguments.unwrap_or_default();
         let cancel = context.ct.clone();
         let Some(tool) = RemindersTool::from_name(request.name.as_ref()) else {
             return Err(ErrorData::invalid_params(
@@ -386,15 +362,6 @@ impl ServerHandler for RemindersServer {
                 None,
             ));
         };
-        // Another shape is no words: a day or a time is then refused.
-        let said = context
-            .meta
-            .get(MCP_META_SAID)
-            .and_then(|said| Vec::<SaidTurn>::deserialize(said).ok())
-            .unwrap_or_default();
-        if let Err(told) = given::check(tool, &mut arguments, &said) {
-            return Ok(unrun(&told));
-        }
         let turn = context.meta.get(MCP_META_TURN_ID).and_then(Value::as_str);
         match tool {
             RemindersTool::Create => self.create(arguments, &cancel).await,
@@ -453,10 +420,10 @@ fn noted_answer(state: &Store, id: &str, now: u64) -> Option<Localized> {
 }
 
 /// What Jarvis says of the reminder `id`, just created, with another one like
-/// it or, for a `timer`, those that still run.
-fn created_answer(state: &Store, id: &str, timer: bool, now: u64) -> Option<Localized> {
+/// it.
+fn created_answer(state: &Store, id: &str, now: u64) -> Option<Localized> {
     let reminder = state.reminders.iter().find(|one| one.id == id)?;
-    let beside = state.beside(reminder, timer, now).ok()?;
+    let beside = state.beside(reminder).ok()?;
     spoken::noted(reminder, &beside, now)
 }
 
@@ -488,16 +455,6 @@ fn said_answer(
 /// The tool result of a refusal or a failure, which the model reads.
 fn failure(error: &RemindersError) -> CallToolResponse {
     CallToolResult::error(vec![ContentBlock::text(error.to_string())]).into()
-}
-
-/// The error of a call refused before it ran: the core does not count it as
-/// a tool that ran (ADR-0182).
-fn unrun(told: &str) -> CallToolResponse {
-    let mut result = CallToolResult::error(vec![ContentBlock::text(told)]);
-    let mut meta = Map::with_capacity(1);
-    meta.insert(MCP_META_UNRUN.to_owned(), Value::Bool(true));
-    result.meta = Some(MetaObject(meta));
-    result.into()
 }
 
 /// A cancelled call's error.

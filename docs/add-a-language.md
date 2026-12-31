@@ -83,16 +83,6 @@ there.
 - `crates/jarvis-core/src/listen/follow_up/lexicon.rs`
 - `crates/jarvis-core/src/agent/pending.rs`
 - `crates/jarvis-core/src/agent/given/people.rs`
-- `plugins/reminders/src/given/change.rs`
-- `plugins/reminders/src/given/delay.rs`
-- `plugins/reminders/src/given/request.rs`
-- `plugins/reminders/src/said/day.rs`
-- `plugins/reminders/src/said.rs`
-- `plugins/reminders/src/said_length.rs`
-
-In `jarvis.reminders`, the lists of `said` and `said_length` are chained in one
-place, the `heard!` macro of `plugins/reminders/src/heard.rs`: add `es` there,
-and the compiler asks `es.rs` for every list.
 
 ## 4. Add a voice
 

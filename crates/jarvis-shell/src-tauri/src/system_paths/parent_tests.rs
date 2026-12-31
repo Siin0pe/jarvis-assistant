@@ -42,7 +42,6 @@ fn policy(name: &str, effect: ToolEffect, shallow: bool) -> ToolPolicy {
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
-        hears_request: false,
         mail: None,
         opens: Vec::new(),
         slow: None,

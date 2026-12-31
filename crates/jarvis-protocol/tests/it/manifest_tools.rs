@@ -150,29 +150,14 @@ fn a_wait_sentence_belongs_to_a_read() {
     ));
 }
 
+/// No manifest can ask for what the user said, the reminders' neither.
 #[test]
-fn hears_request_is_reserved_to_the_reminders_plugin() {
-    // Another plugin may not ask for what the user said (ADR-0182, ADR-0191).
+fn no_tool_can_ask_for_the_users_words() {
     let refused = tool(&format!("{}, hearsRequest = true", read()));
     assert!(
-        matches!(
-            &refused,
-            Err(ManifestError::HearsRequestReserved { plugin, tool })
-                if plugin == "jarvis.files" && tool == "files.search"
-        ),
+        matches!(&refused, Err(ManifestError::Toml(_))),
         "{refused:?}"
     );
-    // Leaving it out or setting it false stays accepted.
-    assert!(!tool("").unwrap().engine.unwrap().tools[0].hears_request);
-    assert!(
-        !tool(", hearsRequest = false")
-            .unwrap()
-            .engine
-            .unwrap()
-            .tools[0]
-            .hears_request
-    );
-    // `jarvis.reminders` may declare it on both reads and changes.
     let reminders = PluginManifest::from_toml(
         "[plugin]\n\
          id = \"jarvis.reminders\"\n\
@@ -182,12 +167,7 @@ fn hears_request_is_reserved_to_the_reminders_plugin() {
          api = \"1\"\n\
          [engine]\n\
          mcp = [{ name = \"reminders\", bin = \"jarvis-reminders\" }]\n\
-         tools = [\n\
-           { name = \"reminders.list\", effect = { changes = false, reversible = true, leaves = false, ask = \"never\" }, hearsRequest = true },\n\
-           { name = \"reminders.create\", effect = { changes = true, reversible = true, leaves = false, ask = \"never\" }, hearsRequest = true },\n\
-         ]\n",
-    )
-    .unwrap();
-    let tools = reminders.engine.unwrap().tools;
-    assert!(tools.iter().all(|tool| tool.hears_request));
+         tools = [{ name = \"reminders.list\", effect = { changes = false, reversible = true, leaves = false, ask = \"never\" }, hearsRequest = true }]\n",
+    );
+    assert!(reminders.is_err(), "{reminders:?}");
 }

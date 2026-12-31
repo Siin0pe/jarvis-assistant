@@ -4,20 +4,11 @@
 use serde::Deserialize;
 
 use crate::model::{DayName, Repeat};
-use crate::said::{SaidDay, SaidTime, SaidWhen};
 
 /// What `reminders.create` takes.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct CreateArgs {
-    /// The user's own words that give the day; absent when the reminders
-    /// window creates a reminder directly.
-    #[serde(default)]
-    pub(crate) day_said: Option<SaidDay>,
-    /// The user's own words that give the time or delay; absent when the
-    /// reminders window creates a reminder directly.
-    #[serde(default)]
-    pub(crate) time_said: Option<SaidTime>,
     /// The day, as a code (`day_code`).
     #[serde(default)]
     pub(crate) day: String,
@@ -41,30 +32,17 @@ pub(crate) struct CreateArgs {
     pub(crate) days: Vec<DayName>,
 }
 
-impl CreateArgs {
-    /// The day and time words the caller supplied, for validation before
-    /// anything is created.
-    pub(crate) fn said(&self) -> SaidWhen<'_> {
-        SaidWhen::new(self.day_said.as_ref(), self.time_said.as_ref())
-    }
-}
-
 /// What `reminders.update` takes: at least one field besides `id`.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct UpdateArgs {
     /// The reminder to change.
     pub(crate) id: String,
-    /// The user's own words that give the new day.
-    #[serde(default)]
-    pub(crate) day_said: Option<SaidDay>,
-    /// The user's own words that give the new time or delay.
-    #[serde(default)]
-    pub(crate) time_said: Option<SaidTime>,
     /// The new day, as a code (`day_code`); empty keeps it.
     #[serde(default)]
     pub(crate) day: String,
-    /// The new hour or a duration from now; empty keeps it.
+    /// The new hour, a duration from now, or time added to the end it has or
+    /// taken off it (`+PT5M`, `-PT5M`); empty keeps it.
     #[serde(default)]
     pub(crate) time: String,
     /// A new text.
@@ -82,17 +60,6 @@ pub(crate) struct UpdateArgs {
     /// New weekdays, for a weekly repeat.
     #[serde(default)]
     pub(crate) days: Option<Vec<DayName>>,
-}
-
-impl UpdateArgs {
-    /// The day and time words that hold something: a change leaves them empty
-    /// when it keeps the date or only moves the day.
-    pub(crate) fn said(&self) -> SaidWhen<'_> {
-        SaidWhen::new(
-            self.day_said.as_ref().filter(|day| !day.is_empty()),
-            self.time_said.as_ref().filter(|time| !time.is_empty()),
-        )
-    }
 }
 
 /// What `reminders.done` and `reminders.cancel` take.

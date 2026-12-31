@@ -1,6 +1,5 @@
-//! When a new reminder first rings: a delay the plugin reads in the user's
-//! words, else the model's `day` and `time` codes, else the date the window
-//! wrote.
+//! When a new reminder first rings: the model's `day` and `time` codes, else
+//! the date the window wrote.
 
 use jiff::ZonedDateTime;
 use jiff::civil::DateTime;
@@ -30,52 +29,35 @@ pub(super) fn date(
     arguments: &CreateArgs,
     now: &ZonedDateTime,
 ) -> Result<Result<First, RemindersError>, ErrorData> {
-    let days = arguments.days.as_slice();
-    let day = day_code::first_day(&arguments.day, arguments.repeat, days);
-    let code = day_code::moment(day, &arguments.time, now, None, false);
-    let written = arguments.at.as_deref().map(model::parse_at);
-    let once = arguments.repeat == Repeat::Once;
-    if once {
-        let hint = match &code {
-            Ok(Some(moment)) => Some(moment.datetime()),
-            _ => written.as_ref().and_then(|at| at.as_ref().ok()).copied(),
+    // The window writes `at`; the model writes codes, and leaves empty what
+    // the user did not give.
+    if arguments.at.is_none() {
+        let no_day = arguments.repeat.needs_day() && arguments.day.trim().is_empty();
+        let missing = match (no_day, arguments.time.trim().is_empty()) {
+            (false, false) => None,
+            (false, true) => Some(RemindersError::NoTime),
+            (true, false) => Some(RemindersError::NoDay),
+            (true, true) => Some(RemindersError::NoDayNorTime),
         };
-        // A delay read in the user's words goes before the codes.
-        match arguments.said().delayed(&arguments.text, hint, now) {
-            Ok(Some(ends)) => {
-                return Ok(Ok(First {
-                    at: ends.datetime(),
-                    delayed: Some(ends),
-                }));
-            }
-            Ok(None) => {}
-            Err(missing) => return Ok(Err(missing.into())),
+        if let Some(missing) = missing {
+            return Ok(Err(missing));
         }
     }
-    let at = match code {
+    let days = arguments.days.as_slice();
+    let day = day_code::first_day(&arguments.day, arguments.repeat, days);
+    let at = match day_code::moment(day, &arguments.time, now, None) {
         Err(wrong) => return Ok(Err(wrong)),
         Ok(Some(Moment::After(ends))) => {
-            if !arguments.said().allows_a_duration() {
-                return Ok(Err(day_code::duration_beside_words()));
-            }
             return Ok(Ok(First {
                 at: day_code::on_repeat(ends.datetime(), arguments.repeat, days),
-                delayed: once.then_some(ends),
+                delayed: (arguments.repeat == Repeat::Once).then_some(ends),
             }));
         }
         Ok(Some(Moment::At(at))) => day_code::on_repeat(at, arguments.repeat, days),
-        Ok(None) => match written {
+        Ok(None) => match arguments.at.as_deref().map(model::parse_at) {
             Some(at) => at.map_err(|error| invalid(&error))?,
-            None => return Ok(Err(RemindersError::NoNewDate)),
+            None => return Ok(Err(RemindersError::NoTime)),
         },
     };
-    let at = if once {
-        arguments
-            .said()
-            .date(at, now.datetime())
-            .map_err(Into::into)
-    } else {
-        Ok(at)
-    };
-    Ok(at.map(|at| First { at, delayed: None }))
+    Ok(Ok(First { at, delayed: None }))
 }

@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use jarvis_plugins::StdioLauncher;
 use jarvis_protocol::{
-    Lang, McpLauncher, McpServerSpec, McpSession, PluginId, PluginNoticeMessage, SaidResult,
-    SaidTurn, ToolCall, ToolCallId, ToolContent, ToolOutcome, TurnId,
+    Lang, McpLauncher, McpServerSpec, McpSession, PluginId, PluginNoticeMessage, ToolCall,
+    ToolCallId, ToolContent, ToolOutcome, TurnId,
 };
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
@@ -227,31 +227,29 @@ async fn a_reminder_missed_before_the_start_rings_at_once() {
     session.stop().await;
 }
 
-/// What the server answers to a call of the turn `turn`, with what the user
-/// said.
+/// What the server answers to a call of the turn `turn`.
 async fn answered(
     session: &dyn McpSession,
     turn: &str,
-    said: &[SaidTurn],
     tool: &str,
     arguments: Value,
-) -> ((ToolOutcome, bool), String) {
+) -> (ToolOutcome, String) {
     let request = call(tool, arguments);
     let turn = TurnId::new(turn);
-    let call = session.call_with_said(&turn, Lang::Fr, said, &request, CancellationToken::new());
-    let Ok(SaidResult { result, unrun }) = timeout(WAIT, call).await else {
+    let call = session.call(&turn, Lang::Fr, &request, CancellationToken::new());
+    let Ok(result) = timeout(WAIT, call).await else {
         panic!("the call took too long");
     };
     let Some(ToolContent::Text { text }) = result.content.first() else {
         panic!("no text in {result:?}");
     };
-    ((result.outcome, unrun), text.clone())
+    (result.outcome, text.clone())
 }
 
-/// The words come with the call: they are checked, they give the time added,
-/// and the same time is added once a turn (ADR-0182).
+/// The same time is added to the same reminder once a turn: the turn's id
+/// comes with the call.
 #[tokio::test]
-async fn the_users_words_check_and_add_the_time_once_a_turn() {
+async fn the_same_time_is_added_once_a_turn() {
     let data = tempfile::tempdir().expect("a data folder");
     let (sender, _notices) = mpsc::channel(8);
     let server = McpServerSpec {
@@ -271,46 +269,25 @@ async fn the_users_words_check_and_add_the_time_once_a_turn() {
     .await
     .expect("the start took too long")
     .expect("the reminders server starts");
-    let said = |words: &str| {
-        [SaidTurn {
-            said: words.to_owned(),
-            ..SaidTurn::default()
-        }]
-    };
-    let timer = json!({
-        "daySaid": "",
-        "timeSaid": "dix minutes",
-        "text": "Minuteur",
-        "at": "2099-01-01T10:00"
-    });
+    let timer = json!({ "text": "Minuteur", "day": "", "time": "PT10M" });
+    let (outcome, told) = answered(&*session, "t1", "reminders.create", timer).await;
+    assert_eq!(outcome, ToolOutcome::Done, "{told}");
 
-    let (outcome, told) = answered(&*session, "t1", &[], "reminders.create", timer.clone()).await;
-    assert_eq!(outcome, (ToolOutcome::Failed, true), "{told}");
-    let unsaid = said("mets un minuteur de dix");
-    let (outcome, told) =
-        answered(&*session, "t1", &unsaid, "reminders.create", timer.clone()).await;
-    assert_eq!(outcome, (ToolOutcome::Failed, true), "{told}");
-    let asked = said("mets un minuteur de dix minutes");
-    let (outcome, told) = answered(&*session, "t1", &asked, "reminders.create", timer).await;
-    assert_eq!(outcome, (ToolOutcome::Done, false), "{told}");
-
-    let (_, listed) = answered(&*session, "t2", &[], "reminders.list", json!({})).await;
+    let (_, listed) = answered(&*session, "t2", "reminders.list", json!({})).await;
     let id = id_of(&listed);
-    let more = said("rajoute 5 minutes");
-    // The end the model works out is left aside.
-    let change = json!({ "id": id, "daySaid": "", "timeSaid": "", "at": "2099-01-01T10:00" });
+    let change = json!({ "id": id, "day": "", "time": "+PT5M" });
     let update = "reminders.update";
-    let (outcome, told) = answered(&*session, "t2", &more, update, change.clone()).await;
-    assert_eq!(outcome, (ToolOutcome::Done, false), "{told}");
-    let (_, once) = answered(&*session, "t2", &[], "reminders.list", json!({})).await;
-    let (outcome, told) = answered(&*session, "t2", &more, update, change.clone()).await;
-    assert_eq!(outcome, (ToolOutcome::Failed, false), "{told}");
+    let (outcome, told) = answered(&*session, "t2", update, change.clone()).await;
+    assert_eq!(outcome, ToolOutcome::Done, "{told}");
+    let (_, once) = answered(&*session, "t2", "reminders.list", json!({})).await;
+    let (outcome, told) = answered(&*session, "t2", update, change.clone()).await;
+    assert_eq!(outcome, ToolOutcome::Failed, "{told}");
     assert!(told.contains("already made"), "{told}");
-    let (_, twice) = answered(&*session, "t2", &[], "reminders.list", json!({})).await;
+    let (_, twice) = answered(&*session, "t2", "reminders.list", json!({})).await;
     assert_eq!(once, twice);
     // Asked again in another turn, it counts again.
-    let (outcome, told) = answered(&*session, "t3", &more, update, change).await;
-    assert_eq!(outcome, (ToolOutcome::Done, false), "{told}");
+    let (outcome, told) = answered(&*session, "t3", update, change).await;
+    assert_eq!(outcome, ToolOutcome::Done, "{told}");
     session.stop().await;
 }
 

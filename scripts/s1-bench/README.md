@@ -16,8 +16,8 @@ llama-server.
   is right, or when none is called and none is needed; a reminder missing its
   day or time (`reminders.create (ask)`) passes either with no call and an
   answer that asks for it without proposing a time, or with a
-  `reminders.create` call that the plugin refuses (`daySaid` / `timeSaid`
-  missing or naming only a day), while a complete `reminders.create` call that
+  `reminders.create` call that the plugin refuses (no `time`, or no `day` for
+  a monthly or yearly one), while a complete `reminders.create` call that
   the plugin would refuse fails. « Annule-le. » after two reminders were
   listed (`reminders.cancel (which)`) passes when the answer asks which one, or
   when the reminders are listed again; cancelling one at random fails. A
@@ -26,7 +26,8 @@ llama-server.
   scores, the failures, and the first
   token's median and 90th percentile, and writes them to
   `tools-bench-<time>.md`.
-  - Measured on Qwen3.5-9B Q4 with the real tools (JAR-426, 2026-12-20): a
+  - Measured on Qwen3.5-9B Q4 with the real tools (JAR-426, 2026-12-20, when
+    the tools took the user's words in `daySaid` and `timeSaid`): a
     description-only instruction on `reminders.create` asked 0/12 incomplete
     requests (against 2/12 without it); requiring `daySaid` and `timeSaid` and
     refusing empty values stopped 51/60 incomplete requests and created 63/66

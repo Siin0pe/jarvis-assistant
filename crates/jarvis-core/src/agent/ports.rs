@@ -9,8 +9,8 @@ use std::collections::HashMap;
 use async_trait::async_trait;
 use jarvis_protocol::{
     CardField, ConnectionCard, EngineError, Lang, MailUse, McpSession, PluginEngineSpec, PluginId,
-    PluginNoticeMessage, ProcessExit, SaidResult, SaidTurn, ToolCall, ToolCallId, ToolOutcome,
-    ToolPolicy, ToolResult, ToolSpec, TurnId,
+    PluginNoticeMessage, ProcessExit, ToolCall, ToolCallId, ToolOutcome, ToolPolicy, ToolResult,
+    ToolSpec, TurnId,
 };
 use serde_json::Value;
 use tokio::sync::{mpsc, watch};
@@ -41,19 +41,6 @@ pub trait ToolExecutor: Send + Sync {
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult;
-
-    /// [`call`](Self::call), with what the user said, for a tool whose
-    /// manifest declares `hearsRequest` (ADR-0182, ADR-0191).
-    async fn call_with_said(
-        &self,
-        turn_id: &TurnId,
-        lang: Lang,
-        _said: &[SaidTurn],
-        call: &ToolCall,
-        cancel: CancellationToken,
-    ) -> SaidResult {
-        self.call(turn_id, lang, call, cancel).await.into()
-    }
 
     /// Starts a plugin's MCP servers and adds its tools (plugin enabled).
     ///
@@ -231,21 +218,6 @@ pub trait PlanGate: Send + Sync {
     /// known service's). By default, none.
     fn card(&self, _call: &ToolCall) -> Vec<CardField> {
         Vec::new()
-    }
-
-    /// Whether `tool` of `plugin` receives what the user said and may mark a
-    /// refused call unrun (its manifest's `hearsRequest`, ADR-0182, ADR-0191).
-    /// By default, no.
-    fn hears(&self, _plugin: &PluginId, _tool: &str) -> bool {
-        false
-    }
-
-    /// Whether `tool` hears the user's request (`hearsRequest`) and changes
-    /// something (`effect.changes = true`): a past call to it marks that earlier
-    /// request as handled (`SaidTurn::done`, ADR-0182, ADR-0191). By default,
-    /// no.
-    fn changes_heard(&self, _tool: &str) -> bool {
-        false
     }
 
     /// The path of the file `call` reads, when its tool is one that opens the

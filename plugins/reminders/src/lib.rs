@@ -21,14 +21,10 @@
 #![forbid(unsafe_code)]
 mod day_code;
 mod error;
-mod given;
-mod heard;
 mod model;
 mod names;
 mod period;
 mod ring;
-mod said;
-mod said_length;
 mod server;
 mod spoken;
 mod store;
@@ -37,5 +33,4 @@ mod words;
 
 pub use error::RemindersError;
 pub use model::MAX_TEXT_CHARS;
-pub use said::MissingWhen;
 pub use server::RemindersServer;

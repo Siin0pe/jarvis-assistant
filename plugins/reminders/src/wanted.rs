@@ -72,24 +72,15 @@ impl Store {
         Ok(outside)
     }
 
-    /// The reminders to tell with the `new` one: its twin and, when it is a
-    /// timer (`timer`), those that still run at `now_ms`.
+    /// The reminders to tell with the `new` one: its twins.
     ///
     /// # Errors
     ///
     /// When a stored reminder's date or time zone cannot be used.
-    pub(crate) fn beside(
-        &self,
-        new: &Reminder,
-        timer: bool,
-        now_ms: u64,
-    ) -> Result<Vec<Ring<'_>>, RemindersError> {
+    pub(crate) fn beside(&self, new: &Reminder) -> Result<Vec<Ring<'_>>, RemindersError> {
         let mut beside = Vec::new();
         for reminder in self.reminders.iter().filter(|one| one.id != new.id) {
-            let runs = timer
-                && reminder.is_a_timer()
-                && next_ms(reminder)?.is_some_and(|next| next > now_ms);
-            if runs || are_twins(reminder, new)? {
+            if are_twins(reminder, new)? {
                 beside.push(reminder);
             }
         }

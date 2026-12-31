@@ -462,11 +462,6 @@ pub const MCP_META_LANG: &str = "jarvis/lang";
 /// accounts at one call, by account id. Never logged, shown or returned.
 pub const MCP_META_ACCOUNTS: &str = "jarvis/accounts";
 
-/// Key of the MCP `_meta` field carrying what the user said, a list of
-/// [`SaidTurn`](crate::SaidTurn), on a `tools/call` to a tool declaring
-/// `hearsRequest` (ADR-0182, ADR-0191).
-pub const MCP_META_SAID: &str = "jarvis/said";
-
 /// Key of the MCP `_meta` field of a `tools/call` result that holds an
 /// [`Awaits`].
 pub const MCP_META_AWAITS: &str = "jarvis/awaits";
@@ -479,18 +474,12 @@ pub const MCP_META_ANSWER: &str = "jarvis/answer";
 /// names of the objects it lists, an object from identifier to name.
 pub const MCP_META_NAMES: &str = "jarvis/names";
 
-/// Key of the MCP `_meta` field of a failed `tools/call` result that says
-/// `true` when the server ran nothing: the call counts as no tool that ran
-/// ([`SaidResult`](crate::SaidResult), ADR-0182).
-pub const MCP_META_UNRUN: &str = "jarvis/unrun";
-
 #[cfg(test)]
 mod tests {
     use super::{
         AWAITED_ARGUMENTS_BYTES, AWAITED_QUESTION_CHARS, Awaits, BTreeMap, Config, Lang, Localized,
-        MCP_META_ACCOUNTS, MCP_META_LANG, MCP_META_NAMES, MCP_META_SAID, MCP_META_TURN_ID,
-        MCP_META_UNRUN, TS, ToolCallId, ToolContent, ToolLabel, ToolOutcome, ToolResult, Value,
-        link_line, link_line_len,
+        MCP_META_ACCOUNTS, MCP_META_LANG, MCP_META_NAMES, MCP_META_TURN_ID, TS, ToolCallId,
+        ToolContent, ToolLabel, ToolOutcome, ToolResult, Value, link_line, link_line_len,
     };
 
     #[test]
@@ -654,9 +643,7 @@ mod tests {
     fn the_mcp_turn_id_meta_is_jarvis_turn_id() {
         assert_eq!(MCP_META_TURN_ID, "jarvis/turnId");
         assert_eq!(MCP_META_LANG, "jarvis/lang");
-        assert_eq!(MCP_META_SAID, "jarvis/said");
         assert_eq!(MCP_META_NAMES, "jarvis/names");
-        assert_eq!(MCP_META_UNRUN, "jarvis/unrun");
         assert_eq!(MCP_META_ACCOUNTS, "jarvis/accounts");
     }
 

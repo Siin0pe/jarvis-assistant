@@ -499,3 +499,37 @@ fn a_list_says_when_each_rings() {
     );
     assert_eq!(Store::default().list(0).expect("empty"), "No reminder.");
 }
+
+/// A file written before the plugin stopped reading the user's words (JAR-848):
+/// every reminder and timer in it is kept, as it was.
+#[test]
+fn every_reminder_and_timer_of_a_saved_file_is_kept() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let saved = serde_json::json!({
+        "version": 1,
+        "reminders": [
+            {
+                "id": "timer", "text": "Minuteur", "at": "2026-12-24T13:17:00",
+                "timeZone": "Europe/Paris", "repeat": "once", "days": [], "createdAtMs": 1,
+                "lastRungMs": null, "snoozedUntilMs": null
+            },
+            {
+                "id": "postponed", "text": "appeler Alex", "at": "2026-12-20T09:00:00",
+                "timeZone": "Europe/Paris", "repeat": "once", "days": [], "createdAtMs": 2,
+                "lastRungMs": 1_797_753_600_000_u64, "snoozedUntilMs": 1_798_200_000_000_u64
+            },
+            {
+                "id": "weekly", "text": "les plantes", "at": "2026-12-21T19:00:00",
+                "timeZone": "Europe/Paris", "repeat": "weekly", "days": ["monday", "thursday"],
+                "createdAtMs": 3, "lastRungMs": null, "snoozedUntilMs": null
+            }
+        ]
+    });
+    let path = dir.path().join("reminders.json");
+    std::fs::write(&path, saved.to_string()).expect("written");
+    let store = Store::load(dir.path()).expect("read");
+    store.save(dir.path()).expect("saved");
+    let kept: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).expect("read")).expect("JSON");
+    assert_eq!(kept, saved);
+}

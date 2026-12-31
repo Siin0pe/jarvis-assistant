@@ -32,7 +32,7 @@ pub(crate) fn list() -> Vec<Tool> {
     let time = || {
         json!({
             "type": "string",
-            "description": "The time: \"15:00\" for an hour of the day, or an ISO 8601 duration counted from now, as \"PT10M\" or \"PT1H30M\". Empty when the user gives none."
+            "description": "The time: \"15:00\" for an hour of the day, or an ISO 8601 duration counted from now, as \"PT10M\" or \"PT1H30M\". Empty when the user gives none: never invent one."
         })
     };
     let time_zone = || {
@@ -58,18 +58,6 @@ pub(crate) fn list() -> Vec<Tool> {
             "description": "The weekdays of a weekly repeat; the start's own when left out."
         })
     };
-    let day_said = || {
-        json!({
-            "type": "string",
-            "description": "The user's own words that give the day, copied exactly, for example \"demain\", \"dans trois jours\", \"tous les lundis\" or \"le premier de chaque mois\". Empty when the user gave no day: never fill it yourself."
-        })
-    };
-    let time_said = || {
-        json!({
-            "type": "string",
-            "description": "The user's own words that give the time of day, or a delay in minutes or hours, copied exactly, for example \"à 9 heures\", \"à midi\" or \"dans une heure\". Never add a unit the user did not say: \"dix\" stays \"dix\". A day or a number of days is not a time. Empty when the user gave no time: never fill it yourself."
-        })
-    };
     let minutes = || {
         json!({
             "type": "integer",
@@ -80,20 +68,18 @@ pub(crate) fn list() -> Vec<Tool> {
     vec![
         Tool::new(
             CREATE,
-            "Create a reminder, one time or repeating, or a timer (\"un minuteur de dix minutes\": the text is « Timer », or « Minuteur » for a French request, timeSaid is \"dix minutes\"). A timer starts now, never tomorrow; for one the user starts later, timeSaid holds that start too. Give the day in day and the time in time, as their codes: Jarvis works out the date.",
+            "Create a reminder, one time or repeating, or a timer (\"un minuteur de dix minutes\": the text is « Timer », or « Minuteur » for a French request, time is \"PT10M\"). A timer starts now, never tomorrow. Give the day in day and the time in time, as their codes: Jarvis works out the date.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
-                    "daySaid": day_said(),
                     "day": day(),
-                    "timeSaid": time_said(),
                     "time": time(),
                     "text": text(),
                     "timeZone": time_zone(),
                     "repeat": repeat(),
                     "days": days()
                 },
-                "required": ["daySaid", "day", "timeSaid", "time", "text"],
+                "required": ["day", "time", "text"],
                 "additionalProperties": false
             }),
         ),
@@ -121,21 +107,22 @@ pub(crate) fn list() -> Vec<Tool> {
         ),
         Tool::new(
             UPDATE,
-            "Change a reminder's text, date, time zone or repeat. A new date or repeat starts it anew. To change how long a timer lasts (\"mets plutôt cinq minutes\"), call this with timeSaid, never cancel it to create another: it then counts from now. To add or remove time, timeSaid holds those words (\"rajoute 5 minutes\"). For a new day or hour, write day, time or both: what you leave empty is kept.",
+            "Change a reminder's text, date, time zone or repeat. A new date or repeat starts it anew. To change how long a timer lasts (\"mets plutôt cinq minutes\"), call this with time \"PT5M\", never cancel it to create another: it then counts from now. To add or remove time, time is \"+PT5M\" or \"-PT5M\" (\"rajoute 5 minutes\") and day is empty. For a new day or hour, write day, time or both: what you leave empty is kept.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
                     "id": id(),
-                    "daySaid": day_said(),
                     "day": day(),
-                    "timeSaid": time_said(),
-                    "time": time(),
+                    "time": {
+                        "type": "string",
+                        "description": "The new time: \"15:00\", a duration counted from now as \"PT10M\", or time added to the end it has or taken off it, as \"+PT5M\" or \"-PT5M\". Empty keeps it."
+                    },
                     "text": text(),
                     "timeZone": time_zone(),
                     "repeat": repeat(),
                     "days": days()
                 },
-                "required": ["id", "daySaid", "day", "timeSaid", "time"],
+                "required": ["id", "day", "time"],
                 "additionalProperties": false
             }),
         ),
@@ -220,39 +207,23 @@ mod tests {
     }
 
     #[test]
-    fn create_requires_day_said_and_time_said_first_with_measured_descriptions() {
+    fn create_takes_codes_and_no_words_of_the_user() {
         let create = list()
             .into_iter()
             .find(|tool| tool.name.as_ref() == CREATE)
             .expect("reminders.create");
-        assert_eq!(
-            create.description.as_deref(),
-            Some(
-                "Create a reminder, one time or repeating, or a timer (\"un minuteur de dix minutes\": the text is « Timer », or « Minuteur » for a French request, timeSaid is \"dix minutes\"). A timer starts now, never tomorrow; for one the user starts later, timeSaid holds that start too. Give the day in day and the time in time, as their codes: Jarvis works out the date."
-            )
-        );
         let properties = create.input_schema["properties"]
             .as_object()
             .expect("properties object");
-        assert_eq!(
-            properties["daySaid"]["description"].as_str(),
-            Some(
-                "The user's own words that give the day, copied exactly, for example \"demain\", \"dans trois jours\", \"tous les lundis\" or \"le premier de chaque mois\". Empty when the user gave no day: never fill it yourself."
-            )
-        );
-        assert_eq!(
-            properties["timeSaid"]["description"].as_str(),
-            Some(
-                "The user's own words that give the time of day, or a delay in minutes or hours, copied exactly, for example \"à 9 heures\", \"à midi\" or \"dans une heure\". Never add a unit the user did not say: \"dix\" stays \"dix\". A day or a number of days is not a time. Empty when the user gave no time: never fill it yourself."
-            )
-        );
+        let mut names: Vec<&str> = properties.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["day", "days", "repeat", "text", "time", "timeZone"]);
         let required: Vec<&str> = create.input_schema["required"]
             .as_array()
             .expect("required array")
             .iter()
             .map(|value| value.as_str().expect("string"))
             .collect();
-        assert_eq!(required, ["daySaid", "day", "timeSaid", "time", "text"]);
-        assert!(!properties.contains_key("at"));
+        assert_eq!(required, ["day", "time", "text"]);
     }
 }
