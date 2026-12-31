@@ -21,7 +21,7 @@
             "api.search.brave.com"
           ],
           "requires": [],
-          "icon": "search"
+          "icon": "icon.svg"
         },
         "engine": {
           "mcp": [
@@ -87,7 +87,8 @@
       },
       "state": {
         "status": "running"
-      }
+      },
+      "iconSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#000\" stroke-width=\"1.5\"><path d=\"M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0zM20 20l-4-4\"/></svg>"
     },
     {
       "manifest": {
@@ -109,7 +110,7 @@
           ],
           "hosts": [],
           "requires": [],
-          "icon": "folder"
+          "icon": "icon.svg"
         },
         "engine": {
           "mcp": [
@@ -263,7 +264,8 @@
       },
       "state": {
         "status": "running"
-      }
+      },
+      "iconSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#000\" stroke-width=\"1.5\"><path d=\"M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z\"/></svg>"
     },
     {
       "manifest": {
@@ -283,7 +285,7 @@
           ],
           "hosts": [],
           "requires": [],
-          "icon": "document"
+          "icon": "icon.svg"
         },
         "engine": {
           "mcp": [
@@ -345,7 +347,8 @@
       },
       "state": {
         "status": "running"
-      }
+      },
+      "iconSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#000\" stroke-width=\"1.5\"><path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6\"/></svg>"
     },
     {
       "manifest": {
@@ -369,7 +372,7 @@
             "api.open-meteo.com"
           ],
           "requires": [],
-          "icon": "document"
+          "icon": "icon.svg"
         },
         "engine": {
           "mcp": [
@@ -396,7 +399,8 @@
       },
       "state": {
         "status": "running"
-      }
+      },
+      "iconSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#000\" stroke-width=\"1.5\"><path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6\"/></svg>"
     },
     {
       "manifest": {
@@ -416,7 +420,7 @@
           ],
           "hosts": [],
           "requires": [],
-          "icon": "bell"
+          "icon": "icon.svg"
         },
         "engine": {
           "mcp": [
@@ -533,7 +537,8 @@
       },
       "state": {
         "status": "running"
-      }
+      },
+      "iconSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#000\" stroke-width=\"1.5\"><path d=\"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0\"/></svg>"
     },
     {
       "manifest": {
@@ -551,7 +556,7 @@
           "permissions": [],
           "hosts": [],
           "requires": [],
-          "icon": "pen"
+          "icon": "icon.svg"
         },
         "engine": {
           "mcp": [
@@ -661,7 +666,8 @@
       },
       "state": {
         "status": "running"
-      }
+      },
+      "iconSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#000\" stroke-width=\"1.5\"><path d=\"M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z\"/></svg>"
     },
     {
       "manifest": {
@@ -679,7 +685,7 @@
           "permissions": [],
           "hosts": [],
           "requires": [],
-          "icon": "document"
+          "icon": "icon.svg"
         },
         "engine": {
           "mcp": [
@@ -815,7 +821,8 @@
       },
       "state": {
         "status": "running"
-      }
+      },
+      "iconSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#000\" stroke-width=\"1.5\"><path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6\"/></svg>"
     }
   ]
 }

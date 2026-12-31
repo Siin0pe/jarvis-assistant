@@ -150,7 +150,7 @@ describe("Header's lines under the clock", () => {
 
 describe("FunctionBar", () => {
   const entries = [
-    { id: "jarvis.reminders", name: "Rappels", icon: "bell" as const },
+    { id: "jarvis.reminders", name: "Rappels", icon: "<svg/>" },
     { id: "jarvis.files", name: "Fichiers", icon: null },
   ];
 
@@ -163,9 +163,9 @@ describe("FunctionBar", () => {
     const buttons = [...root.querySelectorAll("button")];
     expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Rappels", "Fichiers"]);
     expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
-    // An icon drawn by the HUD; a function without one shows its initial.
-    expect(buttons[0].querySelector("svg path")).not.toBeNull();
-    expect(buttons[1].textContent).toContain("F");
+    // The plugin's own drawing as an image; the neutral icon without one.
+    expect(buttons[0].querySelector("img")).not.toBeNull();
+    expect(buttons[1].querySelector("svg path")).not.toBeNull();
     buttons[0].click();
     expect(ontoggle).toHaveBeenCalledWith("jarvis.reminders", buttons[0]);
   });

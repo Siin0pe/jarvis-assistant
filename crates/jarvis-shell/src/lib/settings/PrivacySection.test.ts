@@ -310,7 +310,7 @@ describe("PrivacySection", () => {
           permissions: ["network", "notify"],
           hosts: [],
           requires: [],
-          icon: "document",
+          icon: "icon.svg",
         },
         engine: null,
         front: null,

@@ -136,6 +136,9 @@ pub enum ManifestError {
     /// A window with no icon in `[plugin]` to open it.
     #[error("a plugin with a window needs an icon in [plugin]")]
     WindowWithoutIcon,
+    /// An icon that is not an SVG file named at the plugin's root.
+    #[error("icon {0} must be the name of an .svg file of the plugin's folder")]
+    BadIcon(String),
     /// A label left empty.
     #[error("{0} needs a label")]
     EmptyLabel(String),

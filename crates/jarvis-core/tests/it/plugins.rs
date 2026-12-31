@@ -392,3 +392,16 @@ async fn a_plugin_notice_follows_a_language_change_on_the_bus() {
         "The files plugin will go back to its old setting at the next start."
     );
 }
+
+#[tokio::test]
+async fn the_list_gives_each_plugin_the_text_of_its_icon() {
+    let mut iconed = plugin("jarvis.files", "files", false, Vec::new());
+    iconed.icon_svg = Some("<svg/>".to_owned());
+    let s = setup(
+        FakeLauncher::with(&[]),
+        vec![iconed],
+        FakePluginStore::default(),
+    );
+
+    assert_eq!(s.host.list()[0].icon_svg.as_deref(), Some("<svg/>"));
+}

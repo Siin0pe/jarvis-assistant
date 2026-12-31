@@ -4,7 +4,6 @@
 // no bar; the settings and the history are icons in the header's corner.
 
 import type { Send } from "../../bridge/send";
-import type { PluginIcon } from "../../protocol/PluginIcon";
 import { localized } from "../../localized";
 import type { Lang } from "../../protocol/Lang";
 import type { PluginId } from "../../protocol/PluginId";
@@ -18,8 +17,8 @@ export interface FunctionEntry {
   id: PluginId;
   /** The plugin's own name, from its manifest. */
   name: string;
-  /** Its icon, from its manifest. */
-  icon: PluginIcon | null;
+  /** The text of its icon's file; `null` when it has none to show. */
+  icon: string | null;
 }
 
 /** A plugin's state: the last `plugin.state`, else the one `plugin.list` gave. */
@@ -44,7 +43,7 @@ export function functionEntries(
   return windowed(plugins, states).map((p) => ({
     id: p.manifest.plugin.id,
     name: localized(p.manifest.plugin.name, language),
-    icon: p.manifest.plugin.icon ?? null,
+    icon: p.iconSvg ?? null,
   }));
 }
 

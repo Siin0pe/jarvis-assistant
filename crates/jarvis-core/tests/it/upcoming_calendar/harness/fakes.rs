@@ -393,5 +393,6 @@ pub(super) fn reminders_plugin() -> BuiltinPlugin {
             tools: Vec::new(),
         }),
         enabled: true,
+        icon_svg: None,
     }
 }

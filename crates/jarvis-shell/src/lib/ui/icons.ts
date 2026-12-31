@@ -1,7 +1,7 @@
 // The HUD's one set of icons, by name: one path on a 24 px grid, drawn by
 // `Icon` in the current colour. The validated mockup's set, plus what the app
-// has and the mockup does not (`monitor`, `minimal`, `restore`, `globe`,
-// `plus`).
+// has and the mockup does not (`minimal`, `restore`, `globe`, `plus`,
+// `plugin`).
 // The drawings are Feather Icons' or follow their stroke (MIT, © Cole Bemis).
 
 /** A full circle of radius `r` around `(x, y)`, as path data. */
@@ -28,13 +28,8 @@ export const ICONS = {
   close: "M6 6l12 12M18 6L6 18",
   plus: "M12 5v14M5 12h14",
   check: "M5 12.5l4.5 4.5L19 7.5",
-  folder: "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z",
-  bell: "M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0",
-  document: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8",
-  pen: "M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z",
-  book: "M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z",
-  monitor: "M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 21h8M12 17v4",
-  search: circle(11, 11, 7) + "M20 20l-4-4",
+  /** A plugin with no icon of its own. */
+  plugin: "M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
   globe: circle(12, 12, 8.5) + "M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17",
 } as const satisfies Record<string, string>;
 

@@ -79,34 +79,12 @@ pub struct PluginMeta {
     /// on, turning one of them off turns it off (ADR-0095).
     #[serde(default)]
     pub requires: Vec<PluginId>,
-    /// Its icon, drawn by the HUD; required with a window
-    /// (`[front.window]`), which its icon opens.
+    /// Its icon: the name of an SVG file of the plugin's folder, which the
+    /// HUD shows as an image; required with a window (`[front.window]`),
+    /// which its icon opens.
     #[serde(default)]
     #[ts(optional)]
-    pub icon: Option<PluginIcon>,
-}
-
-/// A function's icon, in the full screen's bar of functions and in the
-/// settings' list. The HUD draws each one itself, so a plugin chooses one
-/// by name and brings no drawing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum PluginIcon {
-    /// A bell: reminders, alarms.
-    Bell,
-    /// A folder: files.
-    Folder,
-    /// A page of text: documents.
-    Document,
-    /// A screen: what the computer shows.
-    Monitor,
-    /// An open book: study, reading.
-    Book,
-    /// A magnifier: a search.
-    Search,
-    /// A pen: writing.
-    Pen,
+    pub icon: Option<String>,
 }
 
 fn enabled_by_default() -> bool {

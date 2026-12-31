@@ -6,8 +6,9 @@
 id = "jarvis.weather"
 name = { en = "Weather", fr = "Météo" }
 description = { en = "Shows the weather of your city under the clock. Sends the city name, then its coordinates, to Open-Meteo (location data based on GeoNames).", fr = "Affiche la météo de ta ville sous l'heure. Envoie le nom de la ville, puis ses coordonnées, à Open-Meteo (lieux d'après GeoNames)." }
-version = "0.1.2"
+version = "0.1.3"
 api = "1"
+icon = "icon.svg"
 defaultEnabled = false
 permissions = ["network", "notify"]
 hosts = ["geocoding-api.open-meteo.com", "api.open-meteo.com"]

@@ -8,9 +8,9 @@
 id = "jarvis.office"
 name = { en = "Office documents", fr = "Bureautique" }
 description = { en = "Reads and edits your Word, PowerPoint and Excel documents. In Word, its changes remain to be accepted.", fr = "Lit et modifie tes documents Word, PowerPoint et Excel. Dans Word, ses changements restent à accepter." }
-version = "0.1.9"
+version = "0.1.10"
 api = "1"
-icon = "document"
+icon = "icon.svg"
 # The user turns it on: it drives Office, and a document is changed in place.
 defaultEnabled = false
 permissions = ["files"]

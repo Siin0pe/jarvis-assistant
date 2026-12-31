@@ -77,6 +77,7 @@ fn plugin(name: &str, state: PluginState, engine: Option<Value>) -> PluginInfo {
     PluginInfo {
         manifest: serde_json::from_value(manifest).expect("a manifest"),
         state,
+        icon_svg: None,
     }
 }
 

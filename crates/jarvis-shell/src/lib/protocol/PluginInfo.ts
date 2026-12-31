@@ -13,4 +13,9 @@ manifest: PluginManifest,
 /**
  * Its state.
  */
-state: PluginState, };
+state: PluginState, 
+/**
+ * The text of its icon's file (`[plugin] icon`), `None` when it names
+ * none or the file cannot be used. Untrusted: shown as an image only.
+ */
+iconSvg?: string, };

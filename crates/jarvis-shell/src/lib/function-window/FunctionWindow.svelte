@@ -119,7 +119,7 @@
   <!-- svelte-ignore a11y_no_static_element_interactions: the mouse's way; the handle is the keyboard's -->
   <header {onpointerdown} {onpointermove} {onpointerup} onpointercancel={onpointerup}>
     <IconButton class="handle" label={texts.functionWindow.move(name)} onkeydown={onhandlekeydown}>
-      {#if plugin.manifest.plugin.icon !== undefined}<FunctionIcon icon={plugin.manifest.plugin.icon} />{/if}
+      <FunctionIcon svg={plugin.iconSvg ?? null} />
     </IconButton>
     <h2 id={titleId} class="title">{name}</h2>
     <IconButton class="close" size="small" label={texts.functionWindow.close(name)} icon="close" onclick={onclose} />

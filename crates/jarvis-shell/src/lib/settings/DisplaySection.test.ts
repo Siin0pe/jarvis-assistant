@@ -160,7 +160,7 @@ describe("« Affichage »", () => {
           permissions: line ? ["notify"] : [],
           hosts: [],
           requires: [],
-          icon: "bell",
+          icon: "icon.svg",
         },
         engine: null,
         front: null,

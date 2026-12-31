@@ -249,9 +249,9 @@ test("a manifest names its id and the plugins it requires, in its [plugin] secti
     "[[settings]]",
     'key = "not-this"',
   ].join("\n");
-  assert.deepEqual(manifestIdentity(manifest), { id: "jarvis.study", requires: ["jarvis.office", "jarvis.files"] });
-  assert.deepEqual(manifestIdentity('[plugin]\nid = "jarvis.x"\nrequires = []'), { id: "jarvis.x", requires: [] });
-  assert.deepEqual(manifestIdentity('mcp = [{ name = "x", bin = "jarvis-x" }]'), { id: null, requires: [] });
+  assert.deepEqual(manifestIdentity(manifest), { id: "jarvis.study", requires: ["jarvis.office", "jarvis.files"], icon: null });
+  assert.deepEqual(manifestIdentity('[plugin]\nid = "jarvis.x"\nrequires = []'), { id: "jarvis.x", requires: [], icon: null });
+  assert.deepEqual(manifestIdentity('mcp = [{ name = "x", bin = "jarvis-x" }]'), { id: null, requires: [], icon: null });
   assert.throws(() => manifestIdentity('[plugin]\nrequires = ["jarvis.office",'), /one line/);
   assert.throws(() => manifestIdentity("[plugin]\nrequires = ['jarvis.office']"), /plain strings/);
 });
@@ -329,4 +329,20 @@ test("a deb package is checked like the AppImage, its listing's ./ dropped", () 
   const entries = ["./usr/bin/jarvis-shell", "./usr/bin/jarvis-notes", "./usr/lib/Jarvis/plugins/notes/jarvis-plugin.toml"];
   assert.deepEqual(missingFrom(entries, NOTES, "deb"), []);
   assert.deepEqual(missingFrom(entries.slice(0, 2), NOTES, "deb"), ["usr/lib/Jarvis/plugins/notes/jarvis-plugin.toml"]);
+});
+
+test("every shipped plugin brings its icon, staged, packaged and checked in the installer", async () => {
+  for (const plugin of await shippedPlugins()) {
+    assert.ok(plugin.icon, `${plugin.folder} names no icon`);
+    assert.ok(existsSync(join(PLUGINS, plugin.folder, plugin.icon)), `${plugin.folder}/${plugin.icon}`);
+  }
+  const notes = [{ folder: "notes", programs: ["jarvis-notes"], skills: null, icon: "icon.svg" }];
+  assert.deepEqual(stagingPlan(notes, WINDOWS).folders[1], {
+    source: "notes/icon.svg",
+    destination: "resources/plugins/notes/icon.svg",
+  });
+  assert.deepEqual(missingFrom(["jarvis-notes.exe", "plugins/notes/jarvis-plugin.toml"], notes, "nsis"), [
+    "plugins/notes/icon.svg",
+  ]);
+  assert.throws(() => manifestIdentity('[plugin]\nicon = "../icon.svg"'), /\.svg file/);
 });

@@ -181,6 +181,7 @@ impl PluginHost {
             .map(|entry| PluginInfo {
                 manifest: entry.plugin.manifest.clone(),
                 state: entry.state.clone(),
+                icon_svg: entry.plugin.icon_svg.clone(),
             })
             .collect()
     }

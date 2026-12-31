@@ -175,7 +175,7 @@ function plugin(id: string, name: string, permissions: PluginPermission[], windo
         permissions,
         hosts: [],
         requires: [],
-        ...(window ? { icon: "search" as const } : {}),
+        ...(window ? { icon: "icon.svg" } : {}),
       },
       engine: null,
       front: {
@@ -184,6 +184,7 @@ function plugin(id: string, name: string, permissions: PluginPermission[], windo
       settings: [],
     },
     state: { status: "running" },
+    ...(window ? { iconSvg: "<svg/>" } : {}),
   };
 }
 
@@ -194,8 +195,8 @@ const WRITING = plugin("jarvis.writing", "Rédaction", ["notify"], false);
 describe("functionEntries", () => {
   it("lists the plugins on that declare a window, in the core's order", () => {
     expect(functionEntries([WEB, WRITING, FILES], {})).toEqual([
-      { id: "jarvis.web", name: "Web", icon: "search" },
-      { id: "jarvis.files", name: "Fichiers", icon: "search" },
+      { id: "jarvis.web", name: "Web", icon: "<svg/>" },
+      { id: "jarvis.files", name: "Fichiers", icon: "<svg/>" },
     ]);
   });
 
@@ -204,7 +205,7 @@ describe("functionEntries", () => {
     expect(functionEntries([off], {})).toEqual([]);
     expect(functionEntries([off], { "jarvis.files": { status: "starting" } })).toHaveLength(1);
     expect(functionEntries([WEB, FILES], { "jarvis.web": { status: "disabled" } })).toEqual([
-      { id: "jarvis.files", name: "Fichiers", icon: "search" },
+      { id: "jarvis.files", name: "Fichiers", icon: "<svg/>" },
     ]);
     expect(functionEntries([WEB], { "jarvis.web": { status: "failed", reason: "x" } })).toEqual([]);
     expect(functionEntries([WEB], { "jarvis.web": { status: "restarting", attempt: 1 } })).toHaveLength(1);

@@ -25,8 +25,8 @@ pub use card::{CardField, CardFieldKind};
 pub use core::{CORE_PLUGIN, CORE_TOOLS, CoreToolName};
 pub use interface::{FrontSurface, HomeCredit, HomeSurface, PluginWindow};
 pub use manifest::{
-    EngineSurface, McpServerDecl, PLUGIN_API, PluginIcon, PluginManifest, PluginMeta,
-    PluginPermission, SUGGESTION_MAX_CHARS, ToolPolicy,
+    EngineSurface, McpServerDecl, PLUGIN_API, PluginManifest, PluginMeta, PluginPermission,
+    SUGGESTION_MAX_CHARS, ToolPolicy,
 };
 pub use manifest_error::{DuplicateKind, ManifestError};
 pub use requirements::{RequirementError, Requirements};
@@ -73,6 +73,11 @@ pub struct PluginInfo {
     pub manifest: PluginManifest,
     /// Its state.
     pub state: PluginState,
+    /// The text of its icon's file (`[plugin] icon`), `None` when it names
+    /// none or the file cannot be used. Untrusted: shown as an image only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub icon_svg: Option<String>,
 }
 
 #[cfg(test)]

@@ -5,9 +5,9 @@
 use crate::command::CommandOutcome;
 use crate::ids::PluginId;
 use crate::plugin::{
-    EngineSurface, FrontSurface, HomeCredit, HomeSurface, McpServerDecl, PLUGIN_API, PluginIcon,
-    PluginInfo, PluginManifest, PluginMeta, PluginPermission, PluginState, PluginWindow, ToolAsk,
-    ToolEffect, ToolPolicy,
+    EngineSurface, FrontSurface, HomeCredit, HomeSurface, McpServerDecl, PLUGIN_API, PluginInfo,
+    PluginManifest, PluginMeta, PluginPermission, PluginState, PluginWindow, ToolAsk, ToolEffect,
+    ToolPolicy,
 };
 use crate::tool::{Localized, ToolLabel};
 
@@ -98,13 +98,7 @@ fn plugin(
                 permissions,
                 hosts: hosts.iter().map(|&h| h.to_owned()).collect(),
                 requires: Vec::new(),
-                icon: Some(match name {
-                    "reminders" => PluginIcon::Bell,
-                    "websearch" => PluginIcon::Search,
-                    "files" => PluginIcon::Folder,
-                    "mail_templates" => PluginIcon::Pen,
-                    _ => PluginIcon::Document,
-                }),
+                icon: Some("icon.svg".to_owned()),
             },
             engine: Some(EngineSurface {
                 mcp: vec![McpServerDecl {
@@ -119,7 +113,23 @@ fn plugin(
             settings: Vec::new(),
         },
         state: PluginState::Running,
+        icon_svg: Some(icon(name)),
     }
+}
+
+/// The demo's drawing for the plugin `name`, as its `icon.svg` would hold it.
+fn icon(name: &str) -> String {
+    let path = match name {
+        "reminders" => "M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0",
+        "websearch" => "M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0zM20 20l-4-4",
+        "files" => "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z",
+        "mail_templates" => "M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z",
+        _ => "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6",
+    };
+    format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" \
+         stroke=\"#000\" stroke-width=\"1.5\"><path d=\"{path}\"/></svg>"
+    )
 }
 
 /// The files plugin, with its window of the last changes.

@@ -10,8 +10,9 @@
 id = "jarvis.music"
 name = { en = "Music", fr = "Musique" }
 description = { en = "Plays, pauses, changes the song and tells what is playing, in the player already open (Spotify, a browser...).", fr = "Lance, met en pause, change de morceau et dit ce qui joue, dans le lecteur déjà ouvert (Spotify, un navigateur...)." }
-version = "0.1.2"
+version = "0.1.3"
 api = "1"
+icon = "icon.svg"
 defaultEnabled = true
 permissions = ["system_commands"]
 

@@ -267,6 +267,12 @@ test("a package holds the manifest, the programs, the skills and the window", ()
   ]);
 });
 
+test("a package holds the plugin's icon, and a missing one fails", () => {
+  const plugin = { folder: "notes", programs: [], skills: null, icon: "icon.svg" };
+  assert.deepEqual(packageFiles(plugin, "linux-x86_64", ["icon.svg", "src/main.rs"]), ["jarvis-plugin.toml", "icon.svg"]);
+  assert.throws(() => packageFiles(plugin, "linux-x86_64", ["src/main.rs"]), /icon\.svg, which is not there/);
+});
+
 test("a folder written with ./ or a trailing slash is packaged, an empty one fails", () => {
   const needs = manifestNeeds('skills = "./skills/"\npage = "./window/index.html"');
   assert.deepEqual([needs.skills, needs.window], ["skills", "window"]);

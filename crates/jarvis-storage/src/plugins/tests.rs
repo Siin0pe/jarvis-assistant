@@ -221,3 +221,59 @@ fn a_link_out_of_the_plugin_folder_is_refused() {
         );
     }
 }
+
+/// A plugin with a window and `icon.svg` as its icon, under `root`.
+fn iconed(root: &Path) -> PathBuf {
+    let text = "[plugin]\nid = \"jarvis.a\"\nname = \"N\"\ndescription = \"D\"\n\
+                version = \"0.1.0\"\napi = \"1\"\nicon = \"icon.svg\"\n\
+                [front.window]\npage = \"window/index.html\"\n";
+    folder(root, "a", text)
+}
+
+/// The icon read for the plugin of `root`, which is accepted either way.
+fn icon_of(root: &Path) -> Option<String> {
+    let found = read(root).unwrap();
+    assert_eq!(names(&found), (vec!["a"], vec![]));
+    found.plugins[0].icon_svg.clone()
+}
+
+#[test]
+fn reads_the_icon_of_a_plugin() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = iconed(root.path());
+    fs::write(dir.join("icon.svg"), "<svg/>").unwrap();
+
+    assert_eq!(icon_of(root.path()).as_deref(), Some("<svg/>"));
+}
+
+#[test]
+fn an_icon_that_cannot_be_used_is_left_out_and_the_plugin_kept() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = iconed(root.path());
+    let icon = dir.join("icon.svg");
+    assert_eq!(icon_of(root.path()), None, "missing");
+
+    let bound = usize::try_from(super::ICON_MAX_BYTES).unwrap();
+    fs::write(&icon, "a".repeat(bound)).unwrap();
+    assert!(icon_of(root.path()).is_some(), "at the bound");
+    fs::write(&icon, "a".repeat(bound + 1)).unwrap();
+    assert_eq!(icon_of(root.path()), None, "too large");
+
+    fs::write(&icon, [0xff, 0xfe]).unwrap();
+    assert_eq!(icon_of(root.path()), None, "not text");
+
+    fs::remove_file(&icon).unwrap();
+    fs::create_dir(&icon).unwrap();
+    assert_eq!(icon_of(root.path()), None, "a folder");
+}
+
+#[cfg(unix)]
+#[test]
+fn an_icon_that_leads_out_of_its_plugin_is_left_out() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = iconed(root.path());
+    fs::write(root.path().join("elsewhere.svg"), "<svg/>").unwrap();
+    std::os::unix::fs::symlink(root.path().join("elsewhere.svg"), dir.join("icon.svg")).unwrap();
+
+    assert_eq!(icon_of(root.path()), None);
+}
