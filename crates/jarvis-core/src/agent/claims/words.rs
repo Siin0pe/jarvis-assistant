@@ -1,5 +1,5 @@
-//! How the claim rules read an answer's words: a leaf both `claims.rs` and
-//! `mail.rs` import.
+//! How the claim rules read an answer's words: a leaf `claims.rs` and its
+//! submodules import.
 
 use super::phrases::{AUXILIARY_ADVERBS, SUBORDINATORS};
 
