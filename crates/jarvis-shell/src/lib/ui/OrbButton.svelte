@@ -20,8 +20,8 @@
 <style>
   .orb {
     flex: none;
-    width: 80px;
-    height: 80px;
+    width: var(--size-orb-button);
+    height: var(--size-orb-button);
     padding: 0;
     display: grid;
     place-items: center;

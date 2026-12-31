@@ -160,7 +160,7 @@
     flex: none;
     flex-direction: column;
     align-items: flex-end;
-    max-height: 40%;
+    max-height: var(--size-notice-stack);
     overflow-y: auto;
   }
 

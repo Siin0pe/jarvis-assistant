@@ -92,7 +92,7 @@
   /* The mockup's two columns: the model, then the voice; the listening, then the memory. */
   .columns {
     display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, var(--size-column-lead)) minmax(0, 1fr);
     gap: var(--space-48);
     align-content: start;
   }

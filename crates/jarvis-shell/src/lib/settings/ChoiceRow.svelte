@@ -36,7 +36,7 @@
   } = $props();
 
   // The row stays mounted on one core: `send` never changes.
-  // svelte-ignore state_referenced_locally
+  // svelte-ignore state_referenced_locally (the first value alone is meant)
   const choice = new SettingChoice<Field, Value>(send,
     () => settings,
     (shown, value) => {
@@ -83,7 +83,7 @@
 </script>
 
 {#if choice.shown !== null}
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions (the group reads the keys of its controls) -->
   <fieldset {onkeydown}>
     <legend class="text-caption weight-medium">{words.title}</legend>
     {#each values as value (value)}

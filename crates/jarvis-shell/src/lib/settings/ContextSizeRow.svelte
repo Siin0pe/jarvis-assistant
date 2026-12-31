@@ -22,7 +22,7 @@
   const SIZES: readonly ContextSize[] = ["automatic", "32k", "128k", "256k"];
 
   // The row stays mounted on one core: `send` never changes.
-  // svelte-ignore state_referenced_locally
+  // svelte-ignore state_referenced_locally (the first value alone is meant)
   const choice = new SettingChoice<"contextSize", ContextSize>(send,
     () => settings,
     (shown, size) => ({ ...shown, contextSize: size }),
@@ -62,7 +62,7 @@
 </script>
 
 {#if choice.shown !== null}
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions (the group reads the keys of its controls) -->
   <fieldset class="context-size" {onkeydown}>
     <legend class="text-caption weight-medium">{texts.contextSize.title}</legend>
     <p class="note text-caption">{texts.contextSize.intro}</p>

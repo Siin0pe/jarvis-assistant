@@ -136,7 +136,7 @@
 
   .field {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--size-field-value));
     gap: var(--space-12);
     align-items: center;
     padding: var(--space-12) 0;

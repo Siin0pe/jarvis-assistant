@@ -54,7 +54,7 @@
 
 <div class="backdrop">
   <div class={["panel", column]}>
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions (the group reads the keys of its controls) -->
     <nav aria-label={label} {onkeydown}>
       {#if showLabel}<p class="side-title text-body weight-semibold">{label}</p>{/if}
       {@render side?.()}
@@ -80,7 +80,7 @@
   .panel {
     --side-width: var(--width-nav);
     width: min(var(--width-page), calc(100% - 2 * var(--edge-x)));
-    height: min(780px, calc(100% - 2 * var(--space-32)));
+    height: min(var(--size-frame-height), calc(100% - 2 * var(--space-32)));
     display: grid;
     grid-template-columns: var(--side-width) minmax(0, 1fr);
     /* The row keeps the panel's height: a long section scrolls inside

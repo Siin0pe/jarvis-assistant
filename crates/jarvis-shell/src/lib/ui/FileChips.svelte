@@ -51,7 +51,7 @@
 
   li {
     display: inline-flex;
-    max-width: 260px;
+    max-width: var(--size-chip);
   }
 
   .name {

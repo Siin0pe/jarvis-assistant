@@ -260,8 +260,8 @@
 
   summary::before {
     content: "";
-    width: 6px;
-    height: 6px;
+    width: var(--size-summary-mark);
+    height: var(--size-summary-mark);
     margin: 0 var(--space-8) 0 var(--space-4);
     border-right: var(--stroke-hairline) solid currentcolor;
     border-bottom: var(--stroke-hairline) solid currentcolor;

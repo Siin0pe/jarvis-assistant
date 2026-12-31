@@ -280,8 +280,8 @@
   }
 
   .core {
-    width: 22px;
-    height: 22px;
+    width: var(--size-orb-core);
+    height: var(--size-orb-core);
     border-radius: 50%;
     background: var(--color-accent);
     opacity: var(--opacity-core);

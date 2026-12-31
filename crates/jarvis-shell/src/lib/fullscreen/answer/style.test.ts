@@ -32,7 +32,7 @@ describe("the answer's style", () => {
   // kept at its full size past its box, on a large window.
   it("leaves the answer its reading width on any window", () => {
     expect(declarations(".answer-frame")["max-width"]).toBe("var(--width-prose)");
-    const inset = "max(var(--edge-x), calc(50% - max(420px, var(--width-prose) / 2)))";
+    const inset = "max(var(--edge-x), calc(50% - max(var(--size-answer-half), var(--width-prose) / 2)))";
     expect(screen).toContain(`left: ${inset};`);
     expect(screen).toContain(`right: ${inset};`);
   });

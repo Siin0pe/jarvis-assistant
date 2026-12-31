@@ -516,7 +516,7 @@
   /* The list, then the chosen function's page. */
   .manager {
     display: grid;
-    grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.4fr);
+    grid-template-columns: minmax(var(--size-manager-list-min), var(--size-manager-list)) minmax(0, var(--size-manager-page));
     gap: var(--space-48);
     align-items: start;
     margin-top: var(--space-24);

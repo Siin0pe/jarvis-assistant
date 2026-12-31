@@ -148,7 +148,7 @@
   }
 
   .start {
-    max-width: 320px;
+    max-width: var(--size-header-start);
   }
 
   /* The actions' targets reach past the header's right edge, so their icons
@@ -171,7 +171,7 @@
     justify-content: flex-end;
     align-items: center;
     gap: var(--space-4);
-    max-width: 280px;
+    max-width: var(--size-header-end);
     margin-top: var(--space-4);
     text-align: right;
   }

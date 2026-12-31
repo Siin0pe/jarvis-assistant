@@ -3,11 +3,11 @@
   // its optional marker and its text. A line declared to open a window is a
   // button; a credit link is an anchor; a line past its end or hidden by the
   // settings shows nothing.
-  import { externalClick } from "../../bridge/external";
   import { localized } from "../../localized";
   import type { HomeEntry } from "../../protocol/HomeEntry";
   import type { Lang } from "../../protocol/Lang";
   import type { PluginId } from "../../protocol/PluginId";
+  import HomeLine from "../../ui/HomeLine.svelte";
   import { visibleLines } from "./home";
 
   let {
@@ -41,30 +41,12 @@
       {@const lead = line.lead === null ? "" : localized(line.lead, lang)}
       {@const text = localized(line.text, lang)}
       {@const url = line.open === "credit" ? credits[line.source] : undefined}
-      {#if line.open === "window"}
-        <button
-          type="button"
-          class="line link"
-          onclick={(event) => onopen?.(line.source, event.currentTarget as HTMLElement)}
-        >
-          {#if line.lead !== null}<b class="weight-regular">{lead}</b>{" "}{/if}{text}
-        </button>
-      {:else if url !== undefined}
-        <a
-          class="line link"
-          href={url}
-          target="_blank"
-          rel="noreferrer"
-          onclick={externalClick(url)}
-          onauxclick={externalClick(url)}
-        >
-          {#if line.lead !== null}<b class="weight-regular">{lead}</b>{" "}{/if}{text}
-        </a>
-      {:else}
-        <p class="line">
-          {#if line.lead !== null}<b class="weight-regular">{lead}</b>{" "}{/if}{text}
-        </p>
-      {/if}
+      <HomeLine
+        {lead}
+        {text}
+        {url}
+        onopen={line.open === "window" ? (anchor) => onopen?.(line.source, anchor) : undefined}
+      />
     {/each}
   </div>
 {/if}
@@ -77,33 +59,5 @@
     max-width: 100%;
     margin-top: var(--space-8);
     color: var(--color-text-muted);
-  }
-
-  .line {
-    max-width: 100%;
-    margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font: inherit;
-  }
-
-  .line b {
-    color: var(--color-text-soft);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .link {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    text-align: left;
-    text-decoration: none;
-    cursor: pointer;
-  }
-
-  .link:hover {
-    color: var(--color-text);
   }
 </style>

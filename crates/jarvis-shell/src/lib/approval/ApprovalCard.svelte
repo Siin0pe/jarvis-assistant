@@ -263,7 +263,7 @@
 
   .calls {
     gap: var(--space-8);
-    max-height: 40vh;
+    max-height: var(--size-approval-detail);
     overflow-y: auto;
   }
 

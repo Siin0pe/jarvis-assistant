@@ -98,7 +98,7 @@
 
   .can {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(var(--size-right-min), 1fr));
     gap: var(--space-16);
     padding: var(--space-12) 0;
     border-block: var(--stroke-hairline) solid var(--color-line-faint);

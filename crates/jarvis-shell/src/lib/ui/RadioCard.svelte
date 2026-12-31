@@ -63,7 +63,7 @@
 <style>
   .card {
     display: grid;
-    grid-template-columns: 22px minmax(0, 1fr) auto;
+    grid-template-columns: var(--size-radio-column) minmax(0, 1fr) auto;
     gap: var(--space-12);
     align-items: start;
     padding: var(--space-16);
@@ -94,8 +94,8 @@
   }
 
   input {
-    width: 18px;
-    height: 18px;
+    width: var(--size-radio);
+    height: var(--size-radio);
     margin: var(--space-4) 0 0;
     accent-color: var(--color-text);
     cursor: inherit;

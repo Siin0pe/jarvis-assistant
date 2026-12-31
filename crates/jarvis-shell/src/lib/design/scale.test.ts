@@ -167,7 +167,7 @@ describe("the design scale", () => {
     const declarations = (css: string) => [...css.matchAll(/(--[a-z0-9-]+):/g)].map((m) => m[1]);
     const declared = new Set(declarations(tokens));
     const families =
-      "text|space|edge|width|tracking|color|clip|chamfer|bracket|shadow|leading|font|weight|duration|ease|stroke|radius|target|focus|opacity|icon|field|control|switch|layer";
+      "text|space|edge|width|size|tracking|color|clip|chamfer|bracket|shadow|leading|font|weight|duration|ease|stroke|radius|target|focus|opacity|icon|field|control|switch|layer";
     const used = new RegExp(`var\\(\\s*(--(?:${families})-[a-z0-9-]+)(?=[\\s,)])`, "g");
     // A component may declare its own (`--clip-card`), in the same file.
     const unknown = sources.flatMap(({ name, css }) => {
