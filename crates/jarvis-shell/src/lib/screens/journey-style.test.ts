@@ -77,3 +77,12 @@ describe("the model step's rows", () => {
     expect(declarations(modelStep, ".reason").color).toBe("var(--color-warning)");
   });
 });
+
+describe("the rail of a narrow window", () => {
+  // In a 200 px column, a wide padding pushes « téléchargement » out of its
+  // step, and the download under the steps out of sight.
+  it("narrows its padding so the steps' words hold", () => {
+    const narrow = /@media \(max-width: 1199px\)\s*\{\s*\.rail\s*\{([^}]*)\}/.exec(journey)?.[1];
+    expect(narrow).toContain("padding: var(--space-24) var(--space-12);");
+  });
+});

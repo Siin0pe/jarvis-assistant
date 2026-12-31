@@ -371,6 +371,15 @@
     border-right: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
+  /* The narrow column leaves its room to the steps' words, which break
+     between words only, and to the download under them. */
+  @media (max-width: 1199px) {
+    .rail {
+      gap: var(--space-24);
+      padding: var(--space-24) var(--space-12);
+    }
+  }
+
   .brand {
     display: flex;
     align-items: center;
