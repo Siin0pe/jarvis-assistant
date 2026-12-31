@@ -41,10 +41,8 @@ pub(crate) const REPEATED: &str = "You made the same tool call again and again w
 Do not call any tool. In one or two short spoken sentences, say what you found and what is \
 left to do.";
 
-/// Introduces the plugins that are off: a request one of them serves gets
-/// the plugin offered, never « I cannot » (ADR-0099).
-pub(crate) const OFF_PLUGINS: &str = "Plugins installed but off: when a request needs one, \
-never say you cannot; call plugins.enable with its id, and the user turns it on from a card.\n";
+/// Introduces the plugins that are off (ADR-0099).
+pub(crate) const OFF_PLUGINS: &str = "Plugins installed but off:\n";
 
 /// Introduces the user's online accounts: the model claims none that is not
 /// listed, and describes no screen it was not told of (JAR-447: it said « you

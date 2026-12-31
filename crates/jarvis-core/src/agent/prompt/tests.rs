@@ -297,7 +297,7 @@ fn lists_the_skills_by_name_with_their_one_line_summary() {
 }
 
 #[test]
-fn lists_the_plugins_that_are_off_one_line_each_and_offers_to_turn_them_on() {
+fn lists_the_plugins_that_are_off_one_line_each() {
     let off = [
         OffPlugin {
             id: "jarvis.files".to_owned(),
@@ -316,12 +316,6 @@ fn lists_the_plugins_that_are_off_one_line_each_and_offers_to_turn_them_on() {
         )),
         "{prompt}"
     );
-    assert!(
-        OFF_PLUGINS.contains(crate::plugins_tool::PLUGINS_ENABLE),
-        "the line names the tool that turns a plugin on"
-    );
-    assert!(OFF_PLUGINS.contains("never say you cannot"));
-
     let none = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(!none.contains(OFF_PLUGINS), "{none}");
 }
