@@ -450,11 +450,12 @@ fn remember(
     tokens: &Tokens,
     scopes: &[String],
 ) -> String {
-    let until = Instant::now()
-        + tokens
-            .lasts
-            .filter(|lasts| !lasts.is_zero())
-            .unwrap_or_default();
+    let now = Instant::now();
+    let until = tokens
+        .lasts
+        .filter(|lasts| !lasts.is_zero())
+        .and_then(|lasts| now.checked_add(lasts))
+        .unwrap_or(now);
     let cached = CachedToken {
         access: tokens.access.clone(),
         until,
@@ -673,6 +674,28 @@ mod tests {
     fn a_long_refresh_token_is_kept_in_pieces() {
         let long = "a".repeat(CONNECTION_ENV_VALUE_MAX_CHARS * 2 + 1);
         assert_eq!(pieces(&long).count(), 3);
+    }
+
+    #[test]
+    fn a_token_that_lasts_absurdly_long_is_not_added_to_the_clock() {
+        let connector = HttpConnector::new(
+            Arc::new(Vault::default()) as Arc<dyn ConnectionVault>,
+            Arc::new(NoBrowser),
+        );
+        let key = key(&PluginId::new("jarvis.echo"), &AccountId::new("echo"));
+        let tokens = Tokens {
+            access: "short-secret".to_owned(),
+            refresh: None,
+            lasts: Some(Duration::MAX),
+            granted: None,
+        };
+        assert_eq!(
+            remember(&connector, &key, &tokens, &["read".to_owned()]),
+            "short-secret"
+        );
+        let cached = connector.account_tokens.lock();
+        let entry = cached.get(&key).unwrap();
+        assert!(!(entry.until > Instant::now()));
     }
 
     #[derive(Default)]
