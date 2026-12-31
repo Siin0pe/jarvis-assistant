@@ -8,7 +8,6 @@
 
 use std::time::Duration;
 
-use jarvis_protocol::Lang;
 use jarvis_protocol::spoken_name::is_spoken_name;
 use jarvis_protocol::stop_words::STOP;
 
@@ -83,13 +82,12 @@ impl Whole {
         self.audio.extend_from_slice(samples);
     }
 
-    /// The request of the utterance whose stream text is `text`, in `lang`:
-    /// the second pass's text, or `text` where it stands.
+    /// The request of the utterance whose stream text is `text`: the second
+    /// pass's text, or `text` where it stands.
     pub(super) fn request(
         &self,
         endpointer: &mut Endpointer<Box<dyn SttEngine>>,
         text: &str,
-        lang: Lang,
     ) -> String {
         if self.over || self.audio.is_empty() || only_stops(text) {
             return text.to_owned();

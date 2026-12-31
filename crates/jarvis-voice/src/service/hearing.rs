@@ -439,7 +439,7 @@ impl Hearing {
                         out.push(VoiceEvent::Wake);
                     }
                     out.push(VoiceEvent::Final {
-                        text: (self.whole).request(&mut self.endpointer, said, *lang),
+                        text: (self.whole).request(&mut self.endpointer, said),
                         lang: *lang,
                         speech_start_ms: *speech_start_ms,
                         speech_end_ms: *speech_end_ms,
@@ -472,7 +472,7 @@ impl Hearing {
         }
         out.push(VoiceEvent::Wake);
         out.push(VoiceEvent::Final {
-            text: (self.whole).request(&mut self.endpointer, text, lang),
+            text: (self.whole).request(&mut self.endpointer, text),
             lang,
             speech_start_ms: start,
             speech_end_ms: end,
