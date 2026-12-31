@@ -164,13 +164,13 @@ fn normalized(mut line: HomeLine, decl: HomeDecl) -> Option<HomeLine> {
         tracing::warn!("home line ends past every date, dropped");
         return None;
     }
-    line.text = cut(line.text);
-    line.lead = line.lead.map(cut);
+    line.text = cut(&line.text);
+    line.lead = line.lead.as_ref().map(cut);
     Some(line)
 }
 
 /// `text` with each of its languages cut at [`HOME_LINE_TEXT_CHARS`].
-fn cut(text: Localized) -> Localized {
+fn cut(text: &Localized) -> Localized {
     let mut cut = None;
     for (lang, value) in text.entries() {
         let value = match value.char_indices().nth(HOME_LINE_TEXT_CHARS) {
