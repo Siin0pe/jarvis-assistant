@@ -35,7 +35,6 @@ setting-from =
     }
 answer-cut-too-long = I'll stop there, it was too long. Ask me for the rest if you want.
 request-too-long = That is too long for me. Make your request shorter.
-declined = Okay, I won't do it.
 answer-not-counted = That hasn't been counted.
 question-still = The question is still: { $question }
 profile-stayed = The model “{ $next }” could not start, I am staying on “{ $previous }”.

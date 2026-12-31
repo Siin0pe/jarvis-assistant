@@ -51,16 +51,6 @@ pub(super) async fn say_reminder(
     emit(events, cancel, EngineEvent::TextDelta(delta)).await
 }
 
-/// Says the step the user refused is left undone, in the turn's language.
-pub(super) async fn say_refused(
-    lang: Lang,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-) -> Result<(), Stop> {
-    let text = messages::declined(lang);
-    emit(events, cancel, EngineEvent::TextDelta(text)).await
-}
-
 /// Says that only the beginning of the file `name` is read, in the
 /// turn's language. Jarvis says it: told by a note alone, the model answers as
 /// if it had read the whole file.

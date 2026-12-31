@@ -213,10 +213,7 @@ async fn turn(
             let outcome =
                 run_plan(parts, within, calls, cancel, events, messages, &mut seen).await?;
             written.note(outcome.words, outcome.calls);
-            if let Some(next) = retry.after_plan(&proposed, outcome.end) {
-                let ended = finish_no_calls(next, &retry, lang, cancel, events).await;
-                return ended.map(drop);
-            }
+            retry.after_plan(&proposed, outcome.end);
             let joined = outcome.tools_joined || aside.already_linked;
             let tools = (&mut deferred, &mut reader, &mut with_tools);
             update_tools(parts, context, budget, tools, &mut request, joined, cancel).await?;
@@ -399,14 +396,6 @@ async fn finish_no_calls(
 ) -> Result<Option<Thinking>, Stop> {
     match next {
         Next::AskAgain { thinking } => Ok(Some(thinking)),
-        Next::SayRefused => {
-            ending::say_refused(lang, cancel, events).await?;
-            // A wait the « non » did not end keeps its question.
-            if let Some(pending) = retry.unanswered() {
-                ending::say_reminder(pending.reminder(lang), true, cancel, events).await?;
-            }
-            Ok(None)
-        }
         Next::SayReminder { after_text } => {
             if let Some(pending) = retry.pending() {
                 let reminder = pending.reminder(lang);

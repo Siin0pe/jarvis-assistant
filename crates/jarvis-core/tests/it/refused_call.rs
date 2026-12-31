@@ -15,6 +15,41 @@ use rig::setup;
 use support::{ask, until_ended};
 
 #[tokio::test]
+async fn the_same_action_asked_again_after_a_non_opens_a_new_card() {
+    let mut s = setup(
+        vec![
+            calls(&[("web.fetch", "{}")]),
+            calls(&[("web.fetch", "{}")]),
+            says(&["Je ne le fais pas."]),
+        ],
+        asking(&["web.fetch"]),
+        "",
+    )
+    .await;
+    let turn: TurnId = s.orchestrator.submit(ask("lis cette page")).await.unwrap();
+    let first = next_card(&mut s.events).await;
+    assert_eq!(
+        decide(&s.gate, &first, UserDecision::Deny, Vec::new()).await,
+        CommandOutcome::Accepted
+    );
+    let second = next_card(&mut s.events).await;
+    assert_ne!(second.id, first.id);
+    assert_eq!(second.calls[0].call.tool, "web.fetch");
+    assert_eq!(
+        decide(&s.gate, &second, UserDecision::Deny, Vec::new()).await,
+        CommandOutcome::Accepted
+    );
+    let seen = until_ended(&mut s.events, &turn).await;
+    assert!(
+        !seen
+            .iter()
+            .any(|envelope| matches!(envelope.event, Event::ToolCall { .. })),
+        "{seen:?}"
+    );
+    assert_eq!(s.model.requests().len(), 3);
+}
+
+#[tokio::test]
 async fn a_call_refused_by_the_user_stays_in_the_turn_marked_refused() {
     let mut s = setup(
         vec![calls(&[("web.fetch", "{}")]), says(&["Je ne le fais pas."])],

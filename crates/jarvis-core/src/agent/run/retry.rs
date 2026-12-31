@@ -32,8 +32,6 @@ enum State {
 pub(super) enum Next {
     /// Ask the model again with `thinking`.
     AskAgain { thinking: Thinking },
-    /// The user refused the step: say that it is left undone.
-    SayRefused,
     /// The second try still did not call the awaited tool: say the answer is
     /// not taken and the question again, starting with a newline when
     /// `after_text` holds.
@@ -94,18 +92,10 @@ impl Retry {
         Some(self.step())
     }
 
-    /// The awaited answer the turn still owes a reminder of, its wait not
-    /// ended.
-    pub(super) fn unanswered(&self) -> Option<&Pending> {
-        self.pending.as_ref().filter(|pending| {
-            !pending.reminded() && matches!(self.state, State::Awaiting | State::SecondAwaiting)
-        })
-    }
-
     /// A plan ended as `end`. `proposed`: the tools of the calls the gate
-    /// reviewed. Returns how the turn ends when the model is not to be asked
-    /// again: the user said « non » to the plan.
-    pub(super) fn after_plan(&mut self, proposed: &[String], end: PlanEnd) -> Option<Next> {
+    /// reviewed. The turn goes on, as after a refusal by a rule; an awaited
+    /// tool proposed ends the wait.
+    pub(super) fn after_plan(&mut self, proposed: &[String], end: PlanEnd) {
         let ran = matches!(end, PlanEnd::Failed | PlanEnd::Ran);
         if self
             .pending
@@ -117,10 +107,8 @@ impl Retry {
         match end {
             // Never asked again: a second try could show the same card twice.
             PlanEnd::Refused | PlanEnd::NotNow => self.state = State::Idle,
-            PlanEnd::UserRefused => return Some(Next::SayRefused),
-            PlanEnd::Empty | PlanEnd::Ran | PlanEnd::Failed => {}
+            PlanEnd::Empty | PlanEnd::Ran | PlanEnd::Failed | PlanEnd::UserRefused => {}
         }
-        None
     }
 
     /// A step answered with no call, its text `said` or not; `thinking` is the
