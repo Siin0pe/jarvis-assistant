@@ -3,7 +3,7 @@
 - Status: Proposed
 - Date: 2026-12-31
 - Ticket: JAR-845
-- Supersedes: points 2 to 8 of [ADR-0133](ADR-0133-unfinished-requests.md) and point 5 of [ADR-0213](ADR-0213-card-answered-by-exact-yes-or-no.md)
+- Supersedes: points 2 to 8 of [ADR-0133](ADR-0133-unfinished-requests.md) point 5 of [ADR-0213](ADR-0213-card-answered-by-exact-yes-or-no.md), point 2 of [ADR-0205](ADR-0205-silence-alone-ends-a-sentence.md), point 5 of [ADR-0190](ADR-0190-a-request-over-a-card-reads-it.md), and the join in point 3 of [ADR-0195](ADR-0195-four-slots-and-a-short-intent-request.md) and point 4 of [ADR-0188](ADR-0188-stop-heard-while-jarvis-thinks.md)
 
 ## Context
 
