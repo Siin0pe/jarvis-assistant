@@ -673,3 +673,28 @@ async fn the_user_still_sets_any_delay_on_the_settings_screen() {
     );
     assert!(!now.echo_cancellation);
 }
+
+#[tokio::test]
+async fn a_slow_disk_delays_neither_the_turn_nor_the_end_record() {
+    let mut s = setup(
+        vec![set("voiceOutput", "false"), says(&["Voilà."])],
+        settings(),
+        "",
+    )
+    .await;
+    let release = s.store.hold_next_save();
+    // The turn ends while the record is still held.
+    run(&mut s, "Coupe ta voix").await;
+    assert!(s.store.voice_output());
+
+    // The end of Jarvis waits for the record.
+    let mut flushed = std::pin::pin!(s.orchestrator.flush_settings());
+    assert!(
+        tokio::time::timeout(std::time::Duration::from_millis(50), &mut flushed)
+            .await
+            .is_err()
+    );
+    release.send(()).unwrap();
+    flushed.await;
+    assert!(!s.store.voice_output());
+}

@@ -1,9 +1,9 @@
 //! The HUD's first real journey, on Jarvis as the shell assembles
 //! it, through [`Jarvis::handle`], the function behind the HUD's `command`,
 //! with a fake llama-server: a typed request streams its answer word by
-//! word, an interruption ends it mid-answer, a typed « oui » or « non »
-//! answers an open card instead of starting a turn, and a request made
-//! while the model loads is refused as `model_unavailable`.
+//! word, an interruption ends it mid-answer, a card's button answers it in the
+//! same turn, a typed « oui » is a request that answers no card, and a request
+//! made while the model loads is refused as `model_unavailable`.
 
 #![expect(
     clippy::unwrap_used,
@@ -18,8 +18,8 @@ use std::time::{Duration, Instant};
 
 use fake_llama::{AFTER_TOOL, ANSWER, FakeLlama, SLOW_WORDS};
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, EventEnvelope, HudView, ModelHealth, TurnId,
-    TurnStatus, UserDecision,
+    Command, CommandError, CommandOutcome, Event, EventEnvelope, HudView, ModelHealth, PlanId,
+    TurnId, TurnStatus, UserDecision,
 };
 use jarvis_shell_lib::Jarvis;
 use shell::{Setup, assemble, assemble_with, setup, until_health};
@@ -179,27 +179,35 @@ fn ask_for_views(setup: &Setup) {
     .unwrap();
 }
 
-/// Opens a card on a fresh Jarvis, answers it by typing `word`, and gives
-/// the turn's events up to its end.
-async fn answer_card(word: &str) -> Vec<Event> {
-    let setup = setup();
-    ask_for_views(&setup);
-    let (jarvis, mut events) = ready(&setup).await;
-    let turn_id = started(&jarvis, "Montre le plein écran").await;
-    turn_until(&mut events, &turn_id, |event| {
+/// Starts a turn that opens a card: the turn, and the card's plan.
+async fn open_card(jarvis: &Jarvis, events: &mut Receiver<EventEnvelope>) -> (TurnId, PlanId) {
+    let turn_id = started(jarvis, "Montre le plein écran").await;
+    let seen = turn_until(events, &turn_id, |event| {
         matches!(event, Event::PermissionRequest { .. })
     })
     .await;
+    let Some(Event::PermissionRequest { request }) = seen.last() else {
+        panic!("no card: {seen:?}");
+    };
+    (turn_id, request.plan.id.clone())
+}
 
-    assert_eq!(submit(&jarvis, word).await, CommandOutcome::Accepted);
+/// Opens a card on a fresh Jarvis, answers it with its button, and gives the
+/// turn's events up to its end.
+async fn answer_card(decision: UserDecision) -> Vec<Event> {
+    let setup = setup();
+    ask_for_views(&setup);
+    let (jarvis, mut events) = ready(&setup).await;
+    let (turn_id, plan_id) = open_card(&jarvis, &mut events).await;
+
+    let answer = Command::PermissionDecide {
+        plan_id,
+        decision,
+        rejected: Vec::new(),
+    };
+    let outcome = jarvis.handle(answer).await.unwrap();
+    assert_eq!(outcome, CommandOutcome::Accepted);
     let seen = turn_until(&mut events, &turn_id, ended).await;
-    // The answer started no turn: the same one ends.
-    assert!(
-        !seen
-            .iter()
-            .any(|event| matches!(event, Event::TurnStarted { .. })),
-        "{seen:?}"
-    );
     assert_eq!(status_of(&seen), Some(TurnStatus::Done));
     assert_eq!(jarvis.orchestrator().session().turns.len(), 1);
     jarvis.stop().await;
@@ -225,8 +233,8 @@ fn shown(events: &[Event]) -> bool {
 }
 
 #[tokio::test]
-async fn a_typed_oui_answers_the_open_card_instead_of_starting_a_turn() {
-    let seen = answer_card("Oui").await;
+async fn an_allowed_card_runs_its_call_in_the_same_turn() {
+    let seen = answer_card(UserDecision::AllowOnce).await;
     assert_eq!(decided(&seen), Some(UserDecision::AllowOnce));
     // The call ran, then the same turn answered.
     assert!(shown(&seen), "{seen:?}");
@@ -234,12 +242,29 @@ async fn a_typed_oui_answers_the_open_card_instead_of_starting_a_turn() {
 }
 
 #[tokio::test]
-async fn a_typed_non_refuses_the_open_card() {
-    let seen = answer_card("non").await;
+async fn a_denied_card_runs_nothing() {
+    let seen = answer_card(UserDecision::Deny).await;
     assert_eq!(decided(&seen), Some(UserDecision::Deny));
     assert!(!shown(&seen), "{seen:?}");
-    // The core's words: the model is not asked again after a « non ».
+    // The core's words: the model is not asked again after a refusal.
     assert_eq!(text_of(&seen), "D'accord, je ne le fais pas.");
+}
+
+#[tokio::test]
+async fn a_typed_oui_over_a_card_is_a_request_and_runs_nothing() {
+    let setup = setup();
+    ask_for_views(&setup);
+    let (jarvis, mut events) = ready(&setup).await;
+    let (turn_id, _) = open_card(&jarvis, &mut events).await;
+
+    let next = started(&jarvis, "Oui").await;
+
+    assert_ne!(next, turn_id);
+    let seen = turn_until(&mut events, &turn_id, ended).await;
+    assert_eq!(status_of(&seen), Some(TurnStatus::Interrupted));
+    assert_ne!(decided(&seen), Some(UserDecision::AllowOnce));
+    assert!(!shown(&seen), "{seen:?}");
+    jarvis.stop().await;
 }
 
 #[tokio::test]

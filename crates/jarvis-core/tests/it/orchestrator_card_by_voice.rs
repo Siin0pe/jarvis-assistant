@@ -40,12 +40,6 @@ async fn an_exact_yes_after_the_question_accepts_its_card() {
         s.accepted();
         let turn_id = s.turn_id.clone();
         assert!(!ended(&s.seen(), &turn_id), "{words}: the turn goes on");
-
-        // Typed, nothing is his echo.
-        let s = Asked::start(true).await;
-        let typed = Command::typed(words.into());
-        s.takes(typed).await;
-        s.accepted();
     }
 }
 
