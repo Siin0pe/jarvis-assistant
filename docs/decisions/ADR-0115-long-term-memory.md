@@ -41,6 +41,7 @@ The spec gives no `k`, no length for an item, and no way to tell which requests 
 - With no write at the close, `Memory` has no background write: nothing waits for a retry, and neither the memory's commands nor the end of Jarvis wait for one. A `memory.remember` asked before a `memory.clear` is still dropped.
 - The requests already kept stay: listed, corrected, forgotten and cleared as before. `MemoryKind::Request` stays for them; no migration.
 - Accepted: a past request is no longer remembered on its own.
+- The first two Consequences below, about the keeps at a close, no longer hold.
 
 ## Values
 
