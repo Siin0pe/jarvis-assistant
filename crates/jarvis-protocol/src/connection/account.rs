@@ -98,8 +98,10 @@ pub struct AccountInfo {
 pub struct AccountToken {
     /// The account it belongs to.
     pub account_id: AccountId,
-    /// The short token; never logged, shown or returned to the model.
-    pub token: String,
+    /// The short token; never logged, shown or returned to the model. `None`
+    /// for a linked account whose token could not be had: the server still
+    /// learns that the account is there.
+    pub token: Option<String>,
 }
 
 impl fmt::Debug for AccountToken {
@@ -114,7 +116,7 @@ impl fmt::Debug for AccountToken {
 /// each call: the core's `ConnectionHost`, which holds the guard.
 #[async_trait]
 pub trait PluginAccounts: Send + Sync {
-    /// The short tokens of `plugin_id`'s linked accounts, none for an
+    /// The short tokens of `plugin_id`'s linked accounts, no entry for an
     /// unlinked account or one whose grant does not cover its scopes.
     async fn tokens(&self, plugin_id: &PluginId) -> Vec<AccountToken>;
 }

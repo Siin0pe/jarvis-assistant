@@ -73,7 +73,7 @@ fn a_short_token_and_its_storage_hide_the_token() {
     assert!(!format!("{cached:?}").contains("short-secret"));
     let token = AccountToken {
         account_id: AccountId::new("echo"),
-        token: tokens.access,
+        token: Some(tokens.access),
     };
     assert!(!format!("{token:?}").contains("short-secret"));
 }
@@ -306,8 +306,8 @@ async fn a_linked_account_lends_only_its_short_token_and_unlink_clears_it() {
     );
     let account = decl(&["read"]);
     let lent = connector.token(&plugin, &account).await.unwrap().unwrap();
-    assert_eq!(lent.token, short);
-    assert_ne!(lent.token, long);
+    assert_eq!(lent.token.as_deref(), Some(short));
+    assert_ne!(lent.token.as_deref(), Some(long));
     assert!(!format!("{lent:?}").contains(short));
 
     connector

@@ -593,11 +593,36 @@ async fn update(
         }),
     };
     let url = address(graph, &["me", "events", &graph_id])?;
+    if patch.body.is_some() {
+        keeps_its_join_link(graph, &url).await?;
+    }
     graph
         .change(|http| http.patch(url.clone()).json(&patch), CHANGE_LIMIT)
         .await
         .map_err(|err| said_of_change(&err))?;
     Ok("The event is updated in the user's Outlook calendar.".to_owned())
+}
+
+/// Refuses new notes for an online meeting: its join link is part of the
+/// notes, and replacing them turns the meeting off
+/// (<https://learn.microsoft.com/en-us/graph/api/event-update>).
+async fn keeps_its_join_link(graph: &Graph, event: &Url) -> Result<(), Refusal> {
+    // A copy: the change uses the address without this query.
+    let mut url = event.clone();
+    url.query_pairs_mut()
+        .append_pair("$select", "isOnlineMeeting");
+    let event = graph
+        .send(|http| http.get(url.clone()))
+        .await
+        .map_err(|err| said(&err))?;
+    if event["isOnlineMeeting"] == Value::Bool(true) {
+        return Err(
+            "Nothing was changed: the notes of an online meeting hold its join link. \
+             The user edits them in Outlook."
+                .to_owned(),
+        );
+    }
+    Ok(())
 }
 
 /// Graph's `start` and `end` of `event`, in the user's `zone`; an all-day

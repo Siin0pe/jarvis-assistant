@@ -37,6 +37,7 @@ struct Script2 {
     linked_entered: Option<Arc<Notify>>,
     linked_hold: Option<Arc<Notify>>,
     fail_forget: bool,
+    fail_token: bool,
     forgets: usize,
 }
 
@@ -124,9 +125,15 @@ impl AccountConnector for FakeAccounts {
         if !self.covering(&account.scopes) {
             return Ok(None);
         }
+        if self.0.lock().fail_token {
+            return Err(ConnectError::Failed {
+                failure: ConnectionFailure::Unreachable,
+                detail: "no connection".to_owned(),
+            });
+        }
         Ok(Some(jarvis_protocol::AccountToken {
             account_id: account.id.clone(),
-            token: SHORT.to_owned(),
+            token: Some(SHORT.to_owned()),
         }))
     }
 
@@ -213,7 +220,7 @@ async fn a_team_plugin_account_is_listed_linked_lent_and_unlinked_at_once() {
     let lent = host.tokens(&plugin).await;
     assert_eq!(lent.len(), 1);
     assert_eq!(lent[0].account_id.as_str(), "echo");
-    assert_eq!(lent[0].token, SHORT);
+    assert_eq!(lent[0].token.as_deref(), Some(SHORT));
 
     let unlinked = host
         .try_handle(Command::AccountUnlink {
@@ -434,4 +441,23 @@ async fn a_stale_list_does_not_overwrite_a_sign_in_under_way() {
     );
     auth_hold.notify_one();
     assert_eq!(wait_linked(&host).await, AccountState::Linked);
+}
+
+#[tokio::test]
+async fn a_linked_account_whose_token_cannot_be_had_is_still_named() {
+    let accounts = Arc::new(FakeAccounts(Mutex::new(Script2::default())));
+    let host = host(&accounts);
+    let plugin = PluginId::new("jarvis.echo");
+    host.register_plugin_accounts(&plugin, true, vec![decl(&["read"])]);
+    host.link_account(&plugin, &AccountId::new("echo")).unwrap();
+    assert_eq!(wait_linked(&host).await, AccountState::Linked);
+
+    accounts.0.lock().fail_token = true;
+    assert_eq!(
+        host.tokens(&plugin).await,
+        [jarvis_protocol::AccountToken {
+            account_id: AccountId::new("echo"),
+            token: None,
+        }]
+    );
 }

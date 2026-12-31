@@ -9,20 +9,19 @@ use serde_json::Value;
 pub(crate) struct TwoLinked;
 
 /// The short token of the one linked account of `accounts`, `None` when none
-/// is. Two linked are refused: the call would read or send from an account
-/// the user did not name.
+/// is or its token could not be had. Two linked are refused, even when one
+/// has no token: the call would read or send from an account the user did not
+/// name.
 pub(crate) fn token(meta: &MetaObject, accounts: [&str; 2]) -> Result<Option<String>, TwoLinked> {
     let Some(lent) = meta.get(MCP_META_ACCOUNTS).and_then(Value::as_object) else {
         return Ok(None);
     };
-    let mut linked = accounts
-        .iter()
-        .filter_map(|account| lent.get(*account).and_then(Value::as_str));
+    let mut linked = accounts.iter().filter_map(|account| lent.get(*account));
     let first = linked.next();
     if linked.next().is_some() {
         return Err(TwoLinked);
     }
-    Ok(first.map(str::to_owned))
+    Ok(first.and_then(Value::as_str).map(str::to_owned))
 }
 
 #[cfg(test)]
@@ -54,5 +53,7 @@ mod tests {
     fn two_linked_accounts_of_one_kind_are_refused() {
         let lent = meta(json!({ "outlook": "personal", "outlook_work": "work" }));
         assert_eq!(token(&lent, ["outlook", "outlook_work"]), Err(TwoLinked));
+        let failed = meta(json!({ "outlook": "personal", "outlook_work": null }));
+        assert_eq!(token(&failed, ["outlook", "outlook_work"]), Err(TwoLinked));
     }
 }

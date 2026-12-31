@@ -586,7 +586,7 @@ impl AccountConnector for HttpConnector {
             {
                 return Ok(Some(AccountToken {
                     account_id: account.id.clone(),
-                    token: cached.access.clone(),
+                    token: Some(cached.access.clone()),
                 }));
             }
         }
@@ -622,7 +622,7 @@ impl AccountConnector for HttpConnector {
         drop(guard);
         Ok(Some(AccountToken {
             account_id: account.id.clone(),
-            token: access,
+            token: Some(access),
         }))
     }
 

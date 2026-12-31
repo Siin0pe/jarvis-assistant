@@ -184,7 +184,7 @@ fn answered(done: Done) -> CallToolResponse {
 }
 
 /// What the model reads when a personal and a work account are both linked.
-const TWO_LINKED: &str = "A personal and a work account are both linked: the user unlinks one in Fonctions. Nothing was read, written or sent.";
+const TWO_LINKED: &str = "A personal and a work account are both linked, or could not be read: the user keeps one of them in Fonctions. Nothing was read, written or sent.";
 
 /// What the model reads when the account is not linked.
 fn sign_in(tool: OutlookTool) -> String {

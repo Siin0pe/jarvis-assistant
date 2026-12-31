@@ -29,6 +29,6 @@ Microsoft refuses passwords over IMAP and publishes no MCP server for a personal
 - Jarvis ships no Node and no third-party server, and writes and keeps the Outlook tools itself.
 - An account linked before sending signs in again, once.
 - After a sending that was not confirmed, the receipt does not say the mail was sent. The core does not read the answer for such a claim, as for Gmail and the mail plugin.
-- Microsoft 365 is a later task.
+- Microsoft 365 is untried with a real organization.
 - A real sign-in waits for the maintainers to register the application in Microsoft Entra. Until then the connector is proved against a fake Microsoft only: the refusal of `resource`, what `/me` gives as `userPrincipalName` for a personal account and consent without publisher verification are unchecked.
 - An application registered with a personal Microsoft account cannot be publisher-verified later: verifying would take a new registration, so a new client id.
