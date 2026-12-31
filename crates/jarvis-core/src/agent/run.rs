@@ -9,7 +9,6 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::calls::CallReader;
-use super::claims;
 use super::given;
 use super::prompt;
 use super::tool_ids;
@@ -24,7 +23,6 @@ mod ending;
 mod exact;
 mod execute;
 mod long_file;
-mod mail;
 mod on_image;
 mod opened_earlier;
 mod parts;
@@ -42,7 +40,6 @@ pub(crate) use execute::TOOL_TIMEOUT;
 use answer::{Answer, answer};
 use attached::{Opening, open};
 use deferred::Deferred;
-use mail::MailWork;
 pub(crate) use parts::Parts;
 use plan::{Within, run_plan};
 use repeat::Repeats;
@@ -161,9 +158,8 @@ async fn turn(
         mut retry,
         mut reading,
     } = prepare(parts, context, cancel).await?;
-    // Whether a step's tools ran, an answer was asked again, and what they
-    // did for a mail.
-    let (mut retried, mut acted, mut mail) = (false, false, MailWork::default());
+    // Whether an answer was asked again, and whether a step's tools ran.
+    let (mut retried, mut acted) = (false, false);
     let mut reader = CallReader::new(owners, &context.turn.id);
     let (messages, files) = (&mut request.messages, reading.within(with_tools));
     let opening = &mut open(parts, context, &mut reader, messages, files, cancel, events).await?;
@@ -199,9 +195,6 @@ async fn turn(
             if (written.after_answer(next, &text, said, messages, cancel, events)).await? {
                 continue;
             }
-            if next == Next::Finish {
-                return correct_mail(parts, &text, mail, lang, cancel, events, &reader).await;
-            }
             let Some(second) = finish_no_calls(next, &retry, lang, cancel, events).await? else {
                 return Ok(());
             };
@@ -228,7 +221,6 @@ async fn turn(
             let outcome = run_plan(parts, within, calls, cancel, events, messages, seen).await?;
             acted |= aside.acted && outcome.backs_claim(!aside.loading.is_empty());
             written.note(outcome.words, outcome.calls);
-            mail = mail.max(outcome.mail);
             if let Some(next) = retry.after_plan(&proposed, outcome.end, outcome.changed) {
                 let ended = finish_no_calls(next, &retry, lang, cancel, events).await;
                 return ended.map(drop);
@@ -248,8 +240,8 @@ async fn turn(
         retry_malformed(&mut retried, &mut request, model_ids, read)?;
     }
 
-    let did = (mail, acted, written.into_waiting());
-    let last = Last(request, history_turns, budget, repeats, retry, did, reader);
+    let did = (acted, written.into_waiting());
+    let last = Last(request, history_turns, budget, repeats, retry, did);
     *usage = (wrap_up(parts, last, lang, cancel, events).await?).or(*usage);
     Ok(())
 }
@@ -444,40 +436,16 @@ async fn finish_no_calls(
     }
 }
 
-/// Ends the turn on `text`, the model's answer, after saying what it got
-/// wrong about a mail, if anything (`MailWork::correction`).
-async fn correct_mail(
-    parts: &Parts,
-    text: &str,
-    mail: MailWork,
-    lang: Lang,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-    reader: &CallReader<'_>,
-) -> Result<(), Stop> {
-    let Some(claim) = claims::mail_claimed(text) else {
-        return Ok(());
-    };
-    // A mailbox is linked, or the mail plugin reads one.
-    let linked = reader.serves_mail(&*parts.gate)
-        || parts.connections_tool.known().iter().any(|c| c.connected);
-    match mail.correction(claim, lang, linked) {
-        Some(correction) => emit(events, cancel, EngineEvent::TextDelta(correction)).await,
-        None => Ok(()),
-    }
-}
-
 /// What the turn's last request is made of: the conversation, what it was
-/// bounded by, then what the turn's steps did, `(mail, acted, waiting)`
+/// bounded by, then what the turn's steps did, `(acted, waiting)`
 /// included: `waiting` is what the plugins wrote and is still to be said.
-struct Last<'a>(
+struct Last(
     ChatRequest,
     Vec<usize>,
     prompt::PromptBudget,
     Repeats,
     Retry,
-    (MailWork, bool, Option<String>),
-    CallReader<'a>,
+    (bool, Option<String>),
 );
 
 /// After twelve steps, or a call repeated for nothing, the model says what it
@@ -486,13 +454,13 @@ struct Last<'a>(
 /// (`Retry::last_step`). Plugins' words still waiting end the turn instead.
 async fn wrap_up(
     parts: &Parts,
-    last: Last<'_>,
+    last: Last,
     lang: Lang,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<Option<TokenUsage>, Stop> {
-    let Last(mut request, mut history_turns, budget, repeats, mut retry, did, reader) = last;
-    let (mail, acted, waiting) = did;
+    let Last(mut request, mut history_turns, budget, repeats, mut retry, did) = last;
+    let (acted, waiting) = did;
     if let Some(words) = waiting {
         ending::say_words(words, false, cancel, events).await?;
         return Ok(None);
@@ -524,11 +492,7 @@ async fn wrap_up(
         } else {
             Next::Finish
         };
-        if next == Next::Finish {
-            correct_mail(parts, &text, mail, lang, cancel, events, &reader).await?;
-        } else {
-            finish_no_calls(next, &retry, lang, cancel, events).await?;
-        }
+        finish_no_calls(next, &retry, lang, cancel, events).await?;
     }
     Ok(finish.usage)
 }

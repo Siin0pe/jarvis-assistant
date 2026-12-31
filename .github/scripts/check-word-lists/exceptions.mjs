@@ -3,8 +3,8 @@
 // a higher number needs the maintainers' agreement (.github/AGENTS.md).
 
 export const EXCEPTIONS = {
-  "crates/jarvis-core/src/agent/claims/en.rs": 241,
-  "crates/jarvis-core/src/agent/claims/fr.rs": 379,
+  "crates/jarvis-core/src/agent/claims/en.rs": 216,
+  "crates/jarvis-core/src/agent/claims/fr.rs": 342,
   "crates/jarvis-core/src/agent/given/people/en.rs": 4,
   "crates/jarvis-core/src/agent/given/people/fr.rs": 4,
   "crates/jarvis-core/src/agent/pending/en.rs": 1,

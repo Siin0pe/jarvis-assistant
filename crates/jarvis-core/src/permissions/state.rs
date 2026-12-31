@@ -80,7 +80,8 @@ impl State {
     }
 
     /// What `tool` of `plugin` does for the user's mails. A plugin turned off
-    /// while its call ran still tells: a mail it sent is not said unsent.
+    /// meanwhile still tells, so a sending of its tool stays held to the
+    /// address check.
     pub(super) fn mail(&self, plugin: &PluginId, tool: &str) -> Option<MailUse> {
         self.policies
             .iter()
@@ -242,7 +243,7 @@ mod tests {
     }
 
     #[test]
-    fn a_plugin_turned_off_still_tells_what_its_tool_did_for_mails() {
+    fn a_plugin_turned_off_still_tells_that_its_tool_sends() {
         let mut state = state();
         let plugin = PluginId::new("acme.post");
         state.left.insert(

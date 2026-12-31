@@ -359,55 +359,6 @@ pub(super) const NOT_SEEN: &[&str] = &["je ne vois "];
 /// The words that make it the screen.
 pub(super) const ON_SCREEN: &[&str] = &["écran", "affiché"];
 
-/// The words that name a mail in an answer.
-pub(super) const MAIL_WORDS: &[&str] = &["mail", "e-mail", "email", "courriel", "brouillon"];
-
-/// « Sent » with no object.
-pub(super) const SENT_ALONE: &[&str] = &["c'est envoyé"];
-
-/// How an answer says a mail was sent.
-pub(super) const MAIL_SENT: &[&str] = &[
-    "a été envoyé",
-    "a bien été envoyé",
-    "est envoyé",
-    "est bien envoyé",
-    "est parti",
-    "est bien parti",
-    "j'ai envoyé",
-    "je l'ai envoyé",
-    "je viens d'envoyer",
-    "mail envoyé",
-];
-
-/// How an answer says a mail, or its draft, was written.
-pub(super) const MAIL_WRITTEN: &[&str] = &[
-    "a été créé",
-    "a bien été créé",
-    "est créé",
-    "a été rédigé",
-    "a été enregistré",
-    "j'ai créé",
-    "j'ai rédigé",
-    "j'ai préparé",
-    "je viens de créer",
-];
-
-/// What makes such a sentence a condition or a denial.
-pub(super) const MAIL_NOT_CLAIMED: &[&str] = &[
-    "aucun",
-    "pas",
-    "jamais",
-    "n'a",
-    "n'est",
-    "quand",
-    "lorsque",
-    "une fois",
-    "dès",
-    "après",
-    "si",
-    "corbeille",
-];
-
 /// Whether what follows « je vais bien » goes on with what it does: a French
 /// infinitive (« bien noter », « mieux faire ») or « sûr » (« bien sûr,
 /// j'annule »).

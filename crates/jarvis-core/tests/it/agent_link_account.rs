@@ -203,11 +203,7 @@ async fn the_request_goes_on_in_the_same_turn_once_the_mailbox_is_linked() {
     .await;
 
     assert_eq!(tools.called(), ["create_draft"]);
-    assert_eq!(
-        said(&events),
-        answer,
-        "a draft said a draft is not corrected"
-    );
+    assert_eq!(said(&events), answer, "the answer is said as written");
     let requests = model.requests();
     let system = text_of(&requests[0].messages[0]);
     assert!(
