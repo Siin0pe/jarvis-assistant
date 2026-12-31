@@ -454,11 +454,11 @@ impl McpConnector for HttpConnector {
     }
 
     async fn forget(&self, connection: &Connection) -> Result<(), ConnectError> {
-        let Some(url) = connection.url() else {
+        if connection.url().is_none() {
             // A local connection keeps its environment values until removal;
             // the host erases them from the vault (ADR-0181).
             return Ok(());
-        };
+        }
         let vault = Arc::clone(&self.vault);
         // A copy: the blocking task takes its own.
         let id = connection.id().clone();
