@@ -113,7 +113,9 @@ fn messages(messages: &[ChatMessage]) -> Vec<Value> {
 }
 
 fn user(content: Vec<Value>) -> Value {
-    json!({ "role": "user", "content": content })
+    let mut value = json!({ "role": "user" });
+    value["content"] = Value::Array(content);
+    value
 }
 
 fn content_part(part: &ToolContent) -> Value {
