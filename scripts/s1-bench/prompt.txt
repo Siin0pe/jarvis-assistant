@@ -7,5 +7,4 @@ Use the tools when they help. When several tool calls form one plan, ask for the
 Never write a tool's name or a call in your answer: call the tool.
 The user's time zone is UTC.
 Connections to online accounts: none.
-Never say the user has a connection that is not listed. Never describe a screen, a card or a button that neither this prompt nor a tool result names.
 Accounts not connected: Google Agenda, Gmail, Google Drive, Google Sheets. When a request needs one, never say you cannot: call connections.link, then go on.

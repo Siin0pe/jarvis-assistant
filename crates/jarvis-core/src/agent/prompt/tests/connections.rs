@@ -27,7 +27,7 @@ pub(super) fn every_account() -> [LinkableAccount; 8] {
 fn the_prompt_says_there_is_no_connection_when_the_user_has_none() {
     let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(
-        prompt.contains(&format!("{CONNECTIONS}none.\n{CONNECTIONS_RULE}")),
+        prompt.contains(&format!("{CONNECTIONS}none.\n")),
         "{prompt}"
     );
 }
@@ -48,7 +48,7 @@ fn the_prompt_names_each_connection_and_whether_it_is_connected() {
     );
     assert!(
         prompt.contains(&format!(
-            "{CONNECTIONS}\n- Gmail (connected)\n- Google Agenda (not connected)\n{CONNECTIONS_RULE}{CONNECTED_RULE}"
+            "{CONNECTIONS}\n- Gmail (connected)\n- Google Agenda (not connected)\n{CONNECTED_RULE}"
         )),
         "{prompt}"
     );

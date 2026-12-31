@@ -44,17 +44,10 @@ left to do.";
 /// Introduces the plugins that are off (ADR-0099).
 pub(crate) const OFF_PLUGINS: &str = "Plugins installed but off:\n";
 
-/// Introduces the user's online accounts: the model claims none that is not
-/// listed, and describes no screen it was not told of (JAR-447: it said « you
-/// already have a Gmail connection » with none, then invented a card).
+/// Introduces the user's online accounts.
 pub(crate) const CONNECTIONS: &str = "Connections to online accounts: ";
 
-/// Follows the list of [`CONNECTIONS`].
-pub(crate) const CONNECTIONS_RULE: &str = "Never say the user has a connection that is not \
-listed. Never describe a screen, a card or a button that neither this prompt nor a tool result \
-names.\n";
-
-/// Follows [`CONNECTIONS_RULE`] when an account is connected. Its tools may
+/// Follows the list of [`CONNECTIONS`] when an account is connected. Its tools may
 /// be out of the request (ADR-0111).
 pub(crate) const CONNECTED_RULE: &str = "A request about a connected account goes to that \
 account's own tools; when they are not offered yet, load them first with tools.load.\n";
@@ -167,7 +160,6 @@ pub(crate) fn system_prompt(
             ["- ", known.name.as_str(), state, address, ")\n"]
         }));
     }
-    prompt.push_str(CONNECTIONS_RULE);
     if connections.iter().any(|known| known.connected) {
         prompt.push_str(CONNECTED_RULE);
     }
