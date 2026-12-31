@@ -3,11 +3,6 @@
 //! the running turn's card; any other phrase, and any text typed, goes to the
 //! model.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "test support code outside #[test] functions"
-)]
-
 use crate::support::fakes;
 use crate::support::orchestrator as support;
 
