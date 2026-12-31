@@ -120,10 +120,7 @@ async fn a_judge_without_an_answer_leaves_the_turn_running() {
 #[tokio::test]
 async fn a_late_judge_answer_is_ignored_by_a_turn_started_since() {
     let mut s = setup(
-        vec![
-            Answer::Hang(Vec::new()),
-            Answer::Hang(Vec::new()),
-        ],
+        vec![Answer::Hang(Vec::new()), Answer::Hang(Vec::new())],
         FakeTools::new(&[]),
         true,
     );
@@ -134,7 +131,9 @@ async fn a_late_judge_answer_is_ignored_by_a_turn_started_since() {
     while s.events.try_recv().is_ok() {}
 
     let gate = s.judge.gate_next();
-    s.judge.queue(Some(SpokenIntent::Stop));
+    // A pause, which nothing but the judge's age check holds back: a late
+    // stop would spare the newer turn by itself.
+    s.judge.queue(Some(SpokenIntent::Pause));
     s.voice.emit(VoiceEvent::Final {
         text: "Tais-toi.".to_owned(),
         lang: Lang::Fr,
@@ -159,5 +158,6 @@ async fn a_late_judge_answer_is_ignored_by_a_turn_started_since() {
         tokio::task::yield_now().await;
     }
     assert_eq!(s.orchestrator.active_turn(), Some(second.clone()));
+    assert_eq!(s.orchestrator.listen_state(), ListenState::Active);
     s.orchestrator.interrupt(&second).await.unwrap();
 }
