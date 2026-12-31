@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use crate::messages;
 use jarvis_protocol::connection::outlook;
 use jarvis_protocol::{
-    CONNECTION_OWNER_PREFIX, CardField, CardFieldKind, Lang, PermissionReason, PlannedCall,
+    CONNECTION_OWNER_PREFIX, CardField, CardFieldKind, Lang, MailUse, PlannedCall, ToolAsk,
     ToolCall, ToolLabel, ToolRules,
 };
 use serde_json::{Map, Value};
@@ -32,8 +32,11 @@ pub(super) fn word<'a>(
             .map_or(&[][..], |rules| rules.card.as_slice());
         let owner = planned.call.plugin_id.as_str();
         let connected = owner.starts_with(CONNECTION_OWNER_PREFIX);
-        let title = match planned.reason {
-            Some(PermissionReason::SendMail) => Some(
+        let sends = policy
+            .as_ref()
+            .is_some_and(|rules| rules.mail == Some(MailUse::Sends));
+        let title = if sends {
+            Some(
                 sending_title(
                     &planned.call,
                     card,
@@ -44,12 +47,12 @@ pub(super) fn word<'a>(
                     lang,
                 )
                 .unwrap_or_else(|| messages::use_tool_online(lang, &planned.call.tool)),
-            ),
+            )
+        } else if connected && planned.effect.ask == ToolAsk::EachTime {
             // Its `to` may be a date, a folder or an account.
-            Some(PermissionReason::OnlineIrreversible) if connected => {
-                Some(title(&planned.call, lang))
-            }
-            _ => None,
+            Some(title(&planned.call, lang))
+        } else {
+            None
         };
         if !connected && card.is_empty() && title.is_none() {
             continue;
@@ -170,7 +173,7 @@ mod tests {
     use jarvis_protocol::connection::gmail;
     use jarvis_protocol::{
         AlwaysOffer, CatalogueId, Decision, Localized, PluginId, PluginManifest, ToolCallId,
-        ToolLabel,
+        ToolEffect, ToolLabel,
     };
     use serde_json::json;
 
@@ -178,6 +181,20 @@ mod tests {
 
     /// The rules of a known service's tool, as `connections::policy` builds
     /// them: its label and its card declaration.
+    const ONLINE: ToolEffect = ToolEffect {
+        changes: true,
+        reversible: true,
+        leaves: true,
+        ask: ToolAsk::Default,
+    };
+
+    const EACH_TIME: ToolEffect = ToolEffect {
+        changes: true,
+        reversible: false,
+        leaves: true,
+        ask: ToolAsk::EachTime,
+    };
+
     fn known_rules(tool: &str) -> Option<ToolRules> {
         let service = match tool {
             gmail::SEND_MESSAGE | gmail::FORWARD | gmail::CREATE_DRAFT => "gmail",
@@ -190,18 +207,24 @@ mod tests {
         let mut rules = crate::permissions::assess::core_policy("ui.show")?;
         rules.label = declared.label.clone();
         rules.card = declared.card.clone();
+        rules.effect = declared.effect;
+        rules.mail = match tool {
+            gmail::SEND_MESSAGE | gmail::FORWARD | outlook::SEND_MESSAGE => Some(MailUse::Sends),
+            gmail::CREATE_DRAFT | outlook::CREATE_DRAFT => Some(MailUse::Drafts),
+            _ => None,
+        };
         Some(rules)
     }
 
-    fn worded(tool: &str, reason: PermissionReason, arguments: Value) -> (PlannedCall, String) {
+    fn worded(tool: &str, effect: ToolEffect, arguments: Value) -> (PlannedCall, String) {
         let connection = format!("{CONNECTION_OWNER_PREFIX}mail-1");
-        worded_for(&connection, tool, Some(reason), arguments)
+        worded_for(&connection, tool, effect, arguments)
     }
 
     fn worded_for(
         owner: &str,
         tool: &str,
-        reason: Option<PermissionReason>,
+        effect: ToolEffect,
         arguments: Value,
     ) -> (PlannedCall, String) {
         let rules = known_rules(tool);
@@ -217,7 +240,8 @@ mod tests {
             },
             summary: tool.to_owned(),
             read_only: false,
-            reason,
+            reason: None,
+            effect,
             needs_validation: true,
             value: None,
             folder: None,
@@ -236,7 +260,7 @@ mod tests {
     fn a_mail_is_shown_whole_with_its_hidden_recipients() {
         let (call, said) = worded(
             gmail::SEND_MESSAGE,
-            PermissionReason::SendMail,
+            EACH_TIME,
             json!({
                 "body": "Bonjour Paul,\nje serai là.",
                 "bcc": ["cache@example.com"],
@@ -263,7 +287,7 @@ mod tests {
     fn an_outlook_sending_names_who_gets_the_mail_and_shows_it_whole() {
         let (call, said) = worded(
             jarvis_protocol::connection::outlook::SEND_MESSAGE,
-            PermissionReason::SendMail,
+            EACH_TIME,
             json!({ "to": ["paul@example.com"], "subject": "Devis", "body": "Bonjour." }),
         );
         assert_eq!(said, "Envoyer un mail à paul@example.com");
@@ -304,7 +328,8 @@ mod tests {
             },
             summary: "Envoyer".to_owned(),
             read_only: false,
-            reason: Some(PermissionReason::SendMail),
+            reason: None,
+            effect: EACH_TIME,
             needs_validation: true,
             value: None,
             folder: None,
@@ -342,7 +367,7 @@ api = "1"
 mcp = [{ name = "post", bin = "jarvis-post" }]
 [[engine.tools]]
 name = "post.deliver"
-confirm = "send_mail"
+effect = { changes = true, reversible = false, leaves = true, ask = "each-time" }
 mail = "sends"
 label = { en = "Post it", fr = "Poster" }
 receipt = { en = "Posted", fr = "Posté" }
@@ -383,7 +408,8 @@ kind = "text"
             },
             summary: "Poster".to_owned(),
             read_only: false,
-            reason: Some(PermissionReason::SendMail),
+            reason: None,
+            effect: EACH_TIME,
             needs_validation: true,
             value: None,
             folder: None,
@@ -439,7 +465,8 @@ label = { en = "Title", fr = "Titre" }
             },
             summary: "Brouillon".to_owned(),
             read_only: false,
-            reason: Some(PermissionReason::OnlineService),
+            reason: None,
+            effect: ONLINE,
             needs_validation: false,
             value: None,
             folder: None,
@@ -473,7 +500,7 @@ label = { en = "Title", fr = "Titre" }
     fn another_services_tool_shows_every_argument_it_has() {
         let (call, said) = worded(
             "send_chat",
-            PermissionReason::OnlineIrreversible,
+            EACH_TIME,
             json!({ "channel": "général", "text": "Salut", "urgent": true }),
         );
         assert_eq!(said, "Utiliser « send_chat » en ligne");
@@ -493,11 +520,7 @@ label = { en = "Title", fr = "Titre" }
             ("send_money", "paul@example.com"),
             ("forward_port", "8080"),
         ] {
-            let (call, said) = worded(
-                tool,
-                PermissionReason::OnlineIrreversible,
-                json!({ "to": to }),
-            );
+            let (call, said) = worded(tool, EACH_TIME, json!({ "to": to }));
             assert_eq!(said, format!("Utiliser « {tool} » en ligne"));
             assert_eq!(call.summary, said);
             assert_eq!(call.value, Some(format!("to : {to}")));
@@ -508,7 +531,7 @@ label = { en = "Title", fr = "Titre" }
     fn a_mail_forwarded_says_so() {
         let (call, said) = worded(
             gmail::FORWARD,
-            PermissionReason::SendMail,
+            EACH_TIME,
             json!({ "to": ["paul@example.com"], "messageId": "m1" }),
         );
         assert_eq!(said, "Transférer un mail à paul@example.com");
@@ -519,7 +542,7 @@ label = { en = "Title", fr = "Titre" }
     fn a_tool_that_can_be_taken_back_is_shown_whole_and_keeps_its_words() {
         let (call, said) = worded(
             "create_draft",
-            PermissionReason::OnlineService,
+            ONLINE,
             json!({ "to": ["paul@example.com"], "body": "Bonjour." }),
         );
         assert_eq!(
@@ -537,7 +560,7 @@ label = { en = "Title", fr = "Titre" }
         let (call, _) = worded_for(
             &connection,
             "create_label",
-            None,
+            ONLINE,
             json!({ "name": "Devis" }),
         );
         assert_eq!(call.value.as_deref(), Some("name : Devis"));
@@ -545,10 +568,7 @@ label = { en = "Title", fr = "Titre" }
 
     #[test]
     fn a_call_without_arguments_has_no_block() {
-        for reason in [
-            PermissionReason::OnlineService,
-            PermissionReason::OnlineIrreversible,
-        ] {
+        for reason in [ONLINE, EACH_TIME] {
             let (call, _) = worded("empty_trash", reason, json!({}));
             assert_eq!(call.value, None);
         }
@@ -559,7 +579,7 @@ label = { en = "Title", fr = "Titre" }
         let (call, said) = worded_for(
             "jarvis.files",
             "files.delete",
-            Some(PermissionReason::OnlineIrreversible),
+            EACH_TIME,
             json!({ "path": "notes.txt" }),
         );
         assert_eq!((call.value, said.as_str()), (None, "Utiliser un outil"));
@@ -567,11 +587,7 @@ label = { en = "Title", fr = "Titre" }
 
     #[test]
     fn only_jarviss_outlook_event_is_titled_by_its_step() {
-        let (mut call, said) = worded(
-            outlook::CREATE_EVENT,
-            PermissionReason::OnlineIrreversible,
-            json!({}),
-        );
+        let (mut call, said) = worded(outlook::CREATE_EVENT, EACH_TIME, json!({}));
         // Another server's tool, which has no label.
         assert_eq!(said, "Utiliser « outlook_create_event » en ligne");
 

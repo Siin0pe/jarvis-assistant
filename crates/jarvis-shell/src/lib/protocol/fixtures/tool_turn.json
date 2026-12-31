@@ -76,6 +76,12 @@
             "summary": "chercher les horaires de la piscine",
             "readOnly": true,
             "reason": null,
+            "effect": {
+              "changes": false,
+              "reversible": true,
+              "leaves": false,
+              "ask": "never"
+            },
             "needsValidation": false,
             "value": null,
             "folder": null,
@@ -96,6 +102,12 @@
             "summary": "lire la page de la piscine",
             "readOnly": true,
             "reason": null,
+            "effect": {
+              "changes": false,
+              "reversible": true,
+              "leaves": false,
+              "ask": "never"
+            },
             "needsValidation": false,
             "value": null,
             "folder": null,

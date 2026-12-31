@@ -230,7 +230,13 @@
             },
             "summary": "Lancer npm test",
             "readOnly": false,
-            "reason": "system_command",
+            "reason": null,
+            "effect": {
+              "changes": true,
+              "reversible": true,
+              "leaves": true,
+              "ask": "default"
+            },
             "needsValidation": true,
             "value": null,
             "folder": null,
@@ -269,7 +275,13 @@
               },
               "summary": "Lancer npm test",
               "readOnly": false,
-              "reason": "system_command",
+              "reason": null,
+              "effect": {
+                "changes": true,
+                "reversible": true,
+                "leaves": true,
+                "ask": "default"
+              },
               "needsValidation": true,
               "value": null,
               "folder": null,

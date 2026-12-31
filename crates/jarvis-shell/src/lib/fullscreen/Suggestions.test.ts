@@ -30,9 +30,9 @@ function denied(...tools: string[]): PermissionSettings {
 function tool(name: string, suggestion?: Localized): ToolPolicy {
   return {
     name,
-    confirm: null,
+    effect: { changes: false, reversible: true, leaves: false, ask: "never" as const },
     confirmWhen: null,
-    access: "reads",
+    shallow: false,
     summary: null,
     paths: [],
     ids: [],
@@ -87,7 +87,7 @@ function connection(id: string, tools: string[], connected: boolean, phrases = P
           tools: tools.map((name) => ({
             name,
             description: "",
-            confirm: "online_service" as const,
+            effect: { changes: true, reversible: true, leaves: true, ask: "default" as const },
             ...(phrases[name] === undefined ? {} : { suggestion: phrases[name] }),
           })),
         }

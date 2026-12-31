@@ -9,6 +9,7 @@ use crate::event::{Event, EventEnvelope};
 use crate::ids::{PlanId, ToolCallId};
 use crate::model::ModelHealth;
 use crate::permission::{AlwaysOffer, Decision, PlannedCall, ToolPlan};
+use crate::plugin::{ToolAsk, ToolEffect};
 use crate::tool::{ToolCall, ToolOutcome};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::{Lang, ListenState, VoiceHealth};
@@ -221,6 +222,12 @@ fn planned(call: ToolCall, summary: &str) -> PlannedCall {
         summary: summary.into(),
         read_only: true,
         reason: None,
+        effect: ToolEffect {
+            changes: false,
+            reversible: true,
+            leaves: false,
+            ask: ToolAsk::Never,
+        },
         needs_validation: false,
         value: None,
         folder: None,

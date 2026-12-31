@@ -4,7 +4,7 @@
 id = "jarvis.echo"
 name = { en = "Echo (test)", fr = "Écho (test)" }
 description = { en = "Jarvis's test plugin: repeats what it is given. Never shipped.", fr = "Le plugin de test de Jarvis : il répète ce qu'on lui donne. Jamais livré." }
-version = "0.1.2"
+version = "0.1.3"
 api = "1"
 defaultEnabled = false
 permissions = ["notify"]
@@ -12,9 +12,9 @@ permissions = ["notify"]
 [engine]
 mcp = [{ name = "echo", bin = "jarvis-echo" }]
 tools = [
-  { name = "echo.say", label = { en = "Repeat a text", fr = "Répéter un texte" }, access = "reads", summary = { en = 'Repeat "{/text}"', fr = "Répéter « {/text} »" } },
-  { name = "echo.turn", label = { en = "Name the turn", fr = "Nommer le tour" }, access = "reads" },
-  { name = "echo.wait", label = { en = "Wait", fr = "Attendre" }, access = "reads" },
-  { name = "echo.notify", label = { en = "Send a notice", fr = "Envoyer un avis" }, access = "reads" },
-  { name = "echo.crash", label = { en = "Crash on purpose", fr = "Planter exprès" }, access = "reads" },
+  { name = "echo.say", effect = { changes = false, reversible = true, leaves = false, ask = "never" }, label = { en = "Repeat a text", fr = "Répéter un texte" }, summary = { en = 'Repeat "{/text}"', fr = "Répéter « {/text} »" } },
+  { name = "echo.turn", effect = { changes = false, reversible = true, leaves = false, ask = "never" }, label = { en = "Name the turn", fr = "Nommer le tour" } },
+  { name = "echo.wait", effect = { changes = false, reversible = true, leaves = false, ask = "never" }, label = { en = "Wait", fr = "Attendre" } },
+  { name = "echo.notify", effect = { changes = false, reversible = true, leaves = false, ask = "never" }, label = { en = "Send a notice", fr = "Envoyer un avis" } },
+  { name = "echo.crash", effect = { changes = false, reversible = true, leaves = false, ask = "never" }, label = { en = "Crash on purpose", fr = "Planter exprès" } },
 ]

@@ -89,7 +89,7 @@ fn account_card(link: &jarvis_protocol::ServiceLink, lang: Lang) -> (String, Str
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{CORE_PLUGIN, PluginId, ToolCall, ToolCallId};
+    use jarvis_protocol::{CORE_PLUGIN, PluginId, ToolAsk, ToolCall, ToolCallId, ToolEffect};
     use serde_json::json;
 
     use super::*;
@@ -109,6 +109,12 @@ mod tests {
             summary: "Ajouter la connexion mcp.example.com".to_owned(),
             read_only: false,
             reason: None,
+            effect: ToolEffect {
+                changes: true,
+                reversible: true,
+                leaves: true,
+                ask: ToolAsk::Never,
+            },
             needs_validation: false,
             value: None,
             folder: None,

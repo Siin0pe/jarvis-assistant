@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use jarvis_core::{EventBus, OwnFolders, PermissionGate, PlanFacts, PlanGate, Reviewed, Verdict};
 use jarvis_protocol::{
-    AlwaysOffer, Command, Event, Lang, PermissionReason, PermissionSettings, PluginId, ToolAccess,
-    ToolCall, ToolCallId, ToolPlan, ToolPolicy, TurnId, UserDecision,
+    AlwaysOffer, Command, Event, Lang, PermissionReason, PermissionSettings, PluginId, ToolAsk,
+    ToolCall, ToolCallId, ToolEffect, ToolPlan, ToolPolicy, TurnId, UserDecision,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -29,13 +29,13 @@ fn text(path: &Path) -> String {
     path.to_str().unwrap().to_owned()
 }
 
-fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
+fn policy(name: &str, effect: ToolEffect, shallow: bool) -> ToolPolicy {
     ToolPolicy {
         ids: Vec::new(),
         name: name.to_owned(),
-        confirm: None,
+        effect,
         confirm_when: None,
-        access,
+        shallow,
         summary: None,
         paths: vec!["/path".to_owned()],
         path_lookup: None,
@@ -90,10 +90,37 @@ fn machine() -> Machine {
     gate.register(
         &PluginId::new("jarvis.files"),
         vec![
-            policy("files.delete", ToolAccess::Changes),
-            policy("files.list", ToolAccess::ReadsShallow),
+            policy(
+                "files.delete",
+                ToolEffect {
+                    changes: true,
+                    reversible: true,
+                    leaves: false,
+                    ask: ToolAsk::Never,
+                },
+                false,
+            ),
+            policy(
+                "files.list",
+                ToolEffect {
+                    changes: false,
+                    reversible: true,
+                    leaves: false,
+                    ask: ToolAsk::Never,
+                },
+                true,
+            ),
             // A read that may walk the tree below its folder.
-            policy("files.tree", ToolAccess::Reads),
+            policy(
+                "files.tree",
+                ToolEffect {
+                    changes: false,
+                    reversible: true,
+                    leaves: false,
+                    ask: ToolAsk::Never,
+                },
+                false,
+            ),
         ],
     );
     Machine {

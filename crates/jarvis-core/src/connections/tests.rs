@@ -8,9 +8,9 @@ use std::time::Duration;
 
 use jarvis_protocol::mock::known_services;
 use jarvis_protocol::{
-    CatalogueId, ConnectionFailure, CoreSettings, Decision, EventEnvelope, Lang, PermissionReason,
-    PermissionRule, PermissionSettings, PermissionStore, ToolAccess, ToolCall, ToolCallId,
-    ToolPolicy, TurnId, UserDecision,
+    CatalogueId, ConnectionFailure, CoreSettings, Decision, EventEnvelope, Lang, PermissionRule,
+    PermissionSettings, PermissionStore, ToolAsk, ToolCall, ToolCallId, ToolEffect, ToolPolicy,
+    TurnId, UserDecision,
 };
 use parking_lot::Mutex;
 use tokio::sync::broadcast;
@@ -223,15 +223,16 @@ async fn connects_after_a_sign_in_and_gives_untrusted_tools_to_the_gate() {
     assert_eq!(owner, &id.owner());
     assert!(policies[0].untrusted_output);
     assert!(
-        !policies[0].access.reads_only(),
+        policies[0].effect.changes,
         "a server's claims are not trusted"
     );
     assert_eq!(
-        tools[0].confirm, policies[0].confirm,
+        tools[0].effect, policies[0].effect,
         "the published tool asks as the gate does"
     );
-    assert!(
-        policies[0].confirm.is_some(),
+    assert_ne!(
+        policies[0].effect.ask,
+        ToolAsk::Never,
         "a connection's tool asks by default"
     );
 }
@@ -261,12 +262,12 @@ async fn a_known_servers_tool_with_no_words_is_logged_and_another_servers_is_not
             panic!("{states:?}");
         };
         // « Fonctions » says why a tool asks as the gate does, by its server.
-        let asks = if logged {
-            PermissionReason::OnlineService
+        let ask = if logged {
+            ToolAsk::Default
         } else {
-            PermissionReason::OnlineIrreversible
+            ToolAsk::EachTime
         };
-        assert_eq!(tools[0].confirm, Some(asks));
+        assert_eq!(tools[0].effect.ask, ask);
         let warned = captured.lines().iter().any(|line| {
             line["level"] == "WARN" && line["fields"]["tools"] == r#"["agenda.today"]"#
         });
@@ -590,9 +591,14 @@ async fn a_known_server_this_build_cannot_sign_in_to_is_not_offered() {
 fn connection_tool(name: &str) -> ToolPolicy {
     ToolPolicy {
         name: name.to_owned(),
-        confirm: Some(PermissionReason::OnlineService),
+        effect: ToolEffect {
+            changes: true,
+            reversible: true,
+            leaves: true,
+            ask: ToolAsk::Default,
+        },
         confirm_when: None,
-        access: ToolAccess::Changes,
+        shallow: false,
         summary: None,
         paths: Vec::new(),
         path_lookup: None,
@@ -661,10 +667,8 @@ async fn review_asks_a_card(setup: &mut Setup, second: ToolCall, id_b: &Connecti
     .expect("the tool asks a card after the removal");
     assert_eq!(request.plan.calls[0].call.tool, "agenda.today");
     assert_eq!(request.plan.calls[0].call.plugin_id, id_b.owner());
-    assert_eq!(
-        request.plan.calls[0].reason,
-        Some(PermissionReason::OnlineService)
-    );
+    assert_eq!(request.plan.calls[0].reason, None);
+    assert_eq!(request.plan.calls[0].effect.ask, ToolAsk::Default);
     assert_eq!(
         setup
             .gate

@@ -15,8 +15,8 @@ use jarvis_core::{
 use jarvis_protocol::connection::{gmail, outlook};
 use jarvis_protocol::{
     CallCard, CallObject, CallRefusal, CardDetail, CatalogueId, Lang, McpSession, ObjectKind,
-    ObjectTool, PermissionReason, PermissionSettings, PluginId, ProcessExit, ToolAccess, ToolCall,
-    ToolCallId, ToolContent, ToolOutcome, ToolPolicy, ToolResult, ToolSpec, TurnId,
+    ObjectTool, PermissionSettings, PluginId, ProcessExit, ToolAsk, ToolCall, ToolCallId,
+    ToolContent, ToolEffect, ToolOutcome, ToolPolicy, ToolResult, ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
 use serde_json::{Value, json};
@@ -187,6 +187,18 @@ impl McpSession for DriveSession {
 }
 
 pub(crate) fn policy(tool: &str) -> ToolPolicy {
+    let online = ToolEffect {
+        changes: true,
+        reversible: true,
+        leaves: true,
+        ask: ToolAsk::Default,
+    };
+    let each_time = ToolEffect {
+        changes: true,
+        reversible: false,
+        leaves: true,
+        ask: ToolAsk::EachTime,
+    };
     let lower = tool.to_lowercase();
     let irreversible = [
         "send", "reply", "forward", "delete", "share", "trash", "clear", "formula", "replace",
@@ -202,23 +214,23 @@ pub(crate) fn policy(tool: &str) -> ToolPolicy {
     let declared = service
         .and_then(|id| known.service(&CatalogueId::new(id)))
         .and_then(|server| server.tool(tool));
+    let effect = declared.map(|declared| declared.effect).unwrap_or_else(|| {
+        if matches!(
+            tool,
+            gmail::SEND_MESSAGE | gmail::FORWARD | outlook::SEND_MESSAGE
+        ) || irreversible
+        {
+            each_time
+        } else {
+            online
+        }
+    });
     ToolPolicy {
         ids: Vec::new(),
         name: tool.to_owned(),
-        confirm: Some(
-            if matches!(
-                tool,
-                gmail::SEND_MESSAGE | gmail::FORWARD | outlook::SEND_MESSAGE
-            ) {
-                PermissionReason::SendMail
-            } else if irreversible {
-                PermissionReason::OnlineIrreversible
-            } else {
-                PermissionReason::OnlineService
-            },
-        ),
+        effect,
         confirm_when: None,
-        access: ToolAccess::Changes,
+        shallow: false,
         summary: None,
         label: declared.and_then(|declared| declared.label.clone()),
         paths: Vec::new(),

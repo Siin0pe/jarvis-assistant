@@ -1,10 +1,10 @@
 //! The tools of the catalogue's services: their words for the user in each
-//! language, and the reason they ask when their name alone would not say
+//! language, and the effect they declare (`ToolEffect`).
 //! (ADR-0132, ADR-0122). A lookup has no words; an unknown tool of a known
 //! service keeps the generic receipt.
 
 use jarvis_protocol::connection::{agenda, docs, gmail, outlook, sheets, slides};
-use jarvis_protocol::{CardFieldKind, PermissionReason};
+use jarvis_protocol::{CardFieldKind, ToolAsk, ToolEffect};
 
 /// One field of a tool's card, as the service declares it.
 pub(super) struct CardFieldDecl {
@@ -52,6 +52,22 @@ const FORWARD_FIELDS: &[CardFieldDecl] = &[
     text("/forwardText"),
 ];
 
+/// An online change that asks by default and may be allowed for good.
+const ONLINE_CHANGE: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: true,
+    leaves: true,
+    ask: ToolAsk::Default,
+};
+
+/// An online change that asks each time and cannot be allowed for good.
+const ONLINE_EACH_TIME: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: false,
+    leaves: true,
+    ask: ToolAsk::EachTime,
+};
+
 /// One tool of a service, as the service declares it.
 pub(super) struct Tool {
     pub(super) name: &'static str,
@@ -59,8 +75,8 @@ pub(super) struct Tool {
     pub(super) label: Option<(&'static str, &'static str)>,
     /// What was done.
     pub(super) receipt: Option<(&'static str, &'static str)>,
-    /// Why it asks when its name would say otherwise.
-    pub(super) confirm: Option<PermissionReason>,
+    /// What the tool declares, in neutral terms.
+    pub(super) effect: ToolEffect,
     /// The fields of its card, in order.
     pub(super) card: &'static [CardFieldDecl],
 }
@@ -70,7 +86,7 @@ const fn lookup(name: &'static str) -> Tool {
         name,
         label: None,
         receipt: None,
-        confirm: None,
+        effect: ONLINE_CHANGE,
         card: &[],
     }
 }
@@ -84,7 +100,7 @@ const fn change(
         name,
         label: Some(label),
         receipt: Some(receipt),
-        confirm: None,
+        effect: ONLINE_CHANGE,
         card: &[],
     }
 }
@@ -99,7 +115,7 @@ const fn change_with_card(
         name,
         label: Some(label),
         receipt: Some(receipt),
-        confirm: None,
+        effect: ONLINE_CHANGE,
         card,
     }
 }
@@ -114,7 +130,7 @@ const fn sent(
         name,
         label: Some(label),
         receipt: Some(receipt),
-        confirm: Some(PermissionReason::SendMail),
+        effect: ONLINE_EACH_TIME,
         card,
     }
 }
@@ -128,7 +144,7 @@ const fn asked_each_time(
         name,
         label: Some(label),
         receipt: Some(receipt),
-        confirm: Some(PermissionReason::OnlineIrreversible),
+        effect: ONLINE_EACH_TIME,
         card: &[],
     }
 }
@@ -150,7 +166,7 @@ pub(super) const AGENDA: &[Tool] = &[
         ("Change an event", "Modifier un événement"),
         ("Event changed", "Événement modifié"),
     ),
-    change(
+    asked_each_time(
         "delete_event",
         ("Delete an event", "Supprimer un événement"),
         ("Event deleted", "Événement supprimé"),
@@ -188,7 +204,7 @@ pub(super) const GMAIL: &[Tool] = &[
         ("Email sent", "Mail envoyé"),
         MAIL_FIELDS,
     ),
-    change(
+    asked_each_time(
         "reply",
         ("Answer an email", "Répondre à un mail"),
         ("Answer sent", "Réponse envoyée"),
@@ -209,7 +225,7 @@ pub(super) const GMAIL: &[Tool] = &[
         ("Change a label", "Modifier un libellé"),
         ("Label changed", "Libellé modifié"),
     ),
-    change(
+    asked_each_time(
         gmail::CREATE_FILTER,
         ("Create an email filter", "Créer un filtre de mails"),
         ("Email filter created", "Filtre de mails créé"),
@@ -283,7 +299,7 @@ pub(super) const GMAIL: &[Tool] = &[
             "Conversation sortie des spams",
         ),
     ),
-    change(
+    asked_each_time(
         gmail::TRASH_MESSAGE,
         (
             "Move an email to the trash",
@@ -291,7 +307,7 @@ pub(super) const GMAIL: &[Tool] = &[
         ),
         ("Email moved to the trash", "Mail mis à la corbeille"),
     ),
-    change(
+    asked_each_time(
         gmail::TRASH_THREAD,
         (
             "Move a conversation to the trash",
@@ -302,7 +318,7 @@ pub(super) const GMAIL: &[Tool] = &[
             "Conversation mise à la corbeille",
         ),
     ),
-    change(
+    asked_each_time(
         gmail::UNTRASH_MESSAGE,
         (
             "Take an email out of the trash",
@@ -310,7 +326,7 @@ pub(super) const GMAIL: &[Tool] = &[
         ),
         ("Email taken out of the trash", "Mail sorti de la corbeille"),
     ),
-    change(
+    asked_each_time(
         gmail::UNTRASH_THREAD,
         (
             "Take a conversation out of the trash",
@@ -344,12 +360,12 @@ pub(super) const DRIVE: &[Tool] = &[
         ("Change a file", "Modifier un fichier"),
         ("File changed", "Fichier modifié"),
     ),
-    change(
+    asked_each_time(
         "share_file",
         ("Share a file", "Partager un fichier"),
         ("File shared", "Fichier partagé"),
     ),
-    change(
+    asked_each_time(
         "trash_file",
         (
             "Move a file to the trash",
@@ -382,7 +398,7 @@ pub(super) const SHEETS: &[Tool] = &[
             "Cases écrites dans le tableau",
         ),
     ),
-    change(
+    asked_each_time(
         sheets::UPDATE_FORMULAS,
         (
             "Write formulas in a spreadsheet",
@@ -393,7 +409,7 @@ pub(super) const SHEETS: &[Tool] = &[
             "Formules écrites dans le tableau",
         ),
     ),
-    change(
+    asked_each_time(
         sheets::BATCH_CLEAR_VALUES,
         (
             "Empty cells of a spreadsheet",
@@ -414,7 +430,7 @@ pub(super) const DOCS: &[Tool] = &[
         ("Add text to a document", "Ajouter du texte à un document"),
         ("Text added to the document", "Texte ajouté au document"),
     ),
-    change(
+    asked_each_time(
         docs::REPLACE_IN_DOC,
         (
             "Replace text in a document",
@@ -442,7 +458,7 @@ pub(super) const SLIDES: &[Tool] = &[
             "Diapo ajoutée à la présentation",
         ),
     ),
-    change(
+    asked_each_time(
         slides::REPLACE_IN_SLIDES,
         (
             "Replace text in a presentation",

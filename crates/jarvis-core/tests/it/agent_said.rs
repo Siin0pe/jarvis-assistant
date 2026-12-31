@@ -11,17 +11,17 @@ use fakes::{
 };
 use jarvis_core::{AgentLoop, EventBus, OwnFolders, PermissionGate};
 use jarvis_protocol::{
-    Engine, EngineEvent, PluginEngineSpec, PluginId, ToolAccess, ToolCall, ToolCallId, ToolContent,
+    Engine, EngineEvent, PluginEngineSpec, PluginId, ToolCall, ToolCallId, ToolContent, ToolEffect,
     ToolOutcome, ToolPolicy, ToolResult, Turn, TurnStatus, UserInput,
 };
 use serde_json::json;
 
-fn policy(name: &str, access: ToolAccess, hears_request: bool) -> ToolPolicy {
+fn policy(name: &str, effect: ToolEffect, hears_request: bool) -> ToolPolicy {
     ToolPolicy {
         name: name.to_owned(),
-        confirm: None,
+        effect,
         confirm_when: None,
-        access,
+        shallow: false,
         summary: None,
         receipt: None,
         label: None,
@@ -234,8 +234,16 @@ async fn the_real_gate_grants_words_and_done_from_the_manifest_alone() {
             servers: Vec::new(),
             skills: Vec::new(),
             tools: vec![
-                policy("reminders.create", ToolAccess::Changes, true),
-                policy("reminders.list", ToolAccess::Reads, true),
+                policy(
+                    "reminders.create",
+                    crate::support::permissions::CHANGE_EFFECT,
+                    true,
+                ),
+                policy(
+                    "reminders.list",
+                    crate::support::permissions::READ_EFFECT,
+                    true,
+                ),
             ],
         })
         .await
@@ -245,7 +253,11 @@ async fn the_real_gate_grants_words_and_done_from_the_manifest_alone() {
             plugin_id: PluginId::new("jarvis.notes"),
             servers: Vec::new(),
             skills: Vec::new(),
-            tools: vec![policy("notes.add", ToolAccess::Changes, false)],
+            tools: vec![policy(
+                "notes.add",
+                crate::support::permissions::CHANGE_EFFECT,
+                false,
+            )],
         })
         .await
         .unwrap();

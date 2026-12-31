@@ -89,15 +89,15 @@ export function unlisted(
 /**
  * The connected server's tools as the permission table reads them: none
  * only reads, its result is text from outside, and its default
- * permission is the reason the core published with it.
+ * permission is the effect the core published with it.
  */
 export function connectionTools(state: ConnectionState): ToolPolicy[] {
   if (state.status !== "connected") return [];
   return state.tools.map((tool) => ({
     name: tool.name,
-    confirm: tool.confirm,
+    effect: tool.effect,
     confirmWhen: null,
-    access: "changes",
+    shallow: false,
     summary: null,
     paths: [],
     ids: [],

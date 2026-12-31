@@ -85,7 +85,7 @@ async fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{Lang, PermissionReason, PluginManifest, PluginPermission};
+    use jarvis_protocol::{Lang, PluginManifest, PluginPermission, ToolAsk};
 
     #[test]
     fn the_manifest_declares_the_office_tools_and_its_right() {
@@ -117,7 +117,7 @@ mod tests {
             "xlsx.read_file",
             "pptx.read_file",
         ] {
-            assert!(tool(name).access.reads_only(), "{name}");
+            assert!(!tool(name).effect.changes, "{name}");
         }
         for name in [
             "docx.read",
@@ -163,12 +163,8 @@ mod tests {
             "xlsx.write_file",
             "pptx.edit_file",
         ] {
-            assert!(!tool(name).access.reads_only(), "{name}");
-            assert_eq!(
-                tool(name).confirm,
-                Some(PermissionReason::EditDocument),
-                "{name}"
-            );
+            assert!(tool(name).effect.changes, "{name}");
+            assert_eq!(tool(name).effect.ask, ToolAsk::Default, "{name}");
         }
     }
 
@@ -185,12 +181,8 @@ mod tests {
                 .expect("the tool is declared")
         };
         for name in ["xlsx.write_formula", "xlsx.write_formula_file"] {
-            assert!(!tool(name).access.reads_only(), "{name}");
-            assert_eq!(
-                tool(name).confirm,
-                Some(PermissionReason::WriteFormula),
-                "{name}"
-            );
+            assert!(tool(name).effect.changes, "{name}");
+            assert_eq!(tool(name).effect.ask, ToolAsk::EachTime, "{name}");
             assert!(tool(name).receipt.is_some(), "{name}");
         }
         for (name, target, content) in [

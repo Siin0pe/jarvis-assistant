@@ -35,7 +35,13 @@
             },
             "summary": "supprimer Documents\\brouillon.docx",
             "readOnly": false,
-            "reason": "delete_file",
+            "reason": null,
+            "effect": {
+              "changes": true,
+              "reversible": false,
+              "leaves": false,
+              "ask": "default"
+            },
             "needsValidation": true,
             "value": "C:\\Users\\me\\Documents\\brouillon.docx",
             "folder": null,
@@ -71,7 +77,13 @@
               },
               "summary": "supprimer Documents\\brouillon.docx",
               "readOnly": false,
-              "reason": "delete_file",
+              "reason": null,
+              "effect": {
+                "changes": true,
+                "reversible": false,
+                "leaves": false,
+                "ask": "default"
+              },
               "needsValidation": true,
               "value": "C:\\Users\\me\\Documents\\brouillon.docx",
               "folder": null,

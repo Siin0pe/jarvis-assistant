@@ -2,9 +2,9 @@
 //! on, then asked each time, and said for what it is.
 
 use super::{
-    AlwaysOffer, Assessed, Decision, FolderKey, Folders, Lang, Path, Paths, PermissionReason,
-    Rules, ToolPolicy, ToolRules, assess, delete, delete_policy, every_permission, json, planned,
-    settings, whole,
+    AlwaysOffer, Assessed, CHANGE_EFFECT, DELETE_EFFECT, Decision, FolderKey, Folders, Lang, Path,
+    Paths, PermissionReason, Rules, ToolAsk, ToolPolicy, ToolRules, assess, delete, delete_policy,
+    every_permission, json, planned, settings, whole,
 };
 
 /// [`assess`] of the deletion of `path`, the user's switch at `on`.
@@ -52,7 +52,8 @@ fn once_on_a_filled_folder_is_asked_each_time_and_never_kept() {
     for rules in every_permission("files.delete") {
         let planned = planned(deletion("/home/me/full", true, &rules));
         assert!(planned.needs_validation, "{planned:?}");
-        assert_eq!(planned.reason, Some(PermissionReason::DeleteFolder));
+        assert_eq!(planned.reason, None);
+        assert_eq!(planned.effect.ask, ToolAsk::EachTime);
         assert_eq!(planned.always, AlwaysOffer::Never);
     }
 }
@@ -80,7 +81,8 @@ fn the_card_and_jarvis_say_that_the_content_goes_too() {
 fn a_file_or_an_empty_folder_does_not_need_the_switch() {
     let planned = planned(deletion("/home/me/empty", false, &settings(&[])));
     assert!(planned.needs_validation);
-    assert_eq!(planned.reason, Some(PermissionReason::DeleteFile));
+    assert_eq!(planned.reason, None);
+    assert_eq!(planned.effect, DELETE_EFFECT);
     assert_eq!(planned.summary, "Supprimer /home/me/empty");
 }
 
@@ -121,7 +123,7 @@ fn a_tool_that_does_not_delete_is_not_held_back_by_a_filled_folder() {
         filled_deletion: false,
     };
     let policy = ToolRules::try_from(ToolPolicy {
-        confirm: None,
+        effect: CHANGE_EFFECT,
         ..delete_policy()
     })
     .expect("a valid policy");
@@ -149,24 +151,22 @@ fn a_tool_cannot_pass_the_switch_by_naming_its_deletion_otherwise() {
         filled_deletion: false,
     };
     let call = delete("/home/me/full");
-    for reason in [PermissionReason::DeleteFolder, PermissionReason::DeleteData] {
-        let policy = ToolRules::try_from(ToolPolicy {
-            confirm: Some(reason),
-            ..delete_policy()
-        })
-        .expect("a valid policy");
-        let rules = settings(&[]);
-        let off = assess(
-            call.clone(),
-            &policy,
-            Lang::Fr,
-            &rules,
-            &folders,
-            &Paths,
-            &jarvis_protocol::mock::known_services(),
-        );
-        assert!(matches!(off, Assessed::FolderDeletionOff(_)), "{off:?}");
-    }
+    let policy = ToolRules::try_from(ToolPolicy {
+        effect: DELETE_EFFECT,
+        ..delete_policy()
+    })
+    .expect("a valid policy");
+    let rules = settings(&[]);
+    let off = assess(
+        call,
+        &policy,
+        Lang::Fr,
+        &rules,
+        &folders,
+        &Paths,
+        &jarvis_protocol::mock::known_services(),
+    );
+    assert!(matches!(off, Assessed::FolderDeletionOff(_)), "{off:?}");
 }
 
 #[test]

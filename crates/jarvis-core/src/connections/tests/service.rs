@@ -100,7 +100,12 @@ fn a_test_service_is_described_without_any_core_line() {
                 name: "do_thing".to_owned(),
                 label: Some(ToolLabel::en_fr("Do a thing", "Faire une chose")),
                 receipt: Some(Localized::en_fr("Thing done", "Chose faite")),
-                confirm: None,
+                effect: jarvis_protocol::ToolEffect {
+                    changes: true,
+                    reversible: true,
+                    leaves: true,
+                    ask: jarvis_protocol::ToolAsk::Default,
+                },
                 card: Vec::new(),
             }],
             ids: KnownIds {
@@ -146,6 +151,12 @@ fn a_test_service_is_described_without_any_core_line() {
             summary: String::new(),
             read_only: false,
             reason: None,
+            effect: jarvis_protocol::ToolEffect {
+                changes: true,
+                reversible: true,
+                leaves: true,
+                ask: jarvis_protocol::ToolAsk::Never,
+            },
             needs_validation: true,
             value: None,
             folder: None,

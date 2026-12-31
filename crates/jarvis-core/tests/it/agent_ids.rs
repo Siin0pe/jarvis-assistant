@@ -15,8 +15,8 @@ use jarvis_core::{AgentLoop, EventBus, OwnFolders, PermissionGate, PlanFacts, Pl
 use jarvis_protocol::{
     AlwaysOffer, CONNECTION_OWNER_PREFIX, ChatMessage, CommandOutcome, Decision, Engine,
     EngineEvent, Event, EventEnvelope, Lang, Localized, PermissionReason, PermissionSettings,
-    PluginEngineSpec, PluginId, ToolAccess, ToolCall, ToolCallId, ToolPolicy, Turn, TurnContext,
-    TurnId, TurnStatus, UserDecision, UserInput,
+    PluginEngineSpec, PluginId, ToolCall, ToolCallId, ToolPolicy, Turn, TurnContext, TurnId,
+    TurnStatus, UserDecision, UserInput,
 };
 use tokio::sync::broadcast::Receiver;
 use tokio_util::sync::CancellationToken;
@@ -203,9 +203,9 @@ fn recorded_turn(id: &str, request: &str, events: &[EngineEvent]) -> Turn {
 fn reminder_policies() -> Vec<ToolPolicy> {
     let base = ToolPolicy {
         name: String::new(),
-        confirm: None,
+        effect: permissions::CHANGE_EFFECT,
         confirm_when: None,
-        access: ToolAccess::Changes,
+        shallow: false,
         summary: None,
         paths: Vec::new(),
         path_lookup: None,
@@ -225,7 +225,7 @@ fn reminder_policies() -> Vec<ToolPolicy> {
     vec![
         ToolPolicy {
             name: "reminders.list".to_owned(),
-            access: ToolAccess::Reads,
+            effect: permissions::READ_EFFECT,
             summary: Some(Localized::en_fr("List the reminders", "Lister les rappels")),
             ..base.clone()
         },

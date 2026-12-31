@@ -893,7 +893,7 @@ describe("the suggestions at rest", () => {
 
     const state = {
       status: "connected" as const,
-      tools: [{ name: "search_threads", description: "", confirm: "online_service" as const, suggestion: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" } }],
+      tools: [{ name: "search_threads", description: "", effect: { changes: true, reversible: true, leaves: true, ask: "default" as const }, suggestion: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" } }],
     };
     connections = {
       status: "connections",
@@ -929,7 +929,7 @@ describe("the suggestions at rest", () => {
           connection: { kind: "online", id: "gmail", name: "Gmail", url: "https://example.test/mcp/v1", publisher: "Google" },
           state: {
             status: "connected",
-            tools: [{ name: "search_threads", description: "", confirm: "online_service", suggestion: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" } }],
+            tools: [{ name: "search_threads", description: "", effect: { changes: true, reversible: true, leaves: true, ask: "default" as const }, suggestion: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" } }],
           },
         },
       ],
@@ -1037,7 +1037,7 @@ describe("the suggestions at rest", () => {
       connections: [
         {
           connection: { kind: "online", id: "gmail", name: "Gmail", url: "https://example.test/mcp/v1", publisher: "Google" },
-          state: { status: "connected", tools: [{ name: "search_threads", description: "", confirm: "online_service", suggestion: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" } }] },
+          state: { status: "connected", tools: [{ name: "search_threads", description: "", effect: { changes: true, reversible: true, leaves: true, ask: "default" as const }, suggestion: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" } }] },
         },
       ],
     };

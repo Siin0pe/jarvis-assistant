@@ -1,5 +1,5 @@
 //! The tool that sends a mail, which the gate asks on a card each time
-//! (`send_mail`).
+//! (`ask = "each-time"`).
 
 use super::args::{ReplyArg, SendArgs};
 use super::{Deadline, MailServer};

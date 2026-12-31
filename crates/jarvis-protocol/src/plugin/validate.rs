@@ -15,7 +15,6 @@ use super::manifest::{
 use super::manifest_error::{DuplicateKind, ManifestError};
 use super::rules::ToolRules;
 use super::settings::SettingKind;
-use crate::PermissionReason;
 use crate::connection::is_invisible;
 use crate::ids::PluginId;
 use crate::tool::Localized;
@@ -323,7 +322,7 @@ fn writable_by_the_gate(tool: &ToolPolicy, pointer: &String) -> bool {
     let one_key = pointer
         .strip_prefix('/')
         .is_some_and(|key| !key.is_empty() && !key.contains(['/', '~']));
-    let deletes = tool.confirm.is_some_and(PermissionReason::deletes) && !tool.paths.is_empty();
+    let deletes = tool.effect.deletes() && !tool.paths.is_empty();
     let taken = tool
         .paths
         .iter()

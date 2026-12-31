@@ -6,15 +6,15 @@
 # `writing.get_selection` is the only reader: its text comes from outside, so
 # a step the model asks for after reading it is flagged on the card
 # (ADR-0030). A replacement is a change to the user's text, asked by
-# default with the old and the new text on the card
-# (`edit_document`), and the plugin refuses it when the selection changed in
+# default (`ask = "default"`) with the old and the new text on the card,
+# and the plugin refuses it when the selection changed in
 # the meantime. Off by default: it reads the clipboard and types into whatever
 # application has the focus.
 [plugin]
 id = "jarvis.writing"
 name = { en = "Writing", fr = "Rédaction" }
 description = { en = "Corrects, rewrites, shortens or changes the tone of the text you select.", fr = "Corrige, réécrit, raccourcit ou change le ton du texte que tu sélectionnes." }
-version = "0.1.4"
+version = "0.1.5"
 api = "1"
 icon = "pen"
 defaultEnabled = false
@@ -23,8 +23,8 @@ permissions = ["clipboard"]
 [engine]
 mcp = [{ name = "writing", bin = "jarvis-writing" }]
 tools = [
-  { name = "writing.get_selection", label = { en = "Read the selected text", fr = "Lire le texte sélectionné" }, access = "reads", untrustedOutput = true, summary = { en = "Read the selected text", fr = "Lire le texte sélectionné" } },
+  { name = "writing.get_selection", effect = { changes = false, reversible = true, leaves = false, ask = "never" }, label = { en = "Read the selected text", fr = "Lire le texte sélectionné" }, untrustedOutput = true, summary = { en = "Read the selected text", fr = "Lire le texte sélectionné" } },
   # The summary shows both texts: the old one the model read and the new one
   # it wrote, which the user approves.
-  { name = "writing.replace_selection", label = { en = "Replace the selected text", fr = "Remplacer le texte sélectionné" }, confirm = "edit_document", summary = { en = 'Replace "{/original}" with "{/text}"', fr = "Remplacer « {/original} » par « {/text} »" }, receipt = { en = "Selected text replaced", fr = "Texte sélectionné remplacé" } },
+  { name = "writing.replace_selection", effect = { changes = true, reversible = true, leaves = false, ask = "default" }, label = { en = "Replace the selected text", fr = "Remplacer le texte sélectionné" }, summary = { en = 'Replace "{/original}" with "{/text}"', fr = "Remplacer « {/original} » par « {/text} »" }, receipt = { en = "Selected text replaced", fr = "Texte sélectionné remplacé" } },
 ]

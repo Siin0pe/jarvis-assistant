@@ -14,8 +14,8 @@ use tokio::sync::Notify;
 
 use super::fakes::FakeConsent;
 use super::{
-    Command, CommandError, ConnectionId, ConnectionInfo, ConnectionState, ConnectionText,
-    PermissionReason, Script, Setup, setup, states_until,
+    Command, CommandError, ConnectionId, ConnectionInfo, ConnectionState, ConnectionText, Script,
+    Setup, setup, states_until,
 };
 use crate::connections_tool::ConnectionLink;
 
@@ -242,13 +242,13 @@ async fn local_tools_ask_by_default_allow_always_and_are_untrusted() {
     connected(&mut setup, &id).await;
     let attached = setup.servers.attached.lock();
     let (_, _, policies) = &attached[0];
-    assert_eq!(policies[0].confirm, Some(PermissionReason::OnlineService));
+    assert_eq!(policies[0].effect.ask, jarvis_protocol::ToolAsk::Default);
     assert!(
-        !policies[0].confirm.unwrap().this_time_only(),
+        policies[0].effect.ask != jarvis_protocol::ToolAsk::EachTime,
         "« Toujours » stays allowed"
     );
     assert!(policies[0].untrusted_output);
-    assert!(!policies[0].access.reads_only());
+    assert!(policies[0].effect.changes);
 }
 
 #[tokio::test]

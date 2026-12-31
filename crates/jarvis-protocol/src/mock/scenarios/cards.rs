@@ -7,8 +7,9 @@ use serde_json::json;
 use crate::event::{Event, EventEnvelope};
 use crate::ids::{PlanId, PluginId, ToolCallId};
 use crate::permission::{
-    AlwaysOffer, Decision, PermissionReason, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
+    AlwaysOffer, Decision, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
 };
+use crate::plugin::{ToolAsk, ToolEffect};
 use crate::tool::{ToolCall, ToolOutcome, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::{Lang, ListenState};
@@ -74,7 +75,13 @@ pub fn permission_command() -> Vec<EventEnvelope> {
             call: run.clone(),
             summary: "lancer npm test dans projets\\api".into(),
             read_only: false,
-            reason: Some(PermissionReason::SystemCommand),
+            reason: None,
+            effect: ToolEffect {
+                changes: true,
+                reversible: true,
+                leaves: true,
+                ask: ToolAsk::Default,
+            },
             needs_validation: true,
             value: Some("npm test -- --timeout=20000".into()),
             folder: Some("C:\\Users\\me\\projets\\api".into()),
@@ -166,7 +173,13 @@ pub fn permission_untrusted() -> Vec<EventEnvelope> {
             call: send,
             summary: "envoyer « Re: Devis » à paul@example.org".into(),
             read_only: false,
-            reason: Some(PermissionReason::SendMail),
+            reason: None,
+            effect: ToolEffect {
+                changes: true,
+                reversible: false,
+                leaves: true,
+                ask: ToolAsk::EachTime,
+            },
             needs_validation: true,
             value: Some("paul@example.org".into()),
             folder: None,

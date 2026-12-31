@@ -34,9 +34,9 @@ use std::sync::{Arc, OnceLock};
 
 use arc_swap::ArcSwap;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, KnownServices, Lang, NoticeLevel, PermissionReason,
-    PermissionRequest, PermissionRule, PermissionSettings, PermissionStore, PlanId, PlannedCall,
-    ToolCall, TurnId, UserDecision,
+    Command, CommandError, CommandOutcome, KnownServices, Lang, NoticeLevel, PermissionRequest,
+    PermissionRule, PermissionSettings, PermissionStore, PlanId, PlannedCall, ToolCall, TurnId,
+    UserDecision,
 };
 use parking_lot::Mutex;
 use tokio::sync::watch;
@@ -431,9 +431,7 @@ impl PermissionGate {
             let allowed: Vec<&ToolCall> = calls
                 .iter()
                 .filter(|call| {
-                    call.needs_validation
-                        && !call.reason.is_some_and(PermissionReason::this_time_only)
-                        && !refused(&call.call)
+                    call.needs_validation && !call.this_time_only() && !refused(&call.call)
                 })
                 .map(|call| &call.call)
                 .collect();
