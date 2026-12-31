@@ -3,6 +3,7 @@
   // name and « N outils · activée » open the function's page, and its
   // switch sits on the right. A connection's line has no switch: it is
   // connected from its page. The chosen line is filled.
+  import ListItem from "../ui/ListItem.svelte";
   import Switch from "../ui/Switch.svelte";
 
   let {
@@ -39,10 +40,10 @@
 </script>
 
 <li class="item" class:chosen class:off={on === false}>
-  <button type="button" class="row" aria-current={chosen ? "true" : undefined} onclick={onchoose}>
+  <ListItem stack bare class="row" aria-current={chosen ? "true" : undefined} onclick={onchoose}>
     <span class="name">{name}</span>
     <span class="detail" class:problem>{line}</span>
-  </button>
+  </ListItem>
   {#if on !== null}
     <Switch
       bind:checked={shown}
@@ -69,35 +70,27 @@
   }
 
   .item:hover {
-    background: var(--color-surface-raised);
-  }
-
-  .item.chosen {
     background: var(--color-accent-fill);
   }
 
-  .row {
-    display: block;
-    min-height: var(--target-min);
-    padding: var(--space-12);
-    font: inherit;
-    color: var(--color-text);
-    text-align: left;
-    background: transparent;
-    border: 0;
-    border-radius: var(--radius);
-    cursor: pointer;
+  .item.chosen {
+    background: var(--color-surface-raised);
   }
 
-  .row:focus-visible {
-    outline: var(--focus-ring);
+  .item :global(.row) {
+    gap: 0;
+    min-height: var(--target-min);
+    padding: var(--space-12);
+  }
+
+  .item :global(.row:focus-visible) {
     outline-offset: calc(-1 * var(--focus-offset));
   }
 
   .name {
     display: block;
     font-size: var(--text-body);
-    font-weight: var(--weight-semibold);
+    font-weight: var(--weight-medium);
   }
 
   .detail {

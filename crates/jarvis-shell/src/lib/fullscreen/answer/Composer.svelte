@@ -259,22 +259,23 @@
 <div class="composer" class:beside={answering || listening} bind:this={composer}>
   {#if open}
     <form onsubmit={submit}>
-      <button
-        type="button"
-        class="tool attach"
+      <Button
+        variant="quiet"
+        class="attach"
         aria-label={texts.entry.attach}
         title={texts.entry.attach}
         aria-disabled={busy || !ready}
-        onclick={() => void choose(pick, () => texts.entry.pickFailed)}>+</button
+        onclick={() => void choose(pick, () => texts.entry.pickFailed)}
       >
-      <button
-        type="button"
-        class="tool"
+        +
+      </Button>
+      <Button
+        variant="quiet"
         aria-disabled={busy || !ready}
         onclick={() => void choose(async () => take(await readClipboard()), () => texts.entry.pasteFailed)}
       >
         {texts.entry.paste}
-      </button>
+      </Button>
       <label class="visually-hidden" for={id}>{texts.entry.label}</label>
       {#if multiline}
         <textarea {id} bind:this={field} bind:value={draft} rows="4" {...entry}></textarea>
@@ -292,9 +293,9 @@
       </Button>
     </form>
   {:else if !minimal}
-    <button type="button" class="open" bind:this={opener} disabled={!ready} onclick={() => void openWith("")}>
+    <Button variant="quiet" class="open" bind:ref={opener} disabled={!ready} onclick={() => void openWith("")}>
       {texts.entry.open}
-    </button>
+    </Button>
   {/if}
   {#if stoppable}
     <Button
@@ -378,51 +379,13 @@
     border-bottom-color: var(--color-danger);
   }
 
-  .open,
-  .tool {
-    min-height: var(--target-compact);
-    padding: 0 var(--space-12);
-    border: 0;
-    background: none;
-    color: var(--color-text-muted);
-    font-family: var(--font-condensed);
-    font-size: var(--text-body);
-    letter-spacing: var(--tracking-button);
-    cursor: pointer;
-  }
-
-  .tool {
-    padding: 0 var(--space-4);
-  }
-
-  .open {
-    min-height: var(--target-min);
-  }
-
-  .attach {
-    min-width: var(--target-compact);
+  .composer :global(.attach) {
     font-size: var(--text-heading);
-  }
-
-  .open:disabled,
-  .tool[aria-disabled="true"] {
-    cursor: default;
-    opacity: var(--opacity-disabled);
   }
 
   input:disabled,
   textarea:disabled {
     opacity: var(--opacity-disabled);
-  }
-
-  .open:hover:enabled,
-  .tool:hover:not([aria-disabled="true"]) {
-    color: var(--color-text);
-  }
-
-  .open:focus-visible,
-  .tool:focus-visible {
-    outline: var(--focus-ring);
   }
 
   /* Over the answer's end: on a ground of its own, never past a quarter of

@@ -24,6 +24,7 @@
   import VoiceSection from "../settings/VoiceSection.svelte";
   import type { HudState } from "../stores/hud";
   import { texts } from "../texts";
+  import ListItem from "../ui/ListItem.svelte";
   import Frame from "./Frame.svelte";
 
   let {
@@ -55,14 +56,13 @@
 <Frame {nav} label={texts.nav.settings} title={texts.settings[section]} titleHidden={OWN_TITLES.has(section)}>
   {#snippet side()}
     {#each SETTINGS_SECTIONS as entry (entry)}
-      <button
-        type="button"
+      <ListItem
         class="side-entry"
         aria-current={entry === section ? "page" : undefined}
         onclick={() => nav.open({ name: "settings", section: entry })}
       >
         {texts.settings[entry]}
-      </button>
+      </ListItem>
     {/each}
   {/snippet}
   {#if section === "functions"}
