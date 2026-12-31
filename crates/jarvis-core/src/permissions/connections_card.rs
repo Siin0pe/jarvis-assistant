@@ -192,12 +192,6 @@ mod tests {
                 "Lier ton Google Slides",
                 "lire tes présentations",
             ),
-            ("outlook", "Lier ta boîte Outlook", "écrire des brouillons"),
-            (
-                "outlook_calendar",
-                "Lier ton agenda Outlook",
-                "lire tes événements",
-            ),
         ] {
             let mut calls = [planned(CORE_PLUGIN, "connections.link")];
             calls[0].call.arguments = json!({ "account": account });
@@ -222,7 +216,7 @@ mod tests {
     }
 
     #[test]
-    fn google_and_outlook_link_cards_keep_their_words_in_both_languages() {
+    fn google_link_cards_keep_their_words_in_both_languages() {
         for (account, lang, title, action) in [
             ("gmail", Lang::Fr, "Lier ta boîte Gmail", "Lier ma boîte"),
             (
@@ -235,18 +229,6 @@ mod tests {
                 "google_calendar",
                 Lang::En,
                 "Link your Google Calendar",
-                "Link my calendar",
-            ),
-            (
-                "outlook",
-                Lang::Fr,
-                "Lier ta boîte Outlook",
-                "Lier ma boîte",
-            ),
-            (
-                "outlook_calendar",
-                Lang::En,
-                "Link your Outlook calendar",
                 "Link my calendar",
             ),
         ] {

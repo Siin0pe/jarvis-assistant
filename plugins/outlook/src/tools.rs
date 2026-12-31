@@ -6,18 +6,14 @@
 
 use std::time::Duration;
 
-use jarvis_protocol::connection::outlook::{
-    CREATE_DRAFT, GET_MESSAGE, SEARCH_MESSAGES, SEND_MESSAGE,
-};
 use jarvis_protocol::{AccountAddress, ToolSpec};
-use reqwest::StatusCode;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::aliases::Aliases;
-use super::failure::MicrosoftError;
-use super::graph::{Graph, GraphError};
+use crate::aliases::Aliases;
+use crate::graph::{Graph, GraphError, StatusCode, Url};
+use crate::names::{CREATE_DRAFT, GET_MESSAGE, OutlookTool, SEARCH_MESSAGES, SEND_MESSAGE};
 
 /// The most mails one search gives, and how many when none is asked: Graph's
 /// default page of messages
@@ -27,10 +23,10 @@ const PAGE_MESSAGES: u8 = 10;
 /// The most a sending waits for Microsoft: a tool's time (30 s, spec §6.2)
 /// less a margin, so that « may have been sent » arrives before the core gives
 /// up on the call, as the mail plugin does.
-pub(super) const SEND_LIMIT: Duration = Duration::from_secs(27);
+pub(crate) const SEND_LIMIT: Duration = Duration::from_secs(27);
 
 /// What the model reads of a mail that may have left.
-pub(super) const MAYBE_SENT: &str = "The e-mail may have been sent: Outlook did not confirm it. \
+pub(crate) const MAYBE_SENT: &str = "The e-mail may have been sent: Outlook did not confirm it. \
      Do not send it again: tell the user, who can look in the sent items.";
 
 /// What the list of mails reads of each.
@@ -38,9 +34,8 @@ const LISTED: &str = "id,subject,from,toRecipients,receivedDateTime,bodyPreview,
 /// What reading one mail reads.
 const READ: &str = "subject,from,toRecipients,ccRecipients,receivedDateTime,body";
 
-/// The tools, in the order of
-/// [`OFFERED`](jarvis_protocol::connection::outlook::OFFERED).
-pub(super) fn specs() -> Vec<ToolSpec> {
+/// The tools, in the order of `OFFERED`.
+pub(crate) fn specs() -> Vec<ToolSpec> {
     let text = |description: &str| json!({ "type": "string", "description": description });
     let people = |description: &str| json!({ "type": "array", "items": { "type": "string" }, "description": description });
     let spec = |name: &str, description: &str, input_schema: Value| ToolSpec {
@@ -167,7 +162,7 @@ struct Address {
 }
 
 /// Why a call gave nothing, in words the model reads.
-pub(super) type Refusal = String;
+pub(crate) type Refusal = String;
 
 fn arguments<T: DeserializeOwned>(arguments: &Value) -> Result<T, Refusal> {
     // serde's message is left out: it quotes the value, and the guard on
@@ -232,22 +227,28 @@ fn quoted(query: &str) -> String {
 }
 
 /// Runs the tool `name` with what the model gave.
-pub(super) async fn run(
+pub(crate) async fn run(
     graph: &Graph,
     aliases: &Aliases,
-    name: &str,
+    tool: OutlookTool,
     given: &Value,
 ) -> Result<String, Refusal> {
-    match name {
-        SEARCH_MESSAGES => search(graph, aliases, arguments(given)?).await,
-        GET_MESSAGE => read(graph, aliases, &arguments(given)?).await,
-        CREATE_DRAFT => draft(graph, arguments(given)?).await,
-        SEND_MESSAGE => send(graph, arguments(given)?).await,
-        _ => Err(format!("Nothing was done: there is no tool `{name}`.")),
+    match tool {
+        OutlookTool::SearchMessages => search(graph, aliases, arguments(given)?).await,
+        OutlookTool::GetMessage => read(graph, aliases, &arguments(given)?).await,
+        OutlookTool::CreateDraft => draft(graph, arguments(given)?).await,
+        OutlookTool::SendMessage => send(graph, arguments(given)?).await,
+        OutlookTool::ListEvents
+        | OutlookTool::GetEvent
+        | OutlookTool::CreateEvent
+        | OutlookTool::UpdateEvent => Err(format!(
+            "Nothing was done: there is no tool `{}`.",
+            tool.name()
+        )),
     }
 }
 
-fn address(graph: &Graph, segments: &[&str]) -> Result<reqwest::Url, Refusal> {
+fn address(graph: &Graph, segments: &[&str]) -> Result<Url, Refusal> {
     graph
         .address(segments)
         .ok_or_else(|| "Nothing was done: this is not an id of an e-mail.".to_owned())
@@ -381,9 +382,8 @@ async fn send(graph: &Graph, mail: Mail) -> Result<String, Refusal> {
 /// Whether a failed sending surely sent nothing: no token was had, or Graph
 /// refused the request. A server's error or a lost answer may follow a mail
 /// that left.
-pub(super) fn never_left(err: &GraphError) -> bool {
+pub(crate) fn never_left(err: &GraphError) -> bool {
     match err {
-        GraphError::Account(_) => true,
         GraphError::Status(status) => {
             status.is_redirection()
                 || (status.is_client_error() && *status != StatusCode::REQUEST_TIMEOUT)
@@ -414,10 +414,7 @@ fn people(recipients: &Value) -> Vec<String> {
 /// What the model reads of a failed request.
 fn said(err: &GraphError) -> Refusal {
     match err {
-        GraphError::Account(MicrosoftError::SignIn) => {
-            "Outlook asks for a new sign-in: the user reconnects it in Fonctions.".to_owned()
-        }
-        GraphError::Account(_) | GraphError::NoAnswer => {
+        GraphError::NoAnswer => {
             tracing::warn!(error = %err, "an Outlook request failed");
             "Outlook could not be reached.".to_owned()
         }
@@ -429,61 +426,4 @@ fn said(err: &GraphError) -> Refusal {
 }
 
 #[cfg(test)]
-mod tests {
-    use jarvis_protocol::connection::outlook::OFFERED;
-
-    use super::*;
-
-    #[test]
-    fn the_tools_are_those_offered_and_their_arguments_are_strict() {
-        let names: Vec<String> = specs().into_iter().map(|spec| spec.name).collect();
-        assert_eq!(names, OFFERED);
-        assert!(arguments::<Search>(&json!({ "folder": "junk" })).is_err());
-        assert!(arguments::<Read>(&json!({ "messageId": "1", "raw": true })).is_err());
-        assert!(arguments::<Mail>(&json!({ "subject": "s", "body": "b", "send": true })).is_err());
-    }
-
-    #[test]
-    fn only_a_refusal_before_or_by_graph_says_a_mail_never_left() {
-        let status = |code: u16| GraphError::Status(StatusCode::from_u16(code).unwrap());
-        for err in [
-            GraphError::Account(MicrosoftError::SignIn),
-            status(302),
-            status(400),
-            status(403),
-            status(429),
-        ] {
-            assert!(never_left(&err), "{err}");
-        }
-        for err in [GraphError::NoAnswer, status(408), status(500), status(504)] {
-            assert!(!never_left(&err), "{err}");
-        }
-    }
-
-    #[test]
-    fn a_search_keeps_its_quotes_inside_its_quotes() {
-        assert_eq!(quoted("from:paul"), "\"from:paul\"");
-        assert_eq!(quoted(r#"a "b\ c"#), r#""a \"b\\ c""#);
-    }
-
-    #[test]
-    fn a_recipient_is_one_address() {
-        for one in [
-            "paul@example.com",
-            "Paul <paul@example.com>",
-            "'Paul@example.com' <paul@example.com>",
-        ] {
-            assert!(recipients("to", &[one.to_owned()]).is_ok(), "{one}");
-        }
-        for wrong in [
-            "Paul",
-            "a@example.com, b@example.com",
-            "A <a@example.com>, B <b@example.com>",
-        ] {
-            let refusal = recipients("to", &[wrong.to_owned()]).err().unwrap();
-            assert!(!refusal.contains(wrong), "{refusal}");
-        }
-        let wrong_type = arguments::<Mail>(&json!({ "to": "x@example.com" }));
-        assert!(!wrong_type.err().unwrap().contains("x@example.com"));
-    }
-}
+mod tests;

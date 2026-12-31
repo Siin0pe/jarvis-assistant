@@ -3,7 +3,7 @@
 //! (ADR-0132, ADR-0122). A lookup has no words; an unknown tool of a known
 //! service keeps the generic receipt.
 
-use crate::connection::{agenda, docs, gmail, outlook, sheets, slides};
+use crate::connection::{agenda, docs, gmail, sheets, slides};
 use crate::plugin::card::CardFieldKind;
 use crate::{ToolAsk, ToolEffect};
 
@@ -469,39 +469,5 @@ pub(super) const SLIDES: &[Tool] = &[
             "Replacement run in the presentation",
             "Remplacement effectué dans la présentation",
         ),
-    ),
-];
-
-/// Outlook's tools.
-pub(super) const OUTLOOK: &[Tool] = &[
-    lookup(outlook::SEARCH_MESSAGES),
-    lookup(outlook::GET_MESSAGE),
-    change_with_card(
-        outlook::CREATE_DRAFT,
-        ("Create a draft", "Créer un brouillon"),
-        ("Draft created", "Brouillon créé"),
-        MAIL_FIELDS,
-    ),
-    sent(
-        outlook::SEND_MESSAGE,
-        ("Send an e-mail", "Envoyer un mail"),
-        ("E-mail sent", "Mail envoyé"),
-        MAIL_FIELDS,
-    ),
-];
-
-/// Outlook Calendar's tools.
-pub(super) const OUTLOOK_CALENDAR: &[Tool] = &[
-    lookup(outlook::LIST_EVENTS),
-    lookup(outlook::GET_EVENT),
-    asked_each_time(
-        outlook::CREATE_EVENT,
-        ("Create an event", "Créer un événement"),
-        ("Event created", "Événement créé"),
-    ),
-    asked_each_time(
-        outlook::UPDATE_EVENT,
-        ("Change an event", "Modifier un événement"),
-        ("Event changed", "Événement modifié"),
     ),
 ];

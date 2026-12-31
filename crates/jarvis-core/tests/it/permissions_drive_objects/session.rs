@@ -12,7 +12,7 @@ use jarvis_core::{
     EventBus, ObjectReader, OwnFolders, PermissionGate, PlanFacts, PlanGate, Reviewed,
     ToolRegistry, Verdict,
 };
-use jarvis_protocol::connection::{gmail, outlook};
+use jarvis_protocol::connection::gmail;
 use jarvis_protocol::{
     CallCard, CallObject, CallRefusal, CardDetail, CatalogueId, Lang, MailUse, McpSession,
     ObjectKind, ObjectTool, PermissionSettings, PluginId, ProcessExit, ToolAsk, ToolCall,
@@ -208,17 +208,12 @@ pub(crate) fn policy(tool: &str) -> ToolPolicy {
     let known = jarvis_protocol::mock::known_services();
     let service = match tool {
         gmail::SEND_MESSAGE | gmail::FORWARD | gmail::CREATE_DRAFT => Some("gmail"),
-        outlook::SEND_MESSAGE | outlook::CREATE_DRAFT => Some("outlook"),
         _ => None,
     };
     let declared = service
         .and_then(|id| known.service(&CatalogueId::new(id)))
         .and_then(|server| server.tool(tool));
-    let fallback = if matches!(
-        tool,
-        gmail::SEND_MESSAGE | gmail::FORWARD | outlook::SEND_MESSAGE
-    ) || irreversible
-    {
+    let fallback = if matches!(tool, gmail::SEND_MESSAGE | gmail::FORWARD) || irreversible {
         each_time
     } else {
         online

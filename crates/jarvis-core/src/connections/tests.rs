@@ -486,7 +486,7 @@ async fn the_hosts_commands_are_answered_and_others_given_back() {
         .unwrap();
     assert!(matches!(
         catalogue,
-        CommandOutcome::ConnectionCatalogue { entries } if entries.len() == 8
+        CommandOutcome::ConnectionCatalogue { entries } if entries.len() == 6
     ));
     let inspected = setup
         .host
@@ -579,8 +579,6 @@ async fn a_known_server_this_build_cannot_sign_in_to_is_not_offered() {
             CatalogueId::new("google_sheets"),
             CatalogueId::new("google_docs"),
             CatalogueId::new("google_slides"),
-            CatalogueId::new("outlook"),
-            CatalogueId::new("outlook_calendar"),
         ]
     );
 }

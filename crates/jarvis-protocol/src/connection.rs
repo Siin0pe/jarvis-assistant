@@ -21,7 +21,6 @@ mod catalogue;
 pub mod docs;
 pub mod gmail;
 mod known;
-pub mod outlook;
 mod ports;
 mod record;
 mod search;
@@ -75,6 +74,28 @@ pub fn reorders_text(ch: char) -> bool {
 #[must_use]
 pub fn is_invisible(ch: char) -> bool {
     CodePointSetData::new::<DefaultIgnorableCodePoint>().contains(ch)
+}
+
+/// `raw` on one line and without reordering characters, trimmed, or `None`
+/// when it holds no visible character: a name a server gives an object for
+/// the permission card (ADR-0112, ADR-0145).
+#[must_use]
+pub fn cleaned(raw: &str) -> Option<String> {
+    let cleaned: String = raw
+        .chars()
+        .map(|ch| {
+            if ch.is_control() || matches!(ch, '\u{2028}' | '\u{2029}') || reorders_text(ch) {
+                ' '
+            } else {
+                ch
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim();
+    // Braille Pattern Blank (U+2800) is drawn empty even though Unicode does
+    // not classify it as Default_Ignorable.
+    let visible = |ch: char| !ch.is_whitespace() && !is_invisible(ch) && ch != '\u{2800}';
+    trimmed.chars().any(visible).then(|| trimmed.to_owned())
 }
 
 impl ConnectionId {

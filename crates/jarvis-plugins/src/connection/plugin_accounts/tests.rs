@@ -26,7 +26,7 @@ fn a_token_answer_that_names_fewer_scopes_is_not_honoured() {
     .unwrap();
     let tokens = Tokens::from(named);
     assert_eq!(tokens.granted, Some(vec!["read".to_owned()]));
-    assert!(!honoured(&tokens, &asked));
+    assert!(!honoured(&tokens, &asked, true));
 
     let silent: oauth2::basic::BasicTokenResponse = serde_json::from_value(serde_json::json!({
         "access_token": "short-secret",
@@ -35,7 +35,26 @@ fn a_token_answer_that_names_fewer_scopes_is_not_honoured() {
         "refresh_token": "long-secret"
     }))
     .unwrap();
-    assert!(honoured(&Tokens::from(silent), &asked));
+    assert!(honoured(&Tokens::from(silent), &asked, true));
+}
+
+#[test]
+fn a_refresh_token_honours_offline_access() {
+    let asked = vec!["offline_access".to_owned(), "read".to_owned()];
+    let mut tokens = Tokens {
+        access: "short-secret".to_owned(),
+        refresh: Some("long-secret".to_owned()),
+        lasts: Some(Duration::from_secs(30)),
+        granted: Some(vec!["read".to_owned()]),
+    };
+    assert!(honoured(&tokens, &asked, tokens.refresh.is_some()));
+    tokens.refresh = None;
+    // Initial sign-in without a long token does not honour `offline_access`.
+    assert!(!honoured(&tokens, &asked, tokens.refresh.is_some()));
+    // A refresh that keeps the existing long token still honours it.
+    assert!(honoured(&tokens, &asked, true));
+    tokens.granted = Some(Vec::new());
+    assert!(!honoured(&tokens, &asked, true));
 }
 
 #[test]
@@ -123,6 +142,15 @@ impl super::super::Browser for NoBrowser {
     }
 }
 
+struct CapturingBrowser(Arc<parking_lot::Mutex<Option<String>>>);
+
+impl super::super::Browser for CapturingBrowser {
+    fn open(&self, url: &str) -> Result<(), String> {
+        *self.0.lock() = Some(url.to_owned());
+        Ok(())
+    }
+}
+
 async fn guard() -> OwnedMutexGuard<()> {
     Arc::new(tokio::sync::Mutex::new(())).lock_owned().await
 }
@@ -173,6 +201,49 @@ fn decl(scopes: &[&str]) -> AccountDecl {
         client_id: "jarvis-echo".to_owned(),
         scopes: scopes.iter().map(|&scope| scope.to_owned()).collect(),
     }
+}
+
+#[tokio::test]
+async fn a_plugin_account_signs_in_on_localhost() {
+    let opened = Arc::new(parking_lot::Mutex::new(None));
+    let connector = HttpConnector::new(
+        Arc::new(Vault::default()) as Arc<dyn ConnectionVault>,
+        Arc::new(CapturingBrowser(Arc::clone(&opened))),
+    );
+    let account = AccountDecl {
+        id: AccountId::new("outlook"),
+        name: jarvis_protocol::Localized::en_fr("Outlook", "Outlook"),
+        authorization_url: jarvis_protocol::ConnectionUrl::parse(
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize",
+        )
+        .unwrap(),
+        token_url: jarvis_protocol::ConnectionUrl::parse(
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/token",
+        )
+        .unwrap(),
+        client_id: "app-id".to_owned(),
+        scopes: vec!["offline_access".to_owned(), "User.Read".to_owned()],
+    };
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    let refused = connector
+        .authorize(
+            &PluginId::new("jarvis.outlook"),
+            &account,
+            Lang::Fr,
+            &cancel,
+        )
+        .await;
+    assert!(refused.is_err(), "a cancelled sign-in is refused");
+    let page = opened.lock().clone().expect("the sign-in page opened");
+    let page = reqwest::Url::parse(&page).unwrap();
+    let redirect = page
+        .query_pairs()
+        .find(|(key, _)| key == "redirect_uri")
+        .map(|(_, value)| value.into_owned())
+        .expect("a redirect_uri");
+    assert!(redirect.starts_with("http://localhost:"), "{redirect}");
+    assert!(redirect.ends_with("/callback"), "{redirect}");
 }
 
 #[tokio::test]

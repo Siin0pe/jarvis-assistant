@@ -8,7 +8,6 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 
 use crate::messages;
-use jarvis_protocol::connection::outlook;
 use jarvis_protocol::{
     CONNECTION_OWNER_PREFIX, CardField, CardFieldKind, Lang, MailUse, PlannedCall, ToolAsk,
     ToolCall, ToolLabel, ToolRules,
@@ -72,14 +71,7 @@ pub(super) fn word<'a>(
 
 /// What a call that cannot be taken back does, on one line.
 fn title(call: &ToolCall, lang: Lang) -> String {
-    let event = [outlook::CREATE_EVENT, outlook::UPDATE_EVENT].contains(&call.tool.as_str());
-    match &call.label {
-        // Jarvis's own tools (ADR-0189): their step is known, asked each time
-        // since Microsoft mails the guests. Only the catalogue gives them a
-        // label: another server's tool of the same name is not one.
-        Some(label) if event => label.get(lang).to_owned(),
-        _ => messages::use_tool_online(lang, &call.tool),
-    }
+    messages::use_tool_online(lang, &call.tool)
 }
 
 /// The title of a sending `call` (ADR-0132): its label and the people its
@@ -211,7 +203,7 @@ mod tests {
     use jarvis_protocol::connection::gmail;
     use jarvis_protocol::{
         AlwaysOffer, CatalogueId, Decision, Localized, PluginId, PluginManifest, ToolCallId,
-        ToolEffect, ToolLabel,
+        ToolEffect,
     };
     use serde_json::json;
 
@@ -236,7 +228,6 @@ mod tests {
     fn known_rules(tool: &str) -> Option<ToolRules> {
         let service = match tool {
             gmail::SEND_MESSAGE | gmail::FORWARD | gmail::CREATE_DRAFT => "gmail",
-            outlook::SEND_MESSAGE | outlook::CREATE_DRAFT => "outlook",
             _ => return None,
         };
         let known = jarvis_protocol::mock::known_services();
@@ -247,8 +238,8 @@ mod tests {
         rules.card = declared.card.clone();
         rules.effect = declared.effect;
         rules.mail = match tool {
-            gmail::SEND_MESSAGE | gmail::FORWARD | outlook::SEND_MESSAGE => Some(MailUse::Sends),
-            gmail::CREATE_DRAFT | outlook::CREATE_DRAFT => Some(MailUse::Drafts),
+            gmail::SEND_MESSAGE | gmail::FORWARD => Some(MailUse::Sends),
+            gmail::CREATE_DRAFT => Some(MailUse::Drafts),
             _ => None,
         };
         Some(rules)
@@ -318,21 +309,6 @@ mod tests {
                 "À : paul@example.com\nCopie cachée : cache@example.com\nObjet : Réunion\n\
                  replyToMessageId : m1\n\nBonjour Paul,\nje serai là."
             )
-        );
-    }
-
-    #[test]
-    fn an_outlook_sending_names_who_gets_the_mail_and_shows_it_whole() {
-        let (call, said) = worded(
-            jarvis_protocol::connection::outlook::SEND_MESSAGE,
-            EACH_TIME,
-            json!({ "to": ["paul@example.com"], "subject": "Devis", "body": "Bonjour." }),
-        );
-        assert_eq!(said, "Envoyer un mail à paul@example.com");
-        assert_eq!(call.summary, said);
-        assert_eq!(
-            call.value.as_deref(),
-            Some("À : paul@example.com\nObjet : Devis\n\nBonjour.")
         );
     }
 
@@ -628,15 +604,5 @@ label = { en = "Title", fr = "Titre" }
             json!({ "path": "notes.txt" }),
         );
         assert_eq!((call.value, said.as_str()), (None, "Utiliser un outil"));
-    }
-
-    #[test]
-    fn only_jarviss_outlook_event_is_titled_by_its_step() {
-        let (mut call, said) = worded(outlook::CREATE_EVENT, EACH_TIME, json!({}));
-        // Another server's tool, which has no label.
-        assert_eq!(said, "Utiliser « outlook_create_event » en ligne");
-
-        call.call.label = Some(ToolLabel::en_fr("Create an event", "Créer un événement"));
-        assert_eq!(title(&call.call, Lang::Fr), "Créer un événement");
     }
 }

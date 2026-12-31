@@ -125,7 +125,7 @@ pub(super) fn for_local_tool(spec: &ToolSpec) -> ToolPolicy {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::connection::{gmail, outlook};
+    use jarvis_protocol::connection::gmail;
     use jarvis_protocol::mock::known_services;
 
     use super::*;
@@ -212,32 +212,6 @@ mod tests {
     }
 
     #[test]
-    fn outlooks_sending_alone_is_asked_each_time_and_its_draft_is_a_draft() {
-        let outlook = server("outlook");
-        for &tool in outlook::OFFERED {
-            assert_eq!(
-                effect(outlook.as_ref(), tool).ask == ToolAsk::EachTime,
-                tool == outlook::SEND_MESSAGE,
-                "{tool}"
-            );
-        }
-        assert_eq!(mail_use(outlook::SEND_MESSAGE), Some(MailUse::Sends));
-        assert_eq!(mail_use(outlook::CREATE_DRAFT), Some(MailUse::Drafts));
-        assert_eq!(mail_use(outlook::SEARCH_MESSAGES), None);
-
-        let calendar = server("outlook_calendar");
-        for &tool in outlook::CALENDAR_OFFERED {
-            let writes = [outlook::CREATE_EVENT, outlook::UPDATE_EVENT].contains(&tool);
-            assert_eq!(
-                effect(calendar.as_ref(), tool).ask == ToolAsk::EachTime,
-                writes,
-                "{tool}"
-            );
-            assert_eq!(mail_use(tool), None, "{tool}");
-        }
-    }
-
-    #[test]
     fn an_id_of_a_mail_or_an_event_must_come_from_a_tool() {
         let ids = |id: Option<&str>, names: &[&str]| {
             let properties: serde_json::Map<_, _> = names
@@ -263,8 +237,6 @@ mod tests {
             ),
             ["/eventId"]
         );
-        assert_eq!(ids(Some("outlook"), &["messageId"]), ["/messageId"]);
-        assert_eq!(ids(Some("outlook_calendar"), &["eventId"]), ["/eventId"]);
         // The user may paste a file's link, and another server's names say
         // nothing sure.
         assert_eq!(ids(Some("google_drive"), &["fileId"]), [""; 0]);
@@ -285,13 +257,7 @@ mod tests {
                 );
             }
         }
-        for (id, tool) in [
-            ("gmail", gmail::SEND_MESSAGE),
-            ("gmail", gmail::FORWARD),
-            ("outlook", outlook::SEND_MESSAGE),
-            ("outlook_calendar", outlook::CREATE_EVENT),
-            ("outlook_calendar", outlook::UPDATE_EVENT),
-        ] {
+        for (id, tool) in [("gmail", gmail::SEND_MESSAGE), ("gmail", gmail::FORWARD)] {
             let known = server(id);
             assert_eq!(
                 for_tool(known.as_ref(), &spec(tool)).effect.ask,

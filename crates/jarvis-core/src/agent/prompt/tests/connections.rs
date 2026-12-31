@@ -4,12 +4,12 @@
 use super::*;
 
 /// The accounts of the catalogue, none linked.
-pub(super) fn every_account() -> [LinkableAccount; 8] {
+pub(super) fn every_account() -> [LinkableAccount; 6] {
     let account = |id: &str, name: &str| LinkableAccount {
         id: jarvis_protocol::CatalogueId::new(id),
         name: jarvis_protocol::ConnectionText::new(name).unwrap(),
         recorded: false,
-        mailbox: matches!(id, "gmail" | "outlook"),
+        mailbox: id == "gmail",
     };
     [
         account("google_calendar", "Google Agenda"),
@@ -18,8 +18,6 @@ pub(super) fn every_account() -> [LinkableAccount; 8] {
         account("google_sheets", "Google Sheets"),
         account("google_docs", "Google Docs"),
         account("google_slides", "Google Slides"),
-        account("outlook", "Outlook"),
-        account("outlook_calendar", "Agenda Outlook"),
     ]
 }
 
@@ -75,7 +73,7 @@ fn the_prompt_offers_the_accounts_the_user_can_link() {
     let prompt = system_prompt(&context(), &[], &[], &[], &every_account());
     assert!(
         prompt.contains(&format!(
-            "{LINKABLE}Google Agenda, Gmail, Google Drive, Google Sheets, Google Docs, Google Slides, Outlook, Agenda Outlook.\n"
+            "{LINKABLE}Google Agenda, Gmail, Google Drive, Google Sheets, Google Docs, Google Slides.\n"
         )),
         "{prompt}"
     );

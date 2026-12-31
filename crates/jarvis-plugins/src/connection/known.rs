@@ -1,8 +1,7 @@
 //! The catalogue (ADR-0104, ADR-0187): the services online Jarvis knows,
 //! offered in this order: Google Agenda, Gmail, Google Drive, Google Sheets,
-//! Google Docs, Google Slides, then Outlook and Agenda Outlook, which are no
-//! MCP servers but Microsoft Graph (ADR-0189), together with the official
-//! registry services (`official.rs`).
+//! Google Docs and Google Slides, together with the official registry
+//! services (`official.rs`).
 //!
 //! Each of Google's addresses is its whole endpoint (`/mcp/v1`), whose sending tools
 //! ask an approval: Jarvis's own card gives it (ADR-0122). A connection
@@ -10,7 +9,7 @@
 //! ([`KnownServices::moved`]). What an entry reads and changes is the tools
 //! the model gets.
 
-use jarvis_protocol::connection::{agenda, gmail, outlook};
+use jarvis_protocol::connection::{agenda, gmail};
 use jarvis_protocol::{
     CardField, CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange,
     ConnectionInputError, ConnectionReading, ConnectionText, ConnectionUrl, KnownIds, KnownServer,
@@ -48,7 +47,7 @@ struct Known {
 }
 
 /// The servers, in the order they are offered.
-const KNOWN: [Known; 8] = [
+const KNOWN: [Known; 6] = [
     // https://developers.google.com/workspace/guides/mcp-server-tools:
     // get_event, list_calendars, list_events, search_events, suggest_time;
     // create_event, update_event, respond_to_event.
@@ -300,73 +299,6 @@ const KNOWN: [Known; 8] = [
         sign_in: CatalogueSignIn::ClientOfJarvis,
         suggestion: None,
     },
-    // Microsoft Graph (ADR-0189): the tools are Jarvis's own.
-    Known {
-        id: "outlook",
-        name: "Outlook",
-        publisher: "Microsoft",
-        url: outlook::MAILBOX_URL,
-        before: None,
-        reads: &[ConnectionReading::Mail, ConnectionReading::Drafts],
-        changes: &[ConnectionChange::WriteDrafts, ConnectionChange::SendMail],
-        name_fr: "Outlook",
-        connection_name: "Outlook",
-        summary: (
-            "Your e-mails and drafts. Requires an Outlook.com or Hotmail account.",
-            "Tes e-mails et tes brouillons. Il faut un compte Outlook.com ou Hotmail.",
-        ),
-        example: Some((
-            "Did I get any important e-mails today?",
-            "J'ai reçu des e-mails importants aujourd'hui ?",
-        )),
-        icon: "M3 7h18v12H3zM3 7l9 7 9-7M7 4h10v3",
-        link_title: ("Link your Outlook mailbox", "Lier ta boîte Outlook"),
-        link_gives: (
-            "I will be able to read your e-mails, write drafts, and send an e-mail with your approval each time. Microsoft's page opens in your browser, then I go on with your request.",
-            "Je pourrai lire tes mails, écrire des brouillons, et envoyer un mail avec ton accord à chaque fois. La page de Microsoft s'ouvre dans ton navigateur, puis je reprends ta demande.",
-        ),
-        link_action: ("Link my mailbox", "Lier ma boîte"),
-        tools: tools::OUTLOOK,
-        ids: true,
-        mailbox: true,
-        linked_note: Some(
-            " A mail you write as a draft is not sent: say it is in the user's drafts.",
-        ),
-        sign_in: CatalogueSignIn::ClientOfJarvis,
-        suggestion: None,
-    },
-    Known {
-        id: "outlook_calendar",
-        name: "Outlook Calendar",
-        publisher: "Microsoft",
-        url: outlook::CALENDAR_URL,
-        before: None,
-        reads: &[ConnectionReading::Events],
-        changes: &[
-            ConnectionChange::CreateEvents,
-            ConnectionChange::UpdateEvents,
-        ],
-        name_fr: "Agenda Outlook",
-        connection_name: "Agenda Outlook",
-        summary: (
-            "Your events. Requires an Outlook.com or Hotmail account.",
-            "Tes événements. Il faut un compte Outlook.com ou Hotmail.",
-        ),
-        example: Some(("What do I have tomorrow?", "Qu'est-ce que j'ai demain ?")),
-        icon: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 15h8",
-        link_title: ("Link your Outlook calendar", "Lier ton agenda Outlook"),
-        link_gives: (
-            "I will be able to read your events, create and change them. Microsoft's page opens in your browser, then I go on with your request.",
-            "Je pourrai lire tes événements, en créer et les modifier. La page de Microsoft s'ouvre dans ton navigateur, puis je reprends ta demande.",
-        ),
-        link_action: ("Link my calendar", "Lier mon agenda"),
-        tools: tools::OUTLOOK_CALENDAR,
-        ids: true,
-        mailbox: false,
-        linked_note: None,
-        sign_in: CatalogueSignIn::ClientOfJarvis,
-        suggestion: None,
-    },
 ];
 
 /// The catalogue servers and official registry services Jarvis knows
@@ -466,8 +398,6 @@ mod tests {
                 "google_sheets",
                 "google_docs",
                 "google_slides",
-                "outlook",
-                "outlook_calendar",
             ]
         );
     }
@@ -476,10 +406,6 @@ mod tests {
     fn a_google_server_is_reached_without_elicitation_with_jarviss_client() {
         for entry in known_services().entries() {
             assert_eq!(entry.sign_in, CatalogueSignIn::ClientOfJarvis);
-            if matches!(entry.id.as_str(), "outlook" | "outlook_calendar") {
-                assert_eq!(entry.publisher.as_str(), "Microsoft");
-                continue;
-            }
             assert_eq!(entry.publisher.as_str(), "Google");
             assert!(entry.url.as_str().ends_with("/mcp/v1"), "{}", entry.url);
         }
@@ -522,12 +448,10 @@ mod tests {
     }
 
     #[test]
-    fn every_offered_tool_of_google_and_outlook_is_described() {
+    fn every_offered_tool_of_google_is_described() {
         for (id, offered) in [
             ("google_calendar", agenda::OFFERED),
             ("gmail", gmail::OFFERED),
-            ("outlook", outlook::OFFERED),
-            ("outlook_calendar", outlook::CALENDAR_OFFERED),
         ] {
             let known = known_services();
             let server = known
@@ -561,13 +485,9 @@ mod tests {
     fn every_google_server_of_the_catalogue_has_its_origin_in_google_servers() {
         let registered = google_servers();
         let known = known_services();
-        // Outlook is Microsoft Graph, no server of Google's (ADR-0189).
-        let google: Vec<&CatalogueEntry> = known
-            .entries()
-            .filter(|entry| !matches!(entry.id.as_str(), "outlook" | "outlook_calendar"))
-            .collect();
-        assert_eq!(google.len(), registered.len());
-        for entry in google {
+        let entries: Vec<&CatalogueEntry> = known.entries().collect();
+        assert_eq!(entries.len(), registered.len());
+        for entry in entries {
             assert!(
                 registered.iter().any(|server| server.serves(&entry.url)),
                 "{} has no matching origin in google::SERVERS",

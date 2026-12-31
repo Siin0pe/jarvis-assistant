@@ -54,9 +54,15 @@ export async function listedPlugins() {
       const folder = join(PLUGINS, plugin.folder);
       const sources = await filesUnder(folder);
       const files = await Promise.all(
-        sources.map(async (path) => ({ path, bytes: await readFile(join(folder, path)) })),
+        sources.map(async (path) => ({
+          path,
+          bytes:
+            path === "jarvis-plugin.toml"
+              ? Buffer.from(plugin.manifestText)
+              : await readFile(join(folder, path)),
+        })),
       );
-      const manifest = manifestEntry(await readFile(join(folder, "jarvis-plugin.toml"), "utf8"));
+      const manifest = manifestEntry(plugin.manifestText);
       return { ...plugin, manifest, sources, digest: contentDigest(files) };
     }),
   );
@@ -72,7 +78,11 @@ async function pack(release, triple, out) {
       for (const path of packageFiles(plugin, system, plugin.sources)) {
         const source = join(programs.includes(path) ? release : join(PLUGINS, plugin.folder), path);
         await mkdir(dirname(join(staging, path)), { recursive: true });
-        await copyFile(source, join(staging, path));
+        if (path === "jarvis-plugin.toml") {
+          await writeFile(join(staging, path), plugin.manifestText);
+        } else {
+          await copyFile(source, join(staging, path));
+        }
       }
       const archive = join(out, packageName(plugin.folder, plugin.manifest.version, system));
       // `a` adds to an existing archive: an earlier one must not survive.

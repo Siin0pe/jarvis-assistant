@@ -1,5 +1,5 @@
 //! A plugin's declared accounts (`[[accounts]]`, primitive Compte): the core
-//! signs in with OAuth 2.1 code + PKCE, keeps the long token (refresh) in the
+//! signs in with OAuth 2.0 code + PKCE, keeps the long token (refresh) in the
 //! credential store and lends a short access token per call. No token is
 //! logged, shown by `Debug`, or kept in a file.
 
@@ -57,13 +57,22 @@ impl From<oauth2::basic::BasicTokenResponse> for Tokens {
     }
 }
 
-/// Whether the token endpoint honoured every scope `asked`: a service that
-/// names none is taken at its word (RFC 6749 §5.1).
-fn honoured(tokens: &Tokens, asked: &[String]) -> bool {
-    match &tokens.granted {
-        Some(granted) => covers(granted, asked),
-        None => true,
+/// Whether the token endpoint honoured every scope `asked`: `offline_access`
+/// is honoured by having a long token (`has_refresh`), since it names no right
+/// of the short one; a service that names no scope is taken at its word (RFC
+/// 6749 §5.1).
+fn honoured(tokens: &Tokens, asked: &[String], has_refresh: bool) -> bool {
+    let Some(granted) = &tokens.granted else {
+        return true;
+    };
+    if covers(granted, asked) {
+        return true;
     }
+    has_refresh
+        && asked
+            .iter()
+            .filter(|scope| scope.as_str() != "offline_access")
+            .all(|scope| granted.contains(scope))
 }
 
 /// A sign-in page under way: its address and what checks and exchanges its
@@ -489,10 +498,12 @@ impl AccountConnector for HttpConnector {
         lang: Lang,
         cancel: &CancellationToken,
     ) -> Result<(), ConnectError> {
-        let callback = Callback::bind().await.map_err(|err| ConnectError::Failed {
-            failure: ConnectionFailure::AuthorizationRefused,
-            detail: format!("no local address for the sign-in: {err}"),
-        })?;
+        let callback = Callback::bind_localhost()
+            .await
+            .map_err(|err| ConnectError::Failed {
+                failure: ConnectionFailure::AuthorizationRefused,
+                detail: format!("no local address for the sign-in: {err}"),
+            })?;
         let redirect = callback.redirect_uri();
         let page = page(account, redirect.clone())?;
         browser::open(&self.browser, page.url.as_str()).await?;
@@ -515,7 +526,7 @@ impl AccountConnector for HttpConnector {
         }
         let http = http_client()?;
         let tokens = exchange(account, &http, redirect, answer.code, page.verifier).await?;
-        if !honoured(&tokens, &account.scopes) {
+        if !honoured(&tokens, &account.scopes, tokens.refresh.is_some()) {
             return Err(refused("the service granted fewer scopes than asked"));
         }
         let Some(refresh) = tokens.refresh.clone() else {
@@ -576,7 +587,7 @@ impl AccountConnector for HttpConnector {
             }
             Err(err) => return Err(err),
         };
-        if !honoured(&tokens, &account.scopes) {
+        if !honoured(&tokens, &account.scopes, true) {
             clear_grant(Arc::clone(&self.vault), key.clone(), guard).await?;
             self.account_tokens.lock().remove(&key);
             return Ok(None);

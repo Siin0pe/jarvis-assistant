@@ -60,6 +60,9 @@ pub(super) fn refusal(
             let Some(value) = call.arguments.pointer(&field.at) else {
                 continue;
             };
+            if matches!(value, Value::Array(items) if items.is_empty()) {
+                continue;
+            }
             if !readable_people(value) {
                 return Some(NotGiven::UnreadablePeople);
             }
@@ -68,7 +71,7 @@ pub(super) fn refusal(
             }
             named = true;
         }
-        return (!named).then_some(NotGiven::UnreadablePeople);
+        return (sends && !named).then_some(NotGiven::UnreadablePeople);
     }
     (sends
         && RECIPIENTS

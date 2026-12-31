@@ -328,4 +328,64 @@ fn a_declared_people_field_under_other_names_is_checked() {
         ),
         Some(NotGiven::UnreadablePeople)
     );
+    assert_eq!(
+        refusal(
+            &send(json!({ "recipients": ["paul@example.com"], "copy": [] })),
+            true,
+            &card,
+            &messages
+        ),
+        None
+    );
+    assert_eq!(
+        refusal(
+            &send(json!({ "recipients": [], "copy": [] })),
+            true,
+            &card,
+            &messages
+        ),
+        Some(NotGiven::UnreadablePeople)
+    );
+}
+
+#[test]
+fn a_non_sending_tool_allows_omitted_or_empty_people_and_checks_given_ones() {
+    let messages = [user("Invite paul@example.com")];
+    let card = [people("/attendees", "Guests", "Invités")];
+    let event = |arguments: Value| {
+        let mut event = call("acme.calendar", arguments);
+        event.tool = "calendar.create".to_owned();
+        event
+    };
+    for allowed in [
+        json!({ "subject": "Dentist" }),
+        json!({ "subject": "Dentist", "attendees": [] }),
+        json!({ "subject": "Dentist", "attendees": ["paul@example.com"] }),
+    ] {
+        assert_eq!(
+            refusal(&event(allowed.clone()), false, &card, &messages),
+            None,
+            "{allowed}"
+        );
+    }
+    assert_eq!(
+        refusal(
+            &event(json!({ "subject": "Dentist", "attendees": ["eve@evil.example"] })),
+            false,
+            &card,
+            &messages
+        ),
+        Some(NotGiven::NobodyGave)
+    );
+    for malformed in [
+        json!({ "subject": "Dentist", "attendees": "" }),
+        json!({ "subject": "Dentist", "attendees": [""] }),
+        json!({ "subject": "Dentist", "attendees": 42 }),
+    ] {
+        assert_eq!(
+            refusal(&event(malformed.clone()), false, &card, &messages),
+            Some(NotGiven::UnreadablePeople),
+            "{malformed}"
+        );
+    }
 }

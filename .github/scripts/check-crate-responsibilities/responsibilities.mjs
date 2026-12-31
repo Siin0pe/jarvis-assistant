@@ -252,6 +252,14 @@ export const RESPONSIBILITIES = [
     module: "jarvis_weather::client",
     reason: "ADR-0185: Open-Meteo asked over HTTPS for the city the user typed",
   },
+  // Outlook: the only module of the plugin that reaches Microsoft Graph.
+  {
+    pkg: "jarvis-outlook",
+    crate: "reqwest",
+    module: "jarvis_outlook::graph",
+    reason: "ADR-0189: Microsoft Graph reached over HTTPS for the user's linked Outlook account",
+  },
+
 
   // Mail: the only modules of the plugin that open a connection, through
   // the system's TLS.

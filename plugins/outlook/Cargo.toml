@@ -1,0 +1,43 @@
+[package]
+name = "jarvis-outlook"
+description = "Jarvis's Outlook plugin: reads, writes and sends e-mails and manages the calendar over Microsoft Graph with the accounts linked in Connexions."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+name = "jarvis_outlook"
+path = "src/lib.rs"
+
+[[bin]]
+name = "jarvis-outlook"
+path = "src/main.rs"
+
+[dependencies]
+# The stdio start.
+jarvis-plugin-kit.workspace = true
+# The account tokens in `_meta` and the protocol types.
+jarvis-protocol.workspace = true
+# Each tool's name written once.
+jarvis-protocol-derive.workspace = true
+jiff.workspace = true
+# The mutex without poisoning.
+parking_lot.workspace = true
+# Microsoft Graph reached over the system's TLS.
+reqwest = { workspace = true, features = ["native-tls", "query"] }
+rmcp = { workspace = true, features = ["server", "transport-io"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tokio-util.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

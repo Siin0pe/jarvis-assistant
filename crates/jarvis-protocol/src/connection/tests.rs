@@ -3,6 +3,30 @@ use serde_json::json;
 use super::*;
 
 #[test]
+fn a_name_is_one_visible_line() {
+    assert_eq!(
+        cleaned("Frais\u{202e}2026\u{2028}bis").as_deref(),
+        Some("Frais 2026 bis")
+    );
+    assert_eq!(cleaned("Contrat.pdf").as_deref(), Some("Contrat.pdf"));
+    assert_eq!(
+        cleaned("Budget\u{200b}2026.pdf").as_deref(),
+        Some("Budget\u{200b}2026.pdf")
+    );
+    for invisible in [
+        "",
+        " \n ",
+        "\u{200b}",
+        "\u{200d}\u{fe0f}",
+        "\u{3164}",
+        "\u{2800}",
+        " \u{200b} \u{2800}\u{00a0}\u{3164} \u{200d}\u{fe0f} ",
+    ] {
+        assert_eq!(cleaned(invisible), None, "{invisible:?}");
+    }
+}
+
+#[test]
 fn an_address_is_https_or_http_on_the_loopback() {
     let url = ConnectionUrl::parse("  https://calendarmcp.googleapis.com/mcp/v1 ").unwrap();
     assert_eq!(url.as_str(), "https://calendarmcp.googleapis.com/mcp/v1");
@@ -288,15 +312,6 @@ fn a_catalogue_entry_names_what_it_reads_changes_and_how_it_signs_in() {
     let mut unknown = wire;
     unknown["scopes"] = json!([]);
     assert!(serde_json::from_value::<CatalogueEntry>(unknown).is_err());
-}
-
-#[test]
-fn outlook_calendar_tools_do_not_collide_with_google_agenda_or_outlook_mail() {
-    for tool in outlook::CALENDAR_OFFERED {
-        assert!(tool.starts_with("outlook_"), "{tool}");
-        assert!(!agenda::OFFERED.contains(tool), "{tool}");
-        assert!(!outlook::OFFERED.contains(tool), "{tool}");
-    }
 }
 
 #[test]
