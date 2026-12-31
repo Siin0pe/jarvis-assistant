@@ -33,7 +33,7 @@
       dismissed = false;
     };
     const onkeydown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || dismissed || !host.matches(":hover, :focus-visible")) return;
+      if (event.key !== "Escape" || event.isComposing || dismissed || !host.matches(":hover, :focus-visible")) return;
       // Heard before the screen's Escape, which reduces to the orb.
       event.preventDefault();
       event.stopPropagation();

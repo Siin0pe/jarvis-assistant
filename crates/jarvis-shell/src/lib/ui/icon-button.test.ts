@@ -61,6 +61,16 @@ describe("IconButton", () => {
     window.removeEventListener("keydown", heard);
   });
 
+  it("leaves Escape to an input method that is composing", () => {
+    const root = render(IconButton, { label: "Aide", icon: "help", tip: "below-end" });
+    const button = find<HTMLButtonElement>(root, "button");
+    button.focus();
+    flushSync();
+    const event = new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true });
+    button.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
   it("lets Escape through while no tooltip is open", () => {
     const root = render(IconButton, { label: "Aide", icon: "help", tip: "below-end" });
     expect(escape(find(root, "button")).defaultPrevented).toBe(false);
