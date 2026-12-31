@@ -28,6 +28,8 @@ fn a_line_with_an_address_the_part_does_not_name_is_left_out() {
         "Écrire à paul.martin@exemple.fr avant mardi.",
         "Contact : mailto:lea@exemple.fr.",
         "Écrire à paul@exemple.fr ou à lea@exemple.fr.",
+        "Écrire à martin=paul@exemple.fr.",
+        "Écrire à martin|paul@exemple.fr.",
     ] {
         let written = [ABOUT, "\n", made_up, "\n", MOVED].concat();
         let expected = [ABOUT, "\n", MOVED].concat();
@@ -35,9 +37,21 @@ fn a_line_with_an_address_the_part_does_not_name_is_left_out() {
         let about = ["ABOUT: ", made_up, "\n", MOVED].concat();
         assert_eq!(kept_whole(&about).as_deref(), Some(MOVED), "{made_up}");
     }
-    for named in ["Écrire à paul@exemple.fr.", "Écrire à « Paul@Exemple.fr »."] {
+    for named in [
+        "Écrire à paul@exemple.fr.",
+        "Écrire à « Paul@Exemple.fr »…",
+        "| “paul@exemple.fr” |",
+    ] {
         assert_eq!(kept_whole(named).as_deref(), Some(named), "{named}");
     }
+}
+
+#[test]
+fn a_cut_leaves_no_part_of_an_address() {
+    let about = "ABOUT: Écrire à paul@exemple.fr sans tarder.";
+    let most = "ABOUT: Écrire à paul@exemple.f".len() + CUT.len();
+    let expected = ["ABOUT: Écrire à", CUT].concat();
+    assert_eq!(kept(about, PART, true, most), Some(expected));
 }
 
 #[test]
@@ -70,9 +84,12 @@ fn what_does_not_fit_leaves_the_copied_sentences_first() {
     assert!(about.len() <= 30 && about.ends_with(CUT), "{about}");
     // Stopped while writing: the last line may lack « à 15 h 30 ».
     let stopped = [&written, "\nLes bénévoles ont"].concat();
-    assert_eq!(kept(&stopped, false, 2_000), Some([&written, CUT].concat()));
     assert_eq!(
-        kept(&stopped, false, written.len()),
+        kept(&stopped, PART, false, 2_000),
+        Some([&written, CUT].concat())
+    );
+    assert_eq!(
+        kept(&stopped, PART, false, written.len()),
         Some([MOVED, CUT].concat())
     );
 }

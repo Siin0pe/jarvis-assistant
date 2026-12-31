@@ -79,10 +79,24 @@ fn cut(text: &str, whole: bool, most: usize) -> Option<String> {
     let room = most.saturating_sub(CUT.len());
     let mut kept = &text[..text.floor_char_boundary(room)];
     if kept.len() < text.len() {
-        kept = kept.rfind('\n').map_or(kept, |end| &kept[..end]);
+        kept = kept
+            .rfind('\n')
+            .map_or_else(|| before_address(text, kept.len()), |end| &kept[..end]);
     }
     let kept = kept.trim_end();
     (!kept.is_empty()).then(|| [kept, CUT].concat())
+}
+
+/// The first `end` bytes of `text`, without the address that a cut there would
+/// shorten: what is left of it may be another one.
+fn before_address(text: &str, end: usize) -> &str {
+    let (kept, rest) = text.split_at(end);
+    let word = kept.rfind(char::is_whitespace).unwrap_or(0);
+    if !rest.starts_with(char::is_whitespace) && kept[word..].contains('@') {
+        &kept[..word]
+    } else {
+        kept
+    }
 }
 
 #[cfg(test)]

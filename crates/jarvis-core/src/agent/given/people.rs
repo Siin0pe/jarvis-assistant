@@ -91,9 +91,10 @@ pub(super) fn made_up(call: &ToolCall, sends: bool, messages: &[ChatMessage]) ->
 /// `source` does not name: in a tool's result, it would pass for one a tool
 /// found.
 pub(in crate::agent) fn adds_address(written: &str, source: &str) -> bool {
-    let around = |c: char| ".!?'’«»*`[]{}".contains(c);
+    // « = » and « | » are trimmed, never split at: a local part may hold them.
+    let around = |c: char| ".!?'’“”„…–—«»*`[]{}=|".contains(c);
     listed(written).any(|word| {
-        word.split([':', '=', '|'])
+        word.split(':')
             .map(|word| word.trim_matches(around))
             .any(|word| word.contains('@') && !names_whole(source, word))
     })
