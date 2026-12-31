@@ -93,6 +93,12 @@
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
+  /* The three choices cannot shrink: they narrow the title, never cover it. */
+  .tools :global(li.tool > .end) {
+    flex-shrink: 0;
+    max-width: none;
+  }
+
   .foot {
     display: flex;
     justify-content: flex-end;
