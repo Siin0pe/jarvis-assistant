@@ -232,7 +232,7 @@
         <!-- Focusable so a long answer scrolls with the keyboard too, and opens
              large with Enter: a region keeps its words read, which a button's
              role would hide behind its label. -->
-        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events (the box scrolls: the keyboard must reach it) -->
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (the box scrolls: the keyboard must reach it) -->
         <div
           class="answer scroll"
           class:scrolled
