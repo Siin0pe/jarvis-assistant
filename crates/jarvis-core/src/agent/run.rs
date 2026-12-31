@@ -9,7 +9,6 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::calls::CallReader;
-use super::claims;
 use super::given;
 use super::prompt;
 use super::tool_ids;
@@ -493,9 +492,7 @@ async fn wrap_up(
         } else {
             Next::Finish
         };
-        if next != Next::Finish {
-            finish_no_calls(next, &retry, lang, cancel, events).await?;
-        }
+        finish_no_calls(next, &retry, lang, cancel, events).await?;
     }
     Ok(finish.usage)
 }
