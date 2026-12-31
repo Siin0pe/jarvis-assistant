@@ -17,7 +17,7 @@ use std::sync::{Arc, OnceLock, Weak};
 use async_trait::async_trait;
 use jarvis_protocol::{
     CORE_PLUGIN, CoreToolName, Decision, Lang, PluginInfo, PluginManifest, PluginState, ToolCall,
-    ToolCallId, ToolLabel, ToolSpec,
+    ToolCallId, ToolSpec,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
