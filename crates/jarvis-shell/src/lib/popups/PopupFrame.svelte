@@ -188,16 +188,16 @@
   }
 
   :global(dialog.popup.orb) {
-    inset: auto var(--space-48) calc(128 * var(--p)) auto;
+    inset: auto var(--space-48) var(--size-popup-lift) auto;
     width: min(var(--popup-width), calc(100vw - 2 * var(--space-48)));
-    max-height: calc(100vh - 128px - 48px);
+    max-height: calc(100vh - var(--size-popup-under) - var(--size-popup-clear));
     padding: var(--space-24);
   }
 
   :global(dialog.popup.side) {
     inset: var(--popup-top) var(--popup-right) auto auto;
     width: min(var(--popup-width), calc(100vw - var(--popup-right) - var(--space-24)));
-    max-height: calc(100vh - var(--popup-top) - 48px);
+    max-height: calc(100vh - var(--popup-top) - var(--size-popup-clear));
     padding: var(--space-24);
     border-radius: 0;
   }
@@ -214,7 +214,7 @@
 
   :global(dialog.popup.center.split[open]) {
     display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, var(--size-popup-main)) minmax(0, var(--size-popup-aside));
     grid-template-rows: minmax(0, 1fr);
     gap: var(--space-24);
   }

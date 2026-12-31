@@ -16,9 +16,9 @@
     send?: Send;
   } = $props();
   // The props are the state to start from; `show…` moves them, as the core would.
-  // svelte-ignore state_referenced_locally
+  // svelte-ignore state_referenced_locally (the first value alone is meant)
   let shownSettings = $state(settings);
-  // svelte-ignore state_referenced_locally
+  // svelte-ignore state_referenced_locally (the first value alone is meant)
   let shownInstall = $state(install);
 
   /** Shows the settings the core published. */

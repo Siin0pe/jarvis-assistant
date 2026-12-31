@@ -20,11 +20,11 @@
     install?: ModelInstall | null;
     waitMs?: number;
   } = $props();
-  // svelte-ignore state_referenced_locally
+  // svelte-ignore state_referenced_locally (the first value alone is meant)
   let shownLevel = $state(level);
-  // svelte-ignore state_referenced_locally
+  // svelte-ignore state_referenced_locally (the first value alone is meant)
   let shownWoke = $state(woke);
-  // svelte-ignore state_referenced_locally
+  // svelte-ignore state_referenced_locally (the first value alone is meant)
   let shownInstall = $state(install);
 
   /** Moves the microphone level, as `voice.level` would. */

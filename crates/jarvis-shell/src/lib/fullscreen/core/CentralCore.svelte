@@ -112,8 +112,8 @@
     --bar-color: var(--core-color);
     --core-mark: var(--color-warning);
     position: relative;
-    width: 560px;
-    height: 560px;
+    width: var(--size-core);
+    height: var(--size-core);
   }
   canvas {
     position: absolute;
@@ -132,10 +132,10 @@
   }
   .center {
     position: absolute;
-    left: 150px;
-    top: 150px;
-    width: 260px;
-    height: 260px;
+    left: var(--size-core-inset);
+    top: var(--size-core-inset);
+    width: var(--size-core-center);
+    height: var(--size-core-center);
     border-radius: 50%;
     background: radial-gradient(circle, var(--color-surface-raised) 0%, var(--color-surface) 70%);
     box-shadow:
@@ -161,7 +161,7 @@
     flex-direction: column;
     align-items: center;
     gap: var(--space-4);
-    max-width: 210px;
+    max-width: var(--size-core-words);
     text-align: center;
   }
   .title {

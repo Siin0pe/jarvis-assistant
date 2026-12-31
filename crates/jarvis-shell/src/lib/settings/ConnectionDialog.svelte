@@ -532,7 +532,7 @@
 <style>
   /* The frame stays still: what it holds scrolls inside it. */
   :global(dialog.window) {
-    width: min(520px, calc(100vw - 2 * var(--space-24)));
+    width: min(var(--size-dialog), calc(100vw - 2 * var(--space-24)));
     max-height: calc(100vh - 2 * var(--space-24));
   }
 

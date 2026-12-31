@@ -237,6 +237,73 @@
   --width-nav-narrow: calc(200 * var(--p));
   --width-list-narrow: calc(270 * var(--p));
 
+  /*
+   * A part's own size, as the mockup draws it: named here, read by one screen
+   * or two. None is sent to a function's page, so some follow the viewport.
+   */
+  /* The full screen: the core (`stage.ts` scales it whole), its centre and
+     words, the header's two ends and the telemetry's figures. */
+  --size-core: 560px;
+  --size-core-inset: 150px;
+  --size-core-center: 260px;
+  --size-core-words: 210px;
+  --size-header-start: 320px;
+  --size-header-end: 280px;
+  --size-figure-gap: 0.3em;
+  --size-load-figure: 5ch;
+  --size-speed-figure: 7ch;
+  /* The places of the full screen's parts. */
+  --size-stage-top: 140px;
+  --size-notices-top: 120px;
+  --size-answer-half: 420px;
+  --size-notice-stack: 40%;
+  /* The entry and its draft: a share of the window between two bounds; `rest`
+     is what the row beside the field takes. */
+  --size-entry-min: 220px;
+  --size-entry-share: 24vw;
+  --size-entry-max: 420px;
+  --size-entry-beside: 130px;
+  --size-entry-rest: 830px;
+  --size-entry-height: 25vh;
+  --size-draft-share: 80vw;
+  --size-draft-max: 560px;
+  /* Cards, pop-ups, windows and menus. */
+  --size-approval-detail: 40vh;
+  --size-card-rise: 14px;
+  --size-popup-lift: calc(128 * var(--p));
+  --size-popup-under: 128px;
+  --size-popup-clear: 48px;
+  --size-popup-main: 3fr;
+  --size-popup-aside: 2fr;
+  --size-frame-height: 780px;
+  --size-dialog: 520px;
+  --size-question: 360px;
+  --size-question-margin: 192px;
+  --size-question-top: calc(120 * var(--p));
+  --size-orb-menu: 210px;
+  --size-menu-rise: 6px;
+  --size-orb-button: 80px;
+  --size-orb-core: 22px;
+  /* Columns of the settings and of the journey. */
+  --size-column-lead: 1.15fr;
+  --size-manager-list-min: 260px;
+  --size-manager-list: 0.8fr;
+  --size-manager-page: 1.4fr;
+  --size-field-value: 1.2fr;
+  --size-right-min: 180px;
+  --size-row-control: 60%;
+  --size-hint: 260px;
+  /* Small parts: chips, marks, radios and the progress bar with its sweep. */
+  --size-chip: 260px;
+  --size-mark: 7px;
+  --size-summary-mark: 6px;
+  --size-radio: 18px;
+  --size-radio-column: 22px;
+  --size-track: 6px;
+  --size-sweep: 30%;
+  --size-sweep-end: 250%;
+  --size-shine-end: 340%;
+
   /* Motion */
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-fade: ease-out;

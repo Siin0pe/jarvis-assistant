@@ -339,13 +339,13 @@
   /* The field's width leaves the telemetry on two lines at 1280 px beside
      the longest button. */
   form :global(.hud-field-box.line) {
-    width: clamp(220px, 24vw, 420px);
+    width: clamp(var(--size-entry-min), var(--size-entry-share), var(--size-entry-max));
   }
 
   /* Beside « Mettre l'écoute en pause », the row leaves the voice's button in
      the window, 960 px wide at least: 830 px is the rest of the row. */
   .beside form :global(.hud-field-box.line) {
-    width: clamp(130px, min(24vw, 100vw - 830px), 420px);
+    width: clamp(var(--size-entry-beside), min(var(--size-entry-share), 100vw - var(--size-entry-rest)), var(--size-entry-max));
   }
 
   /* Over the answer's end: on a ground of its own, never past a quarter of
@@ -361,8 +361,8 @@
     gap: var(--space-4);
     box-sizing: border-box;
     width: max-content;
-    max-width: min(80vw, 560px);
-    max-height: 25vh;
+    max-width: min(var(--size-draft-share), var(--size-draft-max));
+    max-height: var(--size-entry-height);
     overflow-y: auto;
     margin: 0 0 var(--space-4);
     padding: var(--space-4);

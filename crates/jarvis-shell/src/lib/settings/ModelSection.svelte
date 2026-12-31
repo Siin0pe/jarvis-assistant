@@ -187,7 +187,7 @@
     <Message tone="error" class="section-problem" role="alert">{texts.model.loadFailed}</Message>
     <Button onclick={() => void load()}>{texts.model.retry}</Button>
   {:else}
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions (the group reads the keys of its controls) -->
     <fieldset {onkeydown}>
       <legend class="visually-hidden">{texts.model.legend}</legend>
       {#each cardViews as { card, view } (card.value)}

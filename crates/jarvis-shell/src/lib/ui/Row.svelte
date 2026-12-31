@@ -121,7 +121,7 @@
     justify-content: flex-end;
     align-items: center;
     gap: var(--space-8);
-    max-width: 60%;
+    max-width: var(--size-row-control);
   }
 
   .end > :global(select) {

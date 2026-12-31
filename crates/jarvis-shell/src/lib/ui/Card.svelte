@@ -73,7 +73,7 @@
   @keyframes up {
     from {
       opacity: 0;
-      transform: translateY(14px);
+      transform: translateY(var(--size-card-rise));
     }
   }
 </style>

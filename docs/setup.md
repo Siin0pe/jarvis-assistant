@@ -38,6 +38,7 @@ Run from the repository root.
 | Walk the HUD's screens with the keyboard alone (not in CI) | `npm run keyboard -w jarvis-shell` ([what it checks](research/keyboard-and-silent-use.md)) |
 | Capture the HUD's screens, beside their mockups, and their animations as GIFs | `npm run screens -w jarvis-shell` ([details](#hud-captures)) |
 | Compare the validated mockup and the HUD, measuring each property gap | `npm run compare -w jarvis-shell -- --mockup <folder>` ([details](#hud-comparison)) |
+| Lint the HUD: its TypeScript and Svelte, then its styles (no hard value, no control nor drawing outside `lib/ui/`) | `npm run lint -w jarvis-shell` |
 | Show the design tokens in the HUD | `npm run dev`, then open `http://localhost:1420/?demo=tokens` (development only) |
 | Test the HUD: its components (vitest, happy-dom), then the contrast of both themes | `npm test -w jarvis-shell` |
 | Show the base components in each state | `npm run dev`, then open `http://localhost:1420/?demo=components` (`&theme=light` for the light theme; development only) |

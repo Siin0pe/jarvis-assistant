@@ -66,8 +66,8 @@
   .question {
     position: fixed;
     left: calc(var(--space-24) + var(--space-16) + var(--space-48));
-    top: calc(120 * var(--p));
-    width: min(360px, calc(50% - 192px));
+    top: var(--size-question-top);
+    width: min(var(--size-question), calc(50% - var(--size-question-margin)));
   }
 
   p {

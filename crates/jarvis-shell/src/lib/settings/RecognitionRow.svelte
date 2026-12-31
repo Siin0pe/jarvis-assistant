@@ -39,7 +39,7 @@
   } = $props();
 
   // The row stays mounted on one core: `send` never changes.
-  // svelte-ignore state_referenced_locally
+  // svelte-ignore state_referenced_locally (the first value alone is meant)
   const choice = new SettingChoice<"recognitionModel", RecognitionModel>(send,
     () => settings,
     (shown, model) => ({ ...shown, recognitionModel: model }),

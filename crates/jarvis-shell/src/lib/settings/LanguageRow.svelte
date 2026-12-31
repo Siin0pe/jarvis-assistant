@@ -22,7 +22,7 @@
   );
 
   // The row stays mounted on one core: `send` never changes.
-  // svelte-ignore state_referenced_locally
+  // svelte-ignore state_referenced_locally (the first value alone is meant)
   const choice = new SettingChoice<"language", Lang>(
     send,
     () => hud.settings,

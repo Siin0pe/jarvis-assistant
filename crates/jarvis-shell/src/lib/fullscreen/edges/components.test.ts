@@ -134,6 +134,8 @@ describe("Header's lines under the clock", () => {
     expect(shown[0].tagName).toBe("A");
     expect(shown[0].getAttribute("href")).toBe("https://open-meteo.com/");
     expect(shown[0].getAttribute("target")).toBe("_blank");
+    // No marker, no element for one.
+    expect(shown[0].querySelector("b")).toBeNull();
     expect(shown[1].tagName).toBe("BUTTON");
     (shown[1] as HTMLButtonElement).click();
     expect(onopenline).toHaveBeenCalledWith("jarvis.reminders", shown[1]);

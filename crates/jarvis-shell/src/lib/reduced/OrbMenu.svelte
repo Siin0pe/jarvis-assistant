@@ -110,7 +110,7 @@
      hold it (`fit.ts`) and shrinks back when it closes. */
   .menu {
     box-sizing: border-box;
-    min-width: 210px;
+    min-width: var(--size-orb-menu);
     display: flex;
     flex-direction: column;
     padding: var(--space-8) 0;
@@ -120,7 +120,7 @@
   @keyframes up {
     from {
       opacity: 0;
-      transform: translateY(6px);
+      transform: translateY(var(--size-menu-rise));
     }
   }
 </style>

@@ -196,7 +196,7 @@
   >
     {#if asked}
       <!-- Focusable once it scrolls, so a long request scrolls with the keyboard too. -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex (the box scrolls: the keyboard must reach it) -->
       <div
         class="request scroll text-body leading-list"
         bind:this={requestBox}
@@ -212,7 +212,7 @@
     {/if}
     {#if hasAnswer}
       <!-- Focusable once it scrolls, so a long answer scrolls with the keyboard too. -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex (the box scrolls: the keyboard must reach it) -->
       <div
         class="answer scroll text-body"
         bind:this={box}

@@ -23,11 +23,11 @@
     shortcuts?: ShortcutStatus[] | null;
   } = $props();
   // The prop is the state to start from; `show` moves it, as the core would.
-  // svelte-ignore state_referenced_locally
+  // svelte-ignore state_referenced_locally (the first value alone is meant)
   let shown = $state(journey);
-  // svelte-ignore state_referenced_locally
+  // svelte-ignore state_referenced_locally (the first value alone is meant)
   let shownLevel = $state(level);
-  // svelte-ignore state_referenced_locally
+  // svelte-ignore state_referenced_locally (the first value alone is meant)
   let shownWoke = $state(woke);
 
   /** Shows the next state the core published. */

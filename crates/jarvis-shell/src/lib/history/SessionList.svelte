@@ -184,6 +184,6 @@
   }
 
   .end {
-    height: 1px;
+    height: var(--stroke-hairline);
   }
 </style>

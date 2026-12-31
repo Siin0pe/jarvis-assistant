@@ -420,8 +420,8 @@
 
   .mark {
     flex: none;
-    width: 7px;
-    height: 7px;
+    width: var(--size-mark);
+    height: var(--size-mark);
     box-sizing: border-box;
     border: var(--stroke-hairline) solid var(--color-line-strong);
     border-radius: 50%;

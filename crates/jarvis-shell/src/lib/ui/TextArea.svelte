@@ -39,7 +39,7 @@
 
   textarea.line {
     min-height: var(--target-min);
-    max-height: 25vh;
+    max-height: var(--size-entry-height);
     resize: none;
   }
 </style>

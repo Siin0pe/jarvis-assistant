@@ -37,7 +37,7 @@
   const modes: SelectOption<DisplayMode>[] = $derived(MODES.map((mode) => ({ value: mode, label: words.mode.names[mode] })));
 
   // The section stays mounted on one core: `send` never changes.
-  // svelte-ignore state_referenced_locally
+  // svelte-ignore state_referenced_locally (the first value alone is meant)
   const choice = new DisplayChoice(send, () => hud.settings);
   let known = $state<Screens | null>(null);
   let unread = $state(false);

@@ -37,7 +37,7 @@
     {@const hardware = measured[name]}
     <!-- The keyboard reaches the name as the pointer does (ENF-07); without
          a name there is nothing to stop at. -->
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex (the focus shows the figure's detail) -->
     <div class={name} tabindex={hardware === null ? undefined : 0}>
       <dt>{texts.telemetry[name]}</dt>
       <dd class="figure">{shown[name]}</dd>
@@ -59,7 +59,7 @@
   div {
     display: flex;
     align-items: center;
-    gap: 0.3em;
+    gap: var(--size-figure-gap);
     white-space: nowrap;
   }
 
@@ -71,11 +71,11 @@
   /* Room for the widest load, so the curves do not move at each tick. */
   .cpu .figure,
   .gpu .figure {
-    min-width: 5ch;
+    min-width: var(--size-load-figure);
   }
 
   .speed .figure {
-    min-width: 7ch;
+    min-width: var(--size-speed-figure);
   }
 
   .cpu,

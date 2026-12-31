@@ -304,8 +304,8 @@
   /* The chosen voice, in the rail's language: a filled accent dot. */
   .mark {
     flex: none;
-    width: 7px;
-    height: 7px;
+    width: var(--size-mark);
+    height: var(--size-mark);
     box-sizing: border-box;
     border: var(--stroke-hairline) solid var(--color-line-strong);
     border-radius: 50%;
@@ -342,7 +342,7 @@
   }
 
   .listen .hint {
-    flex: 1 1 260px;
+    flex: 1 1 var(--size-hint);
     margin: 0;
   }
 

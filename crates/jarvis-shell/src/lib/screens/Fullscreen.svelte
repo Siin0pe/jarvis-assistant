@@ -540,7 +540,7 @@
     position: absolute;
     left: var(--edge-x);
     right: var(--edge-x);
-    top: 140px;
+    top: var(--size-stage-top);
     bottom: var(--chips-from-bottom);
     overflow: auto;
   }
@@ -550,8 +550,8 @@
   .bottom {
     position: absolute;
     /* 840 px, or the reading width once it is wider: `size.ts` counts the answer's lines on it. */
-    left: max(var(--edge-x), calc(50% - max(420px, var(--width-prose) / 2)));
-    right: max(var(--edge-x), calc(50% - max(420px, var(--width-prose) / 2)));
+    left: max(var(--edge-x), calc(50% - max(var(--size-answer-half), var(--width-prose) / 2)));
+    right: max(var(--edge-x), calc(50% - max(var(--size-answer-half), var(--width-prose) / 2)));
     top: calc(100% - var(--chips-from-bottom));
     display: flex;
     flex-direction: column;
@@ -614,7 +614,7 @@
   .notices {
     position: absolute;
     right: var(--edge-x);
-    top: 120px;
+    top: var(--size-notices-top);
   }
 
   /*

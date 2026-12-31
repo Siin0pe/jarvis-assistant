@@ -40,7 +40,7 @@
 
 <style>
   .track {
-    height: 6px;
+    height: var(--size-track);
     border-radius: var(--radius);
     background: var(--color-line-faint);
     overflow: hidden;
@@ -56,14 +56,14 @@
   }
 
   .indeterminate {
-    width: 30%;
+    width: var(--size-sweep);
     animation: slide var(--duration-shine) var(--ease-pulse) infinite;
   }
 
   .shine {
     position: absolute;
     inset: 0 auto 0 0;
-    width: 30%;
+    width: var(--size-sweep);
     background: linear-gradient(90deg, transparent, var(--color-shine), transparent);
     animation: shine var(--duration-shine) var(--ease-pulse) infinite;
   }
@@ -84,7 +84,7 @@
       transform: translateX(-100%);
     }
     to {
-      transform: translateX(250%);
+      transform: translateX(var(--size-sweep-end));
     }
   }
 
@@ -93,7 +93,7 @@
       transform: translateX(-100%);
     }
     to {
-      transform: translateX(340%);
+      transform: translateX(var(--size-shine-end));
     }
   }
 </style>
