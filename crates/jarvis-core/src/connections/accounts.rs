@@ -165,7 +165,7 @@ impl ConnectionHost {
     /// [`CommandError::UnknownAccount`] when no team plugin declares it;
     /// [`CommandError::Unavailable`] when this build has no account
     /// connector.
-    pub async fn link_account(
+    pub fn link_account(
         &self,
         plugin_id: &PluginId,
         account_id: &AccountId,
@@ -275,12 +275,14 @@ impl ConnectionHost {
         }
         match connector.forget(plugin_id, account_id).await {
             Ok(()) => {
-                let mut accounts = self.inner.accounts.lock();
-                if let Some(entry) = accounts
-                    .iter_mut()
-                    .find(|entry| &entry.plugin_id == plugin_id && &entry.decl.id == account_id)
                 {
-                    entry.blocked = false;
+                    let mut accounts = self.inner.accounts.lock();
+                    if let Some(entry) = accounts
+                        .iter_mut()
+                        .find(|entry| &entry.plugin_id == plugin_id && &entry.decl.id == account_id)
+                    {
+                        entry.blocked = false;
+                    }
                 }
                 self.inner
                     .set_account_state(plugin_id, account_id, AccountState::Unlinked);
