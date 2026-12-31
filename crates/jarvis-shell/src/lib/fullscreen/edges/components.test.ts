@@ -62,7 +62,7 @@ describe("Header", () => {
     const headerStyle = styleOf(HeaderSource);
     const root = header();
     expect(find(root, ".time").classList).toContain("text-title");
-    expect(find(root, ".date").classList).toContain("text-section");
+    expect(find(root, ".date").classList).toContain("text-caption");
     expect(headerStyle).toMatch(/\.clock\s*\{[^}]*align-items:\s*flex-start/);
     expect(headerStyle).toMatch(/\.actions\s*\{[^}]*margin-right:/);
     expect(headerStyle).not.toMatch(/\.actions\s*\{[^}]*margin-left:/);

@@ -198,7 +198,7 @@
         <!-- Focusable once it scrolls, so a long request scrolls with the keyboard too. -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <div
-          class="request scroll text-body"
+          class="request scroll text-section weight-regular leading-body"
           class:scrolled={requestScrolled}
           class:below={requestBelow}
           bind:this={requestBox}
@@ -362,7 +362,8 @@
 
   .request {
     --lines: var(--request-lines);
-    --line: calc(var(--leading-body) * var(--text-body));
+    --line: calc(var(--leading-body) * var(--text-heading));
+    letter-spacing: normal;
     /* Half its last line, so a request cut there reads as going on. */
     --fade-bottom: calc(var(--line) / 2);
     color: var(--color-text-muted);

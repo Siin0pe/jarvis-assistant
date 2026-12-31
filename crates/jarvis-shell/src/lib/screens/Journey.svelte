@@ -352,6 +352,12 @@
     background: var(--color-bg);
   }
 
+  @media (max-width: 1199px) {
+    .journey {
+      grid-template-columns: var(--width-nav-narrow) minmax(0, 1fr);
+    }
+  }
+
   .rail {
     grid-row: 1 / -1;
     /* Scrolls when notices above the journey leave it less than its steps. */
@@ -436,7 +442,7 @@
     flex-direction: column;
     justify-content: center;
     width: 100%;
-    max-width: var(--width-prose);
+    max-width: calc(var(--width-prose) + 2 * var(--space-48));
     min-height: 100%;
     margin: 0 auto;
     padding: var(--space-48);

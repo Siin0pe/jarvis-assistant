@@ -96,8 +96,8 @@
     {@const days = groupByDay(session.turns, (turn) => turn.startedAtMs, nowMs)}
     <article aria-labelledby="{detailId}-title">
       <header>
-        <h1 id="{detailId}-title" class="text-title" lang={title(session).lang}>{title(session).text}</h1>
-        <p class="meta text-caption">{whenLabel(session.updatedAtMs, nowMs)}</p>
+        <h1 id="{detailId}-title" class="text-subtitle weight-semibold leading-title" lang={title(session).lang}>{title(session).text}</h1>
+        <p class="meta text-body">{whenLabel(session.updatedAtMs, nowMs)}</p>
       </header>
       {#each days as day (day.key)}
         {#if days.length > 1}

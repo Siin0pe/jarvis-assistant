@@ -192,6 +192,10 @@ textarea {
   line-height: var(--leading-title);
 }
 
+.leading-body {
+  line-height: var(--leading-body);
+}
+
 .leading-list {
   line-height: var(--leading-list);
 }

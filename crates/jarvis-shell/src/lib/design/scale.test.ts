@@ -276,15 +276,18 @@ describe("the design scale", () => {
     expect(written).toEqual([]);
   });
 
-  it("has a named width for a card, a message, reading, a page and the two columns", () => {
-    expect(scale("width")).toEqual(
-      Object.fromEntries(
-        Object.entries({ card: 384, notice: 340, prose: 640, page: 1200, nav: 240, list: 340 }).map(([name, n]) => [
-          name,
-          `calc(${n} * var(--p))`,
-        ]),
-      ),
-    );
+  it("has a named width for a card, a message, reading, a page and the columns, narrow ones too", () => {
+    const sized = (n: number) => `calc(${n} * var(--p))`;
+    expect(Object.fromEntries([...tokens.matchAll(/--width-([a-z-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]))).toEqual({
+      card: "max(348px, 384 * var(--p))",
+      notice: "max(300px, 340 * var(--p))",
+      prose: sized(640),
+      page: sized(1200),
+      nav: sized(240),
+      list: sized(340),
+      "nav-narrow": sized(200),
+      "list-narrow": sized(270),
+    });
   });
 
   // `calc()` and `max()` included: a size is a token, or follows one.

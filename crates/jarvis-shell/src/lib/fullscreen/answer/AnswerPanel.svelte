@@ -38,7 +38,7 @@
   motion={AT_REST}
   {onclose}
 >
-  <p class="whole text-subtitle" {lang}>{shownText(text)}</p>
+  <p class="whole text-section weight-regular leading-body" {lang}>{shownText(text)}</p>
   {#if receipts.length > 0}
     <ul class="receipts text-body" aria-label={texts.answer.receipts}>
       {#each receipts as receipt (receipt.id)}
@@ -52,6 +52,7 @@
   .whole {
     margin: 0;
     max-width: var(--width-prose);
+    letter-spacing: normal;
     white-space: pre-line;
     overflow-wrap: anywhere;
   }

@@ -106,7 +106,7 @@
     {#if !minimal}
       <time class="clock" datetime={clock.datetime}>
         <span class="time num text-title weight-light leading-cap">{clock.time}</span>
-        <span class="date text-section weight-regular leading-list">{clock.date}</span>
+        <span class="date text-caption">{clock.date}</span>
       </time>
       <HomeLines {lines} {hidden} {now} {lang} {credits} onopen={onopenline} />
     {/if}

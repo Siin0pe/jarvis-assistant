@@ -41,7 +41,7 @@ describe("the journey's frame", () => {
 
   it("centres the step's column inside the area and pads it, so the last line clears the footer", () => {
     const column = declarations(journey, ".column");
-    expect(column["max-width"]).toBe("var(--width-prose)");
+    expect(column["max-width"]).toBe("calc(var(--width-prose) + 2 * var(--space-48))");
     expect(column["min-height"]).toBe("100%");
     expect(column.margin).toBe("0 auto");
     expect(column.padding).toBe("var(--space-48)");

@@ -132,7 +132,7 @@
   onkeydowncapture={stopHeldEnter}
   {onkeydown}
 >
-  <p class="kicker text-caption" id="{id}-title">{texts.approval.waiting}</p>
+  <p class="kicker text-eyebrow" id="{id}-title">{texts.approval.waiting}</p>
   <div class="calls" id="{id}-body">
     {#each asked as call (call.call.id)}
       <div class="call">
@@ -251,7 +251,6 @@
   }
 
   .kicker {
-    font-family: var(--font-condensed);
     color: var(--color-warning);
   }
 

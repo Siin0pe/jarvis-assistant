@@ -307,7 +307,6 @@
 
 <style>
   section {
-    max-width: var(--width-prose);
   }
 
   h2 {

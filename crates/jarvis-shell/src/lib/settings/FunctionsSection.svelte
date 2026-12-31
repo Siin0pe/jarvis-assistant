@@ -504,7 +504,6 @@
   }
 
   .lead {
-    max-width: var(--width-prose);
     margin: 0;
     color: var(--color-text-soft);
   }

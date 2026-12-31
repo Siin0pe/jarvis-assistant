@@ -70,7 +70,7 @@
 
 <div class="conversations" bind:this={scroller} aria-busy={busy} data-history-list>
   {#if list.loading}
-    <p class="note text-caption" role="status">{texts.history.loading}</p>
+    <p class="note text-body" role="status">{texts.history.loading}</p>
   {:else if list.failure !== null}
     {#snippet retry()}
       <Button class="retry" onclick={() => void list.search(text)}>{texts.history.retry}</Button>
@@ -79,7 +79,7 @@
       <p>{message(list.failure)}</p>
     </Message>
   {:else if list.sessions.length === 0}
-    <p class="note text-caption" role="status">
+    <p class="note text-body" role="status">
       {list.query === null ? texts.history.empty : texts.history.noMatch(list.query)}
     </p>
   {:else}
@@ -102,7 +102,7 @@
       </ul>
     {/each}
     {#if list.loadingMore}
-      <p class="note text-caption" role="status">{texts.history.loadingMore}</p>
+      <p class="note text-body" role="status">{texts.history.loadingMore}</p>
     {:else if list.moreFailure !== null}
       {#snippet retryMore()}
         <Button variant="quiet" class="retry" onclick={() => void list.more()}>{texts.history.retry}</Button>

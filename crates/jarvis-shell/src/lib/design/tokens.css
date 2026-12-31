@@ -219,12 +219,15 @@
 
   /* Widths: a card, a message, a column of reading, a page, a window's
      navigation column and a list's. */
-  --width-card: calc(384 * var(--p));
-  --width-notice: calc(340 * var(--p));
+  --width-card: max(348px, 384 * var(--p));
+  --width-notice: max(300px, 340 * var(--p));
   --width-prose: calc(640 * var(--p));
   --width-page: calc(1200 * var(--p));
   --width-nav: calc(240 * var(--p));
   --width-list: calc(340 * var(--p));
+  /* The two columns of a narrow window. */
+  --width-nav-narrow: calc(200 * var(--p));
+  --width-list-narrow: calc(270 * var(--p));
 
   /* Motion */
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);

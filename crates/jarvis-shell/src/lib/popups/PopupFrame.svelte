@@ -146,7 +146,7 @@
   }
 
   :global(dialog.popup.center) {
-    width: min(var(--width-page), calc(100vw - 2 * var(--space-32)));
+    width: min(var(--width-page), calc(100vw - 2 * var(--edge-x)));
     height: min(732px, calc(100vh - 2 * var(--space-32)));
   }
 
