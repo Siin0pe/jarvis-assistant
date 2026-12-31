@@ -49,9 +49,19 @@
 />
 
 <style>
-  /* Over the row's own padding and ground: the chosen line is filled. */
+  /* Over the row's own padding and ground: the chosen line is filled, and
+     its button reaches the line's edges. */
   :global(li.row.function-row) {
-    padding-inline: var(--space-12);
+    padding: 0 var(--space-12) 0 0;
+  }
+
+  :global(li.row.function-row .choose) {
+    min-height: var(--target-min);
+    padding: var(--space-12);
+  }
+
+  :global(li.row.function-row .choose:focus-visible) {
+    outline-offset: calc(-1 * var(--focus-offset));
   }
 
   :global(li.row.function-row:hover) {

@@ -38,7 +38,7 @@
   }
 </script>
 
-<Row title={texts.general.restart.title} status={problem?.() ?? null} problem>
+<Row class="restart" title={texts.general.restart.title} status={problem?.() ?? null} problem>
   {#snippet actions(titleId)}
     <Button aria-disabled={busy} aria-describedby={titleId} onclick={() => void restart()}>
       {busy ? texts.general.restart.opening : texts.general.restart.action}
