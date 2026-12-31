@@ -142,6 +142,17 @@ describe("the answer opened large", () => {
     expect(document.activeElement).toBe(pages[1]);
   });
 
+  it("says nothing of the web when another function read the pages", async () => {
+    showModalOpens();
+    const { turn, clock } = await turnAt("activity_turn", 20_000);
+    const root = render(Answer, { turn, clock, reducedMotion: true });
+    find(root, ".see-sources").click();
+    flushSync();
+    const aside = find(document.body, "dialog .aside");
+    expect(aside.querySelector(".sources a")).not.toBeNull();
+    expect(aside.textContent).not.toContain(texts.answer.webNote);
+  });
+
   it("opens on Enter while the answer has the focus", async () => {
     showModalOpens();
     const { turn, clock } = await turnAt("answer_stream", 10_000);
