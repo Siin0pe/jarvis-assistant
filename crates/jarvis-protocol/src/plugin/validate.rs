@@ -468,9 +468,7 @@ mod tests {
             with("[home]\nline = true\n[home.credit]\ntext = { en = \"Data: Open-Meteo\", fr = \"Données : Open-Meteo\" }\nurl = \"https://open-meteo.com/\"\n").is_err(),
             "no notify right"
         );
-        let notified = format!(
-            "[plugin]\nid = \"jarvis.x\"\nname = \"X\"\ndescription = \"D\"\nversion = \"0.1.0\"\napi = \"1\"\npermissions = [\"notify\"]\n[home]\nline = true\n[home.credit]\ntext = {{ en = \"Data: Open-Meteo\", fr = \"Données : Open-Meteo\" }}\nurl = \"{url}\"\n"
-        );
+        let notified = "[plugin]\nid = \"jarvis.x\"\nname = \"X\"\ndescription = \"D\"\nversion = \"0.1.0\"\napi = \"1\"\npermissions = [\"notify\"]\n[home]\nline = true\n[home.credit]\ntext = { en = \"Data: Open-Meteo\", fr = \"Données : Open-Meteo\" }\nurl = \"{url}\"\n";
         let ok = PluginManifest::from_toml(&notified.replace("{url}", "https://open-meteo.com/"));
         assert!(ok.is_ok(), "{ok:?}");
         for bad in [
