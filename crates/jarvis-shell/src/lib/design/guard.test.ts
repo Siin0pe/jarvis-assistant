@@ -31,7 +31,10 @@ async function sheet(code: string, path = "src/lib/screens/foo.css"): Promise<st
     codeFilename: join(shell, path),
     configFile: join(shell, "stylelint.config.mjs"),
   });
-  return results.flatMap((result) => [...result.warnings, ...result.invalidOptionWarnings].map((w) => ("rule" in w ? w.rule : w.text)));
+  return results.flatMap((result) => [
+    ...result.warnings.map((warning) => warning.rule),
+    ...result.invalidOptionWarnings.map((warning) => warning.text),
+  ]);
 }
 
 const strict = "scale-unlimited/declaration-strict-value";
