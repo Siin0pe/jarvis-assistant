@@ -288,7 +288,7 @@ describe("connections in « Fonctions »", () => {
     });
     button(root, "Se connecter").click();
     await settle();
-    expect(find(root, ".card .refusal").textContent).toBe(texts.connections.refused.unknown);
+    expect(find(root, '.card [role="status"][data-tone="error"]').textContent).toBe(texts.connections.refused.unknown);
   });
 
   it("reads the connection list again when the core publishes an unknown connection id", async () => {

@@ -260,7 +260,7 @@ describe("the model step", () => {
     expect(onchoose).toHaveBeenCalledWith("custom");
     expect(root.textContent).toContain("mine.gguf");
     expect(radios(root)["custom"]).toBeDefined();
-    expect(root.querySelector(".warning")).toBeNull();
+    expect(root.querySelector('[data-tone="wait"]')).toBeNull();
   });
 
   it("says a file that is not a GGUF by its name", async () => {
@@ -326,7 +326,7 @@ describe("the model step", () => {
 
     expect(onchoose).toHaveBeenCalledWith("custom");
     expect(radios(root)["custom"]?.disabled).toBe(false);
-    expect(find(root, '[role="status"] > .warning').textContent).toBe(
+    expect(find(root, '[role="status"] > [data-tone="wait"]').textContent).toBe(
       "Ce modèle dépasse la mémoire de ta carte : il sera lent.",
     );
     expect(root.querySelector('[role="alert"]')).toBeNull();
@@ -334,16 +334,16 @@ describe("the model step", () => {
     // Choosing another model clears the warning.
     radios(root)["8gb"]?.click();
     flushSync();
-    expect(root.querySelector(".warning")).toBeNull();
+    expect(root.querySelector('[data-tone="wait"]')).toBeNull();
 
     // Bringing a smaller model afterwards keeps no stale warning.
     bringButton?.click();
     await settled();
-    expect(root.querySelector(".warning")).not.toBeNull();
+    expect(root.querySelector('[data-tone="wait"]')).not.toBeNull();
     exceeds = false;
     bringButton?.click();
     await settled();
-    expect(root.querySelector(".warning")).toBeNull();
+    expect(root.querySelector('[data-tone="wait"]')).toBeNull();
   });
 
   it("marks the model radios pending with aria-disabled, cancels a click, and sends no second bring", async () => {
