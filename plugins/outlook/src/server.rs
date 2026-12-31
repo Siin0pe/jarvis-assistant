@@ -99,15 +99,21 @@ impl OutlookServer {
         };
         let graph =
             crate::graph::Graph::new(self.inner.base.clone(), self.inner.http.clone(), token);
-        let name = tool.name();
         let run = async {
-            if tool.is_mailbox() {
-                tools::run(&graph, &self.inner.mail, name, arguments)
+            match tool {
+                OutlookTool::SearchMessages
+                | OutlookTool::GetMessage
+                | OutlookTool::CreateDraft
+                | OutlookTool::SendMessage => tools::run(&graph, &self.inner.mail, tool, arguments)
                     .await
-                    .map(Done::from)
-            } else {
-                let zone = TimeZone::system();
-                calendar::run(&graph, &self.inner.calendar, &zone, name, arguments).await
+                    .map(Done::from),
+                OutlookTool::ListEvents
+                | OutlookTool::GetEvent
+                | OutlookTool::CreateEvent
+                | OutlookTool::UpdateEvent => {
+                    let zone = TimeZone::system();
+                    calendar::run(&graph, &self.inner.calendar, &zone, tool, arguments).await
+                }
             }
         };
         tokio::select! {

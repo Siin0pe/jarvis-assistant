@@ -15,7 +15,7 @@ use tokio::time::Instant;
 
 use crate::aliases::Aliases;
 use crate::graph::{Client, Graph, GraphError, RequestBuilder, Response, Url};
-use crate::names::{CREATE_EVENT, GET_EVENT, LIST_EVENTS, UPDATE_EVENT};
+use crate::names::{CREATE_EVENT, GET_EVENT, LIST_EVENTS, OutlookTool, UPDATE_EVENT};
 use crate::tools::{SEND_LIMIT, never_left};
 
 /// How many events a listing asks for when none is given: Graph's default page
@@ -247,17 +247,23 @@ pub(crate) async fn run(
     graph: &Graph,
     aliases: &Aliases,
     zone: &TimeZone,
-    name: &str,
+    tool: OutlookTool,
     given: &Value,
 ) -> Result<Done, Refusal> {
-    match name {
-        LIST_EVENTS => list(graph, aliases, zone, &arguments(given)?).await,
-        GET_EVENT => read(graph, aliases, zone, &arguments(given)?).await,
-        CREATE_EVENT => create(graph, aliases, zone, arguments(given)?).await,
-        UPDATE_EVENT => update(graph, aliases, zone, arguments(given)?)
+    match tool {
+        OutlookTool::ListEvents => list(graph, aliases, zone, &arguments(given)?).await,
+        OutlookTool::GetEvent => read(graph, aliases, zone, &arguments(given)?).await,
+        OutlookTool::CreateEvent => create(graph, aliases, zone, arguments(given)?).await,
+        OutlookTool::UpdateEvent => update(graph, aliases, zone, arguments(given)?)
             .await
             .map(Done::from),
-        _ => Err(format!("Nothing was done: there is no tool `{name}`.")),
+        OutlookTool::SearchMessages
+        | OutlookTool::GetMessage
+        | OutlookTool::CreateDraft
+        | OutlookTool::SendMessage => Err(format!(
+            "Nothing was done: there is no tool `{}`.",
+            tool.name()
+        )),
     }
 }
 

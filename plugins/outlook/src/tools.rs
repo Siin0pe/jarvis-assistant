@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use crate::aliases::Aliases;
 use crate::graph::{Graph, GraphError, StatusCode, Url};
-use crate::names::{CREATE_DRAFT, GET_MESSAGE, SEARCH_MESSAGES, SEND_MESSAGE};
+use crate::names::{CREATE_DRAFT, GET_MESSAGE, OutlookTool, SEARCH_MESSAGES, SEND_MESSAGE};
 
 /// The most mails one search gives, and how many when none is asked: Graph's
 /// default page of messages
@@ -230,15 +230,21 @@ fn quoted(query: &str) -> String {
 pub(crate) async fn run(
     graph: &Graph,
     aliases: &Aliases,
-    name: &str,
+    tool: OutlookTool,
     given: &Value,
 ) -> Result<String, Refusal> {
-    match name {
-        SEARCH_MESSAGES => search(graph, aliases, arguments(given)?).await,
-        GET_MESSAGE => read(graph, aliases, &arguments(given)?).await,
-        CREATE_DRAFT => draft(graph, arguments(given)?).await,
-        SEND_MESSAGE => send(graph, arguments(given)?).await,
-        _ => Err(format!("Nothing was done: there is no tool `{name}`.")),
+    match tool {
+        OutlookTool::SearchMessages => search(graph, aliases, arguments(given)?).await,
+        OutlookTool::GetMessage => read(graph, aliases, &arguments(given)?).await,
+        OutlookTool::CreateDraft => draft(graph, arguments(given)?).await,
+        OutlookTool::SendMessage => send(graph, arguments(given)?).await,
+        OutlookTool::ListEvents
+        | OutlookTool::GetEvent
+        | OutlookTool::CreateEvent
+        | OutlookTool::UpdateEvent => Err(format!(
+            "Nothing was done: there is no tool `{}`.",
+            tool.name()
+        )),
     }
 }
 
