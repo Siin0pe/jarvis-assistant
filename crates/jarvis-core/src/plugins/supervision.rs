@@ -254,5 +254,5 @@ fn give_up(inner: &Inner, plugin_id: &PluginId, cancel: &CancellationToken, reas
     // Still under the lock: an `enable` that follows finds the notice.
     let language = inner.bus.language();
     let down = (plugin_id, entry.plugin.manifest.plugin.name.get(language));
-    inner.down_notice.show(&inner.bus, language, down);
+    inner.down_notices.show(&inner.bus, language, down);
 }

@@ -41,7 +41,7 @@ pub use builtin::BuiltinPlugin;
 pub use registry::{PLUGIN_NOTICES_KEPT, ToolRegistry};
 pub use restarts::PLUGIN_START_LIMIT;
 
-use down_notice::DownNotice;
+use down_notice::DownNotices;
 use notices::NoticeRelay;
 pub use notices::VoiceOutput;
 use restarts::Restarts;
@@ -96,7 +96,7 @@ impl PluginHost {
                 bus,
                 store,
                 voice_output,
-                down_notice: DownNotice::default(),
+                down_notices: DownNotices::default(),
                 plugins: Mutex::new(plugins),
                 spoken_tools,
                 requirements,
@@ -226,7 +226,7 @@ impl PluginHost {
                     continue;
                 }
                 entry.restarts = Restarts::default();
-                self.inner.down_notice.withdraw(&self.inner.bus, &id);
+                self.inner.down_notices.withdraw(&self.inner.bus, &id);
                 launch(&self.inner, &id, entry);
                 launched.push(id);
             }
@@ -274,7 +274,7 @@ impl PluginHost {
                             .get(self.inner.bus.language());
                         also_off.push(name.to_owned());
                     }
-                    self.inner.down_notice.withdraw(&self.inner.bus, &id);
+                    self.inner.down_notices.withdraw(&self.inner.bus, &id);
                     let run = take_run(entry);
                     Some((id, run))
                 })

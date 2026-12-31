@@ -11,7 +11,7 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 use super::builtin::BuiltinPlugin;
-use super::down_notice::DownNotice;
+use super::down_notice::DownNotices;
 use super::notices::VoiceOutput;
 use super::registry::ToolRegistry;
 use super::restarts::Restarts;
@@ -51,8 +51,8 @@ pub(super) struct Inner {
     pub(super) home: HomeBoard,
     pub(super) store: Arc<dyn PluginStore>,
     pub(super) voice_output: VoiceOutput,
-    /// The notice of a plugin given up.
-    pub(super) down_notice: DownNotice,
+    /// The notices of the plugins given up.
+    pub(super) down_notices: DownNotices,
     pub(super) plugins: Mutex<BTreeMap<PluginId, Entry>>,
     /// Every plugin's tools, from their manifests, which do not change
     /// while Jarvis runs.

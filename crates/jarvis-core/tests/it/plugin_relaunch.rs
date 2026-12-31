@@ -33,27 +33,19 @@ fn mail(enabled: bool) -> plugin_host::Setup {
     )
 }
 
-/// Waits for the plugin to run, then crashes it until it is given up.
-async fn crash_until_given_up(s: &mut plugin_host::Setup) {
-    assert_eq!(
-        state_of(&mut s.events, "jarvis.mail").await,
-        PluginState::Starting
-    );
+/// Waits for `jarvis.<name>` to run, then crashes it until it is given up.
+async fn crash_until_given_up(s: &mut plugin_host::Setup, name: &str) {
+    let id = format!("jarvis.{name}");
+    assert_eq!(state_of(&mut s.events, &id).await, PluginState::Starting);
     for _ in 0..3 {
-        assert_eq!(
-            state_of(&mut s.events, "jarvis.mail").await,
-            PluginState::Running
-        );
-        s.launcher.crash("mail", "boom");
-        state_of(&mut s.events, "jarvis.mail").await;
+        assert_eq!(state_of(&mut s.events, &id).await, PluginState::Running);
+        s.launcher.crash(name, "boom");
+        state_of(&mut s.events, &id).await;
     }
-    assert_eq!(
-        state_of(&mut s.events, "jarvis.mail").await,
-        PluginState::Running
-    );
-    s.launcher.crash("mail", "boom");
+    assert_eq!(state_of(&mut s.events, &id).await, PluginState::Running);
+    s.launcher.crash(name, "boom");
     assert!(matches!(
-        state_of(&mut s.events, "jarvis.mail").await,
+        state_of(&mut s.events, &id).await,
         PluginState::Failed { .. }
     ));
 }
@@ -68,7 +60,7 @@ async fn a_plugin_given_up_is_shown_not_said_and_its_notice_closed_once_on_again
     wake(&s.orchestrator, &mut s.events).await;
 
     plugins.host.start();
-    crash_until_given_up(&mut plugins).await;
+    crash_until_given_up(&mut plugins, "mail").await;
     let shown = notice_of(&mut plugins.events).await;
     assert_eq!(shown.text, GIVEN_UP);
     assert!(!shown.spoken, "even while a conversation is on");
@@ -84,8 +76,40 @@ async fn a_plugin_given_up_is_shown_not_said_and_its_notice_closed_once_on_again
     })
     .await;
     assert_eq!(closed, shown.id);
-    crash_until_given_up(&mut plugins).await;
+    crash_until_given_up(&mut plugins, "mail").await;
     assert_eq!(notice_of(&mut plugins.events).await.text, GIVEN_UP);
+}
+
+#[tokio::test]
+async fn each_plugin_given_up_keeps_its_own_notice_to_close() {
+    let mut plugins = plugin_host::setup(
+        FakeLauncher::with(&[("mail", &["mail.read"]), ("notes", &["notes.read"])]),
+        vec![
+            plugin("jarvis.mail", "mail", true, Vec::new()),
+            plugin("jarvis.notes", "notes", false, Vec::new()),
+        ],
+        FakePluginStore::default(),
+    );
+    plugins.host.start();
+    crash_until_given_up(&mut plugins, "mail").await;
+    let mail_notice = notice_of(&mut plugins.events).await;
+    let notes = PluginId::new("jarvis.notes");
+    plugins.host.enable(&notes).await.unwrap();
+    crash_until_given_up(&mut plugins, "notes").await;
+    notice_of(&mut plugins.events).await;
+
+    plugins
+        .host
+        .enable(&PluginId::new("jarvis.mail"))
+        .await
+        .unwrap();
+
+    let closed = next(&mut plugins.events, |event| match event {
+        Event::NoticeClosed { id } => Some(id),
+        _ => None,
+    })
+    .await;
+    assert_eq!(closed, mail_notice.id);
 }
 
 /// Asks the model to turn Mail on, and waits for its turn to end.
@@ -111,7 +135,7 @@ async fn ask_the_model_to_turn_mail_on(plugins: &plugin_host::Setup) {
 async fn the_models_tool_restarts_the_named_plugin_given_up() {
     let mut plugins = mail(true);
     plugins.host.start();
-    crash_until_given_up(&mut plugins).await;
+    crash_until_given_up(&mut plugins, "mail").await;
 
     ask_the_model_to_turn_mail_on(&plugins).await;
 
