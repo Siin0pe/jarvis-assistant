@@ -190,7 +190,8 @@ async fn turn(
         }
         let read = read_calls(parts, &mut reader, &requested, &request.messages);
         let model_ids: Vec<String> = requested.iter().map(|call| call.id.clone()).collect();
-        let wrote = !text.trim().is_empty();
+        // Plugins' words said in the step's place leave `text` empty.
+        let wrote = said || !text.trim().is_empty();
         written.push_calls(text, said, requested, &mut request.messages);
 
         if read.iter().all(Result::is_ok) {

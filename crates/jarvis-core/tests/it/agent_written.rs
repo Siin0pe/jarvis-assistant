@@ -130,6 +130,28 @@ async fn what_the_model_writes_before_a_call_is_said() {
 }
 
 #[tokio::test]
+async fn words_heard_before_a_silent_call_end_their_line() {
+    let lists_then_calls = {
+        let mut events = fakes::text(&["Voici :\n- le garage"]);
+        events.push(fakes::finished(
+            FinishReason::ToolCalls,
+            vec![RequestedToolCall {
+                id: "m0".to_owned(),
+                name: UPDATE.to_owned(),
+                arguments: "{".to_owned(),
+            }],
+        ));
+        Answer::Events(events)
+    };
+    let answers = vec![
+        calls(&[(LIST, "{}")]),
+        lists_then_calls,
+        says(&["C'est fait."]),
+    ];
+    assert_eq!(heard(answers).await, format!("{LISTED}\nC'est fait."));
+}
+
+#[tokio::test]
 async fn two_changes_and_another_plugin_keep_every_exact_word() {
     let answers = vec![
         calls(&[(UPDATE, "{}")]),
