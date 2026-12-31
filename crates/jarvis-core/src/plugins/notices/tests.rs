@@ -1,16 +1,17 @@
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    CoreSettings, Lang, Localized, NoticeLevel, PluginNoticeAction, PluginNoticeClear,
-    PluginUpcoming, Theme, Timestamp, UpcomingItem,
+    CoreSettings, HomeLine, HomeOpen, Lang, Localized, NoticeLevel, PluginHomeLine,
+    PluginNoticeAction, PluginNoticeClear, Theme, Timestamp,
 };
 use serde_json::json;
 use tokio::sync::broadcast::error::TryRecvError;
 
 use super::{
     ACTIONS, Event, EventBus, HashSet, NoticeRelay, PluginId, PluginNotice, PluginNoticeMessage,
-    Upcoming, WeatherBoard, mpsc,
+    mpsc,
 };
+use crate::home::{HomeBoard, HomeDecl};
 
 /// `en` and `fr`, as a plugin sends a text.
 fn both(en: &str, fr: &str) -> Localized {
@@ -36,8 +37,7 @@ fn relay_with_voice(bus: &EventBus, voice_output: bool) -> NoticeRelay {
         bus.clone(),
         HashSet::from([PluginId::new("jarvis.mail")]),
         Arc::new(move || voice_output),
-        Upcoming::new(bus.clone()),
-        WeatherBoard::new(bus.clone()),
+        HomeBoard::new(bus.clone()),
     )
 }
 
@@ -103,8 +103,7 @@ fn shows_a_notice_and_its_buttons_in_the_settings_language() {
             bus.clone(),
             HashSet::from([PluginId::new("jarvis.mail")]),
             Arc::new(|| true),
-            Upcoming::new(bus.clone()),
-            WeatherBoard::new(bus),
+            HomeBoard::new(bus),
         );
         let mail = PluginNoticeMessage::Show(PluginNotice {
             level: NoticeLevel::Info,
@@ -253,25 +252,26 @@ async fn the_relay_ends_when_no_plugin_can_send_any_more() {
 }
 
 #[test]
-fn what_comes_next_needs_the_notify_right() {
+fn a_home_line_needs_the_notify_right() {
     let bus = EventBus::new();
     let mut events = bus.subscribe();
-    let upcoming = Upcoming::new(bus.clone());
+    let home = HomeBoard::new(bus.clone());
     let (mail, files) = (PluginId::new("jarvis.mail"), PluginId::new("jarvis.files"));
-    upcoming.open(&mail);
-    upcoming.open(&files);
-    let relay = NoticeRelay::new(
-        bus.clone(),
-        HashSet::from([mail.clone()]),
-        Arc::new(|| true),
-        upcoming,
-        WeatherBoard::new(bus),
-    );
+    let decl = HomeDecl {
+        line: true,
+        window: true,
+        credit: false,
+    };
+    home.open(&mail, decl);
+    home.open(&files, decl);
+    let relay = NoticeRelay::new(bus, HashSet::from([mail.clone()]), Arc::new(|| true), home);
     let pushed = |title: &str| {
-        PluginNoticeMessage::Upcoming(PluginUpcoming {
-            next: Some(UpcomingItem {
-                at_ms: Timestamp::new(10),
-                title: title.to_owned(),
+        PluginNoticeMessage::Home(PluginHomeLine {
+            line: Some(HomeLine {
+                lead: None,
+                text: Localized::new(title),
+                until_ms: Some(Timestamp::new(10)),
+                open: Some(HomeOpen::Window),
             }),
         })
     };
@@ -279,6 +279,6 @@ fn what_comes_next_needs_the_notify_right() {
     relay.apply(mail, pushed("from mail"));
     assert!(matches!(
         next(&mut events),
-        Event::UpcomingChanged { next: Some(item) } if item.title == "from mail"
+        Event::HomeChanged { lines } if lines.iter().any(|line| line.text.get(Lang::En) == "from mail")
     ));
 }

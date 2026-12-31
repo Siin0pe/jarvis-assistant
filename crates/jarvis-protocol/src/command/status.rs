@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::home::HomeEntry;
 use crate::ids::{ModelProfileId, SessionId, TurnId};
 use crate::model::ModelHealth;
 use crate::model_install::ModelInstall;
@@ -12,10 +13,8 @@ use crate::permission::PermissionRequest;
 use crate::settings::CoreSettings;
 use crate::shortcut::ShortcutStatus;
 use crate::theme::Theme;
-use crate::upcoming::UpcomingItem;
 use crate::update::UpdateState;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
-use crate::weather::WeatherReading;
 
 /// Snapshot of the core, so a client can rebuild its state at any time.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -65,10 +64,7 @@ pub struct CoreStatus {
     /// Each global shortcut and whether it works (`shortcuts.state`), kept
     /// by the bus; empty until the shell published one.
     pub shortcuts: Vec<ShortcutStatus>,
-    /// What comes next (`upcoming.changed`), kept by the bus; `None` when
-    /// nothing is to come.
-    pub upcoming: Option<UpcomingItem>,
-    /// The latest weather (`weather.changed`), kept by the bus; `None` when
-    /// no plugin has one.
-    pub weather: Option<WeatherReading>,
+    /// The lines under the clock (`home.changed`), kept by the bus, in the
+    /// order of the settings.
+    pub home: Vec<HomeEntry>,
 }

@@ -1,11 +1,11 @@
 //! The client side of a plugin's MCP session: forwards the plugin's notices
-//! (`notifications/jarvis/notice`, `notice_clear`) and what it has next
-//! (`upcoming`) or reads of the weather (`weather`) to the core.
+//! (`notifications/jarvis/notice`, `notice_clear`) and its line under the
+//! clock (`home_line`) to the core.
 
 use jarvis_protocol::{
-    NoticeLevel, NoticeSender, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
-    PLUGIN_UPCOMING_METHOD, PLUGIN_WEATHER_METHOD, PluginId, PluginNotice, PluginNoticeClear,
-    PluginNoticeMessage, PluginUpcoming, PluginWeather,
+    NoticeLevel, NoticeSender, PLUGIN_HOME_LINE_METHOD, PLUGIN_NOTICE_CLEAR_METHOD,
+    PLUGIN_NOTICE_METHOD, PluginHomeLine, PluginId, PluginNotice, PluginNoticeClear,
+    PluginNoticeMessage,
 };
 use rmcp::ClientHandler;
 use rmcp::model::CustomNotification;
@@ -37,12 +37,9 @@ impl Notices {
             PLUGIN_NOTICE_CLEAR_METHOD => notification
                 .params_as::<PluginNoticeClear>()
                 .map(|clear| clear.map(PluginNoticeMessage::Clear)),
-            PLUGIN_UPCOMING_METHOD => notification
-                .params_as::<PluginUpcoming>()
-                .map(|upcoming| upcoming.map(PluginNoticeMessage::Upcoming)),
-            PLUGIN_WEATHER_METHOD => notification
-                .params_as::<PluginWeather>()
-                .map(|weather| weather.map(PluginNoticeMessage::Weather)),
+            PLUGIN_HOME_LINE_METHOD => notification
+                .params_as::<PluginHomeLine>()
+                .map(|line| line.map(PluginNoticeMessage::Home)),
             _ => {
                 tracing::debug!(plugin_id = %self.plugin_id, method, "unknown plugin notification ignored");
                 return;
@@ -106,8 +103,8 @@ mod tests {
     use tracing::{Dispatch, Event, Level, Metadata, Subscriber, span};
 
     use super::{
-        CustomNotification, NoticeLevel, Notices, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
-        PLUGIN_UPCOMING_METHOD, PLUGIN_WEATHER_METHOD, PluginId, PluginNoticeMessage,
+        CustomNotification, NoticeLevel, Notices, PLUGIN_HOME_LINE_METHOD,
+        PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PluginId, PluginNoticeMessage,
     };
     use jarvis_protocol::Lang;
 
@@ -181,41 +178,29 @@ mod tests {
     }
 
     #[test]
-    fn forwards_what_comes_next_and_drops_an_unknown_field() {
+    fn forwards_a_home_line_and_drops_an_unknown_field() {
         let (sender, mut received) = mpsc::channel(4);
         let notices = Notices::new(PluginId::new("jarvis.echo"), sender);
         for params in [
-            json!({ "next": null, "extra": 1 }),
-            json!({ "next": { "atMs": 5, "title": "x" } }),
+            json!({ "line": null, "extra": 1 }),
+            json!({ "line": {
+                "lead": null,
+                "text": { "en": "x", "fr": "x" },
+                "untilMs": null,
+                "open": "window"
+            } }),
         ] {
             notices.forward(&CustomNotification::new(
-                PLUGIN_UPCOMING_METHOD,
+                PLUGIN_HOME_LINE_METHOD,
                 Some(params),
             ));
         }
         let (_, kept) = received.try_recv().unwrap();
         assert!(
-            matches!(&kept, PluginNoticeMessage::Upcoming(pushed) if pushed.next.as_ref().is_some_and(|next| next.title == "x")),
+            matches!(&kept, PluginNoticeMessage::Home(pushed) if pushed.line.as_ref().is_some_and(|line| line.text.get(Lang::En) == "x")),
             "{kept:?}"
         );
         assert_eq!(received.try_recv().unwrap_err(), TryRecvError::Empty);
-    }
-
-    #[test]
-    fn forwards_a_reading_of_the_weather() {
-        let (sender, mut received) = mpsc::channel(4);
-        let notices = Notices::new(PluginId::new("jarvis.echo"), sender);
-        notices.forward(&CustomNotification::new(
-            PLUGIN_WEATHER_METHOD,
-            Some(json!({ "reading": {
-                "place": "Lyon", "temperatureC": 4, "sky": "rain", "readAtMs": 5
-            } })),
-        ));
-        let (_, kept) = received.try_recv().unwrap();
-        assert!(
-            matches!(&kept, PluginNoticeMessage::Weather(pushed) if pushed.reading.place == "Lyon"),
-            "{kept:?}"
-        );
     }
 
     #[test]

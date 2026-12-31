@@ -1,2 +1,12 @@
 unknown-city = La météo ne trouve pas ta ville. Change-la dans les réglages.
 several-cities = La météo trouve plusieurs lieux : { $places }. Change la ville dans les réglages.
+line = { $temperature } °C, { $sky } · { $place }
+sky-clear = Dégagé
+sky-partly-cloudy = Partiellement nuageux
+sky-overcast = Couvert
+sky-fog = Brouillard
+sky-drizzle = Bruine
+sky-rain = Pluie
+sky-snow = Neige
+sky-showers = Averses
+sky-thunderstorm = Orage

@@ -83,3 +83,4 @@ conversation-answer-receiptsNotDone = { $actions }, dont { $count ->
     [one] { $count } en échec ou refusée
    *[other] { $count } en échec ou refusées
 }
+privacy-dataUsedTitle = Données utilisées

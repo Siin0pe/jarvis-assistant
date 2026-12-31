@@ -14,12 +14,6 @@ pub(crate) fn parse<T: DeserializeOwned>(path: &Path, text: &str) -> Result<T> {
     toml::from_str(text).map_err(|source| StorageError::toml_read(path, text, source))
 }
 
-/// The TOML file at `path` read into `T`; `None` when the file does not
-/// exist.
-pub(crate) fn read<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
-    read_text(path)?.map(|text| parse(path, &text)).transpose()
-}
-
 /// The text of `path`; `None` when the file does not exist.
 pub(crate) fn read_text(path: &Path) -> Result<Option<String>> {
     match fs::read_to_string(path) {

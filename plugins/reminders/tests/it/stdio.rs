@@ -318,7 +318,7 @@ async fn rung(
 ) -> Option<(PluginId, PluginNoticeMessage)> {
     loop {
         let message = notices.recv().await?;
-        if !matches!(message.1, PluginNoticeMessage::Upcoming(_)) {
+        if !matches!(message.1, PluginNoticeMessage::Home(_)) {
             return Some(message);
         }
     }

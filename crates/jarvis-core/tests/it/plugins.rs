@@ -8,10 +8,9 @@ use crate::support::plugin_host;
 use jarvis_core::ToolExecutor;
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, CoreSettings, Event, EventEnvelope, Lang, Localized,
-    NoticeLevel, PluginId, PluginNotice, PluginNoticeMessage, PluginPermission, PluginState,
-    PluginUpcoming, PluginWeather, Sky, Timestamp, ToolCall, ToolCallId, TurnId, UpcomingItem,
-    WeatherReading,
+    Command, CommandError, CommandOutcome, CoreSettings, Event, EventEnvelope, HomeEntry, HomeLine,
+    Lang, Localized, NoticeLevel, PluginHomeLine, PluginId, PluginNotice, PluginNoticeMessage,
+    PluginPermission, PluginState, Timestamp, ToolCall, ToolCallId, TurnId,
 };
 use serde_json::json;
 use tokio::sync::broadcast::Receiver;
@@ -214,17 +213,26 @@ async fn shows_the_notices_of_a_plugin_with_the_notify_right_only() {
     assert_eq!(notice.plugin_id, Some(PluginId::new("jarvis.mail")));
 }
 
-/// The next `upcoming.changed`.
-async fn upcoming_of(events: &mut Receiver<EventEnvelope>) -> Option<UpcomingItem> {
+/// The lines of the next `home.changed`.
+async fn home_of(events: &mut Receiver<EventEnvelope>) -> Vec<HomeEntry> {
     next(events, |event| match event {
-        Event::UpcomingChanged { next } => Some(next),
+        Event::HomeChanged { lines } => Some(lines),
         _ => None,
     })
     .await
 }
 
+fn pushed_line(text: &str) -> HomeLine {
+    HomeLine {
+        lead: None,
+        text: Localized::new(text),
+        until_ms: Some(Timestamp::new(10)),
+        open: None,
+    }
+}
+
 #[tokio::test]
-async fn a_pushed_item_is_published_and_goes_with_its_plugin() {
+async fn a_pushed_line_is_published_and_goes_with_its_plugin() {
     let launcher = FakeLauncher::with(&[("reminders", &[])]);
     let mut s = setup(
         launcher,
@@ -248,81 +256,33 @@ async fn a_pushed_item_is_published_and_goes_with_its_plugin() {
     .await
     .unwrap();
     let id = PluginId::new("jarvis.reminders");
-    let item = UpcomingItem {
-        at_ms: Timestamp::new(10),
-        title: "Appeler Alex".to_owned(),
-    };
+    let line = pushed_line("Appeler Alex");
+    while state_of(&mut s.events, "jarvis.reminders").await != PluginState::Running {}
     sender
         .send((
             id.clone(),
-            PluginNoticeMessage::Upcoming(PluginUpcoming {
-                next: Some(item.clone()),
+            PluginNoticeMessage::Home(PluginHomeLine {
+                line: Some(line.clone()),
             }),
         ))
         .await
         .unwrap();
-    assert_eq!(upcoming_of(&mut s.events).await, Some(item));
-    s.host.disable(&id).await.unwrap();
-    assert_eq!(upcoming_of(&mut s.events).await, None);
-}
-
-/// The next `weather.changed`.
-async fn weather_of(events: &mut Receiver<EventEnvelope>) -> Option<WeatherReading> {
-    next(events, |event| match event {
-        Event::WeatherChanged { reading } => Some(reading),
-        _ => None,
-    })
-    .await
-}
-
-#[tokio::test]
-async fn a_pushed_reading_is_published_and_goes_with_its_plugin() {
-    let launcher = FakeLauncher::with(&[("weather", &[])]);
-    let mut s = setup(
-        launcher,
-        vec![plugin(
-            "jarvis.weather",
-            "weather",
-            true,
-            vec![PluginPermission::Notify],
-        )],
-        FakePluginStore::default(),
+    assert_eq!(
+        home_of(&mut s.events).await,
+        [HomeEntry {
+            source: id.clone(),
+            lead: line.lead,
+            text: line.text,
+            until_ms: line.until_ms,
+            open: line.open,
+        }]
     );
-    s.host.start();
-    let sender = tokio::time::timeout(WAIT, async {
-        loop {
-            if let Some(sender) = s.launcher.notices.lock().clone() {
-                return sender;
-            }
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .unwrap();
-    let id = PluginId::new("jarvis.weather");
-    let reading = WeatherReading {
-        place: "Lyon, France".to_owned(),
-        temperature_c: 4,
-        sky: Sky::Rain,
-        read_at_ms: Timestamp::new(10),
-    };
-    while state_of(&mut s.events, "jarvis.weather").await != PluginState::Running {}
-    sender
-        .send((
-            id.clone(),
-            PluginNoticeMessage::Weather(PluginWeather {
-                reading: reading.clone(),
-            }),
-        ))
-        .await
-        .unwrap();
-    assert_eq!(weather_of(&mut s.events).await, Some(reading));
     s.host.disable(&id).await.unwrap();
-    assert_eq!(weather_of(&mut s.events).await, None);
+    assert_eq!(home_of(&mut s.events).await, []);
 }
 
 #[tokio::test]
-async fn a_crashed_plugin_loses_its_item_restarted_or_given_up() {
+async fn a_crashed_plugin_loses_its_line_restarted_or_given_up() {
     let launcher = FakeLauncher::with(&[("reminders", &[])]);
     let mut s = setup(
         launcher,
@@ -346,25 +306,22 @@ async fn a_crashed_plugin_loses_its_item_restarted_or_given_up() {
     .await
     .unwrap();
     let id = PluginId::new("jarvis.reminders");
-    let item = UpcomingItem {
-        at_ms: Timestamp::new(10),
-        title: "Appeler Alex".to_owned(),
-    };
+    let line = pushed_line("Appeler Alex");
     while state_of(&mut s.events, "jarvis.reminders").await != PluginState::Running {}
     // Three restarts, then given up.
     for attempt in 1..=4 {
         sender
             .send((
                 id.clone(),
-                PluginNoticeMessage::Upcoming(PluginUpcoming {
-                    next: Some(item.clone()),
+                PluginNoticeMessage::Home(PluginHomeLine {
+                    line: Some(line.clone()),
                 }),
             ))
             .await
             .unwrap();
-        assert_eq!(upcoming_of(&mut s.events).await, Some(item.clone()));
+        assert_eq!(home_of(&mut s.events).await.len(), 1);
         s.launcher.crash("reminders", "boom");
-        assert_eq!(upcoming_of(&mut s.events).await, None);
+        assert_eq!(home_of(&mut s.events).await, []);
         let state = state_of(&mut s.events, "jarvis.reminders").await;
         if attempt <= 3 {
             assert_eq!(state, PluginState::Restarting { attempt });

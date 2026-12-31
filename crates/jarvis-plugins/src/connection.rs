@@ -247,6 +247,13 @@ impl McpConnector for HttpConnector {
             .is_none_or(|server| server.client.is_some())
     }
 
+    fn home_line(&self, connection: &Connection) -> bool {
+        connection
+            .url()
+            .and_then(|url| self.registered(url))
+            .is_some_and(|server| server.next_event.is_some())
+    }
+
     async fn inspect(&self, url: &ConnectionUrl) -> Result<ConnectionMetadata, ConnectError> {
         if Microsoft::serves(url) {
             return Ok(self.microsoft.inspect(url));

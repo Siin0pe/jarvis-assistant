@@ -63,7 +63,7 @@ fn a_delay_ends_at_the_right_one_of_two_hours() {
         "{created}"
     );
     let next = store.next_up().expect("due");
-    assert_eq!(next.map(|next| next.at_ms.get()), Some(ends));
+    assert_eq!(next.map(|next| next.at_ms), Some(ends));
 }
 
 /// The same night, for a timer counted again.
@@ -86,5 +86,5 @@ fn a_changed_delay_ends_at_the_right_one_of_two_hours() {
         "{changed}"
     );
     let next = store.next_up().expect("due");
-    assert_eq!(next.map(|next| next.at_ms.get()), Some(ends));
+    assert_eq!(next.map(|next| next.at_ms), Some(ends));
 }

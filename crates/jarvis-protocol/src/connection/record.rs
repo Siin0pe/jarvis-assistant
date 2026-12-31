@@ -8,7 +8,7 @@ use super::address::{
     ConnectionArgument, ConnectionCommand, ConnectionEnvName, ConnectionText, ConnectionUrl,
     validate_local,
 };
-use crate::ids::ConnectionId;
+use crate::ids::{ConnectionId, PluginId};
 use crate::tool::Localized;
 use crate::verdict::PermissionReason;
 
@@ -265,6 +265,11 @@ pub struct ConnectionInfo {
     pub connection: Connection,
     /// Where it stands.
     pub state: ConnectionState,
+    /// The source of the line under the clock that this connection's
+    /// connector declares, when it declares one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub home: Option<PluginId>,
 }
 
 /// How Jarvis would register itself with an authorization server.

@@ -6,8 +6,8 @@
 use std::collections::VecDeque;
 
 use jarvis_protocol::{
-    Event, Lang, ModelInstall, Notice, NoticeId, OnboardingState, ShortcutStatus, Theme,
-    UpcomingItem, UpdateState, VoiceHealth, WeatherReading,
+    Event, HomeEntry, Lang, ModelInstall, Notice, NoticeId, OnboardingState, ShortcutStatus, Theme,
+    UpdateState, VoiceHealth,
 };
 
 /// Open notices kept: [`EVENTS_KEPT`](super::EVENTS_KEPT), the oldest
@@ -31,10 +31,8 @@ pub(crate) struct Current {
     pub(crate) onboarding: Option<OnboardingState>,
     /// `notice` not yet `notice.closed`, oldest first.
     pub(crate) notices: VecDeque<Notice>,
-    /// `upcoming.changed`: what comes next.
-    pub(crate) upcoming: Option<UpcomingItem>,
-    /// `weather.changed`: the latest reading.
-    pub(crate) weather: Option<WeatherReading>,
+    /// `home.changed`: the lines under the clock.
+    pub(crate) home: Vec<HomeEntry>,
     /// `speech.state`: Jarvis's voice plays.
     pub(crate) speaking: bool,
     /// `models.state`; `None` until the installation has read what is
@@ -53,8 +51,7 @@ impl Default for Current {
             update: None,
             onboarding: None,
             notices: VecDeque::new(),
-            upcoming: None,
-            weather: None,
+            home: Vec::new(),
             speaking: false,
             models: None,
             shortcuts: Vec::new(),
@@ -78,8 +75,7 @@ impl Current {
                 self.notices.push_back(notice.clone());
             }
             Event::NoticeClosed { id } => self.notices.retain(|notice| &notice.id != id),
-            Event::UpcomingChanged { next } => self.upcoming.clone_from(next),
-            Event::WeatherChanged { reading } => self.weather.clone_from(reading),
+            Event::HomeChanged { lines } => self.home.clone_from(lines),
             Event::SpeechState { speaking } => self.speaking = *speaking,
             Event::ModelsState { install } => self.models = Some(install.clone()),
             Event::ShortcutsState { shortcuts } => self.shortcuts.clone_from(shortcuts),
@@ -190,16 +186,19 @@ mod tests {
         });
         assert_eq!(current.update, Some(jarvis_protocol::UpdateState::Checking));
 
-        let upcoming = jarvis_protocol::UpcomingItem {
-            at_ms: jarvis_protocol::Timestamp::new(10),
-            title: "Appeler Alex".to_owned(),
+        let line = jarvis_protocol::HomeEntry {
+            source: jarvis_protocol::PluginId::new("jarvis.reminders"),
+            lead: None,
+            text: jarvis_protocol::Localized::new("Appeler Alex"),
+            until_ms: Some(jarvis_protocol::Timestamp::new(10)),
+            open: Some(jarvis_protocol::HomeOpen::Window),
         };
-        current.apply(&Event::UpcomingChanged {
-            next: Some(upcoming.clone()),
+        current.apply(&Event::HomeChanged {
+            lines: vec![line.clone()],
         });
-        assert_eq!(current.upcoming, Some(upcoming));
-        current.apply(&Event::UpcomingChanged { next: None });
-        assert_eq!(current.upcoming, None);
+        assert_eq!(current.home, [line]);
+        current.apply(&Event::HomeChanged { lines: Vec::new() });
+        assert_eq!(current.home, []);
 
         current.apply(&Event::SpeechState { speaking: true });
         assert!(current.speaking);

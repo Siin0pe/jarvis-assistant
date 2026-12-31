@@ -1,2 +1,12 @@
 unknown-city = Weather cannot find your city. Change it in the settings.
 several-cities = Weather finds several places: { $places }. Change the city in the settings.
+line = { $temperature } °C, { $sky } · { $place }
+sky-clear = Clear
+sky-partly-cloudy = Partly cloudy
+sky-overcast = Overcast
+sky-fog = Fog
+sky-drizzle = Drizzle
+sky-rain = Rain
+sky-snow = Snow
+sky-showers = Showers
+sky-thunderstorm = Thunderstorm

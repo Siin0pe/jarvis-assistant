@@ -23,7 +23,7 @@ mod validate;
 pub use access::{MailUse, PathLookup, ToolAccess};
 pub use card::{CardField, CardFieldKind};
 pub use core::{CORE_PLUGIN, CORE_TOOLS, CoreToolName};
-pub use interface::{FrontSurface, PluginWindow};
+pub use interface::{FrontSurface, HomeCredit, HomeSurface, PluginWindow};
 pub use manifest::{
     EngineSurface, McpServerDecl, PLUGIN_API, PluginIcon, PluginManifest, PluginMeta,
     PluginPermission, SUGGESTION_MAX_CHARS, ToolPolicy,
