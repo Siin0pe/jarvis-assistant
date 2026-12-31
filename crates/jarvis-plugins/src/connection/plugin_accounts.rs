@@ -24,7 +24,7 @@ use tokio::sync::OwnedMutexGuard;
 use tokio_util::sync::CancellationToken;
 
 use super::HttpConnector;
-use super::callback::{self, Callback};
+use super::callback::{Callback, CallbackError};
 use super::{CachedToken, browser};
 
 /// How long one request to the token endpoint may take: 30 s, a tool's time.
@@ -149,6 +149,27 @@ fn http_client() -> Result<Client, ConnectError> {
         .redirect(Policy::none())
         .build()
         .map_err(|err| unreachable(&format!("the HTTP client cannot be built: {err}")))
+}
+
+/// Whether `account` is a Microsoft work or school account: its sign-in is
+/// on `/organizations`.
+fn of_an_organization(account: &AccountDecl) -> bool {
+    Url::parse(account.authorization_url.as_str()).is_ok_and(|url| {
+        url.host_str() == Some("login.microsoftonline.com")
+            && url.path().starts_with("/organizations/")
+    })
+}
+
+/// What a sign-in that came back without a code is to `account`: a consent
+/// missing on an organization's account is its administrator's to give.
+fn sign_in_failed(account: &AccountDecl, err: CallbackError) -> ConnectError {
+    match err {
+        CallbackError::ConsentMissing if of_an_organization(account) => ConnectError::Failed {
+            failure: ConnectionFailure::AdminApprovalNeeded,
+            detail: "the organization has not approved the client".to_owned(),
+        },
+        other => other.into_connect_error(),
+    }
 }
 
 /// The sign-in page for `account`, answered at `redirect`.
@@ -518,7 +539,7 @@ impl AccountConnector for HttpConnector {
                         failure: ConnectionFailure::AuthorizationTimedOut,
                         detail: "the sign-in page got no answer in time".to_owned(),
                     })?
-                    .map_err(callback::CallbackError::into_connect_error)?
+                    .map_err(|err| sign_in_failed(account, err))?
             }
         };
         if answer.state != *page.state.secret() {

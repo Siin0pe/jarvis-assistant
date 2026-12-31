@@ -246,6 +246,36 @@ async fn a_plugin_account_signs_in_on_localhost() {
     assert!(redirect.ends_with("/callback"), "{redirect}");
 }
 
+#[test]
+fn only_an_organization_account_needs_an_administrator() {
+    let failure = |tenant: &str, err: CallbackError| {
+        let mut account = decl(&["User.Read"]);
+        account.authorization_url = jarvis_protocol::ConnectionUrl::parse(&format!(
+            "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize"
+        ))
+        .unwrap();
+        match sign_in_failed(&account, err) {
+            ConnectError::Failed { failure, .. } => Some(failure),
+            ConnectError::AuthorizationRequired => None,
+        }
+    };
+    assert_eq!(
+        failure("organizations", CallbackError::ConsentMissing),
+        Some(ConnectionFailure::AdminApprovalNeeded)
+    );
+    assert_eq!(
+        failure("consumers", CallbackError::ConsentMissing),
+        Some(ConnectionFailure::AuthorizationRefused)
+    );
+    assert_eq!(
+        failure(
+            "organizations",
+            CallbackError::Refused("access_denied".to_owned())
+        ),
+        Some(ConnectionFailure::AuthorizationRefused)
+    );
+}
+
 #[tokio::test]
 async fn a_linked_account_lends_only_its_short_token_and_unlink_clears_it() {
     let vault = Arc::new(Vault::default());

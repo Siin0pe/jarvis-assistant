@@ -288,6 +288,9 @@ pub(crate) const fn why(failure: Option<ConnectionFailure>) -> &'static str {
         Some(ConnectionFailure::AuthorizationTimedOut) => {
             "the sign-in page was left without an answer"
         }
+        Some(ConnectionFailure::AdminApprovalNeeded) => {
+            "an administrator of the user's organization has to approve Jarvis first"
+        }
         Some(ConnectionFailure::BrowserUnavailable) => "the browser could not be opened",
         Some(ConnectionFailure::VaultUnavailable) => {
             "the system's credential store could not keep the sign-in"

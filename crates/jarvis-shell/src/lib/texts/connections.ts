@@ -43,6 +43,7 @@ export const connectionTexts = {
       get lost() { return msg("functions-connections-failures-lost"); },
       get command_not_found() { return msg("functions-connections-failures-command_not_found"); },
       get argument_refused() { return msg("functions-connections-failures-argument_refused"); },
+      get admin_approval_needed() { return msg("functions-connections-failures-admin_approval_needed"); },
     } satisfies Record<ConnectionFailure, string>,
     publisher: (name: string) => msg("functions-connections-publisher", { name }),
     get address() { return msg("functions-connections-address"); },
@@ -193,6 +194,7 @@ export const connectionTexts = {
       get lost() { return msg("functions-connections-adviceBeforeAdding-lost"); },
       get command_not_found() { return msg("functions-connections-adviceBeforeAdding-command_not_found"); },
       get argument_refused() { return msg("functions-connections-adviceBeforeAdding-argument_refused"); },
+      get admin_approval_needed() { return msg("functions-connections-adviceBeforeAdding-admin_approval_needed"); },
     } satisfies Record<ConnectionFailure, string>,
     /** What to do after a connection that could not be made. */
     advice: {
@@ -209,6 +211,7 @@ export const connectionTexts = {
       get lost() { return msg("functions-connections-advice-lost"); },
       get command_not_found() { return msg("functions-connections-advice-command_not_found"); },
       get argument_refused() { return msg("functions-connections-advice-argument_refused"); },
+      get admin_approval_needed() { return msg("functions-connections-advice-admin_approval_needed"); },
     } satisfies Record<ConnectionFailure, string>,
     /** What a known server reads, after « Lit ». */
     reading: {
