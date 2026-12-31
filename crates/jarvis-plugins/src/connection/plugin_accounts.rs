@@ -92,7 +92,7 @@ fn key(plugin_id: &PluginId, account_id: &AccountId) -> ConnectionId {
     ))
 }
 
-fn vault_error(err: StoreError) -> ConnectError {
+fn vault_error(err: &StoreError) -> ConnectError {
     let detail = match err {
         StoreError::Read(_) => "the credential store cannot be read",
         StoreError::Write(_) => "the credential store refused the value",
@@ -103,7 +103,7 @@ fn vault_error(err: StoreError) -> ConnectError {
     }
 }
 
-fn thread_error(err: tokio::task::JoinError) -> ConnectError {
+fn thread_error(err: &tokio::task::JoinError) -> ConnectError {
     ConnectError::Failed {
         failure: ConnectionFailure::VaultUnavailable,
         detail: format!("the credential store's thread ended: {err}"),
@@ -289,7 +289,7 @@ async fn load_grant(
     tokio::task::spawn_blocking(move || {
         let Some(text) = vault
             .load(&key, &ConnectionSecret::OAuth)
-            .map_err(vault_error)?
+            .map_err(|err| vault_error(&err))?
         else {
             return Ok(None);
         };
@@ -305,7 +305,7 @@ async fn load_grant(
                         index,
                     },
                 )
-                .map_err(vault_error)?;
+                .map_err(|err| vault_error(&err))?;
             let Some(part) = part else {
                 return Err(unreadable());
             };
@@ -314,7 +314,7 @@ async fn load_grant(
         Ok(Some((refresh, header.scopes)))
     })
     .await
-    .map_err(thread_error)?
+    .map_err(|err| thread_error(&err))?
 }
 
 /// Keeps `refresh` and `scopes` for `key` under a new generation, then
@@ -328,7 +328,7 @@ async fn save_grant(
     tokio::task::spawn_blocking(move || {
         let previous = vault
             .load(&key, &ConnectionSecret::OAuth)
-            .map_err(vault_error)?
+            .map_err(|err| vault_error(&err))?
             .and_then(|text| serde_json::from_str::<Header>(&text).ok());
         let generation = previous
             .as_ref()
@@ -342,7 +342,7 @@ async fn save_grant(
                     &ConnectionSecret::OAuthPart { generation, index },
                     part,
                 )
-                .map_err(vault_error)?;
+                .map_err(|err| vault_error(&err))?;
             parts = index + 1;
         }
         let header = Header {
@@ -356,7 +356,7 @@ async fn save_grant(
         })?;
         vault
             .save(&key, &ConnectionSecret::OAuth, &text)
-            .map_err(vault_error)?;
+            .map_err(|err| vault_error(&err))?;
         if let Some(previous) = previous
             && previous.generation != generation
         {
@@ -365,7 +365,7 @@ async fn save_grant(
         Ok(())
     })
     .await
-    .map_err(thread_error)?
+    .map_err(|err| thread_error(&err))?
 }
 
 /// Erases every piece of `key`'s grant: the header first, so nothing is read
@@ -377,12 +377,12 @@ async fn clear_grant(
     tokio::task::spawn_blocking(move || {
         vault
             .clear(&key, &ConnectionSecret::OAuth)
-            .map_err(vault_error)?;
+            .map_err(|err| vault_error(&err))?;
         clear_generation(vault.as_ref(), &key, 0)?;
         clear_generation(vault.as_ref(), &key, 1)
     })
     .await
-    .map_err(thread_error)?
+    .map_err(|err| thread_error(&err))?
 }
 
 /// Erases the pieces of `generation`, the last first, so that a stop leaves
@@ -398,7 +398,11 @@ fn clear_generation(
             generation,
             index: kept,
         };
-        if vault.load(key, &secret).map_err(vault_error)?.is_none() {
+        if vault
+            .load(key, &secret)
+            .map_err(|err| vault_error(&err))?
+            .is_none()
+        {
             break;
         }
         kept += 1;
@@ -406,7 +410,7 @@ fn clear_generation(
     for index in (0..kept).rev() {
         vault
             .clear(key, &ConnectionSecret::OAuthPart { generation, index })
-            .map_err(vault_error)?;
+            .map_err(|err| vault_error(&err))?;
     }
     Ok(())
 }
