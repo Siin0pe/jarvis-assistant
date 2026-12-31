@@ -123,8 +123,32 @@ impl OutlookServer {
         }
     }
 
+    /// Handles a `tools/call` request: resolves the tool name, reads its
+    /// account's short token from `meta`, dispatches the call and wraps its
+    /// result.
+    pub(crate) async fn handle_call(
+        &self,
+        request: CallToolRequestParams,
+        meta: &MetaObject,
+        cancel: CancellationToken,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let Some(tool) = OutlookTool::from_name(request.name.as_ref()) else {
+            return Err(ErrorData::invalid_params(
+                format!("unknown tool {}", request.name),
+                None,
+            ));
+        };
+        let arguments = Value::Object(request.arguments.unwrap_or_default());
+        let token = accounts::token(meta, tool.account());
+        let answer = self.dispatch(tool, &arguments, token, cancel).await;
+        Ok(match answer {
+            Ok(done) => answered(done),
+            Err(reason) => CallToolResult::error(vec![ContentBlock::text(reason)]).into(),
+        })
+    }
+
     /// All the tools, mailbox first, as the manifest lists them.
-    fn all_tools() -> Vec<Tool> {
+    pub(crate) fn all_tools() -> Vec<Tool> {
         tools::specs()
             .into_iter()
             .chain(calendar::specs())
@@ -196,20 +220,6 @@ impl ServerHandler for OutlookServer {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        let Some(tool) = OutlookTool::from_name(request.name.as_ref()) else {
-            return Err(ErrorData::invalid_params(
-                format!("unknown tool {}", request.name),
-                None,
-            ));
-        };
-        let arguments = Value::Object(request.arguments.unwrap_or_default());
-        let token = accounts::token(&context.meta, tool.account());
-        let answer = self
-            .dispatch(tool, &arguments, token, context.ct.clone())
-            .await;
-        Ok(match answer {
-            Ok(done) => answered(done),
-            Err(reason) => CallToolResult::error(vec![ContentBlock::text(reason)]).into(),
-        })
+        self.handle_call(request, &context.meta, context.ct.clone()).await
     }
 }

@@ -4,18 +4,18 @@
 
 use std::collections::BTreeMap;
 
-use jarvis_protocol::ToolOutcome;
-use serde_json::{Value, json};
+use jarvis_protocol::{MCP_META_ACCOUNTS, MCP_META_NAMES, ToolOutcome};
+use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult, MetaObject};
+use serde_json::{Map, Value, json};
 use tokio_util::sync::CancellationToken;
 
-use crate::calendar::{self, Done};
+use crate::calendar::Done;
 use crate::names::{
     CREATE_DRAFT, CREATE_EVENT, GET_EVENT, GET_MESSAGE, LIST_EVENTS, OutlookTool, SEARCH_MESSAGES,
     SEND_MESSAGE, UPDATE_EVENT,
 };
 use crate::server::OutlookServer;
 use crate::test_server::{Fake, Fault};
-use crate::tools;
 
 #[derive(Debug)]
 struct Answer {
@@ -76,16 +76,115 @@ async fn call(server: &OutlookServer, tool: &str, arguments: Value) -> Answer {
 
 #[test]
 fn the_tools_served_are_every_name_in_order() {
-    let served: Vec<String> = tools::specs()
+    let served: Vec<String> = OutlookServer::all_tools()
         .into_iter()
-        .chain(calendar::specs())
-        .map(|spec| spec.name)
+        .map(|tool| tool.name.into_owned())
         .collect();
     let named: Vec<String> = OutlookTool::ALL
         .iter()
         .map(|tool| tool.name().to_owned())
         .collect();
     assert_eq!(served, named);
+}
+
+fn call_request(name: &'static str, arguments: Value) -> CallToolRequestParams {
+    let mut request = CallToolRequestParams::new(name);
+    if let Value::Object(map) = arguments {
+        request.arguments = Some(map);
+    }
+    request
+}
+
+fn complete(response: CallToolResponse) -> CallToolResult {
+    match response {
+        CallToolResponse::Complete(result) => result,
+        other => panic!("not a completed tool result: {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn call_tool_routes_by_name_reads_meta_tokens_and_returns_names() {
+    let fake = Fake::start().await;
+    let server = server(&fake);
+    let empty_meta = MetaObject(Map::new());
+
+    let unknown = server
+        .handle_call(
+            call_request("outlook_delete_message", json!({})),
+            &empty_meta,
+            CancellationToken::new(),
+        )
+        .await
+        .expect_err("an unknown tool is refused");
+    assert!(
+        unknown.message.contains("unknown tool outlook_delete_message"),
+        "{unknown:?}"
+    );
+
+    let mut meta = Map::new();
+    meta.insert(
+        MCP_META_ACCOUNTS.to_owned(),
+        json!({ "outlook_calendar": "calendar-meta-token" }),
+    );
+    let meta = MetaObject(meta);
+    let response = server
+        .handle_call(
+            call_request(LIST_EVENTS, json!({})),
+            &meta,
+            CancellationToken::new(),
+        )
+        .await
+        .expect("a known tool answers");
+    let result = complete(response);
+    assert_eq!(result.is_error, Some(false), "{result:?}");
+    let names = result
+        .meta
+        .as_ref()
+        .and_then(|meta| meta.0.get(MCP_META_NAMES))
+        .and_then(Value::as_object)
+        .expect("the event names in _meta");
+    assert!(
+        names
+            .values()
+            .filter_map(Value::as_str)
+            .any(|name| name.starts_with("Team sync (")),
+        "{names:?}"
+    );
+    let view = &fake.requests("GET /v1.0/me/calendarView?")[0];
+    assert!(view.head.contains("authorization: bearer calendar-meta-token"));
+
+    // Mailbox token absent from `_meta`: error result without hitting Graph.
+    let unlinked = complete(
+        server
+            .handle_call(
+                call_request(SEARCH_MESSAGES, json!({})),
+                &meta,
+                CancellationToken::new(),
+            )
+            .await
+            .expect("an unlinked account is a tool error"),
+    );
+    assert_eq!(unlinked.is_error, Some(true), "{unlinked:?}");
+    assert!(fake.requests("GET /v1.0/me/mailFolders/inbox/messages?").is_empty());
+
+    // Pre-cancelled call: error result without hitting Graph.
+    let cancelled = CancellationToken::new();
+    cancelled.cancel();
+    let stopped = complete(
+        server
+            .handle_call(
+                call_request(
+                    SEND_MESSAGE,
+                    json!({ "to": ["alex@example.com"], "subject": "Hi", "body": "Hello" }),
+                ),
+                &empty_meta,
+                cancelled,
+            )
+            .await
+            .expect("a cancelled call is a tool error"),
+    );
+    assert_eq!(stopped.is_error, Some(true), "{stopped:?}");
+    assert!(fake.requests("POST /v1.0/me/sendMail ").is_empty());
 }
 
 #[tokio::test]
