@@ -1,6 +1,6 @@
 # ADR-0205: The end silence alone ends an utterance
 
-- Status: Proposed
+- Status: Proposed; point 2 superseded by [ADR-0224](ADR-0224-a-sentence-is-never-joined-to-the-last.md)
 - Date: 2026-12-30
 - Ticket: JAR-818
 - Supersedes: point 1 of [ADR-0133](ADR-0133-unfinished-requests.md)

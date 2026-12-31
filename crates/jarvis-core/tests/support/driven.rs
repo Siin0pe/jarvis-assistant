@@ -1,8 +1,6 @@
 //! An engine the test drives: each turn streams what the test sends, and
 //! ends `Interrupted` as soon as it is cancelled (the `Engine` contract).
 
-use std::sync::atomic::{AtomicBool, Ordering};
-
 use async_trait::async_trait;
 use futures::stream::{self, BoxStream, StreamExt};
 use jarvis_protocol::{
@@ -23,10 +21,6 @@ pub(crate) struct DrivenEngine {
     history: Mutex<Vec<String>>,
     /// The last turn's extra context.
     extra_context: Mutex<Vec<String>>,
-    /// What the next turn still sends once it is cancelled.
-    last_words: Mutex<Option<EngineEvent>>,
-    /// The turns never end once cancelled, against the contract.
-    pub(crate) deaf: AtomicBool,
 }
 
 impl DrivenEngine {
@@ -44,11 +38,6 @@ impl DrivenEngine {
     /// What the core told the last turn beside its request.
     pub(crate) fn extra_context(&self) -> Vec<String> {
         self.extra_context.lock().clone()
-    }
-
-    /// The next turn sends `event` once cancelled, before it ends.
-    pub(crate) fn last_words(&self, event: EngineEvent) {
-        *self.last_words.lock() = Some(event);
     }
 
     /// Ends the running turn's stream with no `Done`.
@@ -74,22 +63,15 @@ impl Engine for DrivenEngine {
             .map(|turn| turn.input.text().to_owned())
             .collect();
         self.extra_context.lock().clone_from(&context.extra_context);
-        let last_words = self.last_words.lock().take();
-        if self.deaf.load(Ordering::Relaxed) {
-            return stream::pending().boxed();
-        }
-        stream::unfold(Some((receiver, cancel, last_words)), |state| async move {
-            let (mut receiver, cancel, mut last_words) = state?;
+        stream::unfold(Some((receiver, cancel)), |state| async move {
+            let (mut receiver, cancel) = state?;
             tokio::select! {
                 biased;
-                () = cancel.cancelled() => Some(match last_words.take() {
-                    Some(event) => (event, Some((receiver, cancel, None))),
-                    None => (done(TurnStatus::Interrupted), None),
-                }),
+                () = cancel.cancelled() => Some((done(TurnStatus::Interrupted), None)),
                 event = receiver.recv() => {
                     let event = event?;
                     let last = matches!(event, EngineEvent::Done { .. });
-                    Some((event, (!last).then_some((receiver, cancel, last_words))))
+                    Some((event, (!last).then_some((receiver, cancel))))
                 }
             }
         })

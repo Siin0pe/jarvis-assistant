@@ -1,6 +1,6 @@
 # ADR-0195: Four slots and a short intent request while Jarvis thinks or speaks
 
-- Status: Proposed
+- Status: Proposed; the join of point 3 superseded by [ADR-0224](ADR-0224-a-sentence-is-never-joined-to-the-last.md)
 - Date: 2026-12-29
 - Ticket: JAR-789
 - Supersedes: point 3 (one slot) of [ADR-0088](ADR-0088-language-model-whole-on-the-gpu.md)

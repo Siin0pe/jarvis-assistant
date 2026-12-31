@@ -165,11 +165,7 @@ impl Relay {
                     // (e.g. orchestrator dropped); a no-op if already closed.
                     self.log.end(TurnStatus::Interrupted, None, None).await;
                     // Drain the engine without writing or publishing anything more.
-                    while let Some(event) = stream.next().await {
-                        if let EngineEvent::ToolUse(call) | EngineEvent::ToolRefused(call) = event {
-                            self.log.called_late(&call);
-                        }
-                    }
+                    while stream.next().await.is_some() {}
                     return;
                 }
                 Wake::Engine(Some(event)) => event,
@@ -263,9 +259,6 @@ impl Relay {
                 text.answer.acted();
                 // Kept in the turn so the history and a snapshot show it
                 // refused; it never started, so no `tool.call`.
-                if self.cancel.is_cancelled() {
-                    log.called_late(&call);
-                }
                 log.shared.lock().record_call(&log.turn_id, call);
             }
             EngineEvent::ToolProgress {
@@ -362,7 +355,6 @@ impl Relay {
     async fn on_tool_use(&self, wait: &mut WaitAnnouncer, call: ToolCall) {
         let log = &self.log;
         if self.cancel.is_cancelled() {
-            log.called_late(&call);
             return;
         }
         self.show_working(wait);
@@ -373,7 +365,6 @@ impl Relay {
             .and_then(Result::ok);
         let quiet = quiet_tool::quiet(&call);
         if !log.record_call_and_publish(call.clone(), view) {
-            log.called_late(&call);
             return;
         }
         if self.cancel.is_cancelled() {

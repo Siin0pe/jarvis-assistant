@@ -97,46 +97,31 @@ async fn a_card_that_follows_text_from_outside_is_not_given() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_change_said_in_two_parts_still_reads_the_card() {
-    let mut s = Asked::start(true).await;
-    s.sounds(500).await;
-    s.is_silent().await;
-    s.hears(said("Oui mais change l'heure", Lang::Fr)).await;
-    s.hears(said_at("à dix-huit heures.", 1_000)).await;
-    let seen = s.seen();
-    let started = seen
-        .iter()
-        .filter(|envelope| matches!(envelope.event, Event::TurnStarted { .. }))
-        .count();
-    assert_eq!(started, 2, "the second part replaces the first: {seen:?}");
-    let extra = s.engine.extra_context().join("\n");
-    assert!(extra.contains("files.delete"), "{extra}");
-}
-
-#[tokio::test(start_paused = true)]
-async fn a_change_taken_back_still_reads_the_card() {
+async fn a_change_said_in_two_parts_is_two_requests() {
     let s = Asked::start(true).await;
     s.sounds(500).await;
     s.is_silent().await;
     s.hears(said("Oui mais change l'heure", Lang::Fr)).await;
-    s.hears(said_at("Non, plutôt à dix-neuf heures.", 1_000))
-        .await;
+    // The gate closes the card of the turn it stops.
+    s.cards.pending.lock().clear();
+    s.hears(said_at("à dix-huit heures.", 1_000)).await;
     let history = s.engine.history();
     assert!(
         history.iter().any(|request| request.contains("l'heure")),
-        "taken back, not joined: {history:?}"
+        "{history:?}"
     );
-    let extra = s.engine.extra_context().join("\n");
-    assert!(extra.contains("files.delete"), "{extra}");
+    assert_eq!(s.engine.extra_context(), Vec::<String>::new());
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_request_finished_as_its_card_asked_reads_none() {
+async fn a_request_begun_before_its_card_closes_it_and_reads_it() {
     let mut s = Asked::start(true).await;
     s.hears(said_earlier("et le brouillon aussi.")).await;
     let turn_id = s.turn_id.clone();
-    assert!(ended(&s.seen(), &turn_id), "joined to the request");
-    assert_eq!(s.engine.extra_context(), Vec::<String>::new());
+    assert!(ended(&s.seen(), &turn_id), "a request of its own");
+    let extra = s.engine.extra_context().join("\n");
+    assert!(extra.contains("files.delete"), "{extra}");
+    assert_eq!(s.cards.decided(), []);
 }
 
 #[tokio::test(start_paused = true)]

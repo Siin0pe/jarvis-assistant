@@ -29,8 +29,6 @@ pub(super) struct Shared {
     pub(super) muted: bool,
     /// When the user stopped asking, for the first word of the turn.
     heard: Option<FirstWord>,
-    /// The last turn's request, when more speech may still go on with it.
-    pub(super) open_request: Option<OpenRequest>,
     /// The wait notice the running turn shows, kept here so the close of the
     /// turn closes it first (ADR-0118, ADR-0165).
     pub(super) wait_notice: Option<NoticeId>,
@@ -94,21 +92,6 @@ struct FirstWord {
     after_ms: Option<jarvis_protocol::Millis>,
 }
 
-/// A spoken request its user may still be saying (ADR-0133).
-#[derive(Debug)]
-pub(super) struct OpenRequest {
-    pub(super) turn_id: TurnId,
-    /// When its answer's first text or its card came, `None` before.
-    pub(super) answered_at_ms: Option<jarvis_protocol::Timestamp>,
-    /// How many utterances went on with its first one.
-    pub(super) rests: u8,
-    /// Its turn called a tool as it was being stopped, or may have: the
-    /// closed turn records no call (ADR-0165).
-    pub(super) acted: bool,
-    /// What its turn reads of the card it closed (`card_left`).
-    pub(super) card: Option<String>,
-}
-
 impl Shared {
     /// A new session, on `profile`.
     pub(super) fn new(
@@ -123,7 +106,6 @@ impl Shared {
             model: None,
             muted: false,
             heard: None,
-            open_request: None,
             wait_notice: None,
             held: String::new(),
             first_token: None,
@@ -189,9 +171,6 @@ impl Shared {
     pub(super) fn opens_card(&mut self, turn_id: &TurnId, plan_id: &PlanId) {
         if self.is_open(turn_id) {
             self.said.opens_card(turn_id, plan_id, self.clock.now());
-            // What the user says from now on answers it; what they were
-            // already saying may still go on with their request.
-            self.answers_request();
         }
     }
 
@@ -311,15 +290,6 @@ impl Shared {
         }
         self.first_token = Some((turn_id.clone(), after_ms));
         self.measures.first_token_ms = Some(after_ms);
-        self.answers_request();
-    }
-
-    /// The open request has its answer from now on, a text or a card.
-    fn answers_request(&mut self) {
-        let now = self.clock.now();
-        if let Some(open) = &mut self.open_request {
-            open.answered_at_ms.get_or_insert(now);
-        }
     }
 
     /// The first token latency recorded for `turn_id`, if any.

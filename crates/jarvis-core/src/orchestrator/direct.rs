@@ -57,20 +57,6 @@ impl Orchestrator {
         }
     }
 
-    /// The rest of the last request, said in `lang` outside the
-    /// listening window.
-    pub(super) async fn on_rest(&self, text: String, lang: Lang, at: SpokenAt) {
-        if self.model_ready().is_err() {
-            self.confirm(Confirmation::ModelNotReady, lang);
-            return;
-        }
-        let started = self.start_rest(UserInput::Voice { text, lang }, at).await;
-        // Its one refusal: an update is being installed.
-        if started.is_err() {
-            self.confirm(Confirmation::UpdateInstalling, lang);
-        }
-    }
-
     /// Runs `command`, `spoken` in `lang`, or says that the model handles it.
     async fn run(&self, command: DirectCommand, lang: Lang, spoken: Spoken) -> Handled {
         match command {

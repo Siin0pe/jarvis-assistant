@@ -86,8 +86,6 @@ pub(super) enum OnTranscript {
     /// A request that reached the bound of requests without « Jarvis »:
     /// heard, and the window closed.
     HeardLast,
-    /// The rest of the request that runs: heard, and not counted.
-    Rest,
     /// Said in a window, ignored by its reading ([`FollowUp`](super::FollowUp)).
     Ignored,
     /// Not said in a window.
