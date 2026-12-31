@@ -51,7 +51,7 @@ fn text(answer: &Answer) -> &str {
 }
 
 fn server(fake: &Fake) -> OutlookServer {
-    OutlookServer::new(fake.config()).unwrap()
+    OutlookServer::new(&fake.config()).unwrap()
 }
 
 async fn call_with(

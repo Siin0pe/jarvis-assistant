@@ -68,7 +68,7 @@ impl OutlookServer {
     /// # Errors
     ///
     /// Why the address cannot be read or the HTTP client cannot be built.
-    pub fn new(config: Config) -> Result<Self, String> {
+    pub fn new(config: &Config) -> Result<Self, String> {
         let base = Url::parse(&config.graph)
             .map_err(|err| format!("Graph's address cannot be read: {err}"))?;
         let http = Http::new(config.https_only)?;

@@ -31,10 +31,16 @@ fn the_plugin_is_off_declares_its_hosts_and_both_accounts() {
     assert_eq!(manifest.plugin.permissions, [PluginPermission::Network]);
     assert!(
         manifest
+            .plugin
             .hosts
             .contains(&"login.microsoftonline.com".to_owned())
     );
-    assert!(manifest.hosts.contains(&"graph.microsoft.com".to_owned()));
+    assert!(
+        manifest
+            .plugin
+            .hosts
+            .contains(&"graph.microsoft.com".to_owned())
+    );
     let accounts: Vec<_> = manifest
         .accounts
         .iter()

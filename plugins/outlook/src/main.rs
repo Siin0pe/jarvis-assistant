@@ -10,7 +10,7 @@ use jarvis_plugin_kit::serve_stdio;
 async fn main() -> ExitCode {
     serve_stdio(
         env!("CARGO_BIN_NAME"),
-        OutlookServer::new(Config::default()),
+        OutlookServer::new(&Config::default()),
     )
     .await
 }

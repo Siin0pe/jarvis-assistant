@@ -62,5 +62,7 @@ pub(crate) const GET_EVENT: &str = OutlookTool::GetEvent.name();
 pub(crate) const CREATE_EVENT: &str = OutlookTool::CreateEvent.name();
 pub(crate) const UPDATE_EVENT: &str = OutlookTool::UpdateEvent.name();
 
+#[cfg(test)]
 pub(crate) const OFFERED: &[&str] = &[SEARCH_MESSAGES, GET_MESSAGE, CREATE_DRAFT, SEND_MESSAGE];
+#[cfg(test)]
 pub(crate) const CALENDAR_OFFERED: &[&str] = &[LIST_EVENTS, GET_EVENT, CREATE_EVENT, UPDATE_EVENT];
