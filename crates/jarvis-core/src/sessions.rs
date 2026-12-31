@@ -40,10 +40,6 @@ pub(crate) struct OpenSession {
     turns: Vec<Arc<Turn>>,
     /// How many of `turns` were read back by `history.resume`.
     resumed: usize,
-    /// The turns whose request a later one holds whole (ADR-0133): shown in
-    /// the history, and never read by the model, which would do both. Not
-    /// recorded: a conversation opened again shows them to the model.
-    replaced: Vec<TurnId>,
 }
 
 impl OpenSession {
@@ -60,7 +56,6 @@ impl OpenSession {
             },
             resumed: session.turns.len(),
             turns: session.turns.into_iter().map(Arc::new).collect(),
-            replaced: Vec::new(),
         }
     }
 
@@ -75,7 +70,6 @@ impl OpenSession {
             },
             turns: Vec::new(),
             resumed: 0,
-            replaced: Vec::new(),
         }
     }
 
@@ -88,31 +82,16 @@ impl OpenSession {
         &self.head
     }
 
-    /// The turns the next one reads as history: those not replaced, one
-    /// pointer each.
+    /// The turns the next one reads as history, one pointer each.
     pub(crate) fn context(&self) -> Vec<Arc<Turn>> {
-        self.not_replaced(&self.turns)
+        self.turns.clone()
     }
 
-    /// The `turns` no later one replaced.
-    fn not_replaced(&self, turns: &[Arc<Turn>]) -> Vec<Arc<Turn>> {
-        turns
-            .iter()
-            .filter(|turn| !self.replaced.contains(&turn.id))
-            .cloned()
-            .collect()
-    }
-
-    /// The turn `id` is replaced: the next one holds its request.
-    pub(crate) fn replace(&mut self, id: TurnId) {
-        self.replaced.push(id);
-    }
-
-    /// The turns since the conversation was opened, those not replaced: what
-    /// the memory takes at its close. A resumed one gave its earlier requests
-    /// when it closed then, and they may have been corrected or forgotten since.
+    /// The turns since the conversation was opened: what the memory takes at
+    /// its close. A resumed one gave its earlier requests when it closed then,
+    /// and they may have been corrected or forgotten since.
     pub(crate) fn context_since_opened(&self) -> Vec<Arc<Turn>> {
-        self.not_replaced(self.turns.get(self.resumed..).unwrap_or_default())
+        self.turns.get(self.resumed..).unwrap_or_default().to_vec()
     }
 
     /// Adds `turn` on `profile` at `now`.

@@ -93,8 +93,6 @@ async fn a_stop_heard_while_jarvis_thinks_ends_the_turn_before_its_transcript() 
 
 #[tokio::test]
 async fn the_transcript_of_a_stop_heard_stays_a_request_with_its_whole_text() {
-    // The last is no word that takes a request back: only the cut as by hand
-    // keeps it from being joined to the stopped one.
     for words in [
         "Stop la musique.",
         "Stop le minuteur.",
@@ -105,8 +103,6 @@ async fn the_transcript_of_a_stop_heard_stays_a_request_with_its_whole_text() {
 
         s.voice.emit(stop_heard(&turn, NOW_MS));
         until_ended(&mut s.events, &turn).await;
-        // Begun soon enough to go on with the request, were it not cut by
-        // hand: it is one of its own.
         s.voice.emit(said(words, Lang::Fr));
         let (next_turn, input) = started(&mut s).await;
         assert_eq!(input, voice(words));

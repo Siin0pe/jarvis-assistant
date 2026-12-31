@@ -18,8 +18,6 @@ impl Orchestrator {
     ///
     /// [`CommandError::UnknownTurn`] when this session never had that turn.
     pub async fn interrupt(&self, turn_id: &TurnId) -> Result<(), CommandError> {
-        // Cut by hand: what the user says next is a request of its own.
-        self.close_request();
         let mut running = self.running.lock().await;
         if matches!(&*running, Slot::Turn(current) if &current.turn_id == turn_id)
             && let Some(current) = running.take_turn()
@@ -103,7 +101,6 @@ impl Orchestrator {
         // Before the turn's end, which would take Jarvis back to rest and
         // drop the transcript still to come.
         self.listen.on_stop_heard().await;
-        self.close_request();
         self.end_turn_in(&mut running).await;
     }
 

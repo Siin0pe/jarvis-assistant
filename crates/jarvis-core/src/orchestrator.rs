@@ -32,7 +32,6 @@ mod card_answer;
 mod commands;
 mod config;
 mod confirmation;
-mod continuation;
 mod direct;
 mod first_launch;
 mod interrupt;
@@ -315,8 +314,7 @@ impl Orchestrator {
     }
 
     /// Starts a turn, after interrupting the running one. `spoken` is
-    /// when a spoken request was said, for its first word (ENF-01) and the
-    /// request it may go on with (ADR-0133).
+    /// when a spoken request was said, for its first word (ENF-01).
     async fn start(
         &self,
         input: UserInput,
@@ -348,13 +346,12 @@ impl Orchestrator {
             // The turn before a failed install may still be sounding.
             self.voice.stop().await;
         }
-        self.settle_calls(spoken.and_then(|spoken| spoken.start_ms))
-            .await;
         let profile = self.profiles.active();
-        let mut context = self
-            .shared
-            .lock()
-            .begin_request(input, profile, spoken, card);
+        let mut context =
+            self.shared
+                .lock()
+                .begin(input, profile, spoken.map(|spoken| spoken.end_ms));
+        context.extra_context.extend(card);
         context.action = action;
         Ok(self.launch(&mut running, context).await)
     }

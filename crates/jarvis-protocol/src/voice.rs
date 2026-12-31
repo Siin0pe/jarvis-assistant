@@ -204,9 +204,7 @@ pub enum VoiceEvent {
         /// The language it was said in.
         lang: Lang,
         /// Start of its first speech, in milliseconds since the Unix epoch:
-        /// a « oui » begun before a card asked is not for it (ADR-0157), and
-        /// speech begun before any answer may go on with the last request
-        /// (ADR-0133).
+        /// a « oui » begun before a card asked is not for it (ADR-0157).
         /// `None` when it opened on Jarvis's own voice: when the user began
         /// is not known.
         speech_start_ms: Option<crate::Timestamp>,

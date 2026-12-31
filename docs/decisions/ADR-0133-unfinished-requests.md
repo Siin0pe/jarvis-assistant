@@ -1,6 +1,6 @@
 # ADR-0133: A request that stops in the middle of a sentence waits longer, and its rest is joined to it
 
-- Status: Proposed; point 1 superseded by [ADR-0205](ADR-0205-silence-alone-ends-a-sentence.md), points 5 and 8 amended by [ADR-0213](ADR-0213-card-answered-by-exact-yes-or-no.md)
+- Status: Proposed; point 1 superseded by [ADR-0205](ADR-0205-silence-alone-ends-a-sentence.md), points 5 and 8 amended by [ADR-0213](ADR-0213-card-answered-by-exact-yes-or-no.md), points 2 to 8 superseded by [ADR-0224](ADR-0224-a-sentence-is-never-joined-to-the-last.md)
 - Date: 2026-12-24
 - Tickets: JAR-423
 - Completes: [ADR-0034](ADR-0034-voice-models.md) (point 1, the 800 ms that end an utterance), [ADR-0016](ADR-0016-orchestrator-and-event-bus.md) (what `voice.final` starts)

@@ -13,8 +13,6 @@ export const EXCEPTIONS = {
   "crates/jarvis-core/src/direct_command/fr.rs": 12,
   "crates/jarvis-core/src/listen/follow_up/lexicon/en.rs": 4,
   "crates/jarvis-core/src/listen/follow_up/lexicon/fr.rs": 14,
-  "crates/jarvis-core/src/orchestrator/continuation/en.rs": 12,
-  "crates/jarvis-core/src/orchestrator/continuation/fr.rs": 17,
   "crates/jarvis-core/src/sentence/en.rs": 10,
   "crates/jarvis-core/src/sentence/fr.rs": 15,
   "crates/jarvis-protocol/src/spoken_name.rs": 18,
