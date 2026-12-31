@@ -216,6 +216,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0212](ADR-0212-calculation-in-symbols-only.md) | `system.calculate` reads figures and symbols only: no word table, and `3.500` is read with a decimal point | Proposed, supersedes part of [0186](ADR-0186-numbers-read-two-ways-rewritten-until-measured.md) |
 | [0213](ADR-0213-card-answered-by-exact-yes-or-no.md) | Only an exact « oui » or « yes » accepts a card and only an exact « non » or « no » refuses it; the phrase lists, the sixteen step verbs and the short refusals are removed and any other phrase is a request | Proposed; amends [0133](ADR-0133-unfinished-requests.md), [0157](ADR-0157-card-answered-by-voice.md) and [0190](ADR-0190-a-request-over-a-card-reads-it.md) |
 | [0214](ADR-0214-past-exchanges-read-in-the-history.md) | Past exchanges are read in the history only: no list on the full screen, `session.changed` removed | Proposed, supersedes [0154](ADR-0154-recent-exchanges-on-fullscreen.md) |
+| [0216](ADR-0216-phrases-about-the-answer-go-to-the-model.md) | « répète », « plus court » and « es-tu là » are requests for the model, which reads its last answer in the history; their direct commands and lists are removed | Proposed; supersedes point 5 of [0101](ADR-0101-model-pauses-and-stops-itself.md) |
 
 ## Template
 
@@ -238,4 +239,3 @@ What it makes easier or harder.
 ## Sources
 Primary sources only.
 ```
-| [0216](ADR-0216-phrases-about-the-answer-go-to-the-model.md) | « répète », « plus court » and « es-tu là » are requests for the model, which reads its last answer in the history; their direct commands and lists are removed | Proposed; supersedes point 5 of [0101](ADR-0101-model-pauses-and-stops-itself.md) |
