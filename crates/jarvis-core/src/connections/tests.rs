@@ -23,6 +23,7 @@ use crate::{PlanFacts, PlanGate};
 mod fakes;
 mod linked;
 mod local;
+mod rules;
 mod service;
 
 use fakes::{FakeConnector, FakeServers, MemoryStore, MemoryVault, Paths, PermissionSaves, Script};
@@ -230,10 +231,10 @@ async fn connects_after_a_sign_in_and_gives_untrusted_tools_to_the_gate() {
         tools[0].effect, policies[0].effect,
         "the published tool asks as the gate does"
     );
-    assert_ne!(
+    assert_eq!(
         policies[0].effect.ask,
-        ToolAsk::Never,
-        "a connection's tool asks by default"
+        ToolAsk::EachTime,
+        "an unknown server's tool asks each time"
     );
 }
 
@@ -261,13 +262,8 @@ async fn a_known_servers_tool_with_no_words_is_logged_and_another_servers_is_not
         let Some(ConnectionState::Connected { tools }) = states.last() else {
             panic!("{states:?}");
         };
-        // « Fonctions » says why a tool asks as the gate does, by its server.
-        let ask = if logged {
-            ToolAsk::Default
-        } else {
-            ToolAsk::EachTime
-        };
-        assert_eq!(tools[0].effect.ask, ask);
+        // Both ask each time; only a known server's missing declaration warns.
+        assert_eq!(tools[0].effect.ask, ToolAsk::EachTime);
         let warned = captured.lines().iter().any(|line| {
             line["level"] == "WARN" && line["fields"]["tools"] == r#"["agenda.today"]"#
         });

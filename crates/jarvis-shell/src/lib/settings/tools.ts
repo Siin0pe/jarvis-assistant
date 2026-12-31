@@ -41,12 +41,15 @@ const LEVEL: Record<Decision, ToolLevel> = { allow: "always", ask: "ask", deny: 
 
 /**
  * The tool's permission: its rule (`deny` over `ask` over `allow`, as the
- * gate reads them), else its default.
+ * gate reads them), else its default. A tool asked each time stays
+ * « Demander » whatever an `allow` rule says, as the gate does; `deny` still
+ * refuses it.
  */
 export function level(settings: PermissionSettings, policy: ToolPolicy): ToolLevel {
   const effects = settings.rules.filter((rule) => rule.tool === policy.name).map((rule) => rule.effect);
   const strongest = effects.sort((a, b) => STRENGTH[b] - STRENGTH[a])[0];
-  return strongest === undefined ? defaultLevel(policy) : LEVEL[strongest];
+  const fromRule = strongest === undefined ? defaultLevel(policy) : LEVEL[strongest];
+  return policy.effect.ask === "each-time" && fromRule !== "never" ? "ask" : fromRule;
 }
 
 const EFFECT: Record<ToolLevel, Decision> = { always: "allow", ask: "ask", never: "deny" };

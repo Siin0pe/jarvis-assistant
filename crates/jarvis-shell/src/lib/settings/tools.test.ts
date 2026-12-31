@@ -93,11 +93,10 @@ describe("level", () => {
     expect(level(settings([whole("files.read", "allow"), whole("files.read", "ask")]), READ)).toBe("ask");
   });
 
-  it("takes each of the three choices on a tool that sends a mail", () => {
-    for (const wanted of ["always", "ask", "never"] as const) {
-      expect(level(withLevel(settings(), SEND, wanted), SEND)).toBe(wanted);
-    }
-    expect(level(settings([whole("mail.send", "allow")]), SEND)).toBe("always");
+  it("shows an each-time tool as « Demander » even under an allow rule, and keeps « Jamais »", () => {
+    expect(level(settings([whole("mail.send", "allow")]), SEND)).toBe("ask");
+    expect(level(withLevel(settings(), SEND, "always"), SEND)).toBe("ask");
+    expect(level(withLevel(settings(), SEND, "never"), SEND)).toBe("never");
   });
 });
 
