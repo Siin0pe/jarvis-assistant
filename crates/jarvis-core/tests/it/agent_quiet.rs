@@ -1,10 +1,9 @@
 //! `listen.pause` and `turn.stop`, the core tools the model calls when the
 //! user asks it in their own words to pause or to stop talking: each ends
-//! the turn without asking the model again. A pause ends with the direct
-//! command's phrase unless the model already said something; a stop ends
-//! the turn interrupted, with nothing more said. The requests are phrases
-//! of the beta. The result of `ui.show`, a core tool too, is one text for
-//! the model and the HUD.
+//! the turn without asking the model again, with no phrase of Jarvis's: a
+//! pause ends it done with the model's own words, if any, a stop
+//! interrupted. The requests are phrases of the beta. The result of
+//! `ui.show`, a core tool too, is one text for the model and the HUD.
 
 use crate::support::fakes;
 
@@ -52,7 +51,7 @@ fn says_then_calls(said: &str, tool: &str) -> Answer {
 }
 
 #[tokio::test]
-async fn pause_said_with_more_words_pauses_and_ends_with_the_pause_phrase() {
+async fn pause_said_with_more_words_ends_the_turn_with_no_phrase_of_jarvis() {
     let model = fakes::model(vec![calls(&[("listen.pause", "{}")])]);
     let tools = FakeTools::new(&[]);
     let events = run(
@@ -62,13 +61,13 @@ async fn pause_said_with_more_words_pauses_and_ends_with_the_pause_phrase() {
     .await;
 
     assert_eq!(used(&events), ["listen.pause"]);
-    assert_eq!(answer_text(&events), "Je me mets en pause.");
+    assert_eq!(answer_text(&events), "");
     assert_eq!(status(&events), (TurnStatus::Done, None));
     assert_eq!(model.requests().len(), 1, "the model is not asked again");
 }
 
 #[tokio::test]
-async fn a_pause_the_model_already_worded_adds_no_phrase() {
+async fn a_pause_keeps_the_models_own_words() {
     let model = fakes::model(vec![says_then_calls("D'accord.", "listen.pause")]);
     let tools = FakeTools::new(&[]);
     let events = run(
@@ -99,7 +98,7 @@ async fn stop_talking_ends_the_turn_interrupted_with_nothing_more_said() {
 }
 
 #[tokio::test]
-async fn a_pause_worded_after_a_tool_adds_no_phrase() {
+async fn a_pause_after_a_tool_keeps_the_models_own_words() {
     let model = fakes::model(vec![
         calls(&[("ui.show", r#"{"view":"orb"}"#)]),
         says_then_calls("D'accord", "listen.pause"),

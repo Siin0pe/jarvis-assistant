@@ -156,7 +156,7 @@ fn every_summary_and_receipt_is_worded_in_each_language_and_shows_no_identifier(
         let manifest = PluginManifest::from_toml(&text).expect("a valid manifest");
         let tools = manifest.engine.iter().flat_map(|engine| &engine.tools);
         let worded = tools.flat_map(|tool| {
-            let texts = tool.summary.iter().chain(&tool.receipt);
+            let texts = tool.summary.iter().chain(&tool.receipt).chain(&tool.slow);
             texts.map(move |text| (tool, text))
         });
         for (tool, text) in worded {
@@ -180,27 +180,15 @@ fn every_summary_and_receipt_is_worded_in_each_language_and_shows_no_identifier(
 }
 
 #[test]
-fn a_look_at_the_screen_says_its_wait_in_each_language() {
-    let mut slow = Vec::new();
-    for path in manifests() {
-        let text = fs::read_to_string(&path).expect("a readable manifest");
-        let manifest = PluginManifest::from_toml(&text).expect("a valid manifest");
-        for tool in manifest.engine.iter().flat_map(|engine| &engine.tools) {
-            if let Some(said) = &tool.slow {
-                assert_ne!(
-                    said.get(Lang::En),
-                    said.get(Lang::Fr),
-                    "{} is worded once",
-                    tool.name
-                );
-                slow.push((tool.name.clone(), said.get(Lang::Fr).to_owned()));
-            }
-        }
-    }
-    assert!(
-        slow.contains(&("screen.look".to_owned(), "Je regarde ton écran.".to_owned())),
-        "{slow:?}"
-    );
+fn a_look_at_the_screen_declares_no_sentence_to_say() {
+    let look = manifests()
+        .into_iter()
+        .map(|path| fs::read_to_string(&path).expect("a readable manifest"))
+        .map(|text| PluginManifest::from_toml(&text).expect("a valid manifest"))
+        .flat_map(|manifest| manifest.engine.into_iter().flat_map(|engine| engine.tools))
+        .find(|tool| tool.name == "screen.look")
+        .expect("the screen plugin's look");
+    assert_eq!(look.slow, None);
 }
 
 /// The images and the course's PDF have a tool that opens them, and no kind

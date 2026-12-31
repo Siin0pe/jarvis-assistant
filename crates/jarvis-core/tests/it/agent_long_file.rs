@@ -541,10 +541,8 @@ async fn long_files_opened_side_by_side_are_read_one_after_the_other() {
     let expected = [
         ("starts", first),
         ("starts", second),
-        ("is long", first),
         ("goes on", first),
         ("ends", first),
-        ("is long", second),
         ("goes on", second),
         ("ends", second),
     ]

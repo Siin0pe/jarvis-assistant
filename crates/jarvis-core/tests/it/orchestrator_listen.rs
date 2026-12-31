@@ -31,8 +31,7 @@ async fn woke_by_the_key(s: &mut Setup) {
 }
 
 /// The next event but notices is `listen.state` with `state`, and the voice
-/// was told. The phrase confirming a pause is
-/// `orchestrator_direct.rs`'s.
+/// was told.
 async fn now(s: &mut Setup, state: ListenState) {
     let mut event = next(&mut s.events).await.event;
     while matches!(event, Event::Notice { .. } | Event::ListenPartial { .. }) {

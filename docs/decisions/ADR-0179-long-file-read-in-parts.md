@@ -1,6 +1,6 @@
 # ADR-0179: A long file is read whole, in parts, by the core
 
-- Status: Proposed; point 4 superseded by [ADR-0220](ADR-0220-part-notes-kept-as-written.md)
+- Status: Proposed; point 4 superseded by [ADR-0220](ADR-0220-part-notes-kept-as-written.md); the wait sentence of point 6 superseded by [ADR-0231](ADR-0231-no-fixed-phrase-while-jarvis-works.md)
 - Date: 2026-12-28
 - Ticket: JAR-762
 - Amends: the limit of a text that is read, point 8 of [ADR-0063](ADR-0063-files-plugin.md); completes [ADR-0126](ADR-0126-attached-files.md)

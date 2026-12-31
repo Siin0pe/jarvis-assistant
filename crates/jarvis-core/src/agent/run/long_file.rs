@@ -24,7 +24,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::super::attached::{file_name, has_lines, may_lack_its_end};
 use super::super::prompt::{PromptBudget, input_text};
-use super::ending::{say_lines_cut, say_partly_read, say_reading_whole};
+use super::ending::{say_lines_cut, say_partly_read};
 use super::parts::Parts;
 use super::stop::{Stop, emit, race};
 use lines::{
@@ -250,8 +250,6 @@ impl Reading {
             .is_some_and(|given| given.values().filter(|value| !value.is_null()).count() == 1);
         if !whole {
             say_partly_read(self.lang, file_name(path), cancel, events).await?;
-        } else if of_file {
-            say_reading_whole(self.lang, call.id.clone(), cancel, events).await?;
         }
         // The turn read enough already: the beginning, as it is.
         if read.len() <= room {

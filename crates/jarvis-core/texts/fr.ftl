@@ -1,12 +1,10 @@
 # Catalogue du cœur (ADR-0175) : ce que Jarvis affiche et dit.
-paused = Je me mets en pause.
 still-answering = Je n'ai pas fini de répondre.
 confirm-on-screen = Confirme celle-là à l'écran.
 unclear-answer = Je n'ai pas compris si je dois le faire.
 model-not-ready = Le modèle n'est pas encore prêt.
 too-many-files = Je prends 10 fichiers au plus par demande.
 too-many-images = Je regarde 4 images au plus par demande.
-long-file-reading = C'est un long fichier, je le lis en entier.
 long-file-partly-read = { $name } est trop long pour que je le lise en entier : je n'en lis que le début.
 long-file-lines-cut = { $name } : tu demandes { $asked } lignes, c'est trop à la fois, je n'en prends que { $given }.
 update-installing = Jarvis se met à jour : redemande dans un instant.

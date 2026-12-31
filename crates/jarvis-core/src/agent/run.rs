@@ -221,7 +221,7 @@ async fn turn(
             let tools = (&mut deferred, &mut reader, &mut with_tools);
             update_tools(parts, context, budget, tools, &mut request, joined, cancel).await?;
             if let Some(quiet) = outcome.quiet {
-                return ending::end_quietly(quiet, context, said, cancel, events).await;
+                return ending::end_quietly(quiet);
             }
             if repeats.note(aside.counted, &outcome.done, &aside.loading) {
                 break;

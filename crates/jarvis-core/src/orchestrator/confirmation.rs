@@ -1,17 +1,14 @@
 //! The ready-made phrases the core says or shows without the model, in the
 //! language the user spoke. A leaf: the orchestrator's methods name it, so
-//! it imports none of them. The pause's phrase is the one `listen.pause`
-//! ends a turn with.
+//! it imports none of them.
 
 use jarvis_protocol::Lang;
 
-use crate::{messages, quiet_tool};
+use crate::messages;
 
 /// A ready-made phrase of the core.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Confirmation {
-    /// A pause: listening stopped, the conversation is kept.
-    Paused,
     /// A command refused because a turn runs, which goes on.
     StillAnswering,
     /// « oui » to a card that takes it on screen only
@@ -35,7 +32,6 @@ impl Confirmation {
     /// The phrase, in `lang`.
     pub(super) fn text(self, lang: Lang) -> String {
         match self {
-            Self::Paused => quiet_tool::paused_text(lang),
             Self::StillAnswering => messages::still_answering(lang),
             Self::OnScreen => messages::confirm_on_screen(lang),
             Self::Unclear => messages::unclear_answer(lang),
@@ -54,7 +50,6 @@ mod tests {
     #[test]
     fn every_confirmation_is_written_in_the_users_language() {
         for (confirmation, french, english) in [
-            (Confirmation::Paused, "Je me mets en pause.", "Pausing."),
             (
                 Confirmation::StillAnswering,
                 "Je n'ai pas fini de répondre.",

@@ -22,23 +22,18 @@ async fn pause_said_with_more_words_pauses_through_the_model_and_keeps_the_conve
     wake(&s.orchestrator, &mut s.events).await;
     let conversation = s.orchestrator.session().id;
 
-    let turn_id = spoken_turn(&mut s, "Pause, s'il te plaît, Jarvis.", Lang::Fr).await;
+    spoken_turn(&mut s, "Pause, s'il te plaît, Jarvis.", Lang::Fr).await;
     assert_eq!(s.orchestrator.listen_state(), ListenState::Paused);
     assert_eq!(s.voice.listen_state(), ListenState::Paused);
     let turn = s.orchestrator.session().turns.pop().unwrap();
-    assert_eq!(turn.output, "Je me mets en pause.");
+    assert_eq!(turn.output, "");
     assert_eq!(turn.status, TurnStatus::Done);
-    assert!(
-        s.voice
-            .spoken()
-            .iter()
-            .any(|(id, text, _)| *id == turn_id && text == "Je me mets en pause.")
-    );
+    let spoken = s.voice.spoken();
+    assert!(spoken.is_empty(), "{spoken:?}");
 
     // What is said during the pause opens no turn; « Jarvis » takes the
     // same conversation up again: the next turn is the request said after
     // it. The voice's events are read in order.
-    s.voice.emit(VoiceEvent::TtsEnded { turn_id });
     s.voice.emit(VoiceEvent::SpeechStart);
     s.voice.emit(said("Va voir si tu réponds.", Lang::Fr));
     s.voice.emit(VoiceEvent::Wake);

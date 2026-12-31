@@ -100,8 +100,7 @@ pub enum EngineEvent {
     Speed(f32),
     /// A tool call starts, allowed by the gate (`tool_use`).
     ToolUse(ToolCall),
-    /// An allowed call starts whose tool is slow (its manifest's `slow`),
-    /// or gave a long file that the core reads in parts (ADR-0179):
+    /// An allowed call starts whose tool is slow (its manifest's `slow`):
     /// the sentence that says the wait, in the turn's language, said by
     /// the core, never the model (ADR-0108).
     ToolSlow {
