@@ -1,6 +1,6 @@
 # ADR-0226: The system prompt keeps general rules only
 
-- Status: Proposed; supersedes the order of point 1 of [ADR-0099](ADR-0099-plugins-off-offered-by-the-model.md), the note on files opened earlier in [ADR-0126](ADR-0126-attached-files.md) and [ADR-0222](ADR-0222-model-opens-attached-files.md), and « the rule stands » in point 2 of [ADR-0108](ADR-0108-slow-tool-says-its-wait.md)
+- Status: Proposed; supersedes the order of point 1 of [ADR-0099](ADR-0099-plugins-off-offered-by-the-model.md), the note on files opened earlier in [ADR-0126](ADR-0126-attached-files.md) and [ADR-0222](ADR-0222-model-opens-attached-files.md), « the rule stands » in point 2 of [ADR-0108](ADR-0108-slow-tool-says-its-wait.md), and the prompt's part in point 2 of [ADR-0118](ADR-0118-turn-speech-pacing-and-stale-announcements.md)
 - Date: 2026-12-31
 - Ticket: JAR-889
 
