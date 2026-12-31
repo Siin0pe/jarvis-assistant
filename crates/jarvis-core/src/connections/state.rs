@@ -61,7 +61,8 @@ pub(super) struct AccountEntry {
     pub(super) plugin_id: PluginId,
     pub(super) decl: AccountDecl,
     pub(super) state: AccountState,
-    /// No token is lent while an unlink has not finished.
+    /// No token is lent while an unlink has not finished, nor after one that
+    /// could not clear the vault until a sign-in succeeds.
     pub(super) blocked: bool,
     pub(super) run: Option<(CancellationToken, JoinHandle<()>)>,
 }

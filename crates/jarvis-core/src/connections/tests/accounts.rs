@@ -23,6 +23,7 @@ const SHORT: &str = "short-access-token";
 struct Script2 {
     grant: Option<Vec<String>>,
     narrow: bool,
+    refuse: bool,
     hold: Option<Arc<Notify>>,
     fail_forget: bool,
     forgets: usize,
@@ -33,6 +34,7 @@ impl Default for Script2 {
         Self {
             grant: None,
             narrow: false,
+            refuse: false,
             hold: None,
             fail_forget: false,
             forgets: 0,
@@ -83,6 +85,12 @@ impl AccountConnector for FakeAccounts {
             }
         }
         let mut script = self.0.lock();
+        if script.refuse {
+            return Err(ConnectError::Failed {
+                failure: ConnectionFailure::AuthorizationRefused,
+                detail: "refused".to_owned(),
+            });
+        }
         let grant = if script.narrow {
             vec!["read".to_owned()]
         } else {
@@ -292,4 +300,44 @@ async fn unlinking_cancels_a_sign_in_under_way_and_a_vault_failure_keeps_the_tok
         }
     ));
     assert!(host.tokens(&plugin).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_failed_sign_in_after_a_failed_unlink_keeps_the_token_blocked() {
+    let accounts = Arc::new(FakeAccounts(Mutex::new(Script2 {
+        fail_forget: true,
+        ..Script2::default()
+    })));
+    let host = host(Arc::clone(&accounts));
+    let plugin = PluginId::new("jarvis.echo");
+    let account = AccountId::new("echo");
+    host.register_plugin_accounts(&plugin, true, vec![decl(&["read"])]);
+
+    host.link_account(&plugin, &account).await.unwrap();
+    assert_eq!(wait_linked(&host).await, AccountState::Linked);
+    let unlinked = host.unlink_account(&plugin, &account).await.unwrap_err();
+    assert!(matches!(
+        unlinked,
+        jarvis_protocol::CommandError::AccountFailed {
+            failure: ConnectionFailure::VaultUnavailable
+        }
+    ));
+
+    accounts.0.lock().refuse = true;
+    host.link_account(&plugin, &account).await.unwrap();
+    assert!(matches!(
+        wait_linked(&host).await,
+        AccountState::Failed {
+            failure: ConnectionFailure::AuthorizationRefused
+        }
+    ));
+    assert!(
+        host.tokens(&plugin).await.is_empty(),
+        "a sign-in that fails after a failed unlink must not lend the old token"
+    );
+
+    accounts.0.lock().refuse = false;
+    host.link_account(&plugin, &account).await.unwrap();
+    assert_eq!(wait_linked(&host).await, AccountState::Linked);
+    assert_eq!(host.tokens(&plugin).await.len(), 1);
 }

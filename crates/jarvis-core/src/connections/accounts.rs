@@ -39,15 +39,48 @@ impl Inner {
             }
         };
         if changed {
-            self.bus.publish(
-                None,
-                Event::AccountState {
-                    plugin_id: plugin_id.clone(),
-                    account_id: account_id.clone(),
-                    state,
-                },
-            );
+            self.publish_account_state(plugin_id, account_id, state);
         }
+    }
+
+    /// Lifts the block a failed unlink left, sets the account `linked` and
+    /// publishes it when the state changed.
+    pub(super) fn mark_account_linked(&self, plugin_id: &PluginId, account_id: &AccountId) {
+        let changed = {
+            let mut accounts = self.accounts.lock();
+            let Some(entry) = accounts
+                .iter_mut()
+                .find(|entry| &entry.plugin_id == plugin_id && &entry.decl.id == account_id)
+            else {
+                return;
+            };
+            entry.blocked = false;
+            if entry.state == AccountState::Linked {
+                false
+            } else {
+                entry.state = AccountState::Linked;
+                true
+            }
+        };
+        if changed {
+            self.publish_account_state(plugin_id, account_id, AccountState::Linked);
+        }
+    }
+
+    fn publish_account_state(
+        &self,
+        plugin_id: &PluginId,
+        account_id: &AccountId,
+        state: AccountState,
+    ) {
+        self.bus.publish(
+            None,
+            Event::AccountState {
+                plugin_id: plugin_id.clone(),
+                account_id: account_id.clone(),
+                state,
+            },
+        );
     }
 }
 
@@ -154,7 +187,6 @@ impl ConnectionHost {
             ) {
                 return Ok(());
             }
-            entry.blocked = false;
             let cancel = CancellationToken::new();
             (entry.decl.clone(), cancel)
         };
@@ -171,8 +203,7 @@ impl ConnectionHost {
                 .await;
             match result {
                 Ok(()) => {
-                    host.inner
-                        .set_account_state(&plugin, &account, AccountState::Linked);
+                    host.inner.mark_account_linked(&plugin, &account);
                 }
                 Err(err) => {
                     run::log_failure(&err, "account authorize");
