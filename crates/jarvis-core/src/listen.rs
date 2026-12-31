@@ -338,7 +338,7 @@ impl ListenController {
             let elsewhere = in_window && timers.ignores(&said, cut_jarvis, follow_up);
             let heard = in_window && !elsewhere;
             let decision = if heard {
-                timers.count_heard(&said)
+                count::heard(&mut timers, &said)
             } else if elsewhere {
                 OnTranscript::Ignored
             } else {

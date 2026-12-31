@@ -211,19 +211,44 @@ pub(crate) fn setup_engine_clocked(
     cards: Arc<FakeCards>,
     clock: Arc<dyn Clock>,
 ) -> Arc<Orchestrator> {
-    Arc::new(Orchestrator::new(
-        OrchestratorPorts {
-            engine,
-            judge: Arc::new(jarvis_protocol::mock::MockSpeechJudge::new(Vec::new())),
-            voice,
-            profiles: Arc::new(FakeProfiles::new()),
-            cards,
-            settings: Arc::new(MockSettingsStore::new(voice_output)),
-            sessions,
-            memory: Arc::new(Memory::new(Arc::new(MockMemoryStore::new()))),
-            clock,
-        },
-        bus,
-        config(voice_output),
-    ))
+    let ports = engine_ports(engine, voice, voice_output, sessions, cards, clock);
+    Arc::new(Orchestrator::new(ports, bus, config(voice_output)))
+}
+
+/// [`setup_engine_on`], the sentences said while Jarvis is busy judged by
+/// `judge`.
+pub(crate) fn setup_engine_judged(
+    engine: Arc<dyn Engine>,
+    voice: Arc<MockVoiceLink>,
+    bus: EventBus,
+    voice_output: bool,
+    judge: Arc<MockSpeechJudge>,
+) -> Arc<Orchestrator> {
+    let sessions = Arc::new(SessionManager::new(Arc::new(MockSessionStore::new())));
+    let cards = Arc::new(FakeCards::default());
+    let clock = Arc::new(FixedClock);
+    let mut ports = engine_ports(engine, voice, voice_output, sessions, cards, clock);
+    ports.judge = judge;
+    Arc::new(Orchestrator::new(ports, bus, config(voice_output)))
+}
+
+fn engine_ports(
+    engine: Arc<dyn Engine>,
+    voice: Arc<MockVoiceLink>,
+    voice_output: bool,
+    sessions: Arc<SessionManager>,
+    cards: Arc<FakeCards>,
+    clock: Arc<dyn Clock>,
+) -> OrchestratorPorts {
+    OrchestratorPorts {
+        engine,
+        judge: Arc::new(MockSpeechJudge::new(Vec::new())),
+        voice,
+        profiles: Arc::new(FakeProfiles::new()),
+        cards,
+        settings: Arc::new(MockSettingsStore::new(voice_output)),
+        sessions,
+        memory: Arc::new(Memory::new(Arc::new(MockMemoryStore::new()))),
+        clock,
+    }
 }

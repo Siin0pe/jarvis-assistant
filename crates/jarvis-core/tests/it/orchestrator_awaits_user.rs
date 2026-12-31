@@ -12,13 +12,13 @@ use crate::support::time;
 use std::sync::Arc;
 
 use jarvis_core::{Delivery, EventBus, Orchestrator};
-use jarvis_protocol::mock::MockVoiceLink;
+use jarvis_protocol::mock::{MockSpeechJudge, MockVoiceLink};
 use jarvis_protocol::{
-    CORE_PLUGIN, EngineEvent, Event, EventEnvelope, Lang, Notice, NoticeLevel, PluginId, ToolCall,
-    ToolCallId, ToolOutcome, ToolResult, TurnStatus,
+    CORE_PLUGIN, EngineEvent, Event, EventEnvelope, Lang, Notice, NoticeLevel, PluginId,
+    SpokenIntent, ToolCall, ToolCallId, ToolOutcome, ToolResult, TurnStatus,
 };
 use serde_json::json;
-use support::{DrivenEngine, said, setup_engine_on, until, wake};
+use support::{DrivenEngine, said, setup_engine_judged, until, wake};
 use time::after;
 use tokio::sync::broadcast::Receiver;
 use tokio::task::JoinHandle;
@@ -29,6 +29,7 @@ struct Waiting {
     _orchestrator: Arc<Orchestrator>,
     engine: Arc<DrivenEngine>,
     voice: Arc<MockVoiceLink>,
+    judge: Arc<MockSpeechJudge>,
     bus: EventBus,
     events: Receiver<EventEnvelope>,
     /// What says the wait.
@@ -52,7 +53,14 @@ async fn waiting() -> Waiting {
     let voice = Arc::new(MockVoiceLink::default());
     let bus = EventBus::new();
     let mut events = bus.subscribe();
-    let orchestrator = setup_engine_on(engine.clone(), voice.clone(), bus.clone(), true);
+    let judge = Arc::new(MockSpeechJudge::new(Vec::new()));
+    let orchestrator = setup_engine_judged(
+        engine.clone(),
+        voice.clone(),
+        bus.clone(),
+        true,
+        judge.clone(),
+    );
     let listener = orchestrator.listen().unwrap();
     wake(&orchestrator, &mut events).await;
     voice.emit(said("Lis mes mails.", Lang::Fr));
@@ -79,6 +87,7 @@ async fn waiting() -> Waiting {
         _orchestrator: orchestrator,
         engine,
         voice,
+        judge,
         bus,
         events,
         notice,
@@ -132,6 +141,7 @@ async fn a_reminder_and_a_sentence_for_someone_else_leave_the_wait_and_stop_ends
     );
     let rung = next_notice(&mut w.events).await;
     assert_eq!(rung.turn_id, None);
+    w.judge.queue(Some(SpokenIntent::Nothing));
     w.voice.emit(said("On mange dans dix minutes", Lang::Fr));
     after(1_000).await;
     while let Ok(envelope) = w.events.try_recv() {

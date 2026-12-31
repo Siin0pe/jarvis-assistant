@@ -6,6 +6,7 @@ use jarvis_protocol::ListenState;
 use tokio::time::Instant;
 
 use super::ListenController;
+use super::count;
 use super::follow_up::{FollowUp, Said};
 use super::journal::{self, Marks, OnTranscript};
 use super::sentence::Sentence;
@@ -56,7 +57,7 @@ impl ListenController {
             && !ignored
             && (in_window || (timers.follows_up() && !timers.card_answered));
         let decision = if heard {
-            timers.count_heard(&said)
+            count::heard(&mut timers, &said)
         } else if ignored {
             OnTranscript::Ignored
         } else {
