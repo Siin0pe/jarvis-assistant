@@ -70,7 +70,7 @@ fn a_stopped_source_loses_its_line() {
     let events = published(&mut events);
     assert_eq!(events.len(), 2);
     assert_eq!(events[0].len(), 1);
-    assert!(events[1].is_empty());
+    assert_eq!(events[1], [] as [HomeEntry; 0]);
 }
 
 #[test]
@@ -102,7 +102,7 @@ fn an_undeclared_line_or_open_is_dropped() {
     bad.open = Some(HomeOpen::Credit);
     home.set(&plugin, Some(bad));
     let led = published(&mut events);
-    assert!(led.last().unwrap().is_empty());
+    assert_eq!(led.last().unwrap().as_slice(), &[] as &[HomeEntry]);
 }
 
 #[test]
