@@ -111,8 +111,8 @@ mod tests {
 
     use jarvis_core::{EventBus, PermissionGate, PlanFacts, PlanGate, Verdict};
     use jarvis_protocol::{
-        Command, Event, Lang, PermissionReason, PermissionSettings, PluginId, ToolAccess, ToolCall,
-        ToolCallId, ToolPolicy, TurnId, UserDecision,
+        Command, Event, Lang, PermissionReason, PermissionSettings, PluginId, ToolAsk, ToolCall,
+        ToolCallId, ToolEffect, ToolPolicy, TurnId, UserDecision,
     };
 
     use super::*;
@@ -325,9 +325,14 @@ mod tests {
     fn files_write() -> ToolPolicy {
         ToolPolicy {
             name: "files.write".to_owned(),
-            confirm: None,
+            effect: ToolEffect {
+                changes: true,
+                reversible: true,
+                leaves: false,
+                ask: ToolAsk::Never,
+            },
             confirm_when: None,
-            access: ToolAccess::Changes,
+            shallow: false,
             summary: None,
             paths: vec!["/path".to_owned()],
             path_lookup: None,

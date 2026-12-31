@@ -189,14 +189,14 @@ mod tests {
                 name: "only_receipt".to_owned(),
                 label: None,
                 receipt: Some(Localized::en_fr("Done", "Fait")),
-                confirm: None,
+                effect: jarvis_protocol::ToolEffect::cautious(),
                 card: Vec::new(),
             },
             KnownTool {
                 name: "only_label".to_owned(),
                 label: Some(ToolLabel::en_fr("Do it", "Le faire")),
                 receipt: None,
-                confirm: None,
+                effect: jarvis_protocol::ToolEffect::cautious(),
                 card: Vec::new(),
             },
         ];

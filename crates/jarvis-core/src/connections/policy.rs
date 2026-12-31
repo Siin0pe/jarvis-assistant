@@ -8,7 +8,7 @@
 //! of another server unless its name says it only reads, drafts or labels: a
 //! catalogue server's name can only make a tool asked more, never less.
 
-use jarvis_protocol::{KnownServer, MailUse, PermissionReason, ToolAccess, ToolPolicy, ToolSpec};
+use jarvis_protocol::{KnownServer, MailUse, ToolAsk, ToolEffect, ToolPolicy, ToolSpec};
 
 use super::words::{self, Words};
 use crate::messages;
@@ -57,25 +57,42 @@ const WRITES: [&str; 8] = [
     "create", "add", "update", "set", "write", "insert", "upload", "edit",
 ];
 
-/// Why `tool`, of the catalogue's `server` or of another one, asks. A
-/// catalogue service may declare why a tool asks; otherwise the catalogue's
-/// servers offer a closed list of tools, so a name is enough to tell which
-/// of them cannot be taken back. Another server's name says nothing.
-pub(super) fn reason(server: Option<&KnownServer>, tool: &str) -> PermissionReason {
-    if let Some(reason) = server
+/// An online change that asks by default and may be allowed for good.
+pub(super) const ONLINE_CHANGE: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: true,
+    leaves: true,
+    ask: ToolAsk::Default,
+};
+
+/// An online change that asks each time and cannot be allowed for good.
+pub(super) const ONLINE_EACH_TIME: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: false,
+    leaves: true,
+    ask: ToolAsk::EachTime,
+};
+
+/// What `tool`, of the catalogue's `server` or of another one, declares or
+/// asks by its name. A catalogue service declares its tools' effect;
+/// otherwise the catalogue's servers offer a closed list of tools, so a name
+/// is enough to tell which of them cannot be taken back. Another server's
+/// name says nothing.
+pub(super) fn effect(server: Option<&KnownServer>, tool: &str) -> ToolEffect {
+    if let Some(effect) = server
         .and_then(|server| server.tool(tool))
-        .and_then(|tool| tool.confirm)
+        .map(|tool| tool.effect)
     {
-        return reason;
+        return effect;
     }
     let name = tool.to_lowercase();
     let holds = |words: &[&str]| words.iter().any(|word| name.contains(word));
     let unknown = server.is_none()
         && (holds(&WRITES) || !REVERSIBLE_VERBS.contains(&first_word(tool).as_str()));
     if holds(&IRREVERSIBLE) || unknown {
-        PermissionReason::OnlineIrreversible
+        ONLINE_EACH_TIME
     } else {
-        PermissionReason::OnlineService
+        ONLINE_CHANGE
     }
 }
 
@@ -140,9 +157,9 @@ pub(super) fn for_tool(server: Option<&KnownServer>, spec: &ToolSpec) -> ToolPol
     ToolPolicy {
         ids: given_ids(server, spec),
         name: spec.name.clone(),
-        confirm: Some(reason(server, &spec.name)),
+        effect: effect(server, &spec.name),
         confirm_when: None,
-        access: ToolAccess::Changes,
+        shallow: false,
         summary: None,
         label,
         paths: Vec::new(),
@@ -167,9 +184,9 @@ pub(super) fn for_local_tool(spec: &ToolSpec) -> ToolPolicy {
     ToolPolicy {
         ids: Vec::new(),
         name: spec.name.clone(),
-        confirm: Some(PermissionReason::OnlineService),
+        effect: ONLINE_CHANGE,
         confirm_when: None,
-        access: ToolAccess::Changes,
+        shallow: false,
         summary: None,
         label: None,
         paths: Vec::new(),
@@ -213,8 +230,8 @@ mod tests {
     fn a_connection_tool_is_a_change_that_asks_by_default() {
         let server = server("google_calendar");
         let policy = for_tool(server.as_ref(), &spec("events.create"));
-        assert_eq!(policy.confirm, Some(PermissionReason::OnlineService));
-        assert!(!policy.access.reads_only());
+        assert_eq!(policy.effect, ONLINE_CHANGE);
+        assert!(policy.effect.changes);
         assert!(policy.untrusted_output);
         assert!(!policy.hears_request);
     }
@@ -222,9 +239,9 @@ mod tests {
     #[test]
     fn a_local_connections_tool_asks_by_default_and_allows_always() {
         let policy = for_local_tool(&spec("delete_everything"));
-        assert_eq!(policy.confirm, Some(PermissionReason::OnlineService));
-        assert!(!policy.confirm.unwrap().this_time_only());
-        assert!(!policy.access.reads_only());
+        assert_eq!(policy.effect, ONLINE_CHANGE);
+        assert_eq!(policy.effect.ask, ToolAsk::Default);
+        assert!(policy.effect.changes);
         assert!(policy.untrusted_output);
         assert!(!policy.hears_request);
         let receipt = policy.receipt.expect("a receipt");
@@ -272,7 +289,7 @@ mod tests {
         let outlook = server("outlook");
         for &tool in outlook::OFFERED {
             assert_eq!(
-                reason(outlook.as_ref(), tool).this_time_only(),
+                effect(outlook.as_ref(), tool).ask == ToolAsk::EachTime,
                 tool == outlook::SEND_MESSAGE,
                 "{tool}"
             );
@@ -285,7 +302,7 @@ mod tests {
         for &tool in outlook::CALENDAR_OFFERED {
             let writes = [outlook::CREATE_EVENT, outlook::UPDATE_EVENT].contains(&tool);
             assert_eq!(
-                reason(calendar.as_ref(), tool).this_time_only(),
+                effect(calendar.as_ref(), tool).ask == ToolAsk::EachTime,
                 writes,
                 "{tool}"
             );
@@ -328,38 +345,32 @@ mod tests {
     }
 
     #[test]
-    fn only_the_mail_servers_own_sending_tools_send_a_mail() {
-        let asks = |id: Option<&str>, tool: &str| {
-            let server = id.and_then(server);
-            for_tool(server.as_ref(), &spec(tool)).confirm
-        };
-        let sending = |id: &str, offered: &[&'static str]| -> Vec<&'static str> {
-            offered
-                .iter()
-                .copied()
-                .filter(|tool| asks(Some(id), tool) == Some(PermissionReason::SendMail))
-                .collect()
-        };
-        let mut names = sending("gmail", jarvis_protocol::connection::gmail::OFFERED);
-        assert_eq!(
-            names,
-            [
-                jarvis_protocol::connection::gmail::SEND_MESSAGE,
-                jarvis_protocol::connection::gmail::FORWARD
-            ]
-        );
-        let from_outlook = sending("outlook", outlook::OFFERED);
-        assert_eq!(from_outlook, [outlook::SEND_MESSAGE]);
-        names.extend(from_outlook);
-        // The same names elsewhere may send anything, or nothing.
-        for id in [None, Some("google_calendar")] {
-            for tool in names.iter().chain(&["delete_forwarding_rule"]) {
-                assert_eq!(
-                    asks(id, tool),
-                    Some(PermissionReason::OnlineIrreversible),
-                    "{id:?} {tool}"
-                );
-            }
+    fn a_known_service_tool_takes_the_effect_it_declares() {
+        let gmail = server("gmail").expect("Gmail is known");
+        for tool in &gmail.tools {
+            assert_eq!(
+                for_tool(Some(&gmail), &spec(&tool.name)).effect,
+                tool.effect,
+                "{}",
+                tool.name
+            );
+        }
+        for tool in [
+            jarvis_protocol::connection::gmail::SEND_MESSAGE,
+            jarvis_protocol::connection::gmail::FORWARD,
+            outlook::SEND_MESSAGE,
+        ] {
+            let id = if tool == outlook::SEND_MESSAGE {
+                "outlook"
+            } else {
+                "gmail"
+            };
+            let server = server(id);
+            assert_eq!(
+                for_tool(server.as_ref(), &spec(tool)).effect.ask,
+                ToolAsk::EachTime,
+                "{tool}"
+            );
         }
     }
 
@@ -395,7 +406,11 @@ mod tests {
             "merge_branches",
             "move_file",
         ] {
-            assert!(reason(gmail.as_ref(), tool).this_time_only(), "{tool}");
+            assert_eq!(
+                effect(gmail.as_ref(), tool).ask,
+                ToolAsk::EachTime,
+                "{tool}"
+            );
         }
         for tool in [
             "create_draft",
@@ -412,7 +427,11 @@ mod tests {
             "read_slide_page",
             "add_slide",
         ] {
-            assert!(!reason(gmail.as_ref(), tool).this_time_only(), "{tool}");
+            assert_ne!(
+                effect(gmail.as_ref(), tool).ask,
+                ToolAsk::EachTime,
+                "{tool}"
+            );
         }
     }
 
@@ -434,7 +453,7 @@ mod tests {
             "run",
             "",
         ] {
-            assert!(reason(None, tool).this_time_only(), "{tool}");
+            assert_eq!(effect(None, tool).ask, ToolAsk::EachTime, "{tool}");
         }
         for tool in [
             "get_message",
@@ -453,7 +472,7 @@ mod tests {
             "label_thread",
             "unlabel_thread",
         ] {
-            assert!(!reason(None, tool).this_time_only(), "{tool}");
+            assert_ne!(effect(None, tool).ask, ToolAsk::EachTime, "{tool}");
         }
     }
 }

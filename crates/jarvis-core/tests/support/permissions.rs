@@ -11,13 +11,37 @@ use std::time::Duration;
 use jarvis_core::{AgentLoop, EventBus, OwnFolders, PathLookup, PathResolver, PermissionGate};
 use jarvis_protocol::mock::MockChatModel;
 use jarvis_protocol::{
-    Command, CommandOutcome, Decision, Engine, Event, EventEnvelope, Localized, PermissionReason,
-    PermissionRule, PermissionSettings, PermissionStore, PluginEngineSpec, PluginId, StoreError,
-    ToolAccess, ToolLabel, ToolPlan, ToolPolicy, UserDecision,
+    Command, CommandOutcome, Decision, Engine, Event, EventEnvelope, Localized, PermissionRule,
+    PermissionSettings, PermissionStore, PluginEngineSpec, PluginId, StoreError, ToolAsk,
+    ToolEffect, ToolLabel, ToolPlan, ToolPolicy, UserDecision,
 };
 use tokio::sync::broadcast::Receiver;
 
 use crate::support::fakes::{self, FakeTools, returns};
+
+/// A read that asks nothing by default.
+pub(crate) const READ_EFFECT: ToolEffect = ToolEffect {
+    changes: false,
+    reversible: true,
+    leaves: false,
+    ask: ToolAsk::Never,
+};
+
+/// A local change that asks nothing by default.
+pub(crate) const CHANGE_EFFECT: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: true,
+    leaves: false,
+    ask: ToolAsk::Never,
+};
+
+/// A deletion that asks by default.
+pub(crate) const DELETE_EFFECT: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: false,
+    leaves: false,
+    ask: ToolAsk::Default,
+};
 
 /// The Jarvis data folder of the tests.
 pub(crate) const DATA: &str = "/data/jarvis";
@@ -122,9 +146,14 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
     vec![
         ToolPolicy {
             name: "files.delete".to_owned(),
-            confirm: Some(PermissionReason::DeleteFile),
+            effect: ToolEffect {
+                changes: true,
+                reversible: false,
+                leaves: false,
+                ask: ToolAsk::Default,
+            },
             confirm_when: None,
-            access: ToolAccess::Changes,
+            shallow: false,
             summary: Some(Localized::en_fr("Delete {/path}", "Supprimer {/path}")),
             paths: vec!["/path".to_owned()],
             path_lookup: None,
@@ -143,9 +172,14 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
         },
         ToolPolicy {
             name: "files.read".to_owned(),
-            confirm: None,
+            effect: ToolEffect {
+                changes: false,
+                reversible: true,
+                leaves: false,
+                ask: ToolAsk::Never,
+            },
             confirm_when: None,
-            access: ToolAccess::Reads,
+            shallow: false,
             summary: Some(Localized::en_fr("Read {/path}", "Lire {/path}")),
             paths: vec!["/path".to_owned()],
             path_lookup: None,

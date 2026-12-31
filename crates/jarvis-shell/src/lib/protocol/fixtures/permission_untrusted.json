@@ -83,7 +83,13 @@
             },
             "summary": "envoyer « Re: Devis » à paul@example.org",
             "readOnly": false,
-            "reason": "send_mail",
+            "reason": null,
+            "effect": {
+              "changes": true,
+              "reversible": false,
+              "leaves": true,
+              "ask": "each-time"
+            },
             "needsValidation": true,
             "value": "paul@example.org",
             "folder": null,
@@ -122,7 +128,13 @@
               },
               "summary": "envoyer « Re: Devis » à paul@example.org",
               "readOnly": false,
-              "reason": "send_mail",
+              "reason": null,
+              "effect": {
+                "changes": true,
+                "reversible": false,
+                "leaves": true,
+                "ask": "each-time"
+              },
               "needsValidation": true,
               "value": "paul@example.org",
               "folder": null,

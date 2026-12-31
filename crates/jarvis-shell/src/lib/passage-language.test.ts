@@ -67,6 +67,7 @@ function deletionRequest(): PermissionRequest {
           summary,
           readOnly: false,
           reason: null,
+          effect: { changes: true, reversible: true, leaves: false, ask: "never" as const },
           needsValidation: true,
           value: null,
           folder: null,

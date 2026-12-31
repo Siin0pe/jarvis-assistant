@@ -12,7 +12,7 @@ use std::sync::LazyLock;
 use caseless::Caseless;
 use jarvis_protocol::spoken_name::is_spoken_name;
 use jarvis_protocol::stop_words::{STOP, nothing_but};
-use jarvis_protocol::{PermissionReason, PlannedCall, ToolPlan};
+use jarvis_protocol::{PlannedCall, ToolPlan};
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
@@ -322,7 +322,7 @@ impl Refusal {
 /// deletes, whatever its question says.
 pub(crate) fn only_does(plan: &ToolPlan, verb: StepVerb) -> bool {
     let does = |planned: &PlannedCall| {
-        let deletes = planned.reason.is_some_and(PermissionReason::deletes);
+        let deletes = planned.deletes();
         let question = planned.call.summary.as_ref().unwrap_or(&planned.summary);
         (verb == StepVerb::Delete && deletes)
             || words(question)

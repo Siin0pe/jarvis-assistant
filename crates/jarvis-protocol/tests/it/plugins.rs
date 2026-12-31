@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use jarvis_protocol::{Lang, PluginManifest, Requirements, ToolAccess};
+use jarvis_protocol::{Lang, PluginManifest, Requirements};
 
 /// Every plugin manifest of the repository, sorted by path.
 fn manifests() -> Vec<PathBuf> {
@@ -38,7 +38,7 @@ fn every_plugin_manifest_in_the_repository_parses() {
             // What it changes is told once done (ADR-0132).
             assert_eq!(
                 tool.receipt.is_some(),
-                tool.access == ToolAccess::Changes,
+                tool.effect.changes,
                 "{}: a receipt goes with a change",
                 tool.name
             );

@@ -134,6 +134,12 @@
             "summary": "reporter « appeler Paul » de 10 minutes",
             "readOnly": false,
             "reason": null,
+            "effect": {
+              "changes": true,
+              "reversible": true,
+              "leaves": false,
+              "ask": "never"
+            },
             "needsValidation": false,
             "value": null,
             "folder": null,

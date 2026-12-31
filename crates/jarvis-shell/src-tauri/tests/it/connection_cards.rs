@@ -29,9 +29,8 @@ use jarvis_core::{
 use jarvis_plugins::{Browser, HttpConnector, RegisteredClient, StdioLauncher, google_servers};
 use jarvis_protocol::{
     Command, Connection, ConnectionId, ConnectionSecret, ConnectionText, ConnectionUrl,
-    ConnectionVault, Event, Lang, McpConnector, McpSession, PermissionReason, PermissionSettings,
-    PermissionStore, StoreError, ToolAccess, ToolCall, ToolCallId, ToolPolicy, TurnId,
-    UserDecision,
+    ConnectionVault, Event, Lang, McpConnector, McpSession, PermissionSettings, PermissionStore,
+    StoreError, ToolAsk, ToolCall, ToolCallId, ToolEffect, ToolPolicy, TurnId, UserDecision,
 };
 use parking_lot::Mutex;
 use serde_json::{Value, json};
@@ -146,9 +145,14 @@ fn policy(name: &str) -> ToolPolicy {
     ToolPolicy {
         ids: Vec::new(),
         name: name.to_owned(),
-        confirm: Some(PermissionReason::OnlineService),
+        effect: ToolEffect {
+            changes: true,
+            reversible: true,
+            leaves: true,
+            ask: ToolAsk::Default,
+        },
         confirm_when: None,
-        access: ToolAccess::Changes,
+        shallow: false,
         summary: None,
         label: None,
         paths: Vec::new(),

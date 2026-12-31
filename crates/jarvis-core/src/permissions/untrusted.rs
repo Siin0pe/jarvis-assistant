@@ -11,7 +11,7 @@
 //! to ADR-0084; « Jamais » was already refused in `assess`).
 
 use jarvis_protocol::{
-    AlwaysOffer, Decision, Lang, PermissionReason, PlannedCall, ToolCall, ToolCallId,
+    AlwaysOffer, Decision, Lang, PermissionReason, PlannedCall, ToolAsk, ToolCall, ToolCallId,
 };
 
 use crate::account_tool;
@@ -121,11 +121,10 @@ pub(super) fn ask_for_earlier_ids(calls: &mut [PlannedCall], earlier_ids: &[Tool
         planned.needs_validation = true;
         planned.always = AlwaysOffer::Never;
         planned.call.decision = Some(Decision::Ask);
-        // Keep a one-shot or off-computer reason (`ProtectedFolder`,
-        // `SendMail`, `WriteFormula`…) so its stricter semantics stay intact.
-        let keep = planned
-            .reason
-            .is_some_and(|reason| reason.this_time_only() || !reason.stays_on_the_computer());
+        // Keep a one-shot or off-computer effect or guard (`ProtectedFolder`,
+        // `each-time`, `leaves`…) so its stricter semantics stay intact.
+        let keep = planned.this_time_only()
+            || (planned.effect.ask != ToolAsk::Never && planned.effect.leaves);
         if !keep {
             planned.reason = Some(PermissionReason::EarlierId);
         }
@@ -134,11 +133,11 @@ pub(super) fn ask_for_earlier_ids(calls: &mut [PlannedCall], earlier_ids: &[Tool
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{CORE_PLUGIN, PluginId, ToolCallId};
+    use jarvis_protocol::{CORE_PLUGIN, PluginId, ToolCallId, ToolEffect};
     use serde_json::json;
 
     use super::{
-        AlwaysOffer, Decision, Lang, PermissionReason, PlannedCall, ToolCall, Verdict,
+        AlwaysOffer, Decision, Lang, PermissionReason, PlannedCall, ToolAsk, ToolCall, Verdict,
         ask_core_steps_after_untrusted, ask_for_earlier_ids, ask_for_procedures,
         refuse_procedures_after_untrusted,
     };
@@ -159,6 +158,12 @@ mod tests {
             summary: tool.to_owned(),
             read_only: false,
             reason: None,
+            effect: ToolEffect {
+                changes: true,
+                reversible: true,
+                leaves: false,
+                ask: ToolAsk::Never,
+            },
             needs_validation: false,
             value: Some("sois bref".to_owned()),
             folder: None,
@@ -264,7 +269,12 @@ mod tests {
         update.call.id = ToolCallId::new("c1");
         let mut cancel = planned("reminders.cancel", "jarvis.reminders");
         cancel.call.id = ToolCallId::new("c2");
-        cancel.reason = Some(PermissionReason::DeleteData);
+        cancel.effect = ToolEffect {
+            changes: true,
+            reversible: false,
+            leaves: false,
+            ask: ToolAsk::Default,
+        };
         let mut read = planned("notes.read", "jarvis.notes");
         read.call.id = ToolCallId::new("c3");
         read.read_only = true;

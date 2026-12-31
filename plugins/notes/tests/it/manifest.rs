@@ -1,13 +1,13 @@
 //! The manifest is what the permission gate reads: every tool listed, the
 //! readers read-only, a removal asked on a card, the ids named, no right.
 
-use jarvis_protocol::{Lang, PermissionReason, PluginManifest};
+use jarvis_protocol::{Lang, PluginManifest, ToolAsk};
 
 const MANIFEST: &str = include_str!("../../jarvis-plugin.toml");
 
 /// What one declared tool says: its name, whether it reads, whether its
-/// result is untrusted, its confirm reason and its id arguments.
-type Declared<'a> = (&'a str, bool, bool, Option<PermissionReason>, Vec<&'a str>);
+/// result is untrusted, when it asks and its id arguments.
+type Declared<'a> = (&'a str, bool, bool, ToolAsk, Vec<&'a str>);
 
 #[test]
 fn the_plugin_is_off_asks_no_right_and_names_its_ids() {
@@ -23,9 +23,9 @@ fn the_plugin_is_off_asks_no_right_and_names_its_ids() {
         .map(|tool| {
             (
                 tool.name.as_str(),
-                tool.access.reads_only(),
+                !tool.effect.changes,
                 tool.untrusted_output,
-                tool.confirm,
+                tool.effect.ask,
                 tool.ids.iter().map(String::as_str).collect(),
             )
         })
@@ -34,18 +34,12 @@ fn the_plugin_is_off_asks_no_right_and_names_its_ids() {
     assert_eq!(
         tools,
         [
-            ("notes.add", false, false, None, vec![]),
-            ("notes.list", true, false, None, vec![]),
-            ("notes.read", true, false, None, id()),
-            ("notes.update", false, false, None, id()),
+            ("notes.add", false, false, ToolAsk::Never, vec![]),
+            ("notes.list", true, false, ToolAsk::Never, vec![]),
+            ("notes.read", true, false, ToolAsk::Never, id()),
+            ("notes.update", false, false, ToolAsk::Never, id()),
             // A note removed asks first (ADR-0112).
-            (
-                "notes.remove",
-                false,
-                false,
-                Some(PermissionReason::DeleteData),
-                id()
-            ),
+            ("notes.remove", false, false, ToolAsk::Default, id()),
         ]
     );
 }

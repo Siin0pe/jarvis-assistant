@@ -45,7 +45,13 @@
             },
             "summary": "lancer npm test dans projets\\api",
             "readOnly": false,
-            "reason": "system_command",
+            "reason": null,
+            "effect": {
+              "changes": true,
+              "reversible": true,
+              "leaves": true,
+              "ask": "default"
+            },
             "needsValidation": true,
             "value": "npm test -- --timeout=20000",
             "folder": "C:\\Users\\me\\projets\\api",
@@ -82,7 +88,13 @@
               },
               "summary": "lancer npm test dans projets\\api",
               "readOnly": false,
-              "reason": "system_command",
+              "reason": null,
+              "effect": {
+                "changes": true,
+                "reversible": true,
+                "leaves": true,
+                "ask": "default"
+              },
               "needsValidation": true,
               "value": "npm test -- --timeout=20000",
               "folder": "C:\\Users\\me\\projets\\api",

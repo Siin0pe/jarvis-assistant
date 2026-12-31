@@ -43,7 +43,7 @@ const AGENDA: ConnectionInfo = {
 
 const CONNECTED: ConnectionState = {
   status: "connected",
-  tools: [{ name: "events.create", description: "Crée un événement.", confirm: "online_service" }],
+  tools: [{ name: "events.create", description: "Crée un événement.", effect: { changes: true, reversible: true, leaves: true, ask: "default" } }],
 };
 
 const PERMISSIONS: CommandOutcome = {

@@ -3,6 +3,7 @@ import type { AlwaysOffer } from "./AlwaysOffer";
 import type { ConnectionCard } from "./ConnectionCard";
 import type { PermissionReason } from "./PermissionReason";
 import type { ToolCall } from "./ToolCall";
+import type { ToolEffect } from "./ToolEffect";
 
 /**
  * One tool call of a [`ToolPlan`], as the user sees it.
@@ -20,13 +21,20 @@ call: ToolCall,
  */
 summary: string, 
 /**
- * `true` when the tool only reads (`ToolPolicy::read_only`).
+ * `true` when the tool only reads (`effect.changes` is `false`).
  */
 readOnly: boolean, 
 /**
- * The spec's reason to confirm, for a sensitive tool.
+ * The guard of the core that asks this call each time, if one applies:
+ * a protected folder, a sensitive setting or an earlier identifier.
  */
 reason: PermissionReason | null, 
+/**
+ * The call's effect: the tool's declared effect, with its `ask` taken
+ * from `confirmWhen` when it names no argument, raised to `each-time`
+ * for a folder deleted with its content.
+ */
+effect: ToolEffect, 
 /**
  * `true` when the user must validate this call before it runs, given
  * its tool's permission and the rules.

@@ -96,21 +96,20 @@ pub enum ManifestError {
     /// pointer.
     #[error("receipt {0:?}: write arguments as {{/pointer}}")]
     BadReceipt(String),
-    /// A receipt on a tool that changes nothing: it has nothing to tell.
-    #[error("tool {0} changes nothing and cannot have a receipt")]
+    /// A receipt on a tool that does not change anything: it has nothing to
+    /// tell.
+    #[error("tool {0} does not change anything and cannot have a receipt")]
     ReceiptWithoutChange(String),
-    /// A tool that only reads (`access = "reads"` or `"readsShallow"`) and
-    /// needs confirmation.
+    /// A tool that only reads (`effect.changes = false`) and asks by default.
     #[error("tool {0} only reads and cannot need confirmation")]
     ReadOnlyConfirm(String),
-    /// A tool that names the argument to confirm by (`confirmWhen`) but no
-    /// reason to confirm (`confirm`).
-    #[error("tool {0} says confirmWhen without confirm")]
+    /// A tool that names the argument to confirm by (`confirmWhen`) but has
+    /// an effect that never asks (`effect.ask = "never"`).
+    #[error("tool {0} says confirmWhen without an effect that asks")]
     ConfirmWhenWithoutConfirm(String),
-    /// A tool that changes nothing (`access = "changesNothing"`) and needs
-    /// confirmation: it would be shown as a mere read.
-    #[error("tool {0} changes nothing and cannot need confirmation")]
-    ChangesNothingBeside(String),
+    /// A tool that changes something and says it reads one level only.
+    #[error("tool {0} changes something and cannot be shallow")]
+    ShallowChange(String),
     /// Two items of one kind of a manifest share a name.
     #[error("duplicate {kind} name {name}")]
     Duplicate {
@@ -131,11 +130,11 @@ pub enum ManifestError {
     /// A label left empty.
     #[error("{0} needs a label")]
     EmptyLabel(String),
-    /// A tool that is not `read_only` declares `slow`: its plan already
-    /// says the step.
-    #[error("tool {0} is slow but not read-only: its plan says the step")]
+    /// A tool that changes something declares `slow`: its plan already says
+    /// the step.
+    #[error("tool {0} is slow but changes something: its plan says the step")]
     SlowAnnounced(String),
-    /// A tool that opens attached files and does not only read, or whose path
+    /// A tool that opens attached files and changes something, or whose path
     /// is not one argument.
     #[error("tool {0} opens files: it must only read, with one argument for the path")]
     OpensMoreThanAFile(String),
@@ -172,7 +171,7 @@ pub enum ManifestError {
     #[error("tool {0} confirms a change and cannot use pathLookup = \"spokenFolders\"")]
     SpokenFoldersWithConfirm(String),
     /// A tool that only reads and declares approval-card fields.
-    #[error("tool {0} only reads and cannot declare card fields")]
+    #[error("tool {0} reads only and cannot declare card fields")]
     CardOnRead(String),
     /// A plugin that declares a line under the clock without the `notify`
     /// right.

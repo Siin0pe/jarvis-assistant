@@ -7,8 +7,9 @@ use serde_json::json;
 use crate::event::{Event, EventEnvelope};
 use crate::ids::{PlanId, PluginId, ToolCallId};
 use crate::permission::{
-    AlwaysOffer, Decision, PermissionReason, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
+    AlwaysOffer, Decision, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
 };
+use crate::plugin::{ToolAsk, ToolEffect};
 use crate::tool::{ToolCall, ToolOutcome, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::{Lang, ListenState};
@@ -74,7 +75,13 @@ pub fn permission_command() -> Vec<EventEnvelope> {
             call: run.clone(),
             summary: "lancer npm test dans projets\\api".into(),
             read_only: false,
-            reason: Some(PermissionReason::SystemCommand),
+            reason: None,
+            effect: ToolEffect {
+                changes: true,
+                reversible: true,
+                leaves: true,
+                ask: ToolAsk::Default,
+            },
             needs_validation: true,
             value: Some("npm test -- --timeout=20000".into()),
             folder: Some("C:\\Users\\me\\projets\\api".into()),
@@ -141,6 +148,32 @@ pub fn permission_command() -> Vec<EventEnvelope> {
         .done()
 }
 
+/// The plan of the mail sent after reading another one.
+fn untrusted_send_plan(send: ToolCall) -> ToolPlan {
+    ToolPlan {
+        id: PlanId::new("plan-8"),
+        calls: vec![PlannedCall {
+            call: send,
+            summary: "envoyer « Re: Devis » à paul@example.org".into(),
+            read_only: false,
+            reason: None,
+            effect: ToolEffect {
+                changes: true,
+                reversible: false,
+                leaves: true,
+                ask: ToolAsk::EachTime,
+            },
+            needs_validation: true,
+            value: Some("paul@example.org".into()),
+            folder: None,
+            always: AlwaysOffer::Never,
+            connection: None,
+        }],
+        announcement: "Je vais envoyer « Re: Devis » à paul@example.org, je le fais ?".into(),
+        untrusted_sources: vec!["Lire un mail".into()],
+    }
+}
+
 /// A reply to Paul asked after reading a mail: the card names the reading,
 /// text from outside the step may come from (ADR-0030), and offers no
 /// « always »: a mail is asked each time; the user answers « Non ».
@@ -160,22 +193,7 @@ pub fn permission_untrusted() -> Vec<EventEnvelope> {
         json!({ "to": "paul@example.org", "subject": "Re: Devis" }),
         "Envoyer « Re: Devis » à paul@example.org",
     );
-    let plan = ToolPlan {
-        id: PlanId::new("plan-8"),
-        calls: vec![PlannedCall {
-            call: send,
-            summary: "envoyer « Re: Devis » à paul@example.org".into(),
-            read_only: false,
-            reason: Some(PermissionReason::SendMail),
-            needs_validation: true,
-            value: Some("paul@example.org".into()),
-            folder: None,
-            always: AlwaysOffer::Never,
-            connection: None,
-        }],
-        announcement: "Je vais envoyer « Re: Devis » à paul@example.org, je le fais ?".into(),
-        untrusted_sources: vec!["Lire un mail".into()],
-    };
+    let plan = untrusted_send_plan(send);
     let asked = plan.calls[0].summary.clone();
     let request = PermissionRequest::new(plan.clone());
     Script::new(Some("turn-7"))

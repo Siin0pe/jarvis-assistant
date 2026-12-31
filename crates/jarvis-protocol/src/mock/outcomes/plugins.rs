@@ -6,21 +6,54 @@ use crate::command::CommandOutcome;
 use crate::ids::PluginId;
 use crate::plugin::{
     EngineSurface, FrontSurface, HomeCredit, HomeSurface, McpServerDecl, PLUGIN_API, PluginIcon,
-    PluginInfo, PluginManifest, PluginMeta, PluginPermission, PluginState, PluginWindow,
-    ToolAccess, ToolPolicy,
+    PluginInfo, PluginManifest, PluginMeta, PluginPermission, PluginState, PluginWindow, ToolAsk,
+    ToolEffect, ToolPolicy,
 };
 use crate::tool::{Localized, ToolLabel};
-use crate::verdict::PermissionReason;
 
-/// One tool of a plugin: its name, its French label, what it does to the
-/// data, and why it asks for confirmation, if it does.
-fn tool(name: &str, fr: &str, access: ToolAccess, confirm: Option<PermissionReason>) -> ToolPolicy {
+const READ: ToolEffect = ToolEffect {
+    changes: false,
+    reversible: true,
+    leaves: false,
+    ask: ToolAsk::Never,
+};
+
+const CHANGE: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: true,
+    leaves: false,
+    ask: ToolAsk::Never,
+};
+
+const DELETE: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: false,
+    leaves: false,
+    ask: ToolAsk::Default,
+};
+
+const ASK_LOCAL: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: true,
+    leaves: false,
+    ask: ToolAsk::Default,
+};
+
+const ASK_LEAVES: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: true,
+    leaves: true,
+    ask: ToolAsk::Default,
+};
+
+/// One tool of a plugin: its name, its French label and its neutral effect.
+fn tool(name: &str, fr: &str, effect: ToolEffect) -> ToolPolicy {
     ToolPolicy {
         ids: Vec::new(),
         name: name.to_owned(),
-        confirm,
+        effect,
         confirm_when: None,
-        access,
+        shallow: false,
         summary: None,
         label: Some(ToolLabel::en_fr(name, fr)),
         paths: Vec::new(),
@@ -91,7 +124,6 @@ fn plugin(
 
 /// The files plugin, with its window of the last changes.
 fn files() -> PluginInfo {
-    use PermissionReason::{DeleteFile, SystemCommand};
     use PluginPermission::{Files, Screen, SystemCommands};
     let mut files = plugin(
         "files",
@@ -100,36 +132,15 @@ fn files() -> PluginInfo {
         vec![Files, Screen, SystemCommands],
         &[],
         vec![
-            tool(
-                "files.search",
-                "Chercher des fichiers",
-                ToolAccess::ChangesNothing,
-                None,
-            ),
-            tool("files.read", "Lire un fichier", ToolAccess::Reads, None),
-            tool(
-                "files.write",
-                "Écrire un fichier",
-                ToolAccess::Changes,
-                None,
-            ),
-            tool(
-                "files.delete",
-                "Supprimer un fichier",
-                ToolAccess::Changes,
-                Some(DeleteFile),
-            ),
-            tool(
-                "system.run",
-                "Lancer une commande",
-                ToolAccess::Changes,
-                Some(SystemCommand),
-            ),
+            tool("files.search", "Chercher des fichiers", READ),
+            tool("files.read", "Lire un fichier", READ),
+            tool("files.write", "Écrire un fichier", CHANGE),
+            tool("files.delete", "Supprimer un fichier", DELETE),
+            tool("system.run", "Lancer une commande", ASK_LEAVES),
             tool(
                 "files.recent",
                 "Lister les derniers changements de fichiers",
-                ToolAccess::Reads,
-                None,
+                READ,
             ),
         ],
     );
@@ -155,30 +166,14 @@ fn mail_templates() -> PluginInfo {
         Vec::new(),
         &[],
         vec![
-            tool(
-                "mail_templates.list",
-                "Lister les modèles de mails",
-                ToolAccess::Reads,
-                None,
-            ),
-            tool(
-                "mail_templates.add",
-                "Ajouter un modèle de mail",
-                ToolAccess::Changes,
-                None,
-            ),
+            tool("mail_templates.list", "Lister les modèles de mails", READ),
+            tool("mail_templates.add", "Ajouter un modèle de mail", CHANGE),
             tool(
                 "mail_templates.update",
                 "Modifier un modèle de mail",
-                ToolAccess::Changes,
-                None,
+                CHANGE,
             ),
-            tool(
-                "mail_templates.remove",
-                "Retirer un modèle de mail",
-                ToolAccess::Changes,
-                None,
-            ),
+            tool("mail_templates.remove", "Retirer un modèle de mail", DELETE),
         ],
     );
     templates.manifest.front = Some(window());
@@ -194,30 +189,15 @@ fn notes() -> PluginInfo {
         Vec::new(),
         &[],
         vec![
-            tool("notes.add", "Prendre une note", ToolAccess::Changes, None),
+            tool("notes.add", "Prendre une note", CHANGE),
             suggested(
-                tool(
-                    "notes.list",
-                    "Lister ou chercher les notes",
-                    ToolAccess::Reads,
-                    None,
-                ),
+                tool("notes.list", "Lister ou chercher les notes", READ),
                 "List my notes",
                 "Quelles sont mes notes ?",
             ),
-            tool("notes.read", "Lire une note", ToolAccess::Reads, None),
-            tool(
-                "notes.update",
-                "Modifier une note",
-                ToolAccess::Changes,
-                None,
-            ),
-            tool(
-                "notes.remove",
-                "Effacer une note",
-                ToolAccess::Changes,
-                Some(PermissionReason::DeleteData),
-            ),
+            tool("notes.read", "Lire une note", READ),
+            tool("notes.update", "Modifier une note", CHANGE),
+            tool("notes.remove", "Effacer une note", DELETE),
         ],
     );
     notes.manifest.front = Some(window());
@@ -234,33 +214,13 @@ fn reminders() -> PluginInfo {
         &[],
         vec![
             suggested(
-                tool(
-                    "reminders.list",
-                    "Lister les rappels",
-                    ToolAccess::Reads,
-                    None,
-                ),
+                tool("reminders.list", "Lister les rappels", READ),
                 "What are my reminders?",
                 "Quels sont mes rappels ?",
             ),
-            tool(
-                "reminders.create",
-                "Créer un rappel",
-                ToolAccess::Changes,
-                None,
-            ),
-            tool(
-                "reminders.update",
-                "Modifier un rappel",
-                ToolAccess::Changes,
-                None,
-            ),
-            tool(
-                "reminders.done",
-                "Marquer un rappel comme fait",
-                ToolAccess::Changes,
-                None,
-            ),
+            tool("reminders.create", "Créer un rappel", CHANGE),
+            tool("reminders.update", "Modifier un rappel", CHANGE),
+            tool("reminders.done", "Marquer un rappel comme fait", CHANGE),
         ],
     );
     reminders.manifest.front = Some(window());
@@ -299,7 +259,6 @@ fn weather() -> PluginInfo {
 /// `plugin.list`: the built-in plugins, all running.
 #[must_use]
 pub(super) fn plugin_list() -> CommandOutcome {
-    use PermissionReason::EditDocument;
     use PluginPermission::{Network, Office};
     CommandOutcome::Plugins {
         plugins: vec![
@@ -311,21 +270,11 @@ pub(super) fn plugin_list() -> CommandOutcome {
                 &["api.search.brave.com"],
                 vec![
                     suggested(
-                        tool(
-                            "websearch.search",
-                            "Chercher sur le web",
-                            ToolAccess::Reads,
-                            None,
-                        ),
+                        tool("websearch.search", "Chercher sur le web", READ),
                         "Search the latest news",
                         "Cherche les dernières nouvelles",
                     ),
-                    tool(
-                        "websearch.read",
-                        "Lire une page web",
-                        ToolAccess::Reads,
-                        None,
-                    ),
+                    tool("websearch.read", "Lire une page web", READ),
                 ],
             ),
             files(),
@@ -336,13 +285,8 @@ pub(super) fn plugin_list() -> CommandOutcome {
                 vec![Office],
                 &[],
                 vec![
-                    tool("docx.read", "Lire un Word", ToolAccess::Reads, None),
-                    tool(
-                        "docx.edit",
-                        "Modifier un Word",
-                        ToolAccess::Changes,
-                        Some(EditDocument),
-                    ),
+                    tool("docx.read", "Lire un Word", READ),
+                    tool("docx.edit", "Modifier un Word", ASK_LOCAL),
                 ],
             ),
             weather(),

@@ -3,8 +3,7 @@
 //! card each time; the account is its settings, the password a secret.
 
 use jarvis_protocol::{
-    MailUse, PermissionReason, PluginManifest, PluginPermission, SettingKind, SettingValue,
-    ToolAccess,
+    MailUse, PluginManifest, PluginPermission, SettingKind, SettingValue, ToolAsk, ToolEffect,
 };
 
 const MANIFEST: &str = include_str!("../../jarvis-plugin.toml");
@@ -23,22 +22,33 @@ fn the_readers_read_the_mails_are_untrusted_and_a_send_asks_each_time() {
         .map(|tool| {
             (
                 tool.name.as_str(),
-                tool.access,
+                tool.effect,
                 tool.untrusted_output,
-                tool.confirm,
+                tool.mail,
             )
         })
         .collect();
+    let read = ToolEffect {
+        changes: false,
+        reversible: true,
+        leaves: true,
+        ask: ToolAsk::Never,
+    };
     assert_eq!(
         tools,
         [
-            ("mail.list", ToolAccess::Reads, true, None),
-            ("mail.thread", ToolAccess::Reads, true, None),
+            ("mail.list", read, true, Some(MailUse::Reads)),
+            ("mail.thread", read, true, Some(MailUse::Reads)),
             (
                 "mail.send",
-                ToolAccess::Changes,
+                ToolEffect {
+                    changes: true,
+                    reversible: false,
+                    leaves: true,
+                    ask: ToolAsk::EachTime,
+                },
                 false,
-                Some(PermissionReason::SendMail)
+                Some(MailUse::Sends)
             ),
         ]
     );
@@ -84,5 +94,14 @@ fn the_readers_read_the_mails_are_untrusted_and_a_send_asks_each_time() {
         default_of("smtp_security"),
         Some(SettingValue::Text("auto".into()))
     );
-    assert!(PermissionReason::SendMail.this_time_only());
+    assert_eq!(
+        engine
+            .tools
+            .iter()
+            .find(|tool| tool.name == "mail.send")
+            .expect("the send is declared")
+            .effect
+            .ask,
+        ToolAsk::EachTime
+    );
 }

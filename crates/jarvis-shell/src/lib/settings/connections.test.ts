@@ -57,10 +57,16 @@ describe("connections", () => {
   it("gives a connected server's tools the default the core published: « Demander » when it asks", () => {
     const tools = connectionTools({
       status: "connected",
-      tools: [{ name: "events.create", description: "Crée un événement.", confirm: "online_service" }],
+      tools: [
+        {
+          name: "events.create",
+          description: "Crée un événement.",
+          effect: { changes: true, reversible: true, leaves: true, ask: "default" },
+        },
+      ],
     });
-    expect(tools.map((tool) => [tool.name, tool.access, tool.untrustedOutput])).toEqual([
-      ["events.create", "changes", true],
+    expect(tools.map((tool) => [tool.name, tool.effect.changes, tool.untrustedOutput])).toEqual([
+      ["events.create", true, true],
     ]);
     const settings = { revision: 1, rules: [], protectedFolders: [], forbiddenFolders: [], folderDeletion: false };
     expect(level(settings, tools[0])).toBe("ask");
@@ -73,7 +79,7 @@ describe("connections", () => {
       tools: Array.from({ length: MANY_TOOLS + 2 }, (_, n) => ({
         name: `tool_${n}`,
         description: "Un outil.",
-        confirm: "online_service" as const,
+        effect: { changes: true, reversible: true, leaves: true, ask: "default" as const },
       })),
     });
     const settings = { revision: 1, rules: [], protectedFolders: [], forbiddenFolders: [], folderDeletion: false };

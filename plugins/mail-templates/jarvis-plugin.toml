@@ -11,7 +11,7 @@
 id = "jarvis.mail_templates"
 name = { en = "Mail templates", fr = "Modèles de mails" }
 description = { en = "Keeps your mail templates with fields to fill in, such as {first name}, and fills them for sending with the Mail plugin or your Gmail or Outlook connection.", fr = "Garde tes modèles de mails avec des champs à remplir, comme {prénom}, et les remplit pour les envoyer avec la fonction Mail ou ta connexion Gmail ou Outlook." }
-version = "0.1.6"
+version = "0.1.7"
 api = "1"
 icon = "pen"
 defaultEnabled = false
@@ -22,9 +22,9 @@ page = "window/index.html"
 [engine]
 mcp = [{ name = "mail_templates", bin = "jarvis-mail-templates" }]
 tools = [
-  { name = "mail_templates.list", label = { en = "List the mail templates", fr = "Lister les modèles de mails" }, access = "reads", summary = { en = "List the mail templates", fr = "Lister les modèles de mails" } },
-  { name = "mail_templates.add", label = { en = "Add a mail template", fr = "Ajouter un modèle de mail" }, summary = { en = 'Add the mail template "{/name}"', fr = "Ajouter le modèle de mail « {/name} »" }, receipt = { en = "Mail template added: “{/name}”", fr = "Modèle de mail ajouté : « {/name} »" } },
-  { name = "mail_templates.update", label = { en = "Change a mail template", fr = "Modifier un modèle de mail" }, summary = { en = 'Change the mail template "{/name}"', fr = "Modifier le modèle de mail « {/name} »" }, receipt = { en = "Mail template changed: “{/name}”", fr = "Modèle de mail modifié : « {/name} »" } },
-  { name = "mail_templates.remove", confirm = "delete_data", label = { en = "Remove a mail template", fr = "Retirer un modèle de mail" }, summary = { en = 'Remove the mail template "{/name}"', fr = "Retirer le modèle de mail « {/name} »" }, receipt = { en = "Mail template removed: “{/name}”", fr = "Modèle de mail retiré : « {/name} »" } },
-  { name = "mail_templates.fill", label = { en = "Fill a mail template", fr = "Remplir un modèle de mail" }, access = "reads", summary = { en = 'Fill the mail template "{/name}"', fr = "Remplir le modèle de mail « {/name} »" } },
+  { name = "mail_templates.list", effect = { changes = false, reversible = true, leaves = false, ask = "never" }, label = { en = "List the mail templates", fr = "Lister les modèles de mails" }, summary = { en = "List the mail templates", fr = "Lister les modèles de mails" } },
+  { name = "mail_templates.add", effect = { changes = true, reversible = true, leaves = false, ask = "never" }, label = { en = "Add a mail template", fr = "Ajouter un modèle de mail" }, summary = { en = 'Add the mail template "{/name}"', fr = "Ajouter le modèle de mail « {/name} »" }, receipt = { en = "Mail template added: “{/name}”", fr = "Modèle de mail ajouté : « {/name} »" } },
+  { name = "mail_templates.update", effect = { changes = true, reversible = true, leaves = false, ask = "never" }, label = { en = "Change a mail template", fr = "Modifier un modèle de mail" }, summary = { en = 'Change the mail template "{/name}"', fr = "Modifier le modèle de mail « {/name} »" }, receipt = { en = "Mail template changed: “{/name}”", fr = "Modèle de mail modifié : « {/name} »" } },
+  { name = "mail_templates.remove", effect = { changes = true, reversible = false, leaves = false, ask = "default" }, label = { en = "Remove a mail template", fr = "Retirer un modèle de mail" }, summary = { en = 'Remove the mail template "{/name}"', fr = "Retirer le modèle de mail « {/name} »" }, receipt = { en = "Mail template removed: “{/name}”", fr = "Modèle de mail retiré : « {/name} »" } },
+  { name = "mail_templates.fill", effect = { changes = false, reversible = true, leaves = false, ask = "never" }, label = { en = "Fill a mail template", fr = "Remplir un modèle de mail" }, summary = { en = 'Fill the mail template "{/name}"', fr = "Remplir le modèle de mail « {/name} »" } },
 ]

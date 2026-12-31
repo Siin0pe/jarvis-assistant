@@ -1,5 +1,5 @@
 use jarvis_protocol::{
-    CORE_PLUGIN, CatalogueId, Localized, PathLookup, PluginManifest, ToolConfirmation,
+    CORE_PLUGIN, CatalogueId, Localized, PathLookup, PluginManifest, ToolAsk, ToolEffect,
 };
 use serde_json::json;
 
@@ -25,13 +25,42 @@ fn receipt(
     )
 }
 
+const CHANGE: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: true,
+    leaves: false,
+    ask: ToolAsk::Never,
+};
+
+const READ: ToolEffect = ToolEffect {
+    changes: false,
+    reversible: true,
+    leaves: false,
+    ask: ToolAsk::Never,
+};
+
+const ONLINE: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: true,
+    leaves: true,
+    ask: ToolAsk::Default,
+};
+
+const EACH_TIME: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: false,
+    leaves: true,
+    ask: ToolAsk::EachTime,
+};
+
 /// `reminders.cancel` as its manifest describes it.
 fn cancel() -> ToolRules {
     ToolRules {
-        effect: ToolEffect::Changes {
-            confirm: None,
-            receipt: Some(Localized::en_fr("Reminder cancelled", "Rappel annulé")),
-        },
+        effect: CHANGE,
+        shallow: false,
+        slow: None,
+        receipt: Some(Localized::en_fr("Reminder cancelled", "Rappel annulé")),
+        confirm_when: None,
         summary: None,
         label: Some(ToolLabel::en_fr("Cancel a reminder", "Annuler un rappel")),
         paths: Vec::new(),
@@ -82,25 +111,20 @@ fn a_failure_or_a_refusal_names_the_step_never_what_was_done() {
 
 #[test]
 fn a_tool_that_changes_nothing_has_no_receipt() {
-    for effect in [
-        ToolEffect::Reads { slow: None },
-        ToolEffect::ReadsShallow { slow: None },
-        ToolEffect::ChangesNothing,
-    ] {
-        let rules = ToolRules { effect, ..cancel() };
-        for outcome in [Done, Failed, Refused] {
-            assert_eq!(receipt(&reviewed(), &rules, outcome, None, Lang::Fr), None);
-        }
+    let rules = ToolRules {
+        effect: READ,
+        ..cancel()
+    };
+    for outcome in [Done, Failed, Refused] {
+        assert_eq!(receipt(&reviewed(), &rules, outcome, None, Lang::Fr), None);
     }
 }
 
 #[test]
 fn a_tool_with_no_receipt_of_its_own_says_its_step_and_never_its_name() {
     let mut rules = cancel();
-    rules.effect = ToolEffect::Changes {
-        confirm: None,
-        receipt: None,
-    };
+    rules.effect = CHANGE;
+    rules.receipt = None;
     let said = |call: &ToolCall, rules: &ToolRules| {
         receipt(call, rules, Done, None, Lang::Fr).expect("a receipt")
     };
@@ -122,10 +146,8 @@ fn a_tool_with_no_receipt_of_its_own_says_its_step_and_never_its_name() {
 fn a_file_is_said_by_its_name() {
     let mut rules = cancel();
     rules.paths = vec!["/path".to_owned()];
-    rules.effect = ToolEffect::Changes {
-        confirm: None,
-        receipt: Some(Localized::en_fr("Deleted: {/path}", "Supprimé : {/path}")),
-    };
+    rules.effect = CHANGE;
+    rules.receipt = Some(Localized::en_fr("Deleted: {/path}", "Supprimé : {/path}"));
     let mut deleted = call("jarvis.files", "files.delete");
     deleted.arguments = json!({ "path": r"C:\Users\me\Documents\a.txt" });
     assert_eq!(
@@ -140,10 +162,8 @@ fn a_folder_deleted_with_its_content_says_so() {
     rules.paths = vec!["/path".to_owned()];
     rules.content_by = Some("/withContent".to_owned());
     rules.summary = Some(Localized::en_fr("Delete {/path}", "Supprimer {/path}"));
-    rules.effect = ToolEffect::Changes {
-        confirm: None,
-        receipt: Some(Localized::en_fr("Deleted: {/path}", "Supprimé : {/path}")),
-    };
+    rules.effect = CHANGE;
+    rules.receipt = Some(Localized::en_fr("Deleted: {/path}", "Supprimé : {/path}"));
     let mut deleted = call("jarvis.files", "files.delete");
     for (content, outcome, said) in [
         (true, Done, "Supprimé : Vacances et tout ce qu'il contient"),
@@ -276,16 +296,12 @@ fn a_step_that_failed_shows_a_file_by_its_name() {
 
 #[test]
 fn a_connection_never_shows_its_tools_name() {
-    let said = |tool: &str, confirm, words: Option<&str>, to, outcome| {
+    let said = |tool: &str, words: Option<&str>, to, outcome| {
         let rules = ToolRules {
-            effect: ToolEffect::Changes {
-                confirm: Some(ToolConfirmation {
-                    reason: confirm,
-                    when: None,
-                }),
-                receipt: words.map(|fr| Localized::en_fr("Done", fr)),
-            },
+            effect: ONLINE,
+            receipt: words.map(|fr| Localized::en_fr("Done", fr)),
             label: None,
+            mail: None,
             ..cancel()
         };
         let mut online = call(&format!("{CONNECTION_OWNER_PREFIX}mail"), tool);
@@ -293,38 +309,22 @@ fn a_connection_never_shows_its_tools_name() {
         online.arguments = json!({ "to": to });
         receipt(&online, &rules, outcome, None, Lang::Fr)
     };
-    let (service, sends) = (
-        PermissionReason::OnlineService,
-        PermissionReason::OnlineIrreversible,
-    );
     let paul = || json!(["paul@example.com"]);
     // A lookup Jarvis knows, whatever became of it.
     for outcome in [Done, Failed, Refused] {
-        assert_eq!(said("search_threads", service, None, paul(), outcome), None);
+        assert_eq!(said("search_threads", None, paul(), outcome), None);
     }
-    for (tool, confirm, to, outcome, shown) in [
-        ("create_draft", service, paul(), Done, "Brouillon créé"),
-        (
-            "create_draft",
-            service,
-            paul(),
-            Failed,
-            "Une action en ligne",
-        ),
+    for (tool, to, outcome, shown) in [
+        ("create_draft", paul(), Done, "Brouillon créé"),
+        ("create_draft", paul(), Failed, "Une action en ligne"),
         // An unknown server's `to` is not always a mail's.
-        ("send_money", sends, paul(), Done, "Brouillon créé"),
-        ("send_money", sends, paul(), Failed, "Une action en ligne"),
-        ("delete_event", sends, json!([]), Done, "Brouillon créé"),
-        (
-            "delete_event",
-            sends,
-            json!([]),
-            Refused,
-            "Une action en ligne",
-        ),
+        ("send_money", paul(), Done, "Brouillon créé"),
+        ("send_money", paul(), Failed, "Une action en ligne"),
+        ("delete_event", json!([]), Done, "Brouillon créé"),
+        ("delete_event", json!([]), Refused, "Une action en ligne"),
     ] {
         assert_eq!(
-            said(tool, confirm, Some("Brouillon créé"), to, outcome).as_deref(),
+            said(tool, Some("Brouillon créé"), to, outcome).as_deref(),
             Some(shown),
             "{tool} {outcome:?}"
         );
@@ -388,13 +388,9 @@ fn a_mail_of_a_known_server_says_to_whom_in_its_own_words() {
         .expect("Gmail is known");
     let forward = gmail.tool("forward").expect("a known tool");
     let rules = ToolRules {
-        effect: ToolEffect::Changes {
-            confirm: Some(ToolConfirmation {
-                reason: PermissionReason::SendMail,
-                when: None,
-            }),
-            receipt: Some(Localized::en_fr("Email forwarded", "Mail transféré")),
-        },
+        effect: EACH_TIME,
+        receipt: Some(Localized::en_fr("Email forwarded", "Mail transféré")),
+        mail: Some(MailUse::Sends),
         label: forward.label.clone(),
         card: forward.card.clone(),
         ..cancel()
@@ -426,7 +422,7 @@ api = "1"
 mcp = [{ name = "post", bin = "jarvis-post" }]
 [[engine.tools]]
 name = "post.deliver"
-confirm = "send_mail"
+effect = { changes = true, reversible = false, leaves = true, ask = "each-time" }
 mail = "sends"
 label = { en = "Post it", fr = "Poster" }
 receipt = { en = "Posted", fr = "Posté" }
@@ -471,14 +467,10 @@ kind = "text"
 #[test]
 fn a_local_connection_never_says_online_on_failure_or_refusal() {
     let rules = ToolRules {
-        effect: ToolEffect::Changes {
-            confirm: Some(ToolConfirmation {
-                reason: PermissionReason::OnlineService,
-                when: None,
-            }),
-            receipt: Some(messages::localized(messages::local_action_done)),
-        },
+        effect: ONLINE,
+        receipt: Some(messages::localized(messages::local_action_done)),
         label: None,
+        mail: None,
         ..cancel()
     };
     let local = call(&format!("{CONNECTION_OWNER_PREFIX}local-1"), "read_note");

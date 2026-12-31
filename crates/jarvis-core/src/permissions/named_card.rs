@@ -32,7 +32,8 @@ mod tests {
     use std::collections::HashMap;
 
     use jarvis_protocol::{
-        AlwaysOffer, Decision, Lang, PermissionReason, PlannedCall, PluginId, ToolCall, ToolCallId,
+        AlwaysOffer, Decision, Lang, PlannedCall, PluginId, ToolAsk, ToolCall, ToolCallId,
+        ToolEffect,
     };
     use serde_json::json;
 
@@ -52,7 +53,13 @@ mod tests {
             },
             summary: "Annuler un rappel".to_owned(),
             read_only: false,
-            reason: Some(PermissionReason::DeleteData),
+            reason: None,
+            effect: ToolEffect {
+                changes: true,
+                reversible: false,
+                leaves: false,
+                ask: ToolAsk::Default,
+            },
             needs_validation: true,
             value: None,
             folder: None,

@@ -9,6 +9,7 @@ use std::fs;
 use std::path::Path;
 
 mod connection;
+mod effects;
 mod registry;
 
 /// A file of this folder left out of the list above would never run, and a

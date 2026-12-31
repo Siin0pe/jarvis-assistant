@@ -10,7 +10,7 @@ fn the_manifest_declares_the_web_search_plugin() {
     let manifest = PluginManifest::from_toml(MANIFEST).expect("a valid manifest");
     assert_eq!(manifest.plugin.id.as_str(), "jarvis.websearch");
     assert_eq!(manifest.plugin.name.get(Lang::Fr), "Recherche web");
-    assert_eq!(manifest.plugin.version, "0.1.10");
+    assert_eq!(manifest.plugin.version, "0.1.11");
     assert_eq!(manifest.plugin.api, "1");
     assert!(manifest.plugin.default_enabled);
     assert_eq!(manifest.plugin.permissions, [PluginPermission::Network]);
@@ -32,7 +32,7 @@ fn every_tool_reads_and_their_output_comes_from_outside() {
         ["websearch.search", "websearch.read", "websearch.query_api"]
     );
     for tool in &engine.tools {
-        assert!(tool.access.reads_only(), "{} changes nothing", tool.name);
+        assert!(!tool.effect.changes, "{} changes nothing", tool.name);
         assert!(
             tool.untrusted_output,
             "{} returns text from outside (ADR-0030)",

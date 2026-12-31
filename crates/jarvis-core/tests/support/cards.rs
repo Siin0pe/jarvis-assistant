@@ -3,8 +3,8 @@
 
 use jarvis_core::{Cards, EventBus, SpokenAnswer, StepVerb};
 use jarvis_protocol::{
-    AlwaysOffer, Event, PermissionReason, PermissionRequest, PlanId, PlannedCall, PluginId,
-    ToolCall, ToolCallId, ToolPlan, TurnId, UserDecision,
+    AlwaysOffer, Event, PermissionRequest, PlanId, PlannedCall, PluginId, ToolAsk, ToolCall,
+    ToolCallId, ToolEffect, ToolPlan, TurnId, UserDecision,
 };
 use parking_lot::Mutex;
 
@@ -62,7 +62,13 @@ fn deletion() -> ToolPlan {
             },
             summary: "Supprimer a.txt".to_owned(),
             read_only: false,
-            reason: Some(PermissionReason::DeleteFile),
+            reason: None,
+            effect: ToolEffect {
+                changes: true,
+                reversible: false,
+                leaves: false,
+                ask: ToolAsk::Default,
+            },
             needs_validation: true,
             value: None,
             folder: None,

@@ -16,8 +16,8 @@ use fakes::{FakeTools, says};
 use jarvis_core::EventBus;
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
-    AlwaysOffer, EngineEvent, Event, EventEnvelope, Lang, PlanId, PlannedCall, PluginId, ToolCall,
-    ToolCallId, ToolPlan, TurnId, TurnStatus,
+    AlwaysOffer, EngineEvent, Event, EventEnvelope, Lang, PlanId, PlannedCall, PluginId, ToolAsk,
+    ToolCall, ToolCallId, ToolEffect, ToolPlan, TurnId, TurnStatus,
 };
 use serde_json::json;
 use support::{
@@ -117,6 +117,21 @@ fn plan(announcement: &str, read_only: bool, needs_validation: bool) -> Event {
                 summary: "supprimer a.txt".into(),
                 read_only,
                 reason: None,
+                effect: if read_only {
+                    ToolEffect {
+                        changes: false,
+                        reversible: true,
+                        leaves: false,
+                        ask: ToolAsk::Never,
+                    }
+                } else {
+                    ToolEffect {
+                        changes: true,
+                        reversible: true,
+                        leaves: false,
+                        ask: ToolAsk::Never,
+                    }
+                },
                 needs_validation,
                 value: None,
                 folder: None,

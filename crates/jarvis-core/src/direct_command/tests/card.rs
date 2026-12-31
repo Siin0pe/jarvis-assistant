@@ -213,7 +213,7 @@ fn the_summary_of_every_step_asked_starts_with_a_known_verb() {
         };
         let manifest = PluginManifest::from_toml(&text).unwrap();
         let tools = manifest.engine.iter().flat_map(|engine| &engine.tools);
-        for tool in tools.filter(|tool| tool.confirm.is_some()) {
+        for tool in tools.filter(|tool| tool.effect.ask != jarvis_protocol::ToolAsk::Never) {
             asked += 1;
             let summary = tool.summary.as_ref().unwrap();
             for said in summary.values() {

@@ -8,11 +8,17 @@ import type { PermissionSettings } from "../protocol/PermissionSettings";
 import type { ToolPolicy } from "../protocol/ToolPolicy";
 import { allAsked, defaultLevel, level, risk, toolTitle, withLevel } from "./tools";
 
-const policy = (name: string, readOnly: boolean, confirm: ToolPolicy["confirm"] = null): ToolPolicy => ({
+const policy = (
+  name: string,
+  readOnly: boolean,
+  ask: "never" | "default" | "each-time" = "never",
+  reversible = true,
+  leaves = false,
+): ToolPolicy => ({
   name,
-  confirm,
+  effect: { changes: !readOnly, reversible, leaves, ask },
   confirmWhen: null,
-  access: readOnly ? "reads" : "changes",
+  shallow: false,
   summary: null,
   paths: [],
   ids: [],
@@ -37,9 +43,9 @@ const whole = (tool: string, effect: PermissionRule["effect"]): PermissionRule =
 
 const READ = policy("files.read", true);
 const WRITE = policy("files.write", false);
-const DELETE = policy("files.delete", false, "delete_file");
-const SEND = policy("mail.send", false, "send_mail");
-const SEARCH: ToolPolicy = { ...policy("files.search", false), access: "changesNothing" };
+const DELETE = policy("files.delete", false, "default", false, false);
+const SEND = policy("mail.send", false, "each-time", false, true);
+const SEARCH = policy("files.search", true);
 
 describe("risk", () => {
   it("reads a read, then a deletion, else a change", () => {
@@ -50,10 +56,10 @@ describe("risk", () => {
   });
 
   it("reads a reminder cancelled as a deletion, like a file deleted", () => {
-    expect(risk(policy("reminders.cancel", false, "delete_data"))).toBe("delete");
+    expect(risk(policy("reminders.cancel", false, "default", false, false))).toBe("delete");
   });
 
-  it("reads a tool that changes nothing as a read, though the gate announces it", () => {
+  it("reads a tool that changes nothing as a read", () => {
     expect(risk(SEARCH)).toBe("read");
   });
 });
@@ -70,7 +76,7 @@ describe("toolTitle", () => {
 });
 
 describe("defaultLevel", () => {
-  it("asks for a tool with a reason to confirm, else runs", () => {
+  it("asks for a tool whose effect asks, else runs", () => {
     expect([READ, WRITE, DELETE, SEND].map(defaultLevel)).toEqual(["always", "always", "ask", "ask"]);
   });
 });
@@ -110,7 +116,7 @@ describe("withLevel", () => {
     expect(withLevel(settings([whole("files.read", "ask")]), READ, "always").rules).toEqual([]);
   });
 
-  it("writes « Toujours » on a tool that asks for confirmation", () => {
+  it("writes « Toujours » on a tool that asks by default", () => {
     expect(withLevel(settings(), SEND, "always").rules).toEqual([whole("mail.send", "allow")]);
   });
 

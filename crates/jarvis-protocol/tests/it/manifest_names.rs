@@ -15,7 +15,7 @@ api = "1"
 
 [engine]
 mcp = [{ name = "server", bin = "jarvis-x" }]
-tools = [{ name = "x.send", confirm = "send_mail", alwaysAllowBy = "/to" }]
+tools = [{ name = "x.send", effect = { changes = true, reversible = false, leaves = true, ask = "each-time" }, alwaysAllowBy = "/to" }]
 "#;
     assert!(text.contains(from), "{from}");
     PluginManifest::from_toml(&text.replace(from, to))
@@ -35,29 +35,31 @@ fn always_allow_by_is_a_json_pointer() {
 
 #[test]
 fn content_by_is_one_key_of_a_deletion_that_holds_nothing_else() {
-    let declared = |pointer: &str, confirm: &str, paths: &str| {
+    let declared = |pointer: &str, effect: &str, paths: &str| {
         with(
-            "confirm = \"send_mail\", alwaysAllowBy = \"/to\"",
-            &format!("confirm = \"{confirm}\", paths = {paths}, contentBy = \"{pointer}\""),
+            "effect = { changes = true, reversible = false, leaves = true, ask = \"each-time\" }, alwaysAllowBy = \"/to\"",
+            &format!("effect = {effect}, paths = {paths}, contentBy = \"{pointer}\""),
         )
     };
-    assert!(declared("/withContent", "delete_file", "[\"/path\"]").is_ok());
-    for (pointer, confirm, paths) in [
-        ("withContent", "delete_file", "[\"/path\"]"),
-        ("", "delete_file", "[\"/path\"]"),
-        ("/", "delete_file", "[\"/path\"]"),
-        ("/a/b", "delete_file", "[\"/path\"]"),
-        ("/a~1b", "delete_file", "[\"/path\"]"),
+    let delete = "{ changes = true, reversible = false, leaves = false, ask = \"default\" }";
+    let send = "{ changes = true, reversible = false, leaves = true, ask = \"each-time\" }";
+    assert!(declared("/withContent", delete, "[\"/path\"]").is_ok());
+    for (pointer, effect, paths) in [
+        ("withContent", delete, "[\"/path\"]"),
+        ("", delete, "[\"/path\"]"),
+        ("/", delete, "[\"/path\"]"),
+        ("/a/b", delete, "[\"/path\"]"),
+        ("/a~1b", delete, "[\"/path\"]"),
         // The gate would write over the path it checked.
-        ("/path", "delete_file", "[\"/path\"]"),
+        ("/path", delete, "[\"/path\"]"),
         // Nothing would act on it.
-        ("/withContent", "send_mail", "[\"/path\"]"),
-        ("/withContent", "delete_file", "[]"),
+        ("/withContent", send, "[\"/path\"]"),
+        ("/withContent", delete, "[]"),
     ] {
-        let result = declared(pointer, confirm, paths);
+        let result = declared(pointer, effect, paths);
         assert!(
             matches!(&result, Err(ManifestError::BadPointer(bad)) if bad == pointer),
-            "{pointer:?}, {confirm}, {paths} gave {result:?}"
+            "{pointer:?}, {effect}, {paths} gave {result:?}"
         );
     }
 }
@@ -167,11 +169,13 @@ fn a_summary_is_checked_in_each_language() {
 fn a_slow_tool_reads_only_and_says_its_wait_in_both_languages() {
     let slow = |fields: &str| {
         with(
-            "name = \"x.send\", confirm = \"send_mail\", alwaysAllowBy = \"/to\"",
+            "name = \"x.send\", effect = { changes = true, reversible = false, leaves = true, ask = \"each-time\" }, alwaysAllowBy = \"/to\"",
             &format!("name = \"x.send\", {fields}"),
         )
     };
-    let manifest = slow("access = \"reads\", slow = { en = \"Looking.\", fr = \"Je regarde.\" }");
+    let manifest = slow(
+        "effect = { changes = false, reversible = true, leaves = false, ask = \"never\" }, slow = { en = \"Looking.\", fr = \"Je regarde.\" }",
+    );
     let policy = &manifest
         .expect("a valid manifest")
         .engine
@@ -185,7 +189,9 @@ fn a_slow_tool_reads_only_and_says_its_wait_in_both_languages() {
         "en = \" \", fr = \"Je regarde.\"",
         "en = \"Looking.\", fr = \"\"",
     ] {
-        let result = slow(&format!("access = \"reads\", slow = {{ {blank} }}"));
+        let result = slow(&format!(
+            "effect = {{ changes = false, reversible = true, leaves = false, ask = \"never\" }}, slow = {{ {blank} }}"
+        ));
         assert!(
             matches!(&result, Err(ManifestError::EmptyLabel(tool)) if tool == "x.send"),
             "{blank:?} gave {result:?}"

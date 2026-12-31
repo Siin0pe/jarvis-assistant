@@ -7,7 +7,8 @@
 use std::path::Path;
 
 use jarvis_protocol::{
-    AlwaysOffer, Decision, KnownServices, Lang, PermissionReason, PlannedCall, ToolCall, ToolRules,
+    AlwaysOffer, Decision, KnownServices, Lang, PermissionReason, PlannedCall, ToolAsk, ToolCall,
+    ToolRules,
 };
 use serde_json::Value;
 
@@ -99,7 +100,7 @@ fn judge_paths<'a>(
     // A tool that reads is judged as a change on a parent folder unless it
     // says it stays at the folder's own level: one that walks the tree
     // could return what a guarded folder holds (ADR-0054).
-    let changes = !policy.effect.shallow();
+    let changes = !policy.shallow;
     for pointer in &policy.paths {
         // A path the gate did not see is never allowed: a tool could fall
         // back on a folder of its own choice, protected or not.
@@ -197,33 +198,40 @@ pub(super) fn assess(
     if filled {
         call.label = Some(content::label());
     }
-    let confirm = confirm_reason(&call, policy);
-    // A protected folder, a sensitive setting, a folder deleted with its
-    // content or a one-shot off-computer action is asked whatever a rule
-    // allows. Keeping a one-shot off-computer reason (such as `WriteFormula`)
-    // over `ProtectedFolder` preserves `stays_on_the_computer() == false` so
-    // a spoken « oui » stays refused after untrusted text (ADR-0106).
-    let remote = confirm.is_some_and(|r| r.this_time_only() && !r.stays_on_the_computer());
+    let declared = declared_ask(&call, policy);
+    // The call's effect: its declared ask only when `confirmWhen` lets it,
+    // raised to each time for a folder deleted with its content (ADR-0130).
+    let mut call_effect = policy.effect;
+    call_effect.ask = if filled {
+        ToolAsk::EachTime
+    } else {
+        declared.unwrap_or(ToolAsk::Never)
+    };
+    // A protected folder, a sensitive setting or a folder deleted with its
+    // content is asked whatever a rule allows. A one-shot off-computer effect
+    // keeps its own effect over `ProtectedFolder` so a spoken « oui » stays
+    // refused after untrusted text (ADR-0106).
+    let remote = declared == Some(ToolAsk::EachTime) && policy.effect.leaves;
     let reason = if remote {
-        confirm
+        None
     } else if in_protected {
         Some(PermissionReason::ProtectedFolder)
     } else if sensitive {
         Some(PermissionReason::SensitiveSetting)
-    } else if filled {
-        Some(PermissionReason::DeleteFolder)
     } else {
-        confirm
+        None
     };
+    let asked_once = reason.is_some() || call_effect.ask == ToolAsk::EachTime;
     // The tool's permission (ADR-0084): « Demander » set by the user asks,
-    // « Toujours » runs, and with neither
-    // the tool keeps its default: it asks when it has a reason to.
+    // « Toujours » runs, and with neither the tool keeps its default: it asks
+    // when it has an effect that asks or a guard of the core.
     let asked_by_rule = effect == Some(Decision::Ask);
-    let needs_validation = reason.is_some_and(PermissionReason::this_time_only)
+    let asks_by_default = reason.is_some() || !matches!(call_effect.ask, ToolAsk::Never);
+    let needs_validation = asked_once
         || match effect {
             Some(Decision::Ask) => true,
             Some(Decision::Allow) => false,
-            Some(Decision::Deny) | None => reason.is_some(),
+            Some(Decision::Deny) | None => asks_by_default,
         };
     let (summary, said) = sentences(lang, &call, policy, filled, &held);
     call.summary = Some(summary.clone());
@@ -232,7 +240,7 @@ pub(super) fn assess(
     } else {
         Decision::Allow
     });
-    let mut shown = shown(&call, policy, needs_validation, reason);
+    let mut shown = shown(&call, policy, needs_validation, asked_once);
     // The rule « always » would add counts for nothing beside the user's
     // « Demander ».
     if asked_by_rule {
@@ -242,8 +250,9 @@ pub(super) fn assess(
         PlannedCall {
             call,
             summary,
-            read_only: policy.effect.reads_only(),
+            read_only: policy.reads_only(),
             reason,
+            effect: call_effect,
             needs_validation,
             value: shown.value,
             folder: shown.folder,
@@ -265,7 +274,7 @@ fn takes_content(
     policy: &ToolRules,
     resolver: &dyn PathResolver,
 ) -> Result<bool, String> {
-    if !confirm_reason(call, policy).is_some_and(PermissionReason::deletes) {
+    if !(policy.effect.deletes() && declared_ask(call, policy).is_some()) {
         return Ok(false);
     }
     // `judge_paths` refused a path that is missing or is no text.
@@ -365,13 +374,15 @@ fn refused(mut call: ToolCall, reason: String) -> Assessed {
     Assessed::Refused { call, reason }
 }
 
-/// The tool's reason to confirm, when its `confirmWhen` argument, if it has
-/// one, is present and not empty (an event with attendees invites people).
-fn confirm_reason(call: &ToolCall, policy: &ToolRules) -> Option<PermissionReason> {
-    let confirmation = policy.effect.confirmation()?;
-    let reason = confirmation.reason;
-    let Some(pointer) = &confirmation.when else {
-        return Some(reason);
+/// The ask its declared effect applies, when its `confirmWhen` argument, if
+/// it has one, is present and not empty (an event with attendees invites
+/// people).
+fn declared_ask(call: &ToolCall, policy: &ToolRules) -> Option<ToolAsk> {
+    if matches!(policy.effect.ask, ToolAsk::Never) {
+        return None;
+    }
+    let Some(pointer) = &policy.confirm_when else {
+        return Some(policy.effect.ask);
     };
     let present = match call.arguments.pointer(pointer) {
         None | Some(Value::Null) => false,
@@ -380,7 +391,7 @@ fn confirm_reason(call: &ToolCall, policy: &ToolRules) -> Option<PermissionReaso
         Some(Value::Object(fields)) => !fields.is_empty(),
         Some(_) => true,
     };
-    present.then_some(reason)
+    present.then_some(policy.effect.ask)
 }
 
 /// Whether the arguments of a core step can be read: `memory.remember`,

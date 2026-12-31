@@ -18,11 +18,18 @@ import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import FunctionsSection from "./FunctionsSection.svelte";
 
-const tool = (name: string, fr: string, readOnly: boolean, confirm: ToolPolicy["confirm"] = null): ToolPolicy => ({
+const tool = (
+  name: string,
+  fr: string,
+  readOnly: boolean,
+  ask: "never" | "default" | "each-time" = "never",
+  reversible = true,
+  leaves = false,
+): ToolPolicy => ({
   name,
-  confirm,
+  effect: { changes: !readOnly, reversible, leaves, ask },
   confirmWhen: null,
-  access: readOnly ? "reads" : "changes",
+  shallow: false,
   summary: null,
   label: { en: name, fr },
   paths: [],
@@ -67,7 +74,7 @@ const WEB = plugin("jarvis.websearch", "Recherche web", [
 const FILES = plugin(
   "jarvis.files",
   "Fichiers",
-  [tool("files.write", "Écrire un fichier", false), tool("files.delete", "Supprimer un fichier", false, "delete_file")],
+  [tool("files.write", "Écrire un fichier", false), tool("files.delete", "Supprimer un fichier", false, "default", false, false)],
   ["files"],
   [],
   { status: "disabled" },

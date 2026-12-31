@@ -4,8 +4,8 @@
 //! model's answer, so they hold when the answer is wrong.
 
 use jarvis_protocol::{
-    CONNECTION_OWNER_PREFIX, KnownServices, Lang, PermissionReason, ToolCall, ToolEffect,
-    ToolLabel, ToolOutcome, ToolRules,
+    CONNECTION_OWNER_PREFIX, KnownServices, Lang, MailUse, ToolCall, ToolLabel, ToolOutcome,
+    ToolRules,
 };
 
 use super::assess::brief;
@@ -25,14 +25,13 @@ pub(super) fn receipt(
     lang: Lang,
     known: &KnownServices,
 ) -> Option<String> {
-    let ToolEffect::Changes { receipt, confirm } = &rules.effect else {
+    if !rules.effect.changes {
         return None;
-    };
+    }
+    let receipt = &rules.receipt;
     let done = outcome == ToolOutcome::Done;
     let online = call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX);
-    let sends = confirm
-        .as_ref()
-        .is_some_and(|confirm| confirm.reason == PermissionReason::SendMail);
+    let sends = rules.mail == Some(MailUse::Sends);
     // A lookup of a server Jarvis knows (`connections/words.rs`).
     if online && receipt.is_none() {
         return None;
@@ -118,13 +117,10 @@ fn step(call: &ToolCall, rules: &ToolRules, name: Option<&str>, lang: Lang) -> S
     {
         return summary.clone();
     }
-    let local = matches!(
-        &rules.effect,
-        ToolEffect::Changes {
-            receipt: Some(template),
-            ..
-        } if template.get(Lang::En) == messages::local_action_done(Lang::En)
-    );
+    let local = rules.effect.changes
+        && rules.receipt.as_ref().is_some_and(|template| {
+            template.get(Lang::En) == messages::local_action_done(Lang::En)
+        });
     match &rules.label {
         Some(label) => labelled(label, lang).to_owned(),
         None if online && !local => messages::action_online(lang),

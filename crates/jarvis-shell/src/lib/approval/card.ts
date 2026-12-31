@@ -36,15 +36,20 @@ export function connectionCard(request: PermissionRequest): ConnectionCard | nul
 
 /**
  * Whether Enter runs the calls. Only when the step is not risky: no call
- * with a reason of the spec to confirm (deletion, system command, mail,
- * invitation, a document edit, protected folder) and no text from outside
- * behind it. A call asked only because the user set its tool to
- * « Demander » is not risky.
+ * with a guard of the core or an effect that asks by default or each time
+ * (deletion, mail, a document edit, a formula, a protected folder), and no
+ * text from outside behind it. A call asked only because the user set its
+ * tool to « Demander » is not risky.
  */
 export function enterRuns(request: PermissionRequest): boolean {
   return (
     request.plan.untrustedSources.length === 0 &&
-    askedCalls(request).every((call) => call.reason === null && call.connection === null)
+    askedCalls(request).every(
+      (call) =>
+        call.reason === null &&
+        call.effect.ask === "never" &&
+        call.connection === null,
+    )
   );
 }
 

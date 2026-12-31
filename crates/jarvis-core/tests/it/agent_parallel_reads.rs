@@ -19,8 +19,8 @@ use jarvis_core::{
 };
 use jarvis_protocol::{
     ChatMessage, Engine, EngineError, EngineEvent, Lang, PluginEngineSpec, PluginId,
-    PluginNoticeMessage, ToolAccess, ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolPolicy,
-    ToolResult, ToolSpec, TurnId, TurnStatus,
+    PluginNoticeMessage, ToolAsk, ToolCall, ToolCallId, ToolContent, ToolEffect, ToolOutcome,
+    ToolPolicy, ToolResult, ToolSpec, TurnId, TurnStatus,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -229,12 +229,12 @@ impl PlanGate for UntrustedReadsGate {
     }
 }
 
-fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
+fn policy(name: &str, effect: ToolEffect) -> ToolPolicy {
     ToolPolicy {
         name: name.to_owned(),
-        confirm: None,
+        effect,
         confirm_when: None,
-        access,
+        shallow: false,
         summary: None,
         paths: Vec::new(),
         path_lookup: None,
@@ -680,8 +680,8 @@ async fn only_allowed_reads_run_and_a_refused_call_stays_a_barrier() {
 #[tokio::test(start_paused = true)]
 async fn manifest_access_decides_parallelism_not_tool_name_and_core_tools_stay_alone() {
     let step = Duration::from_millis(20);
-    // `files.apply` has a write-like name but `ToolAccess::Reads`;
-    // `mail.read` has a read-like name but `ToolAccess::Changes`.
+    // `files.apply` has a write-like name but reads (`effect.changes = false`);
+    // `mail.read` has a read-like name but changes (`effect.changes = true`).
     let tools = ScriptedTools::new(vec![
         (
             "jarvis.test",
@@ -741,11 +741,19 @@ async fn manifest_access_decides_parallelism_not_tool_name_and_core_tools_stay_a
             servers: Vec::new(),
             skills: Vec::new(),
             tools: vec![
-                policy("files.apply", ToolAccess::Reads),
-                policy("files.shallow", ToolAccess::ReadsShallow),
-                policy("files.search", ToolAccess::ChangesNothing),
-                policy("mail.read", ToolAccess::Changes),
-                policy("agenda.list", ToolAccess::Reads),
+                policy("files.apply", perm::READ_EFFECT),
+                policy("files.shallow", perm::READ_EFFECT),
+                policy("files.search", perm::READ_EFFECT),
+                policy(
+                    "mail.read",
+                    ToolEffect {
+                        changes: true,
+                        reversible: true,
+                        leaves: false,
+                        ask: ToolAsk::Never,
+                    },
+                ),
+                policy("agenda.list", perm::READ_EFFECT),
             ],
         })
         .await
