@@ -5,7 +5,7 @@ use jarvis_protocol::{
 use serde_json::{Value, json};
 
 use super::{NotGiven, made_up, refusal};
-use crate::agent::prompt::request_parts;
+use crate::agent::prompt::{request_parts, tool_images};
 
 fn call(owner: &str, arguments: Value) -> ToolCall {
     ToolCall {
@@ -119,6 +119,25 @@ fn an_address_shown_in_an_earlier_answer_is_known_and_one_of_this_answer_is_not(
     assert!(!made_up(&to("paul@example.com"), false, &messages));
     assert!(made_up(&to("test@example.com"), false, &messages));
     assert!(made_up(&to("aul@example.com"), false, &messages));
+}
+
+/// The images a tool returned come as a message of the user's: what the model
+/// wrote before them is still its own answer.
+#[test]
+fn an_address_written_before_looking_at_an_image_was_not_given() {
+    let image = ToolContent::Image {
+        mime_type: "image/png".to_owned(),
+        data: "PIXELS".to_owned(),
+    };
+    let messages = [
+        user("Regarde la photo"),
+        ChatMessage::Assistant {
+            text: "Je regarde avant d'écrire à test@example.com.".to_owned(),
+            tool_calls: vec![],
+        },
+        tool_images(vec![image]).unwrap(),
+    ];
+    assert!(made_up(&to("test@example.com"), false, &messages));
 }
 
 #[test]

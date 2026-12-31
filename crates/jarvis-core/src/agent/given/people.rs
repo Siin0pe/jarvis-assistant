@@ -15,7 +15,7 @@ use serde_json::Value;
 use unicode_normalization::UnicodeNormalization as _;
 
 use super::named::names_whole;
-use crate::agent::prompt::is_attached_paths;
+use crate::agent::prompt::{is_attached_paths, is_request};
 
 mod en;
 mod fr;
@@ -42,10 +42,7 @@ pub(super) fn refusal(
     card: &[CardField],
     messages: &[ChatMessage],
 ) -> Option<NotGiven> {
-    let request = messages
-        .iter()
-        .rposition(|message| matches!(message, ChatMessage::User(_)))
-        .unwrap_or(0);
+    let request = messages.iter().rposition(is_request).unwrap_or(0);
     let earlier = &messages[..request];
     let known = |address: &str| {
         earlier.iter().any(|m| answered(m, address)) || messages.iter().any(|m| gives(m, address))

@@ -388,15 +388,3 @@ pub(super) const NOT_ATTACHED: &[&str] = &[
     "pas l'image",
     "pas la pièce jointe",
 ];
-
-/// How an answer says it opened something.
-pub(super) const OPENED: &[&str] = &["j'ai ouvert "];
-
-/// The words before the file it opened.
-pub(super) const FILE_DETERMINERS: &[&str] =
-    &["le ", "la ", "l'", "les ", "ton ", "ta ", "tes ", "ce "];
-
-/// The file, as an answer names it: the start of the word, plural or not.
-pub(super) const FILE_NAMES: &[&str] = &[
-    "document", "fichier", "image", "photo", "pièce", "pdf", "texte", "tableau", "cours",
-];

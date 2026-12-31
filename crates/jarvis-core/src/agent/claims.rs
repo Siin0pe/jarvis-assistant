@@ -23,7 +23,6 @@ use jarvis_protocol::Thinking;
 
 mod announcements;
 mod en;
-mod files;
 mod fr;
 mod own;
 mod passive;
@@ -70,30 +69,13 @@ pub(super) enum Watch {
     ActionOnly,
 }
 
-/// What the model was given before it answers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(super) enum Given {
-    /// The request alone.
-    #[default]
-    Request,
-    /// Files too, which the core opened: the answer also tells what they say.
-    /// « Le document a été modifié le 3 mars » is then a fact of the file's,
-    /// as is a sentence it quotes, and « j'ai ouvert le document » is true.
-    Files,
-}
-
 /// The thinking to ask an answer again with, when it claimed an action or a
 /// refusal, called no tool, and nothing ran or was asked again this turn;
 /// `None` otherwise. After a tool ran, « c'est noté » reports it, and a
 /// second try could run it twice; with thinking on, the model already
 /// thought.
-pub(super) fn second_try(
-    text: &str,
-    given: Given,
-    thinking: Thinking,
-    acted_or_asked: bool,
-) -> Option<Thinking> {
-    (!acted_or_asked && thinking == Thinking::Off && claim_given(text, given).is_some())
+pub(super) fn second_try(text: &str, thinking: Thinking, acted_or_asked: bool) -> Option<Thinking> {
+    (!acted_or_asked && thinking == Thinking::Off && claim(text).is_some())
         .then_some(Thinking::Budget(SECOND_TRY_THINKING_TOKENS))
 }
 
@@ -101,15 +83,7 @@ pub(super) fn second_try(
 /// claims nothing, and an action claim wins over a refusal.
 #[must_use]
 pub fn claim(text: &str) -> Option<Claim> {
-    claim_given(text, Given::Request)
-}
-
-/// What `text` claims ([`claim`]), as an answer to `given`.
-pub(super) fn claim_given(text: &str, given: Given) -> Option<Claim> {
-    let mut text = normalize(text);
-    if given == Given::Files {
-        text = files::unquoted(&text);
-    }
+    let text = normalize(text);
     let mut splitter = crate::SentenceSplitter::new();
     let mut sentences = splitter.feed(&text);
     sentences.extend(splitter.flush());
@@ -121,15 +95,7 @@ pub(super) fn claim_given(text: &str, given: Given) -> Option<Claim> {
         {
             continue;
         }
-        let own;
-        let (sentence, passive) = match given {
-            Given::Request => (sentence, passive::claimed(sentence)),
-            Given::Files => {
-                own = files::own_words(sentence);
-                (own.as_str(), false)
-            }
-        };
-        if passive || action_in(sentence) {
+        if passive::claimed(sentence) || action_in(sentence) {
             return Some(Claim::Action);
         }
         refusal |= REFUSAL_CLAIMS
@@ -274,10 +240,10 @@ fn acts_after(rest: &str) -> bool {
 }
 
 /// Whether `text` makes a claim that `watch` watches for.
-pub(super) fn matches(text: &str, given: Given, watch: Watch) -> bool {
+pub(super) fn matches(text: &str, watch: Watch) -> bool {
     match watch {
-        Watch::Any => claim_given(text, given).is_some(),
-        Watch::ActionOnly => claim_given(text, given) == Some(Claim::Action),
+        Watch::Any => claim(text).is_some(),
+        Watch::ActionOnly => claim(text) == Some(Claim::Action),
     }
 }
 

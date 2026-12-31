@@ -119,17 +119,6 @@ impl State {
         })
     }
 
-    /// The argument of `tool` of `plugin` that takes the path of a file with
-    /// this `extension`, when it opens such a file (ADR-0126).
-    pub(super) fn opens(&self, plugin: &PluginId, tool: &str, extension: &str) -> Option<String> {
-        self.policies
-            .iter()
-            .find(|((owner, name), _)| owner == plugin && name == tool)
-            .and_then(|(_, rules)| rules.opens.as_ref())
-            .filter(|opener| opener.extensions.iter().any(|known| known == extension))
-            .map(|opener| opener.argument.clone())
-    }
-
     /// The path of the file `call` reads, when its tool opens the user's files
     /// (ADR-0126).
     pub(super) fn reads_file(&self, call: &ToolCall) -> Option<String> {
@@ -484,11 +473,11 @@ mod tests {
     }
 
     #[test]
-    fn a_tool_opens_the_kinds_its_manifest_lists_for_its_own_plugin() {
+    fn a_call_reads_a_file_when_its_tool_opens_files() {
         let mut state = state();
         let files = PluginId::new("jarvis.files");
         state.policies.insert(
-            (files.clone(), "files.read".to_owned()),
+            (files, "files.read".to_owned()),
             ToolRules {
                 opens: Some(FileOpener {
                     argument: "path".to_owned(),
@@ -497,14 +486,6 @@ mod tests {
                 ..assess::core_policy("ui.show").expect("a core tool")
             },
         );
-        let opens = |plugin: &PluginId, tool, extension| state.opens(plugin, tool, extension);
-        assert_eq!(opens(&files, "files.read", "txt").as_deref(), Some("path"));
-        assert_eq!(opens(&files, "files.read", "docx"), None);
-        assert_eq!(opens(&files, "files.list", "txt"), None);
-        let other = PluginId::new("jarvis.other");
-        assert_eq!(opens(&other, "files.read", "txt"), None);
-
-        // The file such a tool reads, whatever its kind.
         let mut read = call("jarvis.files", "files.read");
         assert_eq!(state.reads_file(&read), None);
         read.arguments = serde_json::json!({ "path": "/home/me/notes.conf" });

@@ -284,29 +284,6 @@ async fn another_tool_that_ran_leaves_no_second_try() {
     assert_eq!(second_tries(&requests), [] as [usize; 0]);
 }
 
-/// A file the core opened is a tool that ran: the summary is said at once. One
-/// the user refused to open leaves the wait as it was.
-#[tokio::test]
-async fn a_file_sent_during_the_wait_ends_it_once_it_is_opened() {
-    let tools = FakeTools::new(&[
-        (STUDY, ANSWER, returns("Right.")),
-        ("jarvis.files", "files.read", returns("Le cours.")),
-    ]);
-    let refusing = FakeGate {
-        refuse: vec!["files.read".to_owned()],
-        ..opening()
-    };
-    let again = format!("Voilà.\n{REMINDER}");
-    for (gate, expected, asked_for) in [(opening(), "Voilà.", 1), (refusing, again.as_str(), 2)] {
-        let model = fakes::model(vec![says(&["Voilà."]), says(&["Voilà."])]);
-        let mut context = with_files("Et ce cours ?", &[NOTES]);
-        context.history = vec![Arc::new(asked())];
-        let events = run(&agent(&model, &tools, &Arc::new(gate)), context).await;
-        assert_eq!(attached::said(&events), expected);
-        assert_eq!(model.requests().len(), asked_for);
-    }
-}
-
 /// The quiz of an attached course: told to open the course again, the model
 /// would end the wait and leave the answer uncounted.
 #[tokio::test]

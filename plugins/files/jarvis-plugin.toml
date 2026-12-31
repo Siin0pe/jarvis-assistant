@@ -5,9 +5,8 @@
 # folders: it reads, and is judged as a change (ADR-0063, ADR-0054).
 # `files.read` is a file: a tool that is read-only without being shallow is
 # judged on a parent folder as a change would be (ADR-0054).
-# `opens` lists the kinds of files the core reads with it as soon as the user
-# attaches one (ADR-0126): the images it shows, and the usual texts. Another
-# text is still read, when the model asks.
+# `opens` lists the kinds of files it opens: the images it shows, and the
+# usual texts. It says that `path` names the file a call reads (ADR-0222).
 # `files.recent` reads the plugin's own journal of the changes it made (paths
 # and kind of change, never a content, the last 50, on this computer only),
 # which its window (`window/`) shows (ADR-0110).

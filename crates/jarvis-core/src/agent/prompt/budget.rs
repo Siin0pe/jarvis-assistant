@@ -49,7 +49,7 @@ impl PromptBudget {
     }
 
     /// The most images of a turn a request keeps ([`drop_old_images`]).
-    pub(crate) fn images_max(self) -> usize {
+    fn images_max(self) -> usize {
         (self.tokens / 2 / IMAGE_TOKENS).max(1)
     }
 
@@ -177,25 +177,13 @@ const IMAGE_REMOVED: &str = "[An older image was removed to fit the context: you
 any more. Tell the user which images your answer is about.]";
 
 /// Keeps as many images of the turn as half the budget holds, and one at
-/// least (proposed), and replaces the others by a note: they would otherwise
-/// push the whole history and every result out. The images of the request,
-/// the first message of `turn`, are what the user asks about, so they keep
-/// their place and the tools' older ones leave first. The newest of the tools'
+/// least (proposed), the newest first, and replaces the others by a note: they
+/// would otherwise push the whole history and every result out. The newest
 /// always stays, or the model would never see what it just asked for.
 fn drop_old_images(turn: &mut [ChatMessage], budget: PromptBudget) {
-    let Some((request, after)) = turn.split_first_mut() else {
-        return;
-    };
     let most = budget.images_max();
-    let attached = keep_newest_images(std::slice::from_mut(request), most);
-    keep_newest_images(after, (most - attached).max(1));
-}
-
-/// Keeps the newest `most` images of `messages` and replaces the older ones by
-/// a note; returns how many it kept.
-fn keep_newest_images(messages: &mut [ChatMessage], most: usize) -> usize {
     let mut kept = 0;
-    for message in messages.iter_mut().rev() {
+    for message in turn.iter_mut().rev() {
         let ChatMessage::User(parts) = message else {
             continue;
         };
@@ -212,7 +200,6 @@ fn keep_newest_images(messages: &mut [ChatMessage], most: usize) -> usize {
             }
         }
     }
-    kept
 }
 
 /// Tells the model that a tool result was cut to fit the context.

@@ -271,21 +271,3 @@ pub(super) const NOT_ATTACHED: &[&str] = &[
     "an attachment",
     "the attachment",
 ];
-
-/// How an answer says it opened something.
-pub(super) const OPENED: &[&str] = &["i've opened ", "i have opened ", "i opened "];
-
-/// The words before the file it opened.
-pub(super) const FILE_DETERMINERS: &[&str] = &["the ", "your "];
-
-/// The file, as an answer names it: the start of the word, plural or not.
-pub(super) const FILE_NAMES: &[&str] = &[
-    "document",
-    "file",
-    "image",
-    "photo",
-    "picture",
-    "attachment",
-    "pdf",
-    "text",
-];

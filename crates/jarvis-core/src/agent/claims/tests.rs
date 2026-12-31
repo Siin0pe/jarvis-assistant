@@ -1,29 +1,21 @@
 use jarvis_protocol::Thinking;
 
-use super::{
-    Claim, Given, SECOND_TRY_THINKING_TOKENS, Watch, announces, claim, could_begin, second_try,
-};
+use super::{Claim, SECOND_TRY_THINKING_TOKENS, Watch, announces, claim, could_begin, second_try};
 
 #[test]
 fn a_claim_is_asked_again_once_before_any_tool_and_only_without_thinking() {
     let answer = "Je vais mettre en pause l'écoute.";
     assert_eq!(
-        second_try(answer, Given::Request, Thinking::Off, false),
+        second_try(answer, Thinking::Off, false),
         Some(Thinking::Budget(SECOND_TRY_THINKING_TOKENS))
     );
     assert_eq!(
-        second_try(answer, Given::Request, Thinking::Off, true),
+        second_try(answer, Thinking::Off, true),
         None,
         "a tool ran, or asked already"
     );
-    assert_eq!(
-        second_try(answer, Given::Request, Thinking::Unlimited, false),
-        None
-    );
-    assert_eq!(
-        second_try("Il est 19 h 30.", Given::Request, Thinking::Off, false),
-        None
-    );
+    assert_eq!(second_try(answer, Thinking::Unlimited, false), None);
+    assert_eq!(second_try("Il est 19 h 30.", Thinking::Off, false), None);
 }
 
 #[test]
@@ -123,10 +115,7 @@ fn an_answer_that_says_it_sees_no_screen_is_a_refusal() {
         "I do not see your screen.",
     ] {
         assert_eq!(claim(text), Some(Claim::Refusal), "{text}");
-        assert!(
-            !super::matches(text, Given::Request, Watch::ActionOnly),
-            "{text}"
-        );
+        assert!(!super::matches(text, Watch::ActionOnly), "{text}");
     }
     for text in [
         "Je ne vois pas de problème.",
@@ -289,10 +278,7 @@ fn an_answer_that_says_no_file_came_is_a_refusal() {
         "I don't see any image in your message.",
     ] {
         assert_eq!(claim(text), Some(Claim::Refusal), "{text}");
-        assert!(
-            !super::matches(text, Given::Request, Watch::ActionOnly),
-            "{text}"
-        );
+        assert!(!super::matches(text, Watch::ActionOnly), "{text}");
     }
     for text in [
         "Je ne vois pas de chat sur l'image.",

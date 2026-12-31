@@ -1,6 +1,6 @@
 # ADR-0126: A typed request carries the paths of its files, and the core opens them with the tools that read them
 
-- Status: Proposed
+- Status: Proposed; points 3 and 4 and the last sentence of point 11 superseded by [ADR-0222](ADR-0222-model-opens-attached-files.md)
 - Date: 2026-12-23
 - Tickets: JAR-465, JAR-461
 

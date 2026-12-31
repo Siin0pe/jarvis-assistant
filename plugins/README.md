@@ -15,8 +15,11 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   deletes files ([ADR-0063](../docs/decisions/ADR-0063-files-plugin.md)), and
   shows the model an image
   ([ADR-0126](../docs/decisions/ADR-0126-attached-files.md)). A tool that
-  reads one file lists in `opens` the kinds the core opens with it when the
-  user attaches one: no kind may have two. It gives the whole text: the core
+  reads one file lists in `opens` the kinds it opens: no kind may have two.
+  The model picks the tool for an attached file
+  ([ADR-0222](../docs/decisions/ADR-0222-model-opens-attached-files.md)); the
+  list says that the tool's path names the file a call reads. It gives the
+  whole text: the core
   reads a long one in parts
   ([ADR-0179](../docs/decisions/ADR-0179-long-file-read-in-parts.md)).
 - `websearch/`: `jarvis.websearch` searches the web with `DuckDuckGo`'s HTML

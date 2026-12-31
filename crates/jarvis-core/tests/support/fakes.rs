@@ -432,12 +432,6 @@ impl PlanGate for FakeGate {
         self.hears.iter().any(|heard| heard == tool) && !self.reads.iter().any(|read| read == tool)
     }
 
-    fn opens(&self, _plugin: &PluginId, tool: &str, extension: &str) -> Option<String> {
-        self.opens
-            .contains(&(extension, tool))
-            .then(|| "path".to_owned())
-    }
-
     fn reads_file(&self, call: &ToolCall) -> Option<String> {
         let opens = self.opens.iter().any(|(_, tool)| *tool == call.tool);
         let path = call.arguments.get("path")?.as_str()?;

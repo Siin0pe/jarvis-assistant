@@ -7,7 +7,9 @@ use jarvis_protocol::{
     AttachedFiles, ChatMessage, EngineEvent, ToolContent, TurnContext, UserInput,
 };
 
-use super::fakes::{Behavior, FakeGate, FakeTools, context, returns};
+use serde_json::json;
+
+use super::fakes::{Answer, Behavior, FakeGate, FakeTools, calls, context, returns};
 
 pub(crate) const PHOTO: &str = r"C:\Users\me\Pictures\Photo.PNG";
 pub(crate) const NOTES: &str = r"C:\Users\me\Documents\notes.txt";
@@ -57,6 +59,19 @@ pub(crate) fn opening() -> FakeGate {
         reads: vec!["files.look".to_owned(), "files.read".to_owned()],
         ..FakeGate::default()
     }
+}
+
+/// The model calls each tool on its path, in one answer.
+pub(crate) fn opens(files: &[(&str, &str)]) -> Answer {
+    let arguments: Vec<_> = files
+        .iter()
+        .map(|&(tool, path)| (tool, json!({ "path": path }).to_string()))
+        .collect();
+    let asked: Vec<_> = arguments
+        .iter()
+        .map(|(tool, arguments)| (*tool, arguments.as_str()))
+        .collect();
+    calls(&asked)
 }
 
 /// The text of the user's message `message`, and its images.

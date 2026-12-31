@@ -8,9 +8,8 @@ use jarvis_protocol::{
     PluginId, RequestedToolCall, ToolCall, ToolCallId, ToolContent, ToolResult, TurnId,
 };
 use jarvis_protocol::{ToolOutcome, link_line};
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use super::attached::extension;
 use super::ports::PlanGate;
 
 use crate::mail_plugin;
@@ -79,24 +78,6 @@ impl<'a> CallReader<'a> {
                 requested.name
             )),
         }
-    }
-
-    /// The call that opens the file at `path`, attached to the request, with
-    /// the tool that says it opens this kind of file; `None` when no running
-    /// tool does. Of two, the first by name, so the same file is always
-    /// opened the same way.
-    pub(crate) fn opening(&mut self, gate: &dyn PlanGate, path: &str) -> Option<ToolCall> {
-        let extension = extension(path)?.to_ascii_lowercase();
-        let (tool, plugin_id, argument) = self
-            .owners
-            .iter()
-            .filter_map(|(tool, plugin)| {
-                let argument = gate.opens(plugin, tool, &extension)?;
-                Some((tool, plugin, argument))
-            })
-            .min_by_key(|(tool, ..)| *tool)?;
-        let (tool, plugin_id) = (tool.clone(), plugin_id.clone());
-        Some(self.numbered(plugin_id, tool, json!({ argument: path })))
     }
 
     /// The turn's next call.

@@ -26,7 +26,7 @@ pub(crate) use messages::input_text;
 pub(crate) use past_turn::MAX_ARGUMENTS;
 pub(super) use past_turn::ran;
 pub(super) use request::{
-    OpenedFiles, attached_request, is_attached_paths, opened_earlier_note, request_parts,
+    is_attached_paths, is_request, opened_earlier_note, request_parts, tool_images,
 };
 
 /// Sent after the 12th tool step, with the tools removed, so the model says
@@ -34,11 +34,6 @@ pub(super) use request::{
 pub(crate) const WRAP_UP: &str = "You reached the limit of 12 tool steps for this request. \
 Do not call any tool. In one or two short spoken sentences, say what you did and what is \
 left to do.";
-
-/// Ends a turn whose model kept asking to open again the image it
-/// has, in place of an answer about the image attached (ADR-0126).
-pub(crate) const ANSWER_FROM_IMAGE: &str = "Do not call any tool. Answer the user's request now, \
-from the image attached to it if you see one; if you see none, say so and describe nothing.";
 
 /// Sent in place of [`WRAP_UP`] when the same call kept giving nothing new
 /// (`run/repeat.rs`).
