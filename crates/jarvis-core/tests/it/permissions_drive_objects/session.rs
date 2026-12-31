@@ -49,6 +49,11 @@ pub(crate) enum LookupMode {
     },
 }
 
+struct HoldPrepare {
+    reached: Arc<Notify>,
+    token: Arc<Mutex<Option<CancellationToken>>>,
+}
+
 pub(crate) struct DriveSession {
     tools: Vec<ToolSpec>,
     mode: LookupMode,
@@ -58,7 +63,7 @@ pub(crate) struct DriveSession {
     reader: ObjectTool,
     refuses: fn(&ToolCall) -> Option<CallRefusal>,
     prepare: fn(&ToolCall, Option<&str>) -> Option<Prepared>,
-    hold_prepare: Option<(Arc<Notify>, Arc<Mutex<Option<CancellationToken>>>)>,
+    hold_prepare: Option<HoldPrepare>,
 }
 
 fn no_prepare(_call: &ToolCall, _object: Option<&str>) -> Option<Prepared> {
@@ -125,7 +130,7 @@ impl DriveSession {
         reached: Arc<Notify>,
         token: Arc<Mutex<Option<CancellationToken>>>,
     ) -> Self {
-        self.hold_prepare = Some((reached, token));
+        self.hold_prepare = Some(HoldPrepare { reached, token });
         self
     }
 }
@@ -168,7 +173,7 @@ impl McpSession for DriveSession {
         _lang: Lang,
         cancel: CancellationToken,
     ) -> Option<Prepared> {
-        if let Some((reached, token)) = &self.hold_prepare {
+        if let Some(HoldPrepare { reached, token }) = &self.hold_prepare {
             *token.lock() = Some(cancel.clone());
             reached.notify_one();
             cancel.cancelled().await;
