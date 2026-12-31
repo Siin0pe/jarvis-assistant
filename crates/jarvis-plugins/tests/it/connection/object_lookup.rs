@@ -49,7 +49,7 @@ async fn drive_session(
         offered: Offered::default(),
         object_lookup: Some(DRIVE_LOOKUP),
         cards: None,
-        next_event: None,
+        home_line: None,
         account: None,
     }]);
     let signed_in = connector.authorize(&conn, Lang::Fr).await;

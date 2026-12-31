@@ -13,8 +13,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use jarvis_protocol::{
-    ConnectionState, Event, HomeLine, Localized, NextEventRequest, PluginId, Timestamp, ToolCall,
-    ToolCallId, ToolOutcome, UpcomingItem,
+    ConnectionState, Event, HomeLine, HomeLineRequest, PluginId, Timestamp, ToolCall, ToolCallId,
+    ToolOutcome,
 };
 use parking_lot::Mutex;
 use tokio::sync::{broadcast, watch};
@@ -166,7 +166,7 @@ struct Runner {
     gate_changes: Option<watch::Receiver<u64>>,
     /// The reads under way: at most one live per source, a cancelled one
     /// ends at once.
-    reads: JoinSet<Option<UpcomingItem>>,
+    reads: JoinSet<Option<HomeLine>>,
     cancel: CancellationToken,
     sources: BTreeMap<PluginId, SourceState>,
     pending_calls: VecDeque<(ToolCallId, PluginId)>,
@@ -232,7 +232,7 @@ impl Runner {
 
     /// A read task ended. One that panicked counts as having found nothing,
     /// so its source keeps refreshing.
-    async fn handle_read_end(&mut self, end: Result<(Id, Option<UpcomingItem>), JoinError>) {
+    async fn handle_read_end(&mut self, end: Result<(Id, Option<HomeLine>), JoinError>) {
         match end {
             Ok((task, item)) => self.handle_read_done(task, item).await,
             Err(err) => {
@@ -320,7 +320,7 @@ impl Runner {
     /// Re-verifies connection, visibility and permission before publishing a
     /// completed read so a disconnect, hide or withdrawn right mid-read never
     /// publishes a line.
-    async fn handle_read_done(&mut self, task: Id, item: Option<UpcomingItem>) {
+    async fn handle_read_done(&mut self, task: Id, item: Option<HomeLine>) {
         let Some((owner, asked_at)) = self.sources.iter_mut().find_map(|(owner, source)| {
             let read = source.in_flight.take_if(|read| read.task == task)?;
             Some((owner.clone(), read.asked_at))
@@ -355,19 +355,18 @@ impl Runner {
             return;
         }
         let now = self.clock.now();
-        // What started while it was being read hides what follows it: read
-        // again at once. A reader only reports what starts after `asked_at`,
+        // What ended while it was being read hides what follows it: read
+        // again at once. A reader only reports lines to show after `asked_at`,
         // so each such read asks later than the last.
         let started_meanwhile = item
             .as_ref()
-            .is_some_and(|item| item.at_ms > asked_at && item.at_ms <= now);
-        let item = item.filter(|item| item.at_ms > now);
+            .is_some_and(|line| line.until_ms.is_some_and(|at| at > asked_at && at <= now));
+        let line = item.filter(|line| line.until_ms.is_none_or(|at| at > now));
         if let Some(source) = self.sources.get_mut(&owner) {
-            source.shown_at = item.as_ref().map(|item| item.at_ms);
+            source.shown_at = line.as_ref().and_then(|line| line.until_ms);
             source.next_refresh = Some(Instant::now() + REFRESH_EVERY);
         }
-        self.home
-            .set(&owner, item.map(|item| line_from_event(item, now)));
+        self.home.set(&owner, line);
         if started_meanwhile {
             self.reread_owner(&owner).await;
         }
@@ -376,7 +375,7 @@ impl Runner {
     /// Reconciles tracked sources with what the registry currently holds and
     /// what the gate currently allows.
     async fn sync_sources(&mut self, force_reread: bool) {
-        let attached: BTreeMap<PluginId, NextEventRequest> =
+        let attached: BTreeMap<PluginId, HomeLineRequest> =
             self.reader.home_requests().into_iter().collect();
         let gone: Vec<PluginId> = self
             .sources
@@ -469,7 +468,7 @@ impl Runner {
         let owner = owner.clone();
         let task = self.reads.spawn(async move {
             let _cancel_on_drop = read_cancel.clone().drop_guard();
-            let read = reader.next_event(&call, asked_at, read_cancel.clone());
+            let read = reader.home_line(&call, asked_at, read_cancel.clone());
             match tokio::time::timeout(TOOL_TIMEOUT, read).await {
                 Ok(item) => item,
                 Err(_elapsed) => {
@@ -540,38 +539,7 @@ impl Runner {
     }
 }
 
-/// The line a connected source's nearest event becomes: its time as a
-/// marker, its title as the text, and its start as the end time.
-fn line_from_event(item: UpcomingItem, now: Timestamp) -> HomeLine {
-    HomeLine {
-        lead: lead_of(item.at_ms, now).map(Localized::new),
-        text: Localized::new(item.title),
-        until_ms: Some(item.at_ms),
-        open: None,
-    }
-}
-
-/// The time of `at_ms` in the system's time zone: the hour alone when it is
-/// today at `now`, with the day otherwise.
-pub(crate) fn lead_of(at_ms: Timestamp, now: Timestamp) -> Option<String> {
-    let at = local(at_ms)?;
-    let now = local(now)?;
-    let format = if at.date() == now.date() {
-        "%H:%M"
-    } else {
-        "%d/%m %H:%M"
-    };
-    Some(at.strftime(format).to_string())
-}
-
-fn local(ms: Timestamp) -> Option<jiff::ZonedDateTime> {
-    let ms = i64::try_from(ms.get()).ok()?;
-    jiff::Timestamp::from_millisecond(ms)
-        .ok()
-        .map(|time| time.to_zoned_datetime(jiff::tz::TimeZone::system()))
-}
-
-fn build_call(owner: &PluginId, request: NextEventRequest) -> ToolCall {
+fn build_call(owner: &PluginId, request: HomeLineRequest) -> ToolCall {
     ToolCall {
         id: ToolCallId::new("home"),
         plugin_id: owner.clone(),

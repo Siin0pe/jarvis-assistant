@@ -9,7 +9,7 @@ use super::account::AccountLookup;
 use super::registered::{RegisteredClient, RegisteredServer};
 use crate::object_lookup::{ObjectCards, ObjectLookup};
 use crate::offered::{Kept, Offered, Reworded};
-use crate::session::NextEventReader;
+use crate::session::HomeLineReader;
 
 mod agenda;
 mod cards;
@@ -17,7 +17,7 @@ mod docs;
 mod slides;
 mod translated;
 
-pub use agenda::google_agenda_next_event;
+pub use agenda::google_agenda_home_line;
 
 /// The arguments of a mail the card cannot show: a draft known by its id, a
 /// page of HTML, a file as base64.
@@ -330,7 +330,7 @@ struct GoogleServer {
     offered: Offered,
     object_lookup: Option<ObjectLookup>,
     cards: Option<ObjectCards>,
-    next_event: Option<NextEventReader>,
+    home_line: Option<HomeLineReader>,
     account: Option<&'static str>,
 }
 
@@ -353,7 +353,7 @@ const SERVERS: [GoogleServer; 6] = [
         offered: AGENDA,
         object_lookup: None,
         cards: None,
-        next_event: Some(agenda::READER),
+        home_line: Some(agenda::READER),
         account: None,
     },
     GoogleServer {
@@ -367,7 +367,7 @@ const SERVERS: [GoogleServer; 6] = [
         offered: GMAIL,
         object_lookup: None,
         cards: None,
-        next_event: None,
+        home_line: None,
         account: Some(GMAIL_PROFILE),
     },
     GoogleServer {
@@ -379,7 +379,7 @@ const SERVERS: [GoogleServer; 6] = [
         offered: DRIVE,
         object_lookup: Some(DRIVE_OBJECT),
         cards: Some(cards::DRIVE),
-        next_event: None,
+        home_line: None,
         account: None,
     },
     GoogleServer {
@@ -388,7 +388,7 @@ const SERVERS: [GoogleServer; 6] = [
         offered: SHEETS,
         object_lookup: Some(SHEETS_OBJECT),
         cards: Some(cards::SHEETS),
-        next_event: None,
+        home_line: None,
         account: None,
     },
     GoogleServer {
@@ -397,7 +397,7 @@ const SERVERS: [GoogleServer; 6] = [
         offered: docs::OFFERED,
         object_lookup: Some(docs::OBJECT),
         cards: Some(cards::DOCS),
-        next_event: None,
+        home_line: None,
         account: None,
     },
     GoogleServer {
@@ -406,7 +406,7 @@ const SERVERS: [GoogleServer; 6] = [
         offered: slides::OFFERED,
         object_lookup: Some(slides::OBJECT),
         cards: Some(cards::SLIDES),
-        next_event: None,
+        home_line: None,
         account: None,
     },
 ];
@@ -460,7 +460,7 @@ fn servers(client: Option<&RegisteredClient>) -> Vec<RegisteredServer> {
                 offered: known.offered,
                 object_lookup: known.object_lookup,
                 cards: known.cards,
-                next_event: known.next_event,
+                home_line: known.home_line,
                 account: known.account.and_then(|url| {
                     Some(AccountLookup {
                         url: Url::parse(url).ok()?,

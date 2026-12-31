@@ -109,7 +109,8 @@ pub use history::{
     PageSize, RECENT_EXCHANGES_MAX, SessionHead, SessionSummary,
 };
 pub use home::{
-    HOME_LINE_TEXT_CHARS, HomeEntry, HomeLine, HomeOpen, PLUGIN_HOME_LINE_METHOD, PluginHomeLine,
+    HOME_LINE_TEXT_CHARS, HomeEntry, HomeLine, HomeLineRequest, HomeLineSource, HomeOpen,
+    PLUGIN_HOME_LINE_METHOD, PluginHomeLine,
 };
 pub use i18n::{
     CATALOGUE_MAX_BYTES, Catalogue, CatalogueError, CatalogueSource, Catalogues, FALLBACK_LANGUAGE,
@@ -121,7 +122,7 @@ pub use ids::{
 };
 pub use mcp::{
     AttachedServer, CallCard, CallObject, CallRefusal, CardDetail, McpLauncher, McpSession,
-    NextEventRequest, NoticeSender, ObjectKind, ObjectTool, ServerHost, UpcomingItem,
+    NoticeSender, ObjectKind, ObjectTool, ServerHost,
 };
 pub use memory::{
     MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite,

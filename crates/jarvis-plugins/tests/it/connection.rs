@@ -320,7 +320,7 @@ fn registered(origin: reqwest::Url, client: Option<RegisteredClient>) -> Vec<Reg
         offered: OFFERED,
         object_lookup: None,
         cards: None,
-        next_event: None,
+        home_line: None,
         account: None,
     }]
 }
