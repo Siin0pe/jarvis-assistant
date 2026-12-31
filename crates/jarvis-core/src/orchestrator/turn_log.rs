@@ -53,7 +53,7 @@ impl TurnLog {
             // caller closes the turn, a first word heard meanwhile is either in
             // this latency or recorded after it, `session_at` sees both the
             // ended turn and its `seq` or neither, and `turn.ended` always
-            // precedes the next `turn.started` and any `session.changed`.
+            // precedes the next `turn.started`.
             let mut shared = self.shared.lock();
             if shared.is_open(&self.turn_id) {
                 let latency = LatencyStats {

@@ -2,7 +2,6 @@
 import type { ConnectionId } from "./ConnectionId";
 import type { ConnectionState } from "./ConnectionState";
 import type { CoreSettings } from "./CoreSettings";
-import type { Exchange } from "./Exchange";
 import type { HomeEntry } from "./HomeEntry";
 import type { HudView } from "./HudView";
 import type { Lang } from "./Lang";
@@ -230,12 +229,7 @@ id: NoticeId, } | { "type": "home.changed",
 /**
  * The lines of the sources that run, in the order of the settings.
  */
-lines: Array<HomeEntry>, } | { "type": "session.changed", 
-/**
- * The new open conversation's recent answered exchanges, empty
- * when a new conversation starts or the open one was deleted.
- */
-exchanges: Array<Exchange>, } | { "type": "settings.changed", 
+lines: Array<HomeEntry>, } | { "type": "settings.changed", 
 /**
  * The new settings.
  */

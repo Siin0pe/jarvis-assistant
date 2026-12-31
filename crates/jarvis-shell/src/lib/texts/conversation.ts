@@ -56,13 +56,6 @@ export const conversation = {
     /** Opens the full screen to read the answer. */
     get show() { return msg("conversation-answer-show"); },
   },
-  /** The recent exchanges shown on the right of the full screen (JAR-571). */
-  exchanges: {
-    /** The region's name and the focusable handle that recalls the list. */
-    get title() { return msg("conversation-exchanges-title"); },
-    /** Opens the full history screen from the recent exchanges zone. */
-    get allHistory() { return msg("conversation-exchanges-allHistory"); },
-  },
   /** The microphone's buttons, by the keyboard entry. */
   microphone: {
     get cut() { return msg("conversation-microphone-cut"); },

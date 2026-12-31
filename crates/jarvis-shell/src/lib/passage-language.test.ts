@@ -10,7 +10,6 @@ import Answer from "./fullscreen/answer/Answer.svelte";
 import AnswerPanel from "./fullscreen/answer/AnswerPanel.svelte";
 import CentralCore from "./fullscreen/core/CentralCore.svelte";
 import { coreCenter } from "./fullscreen/core/mode";
-import RecentExchanges from "./fullscreen/exchanges/RecentExchanges.svelte";
 import { activityRows } from "./fullscreen/panels/activity";
 import ActivityPanel from "./fullscreen/panels/ActivityPanel.svelte";
 import Suggestions from "./fullscreen/Suggestions.svelte";
@@ -125,21 +124,6 @@ describe("the language of each passage", () => {
     expect(lang(root, ".text-answer")).toBe("en");
     expect(lang(root, ".receipt span:not(.mark)")).toBe("en");
     expect(lang(root, ".ending")).toBe("fr");
-  });
-
-  it("is each turn's in the recent exchanges", () => {
-    const root = render(RecentExchanges, {
-      exchanges: [{ turnId: "t1", request: "Hello", answer: "Hi.", lang: "en" }],
-      currentTurnId: null,
-      active: false,
-      lastActivityAtMs: null,
-      clock: { now: () => 0 },
-      topPx: 0,
-      maxHeightPx: null,
-      onhistory: () => {},
-    });
-    expect(lang(root, ".request")).toBe("en");
-    expect(lang(root, ".answer")).toBe("en");
   });
 
   it("is the turn's on the card's question", () => {

@@ -35,10 +35,7 @@ async fn woke_by_the_key(s: &mut Setup) {
 /// `orchestrator_direct.rs`'s.
 async fn now(s: &mut Setup, state: ListenState) {
     let mut event = next(&mut s.events).await.event;
-    while matches!(
-        event,
-        Event::Notice { .. } | Event::SessionChanged { .. } | Event::ListenPartial { .. }
-    ) {
+    while matches!(event, Event::Notice { .. } | Event::ListenPartial { .. }) {
         event = next(&mut s.events).await.event;
     }
     assert_eq!(event, Event::ListenState { state });
@@ -165,12 +162,6 @@ async fn the_commands_publish_each_new_state() {
         .await
         .unwrap();
     now(&mut s, ListenState::Idle).await;
-    assert_eq!(
-        next(&mut s.events).await.event,
-        Event::SessionChanged {
-            exchanges: Vec::new()
-        }
-    );
     assert_ne!(s.orchestrator.session().id, typed);
 
     // Nothing to pause at rest, nothing published.
