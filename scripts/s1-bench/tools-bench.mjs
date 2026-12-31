@@ -21,18 +21,8 @@ const base = process.argv[2] ?? "http://127.0.0.1:8089";
 const runs = Number(process.argv[3] ?? 2);
 const promptFile = process.argv[4];
 
-// The app's system prompt after JAR-317 (crates/jarvis-core/src/agent/prompt.rs).
-const SYSTEM =
-  promptFile !== undefined
-    ? readFileSync(promptFile, "utf8")
-    : `You are Jarvis, a voice assistant running locally on the user's computer (Windows).
-Answer in French. Say "tu" to the user.
-You speak: keep answers brief.
-Never announce what you are about to do: use the tools, then answer.
-Use the tools when they help. When several tool calls form one plan, ask for them in the same answer: the user sees and validates the plan at once.
-When the user states a lasting preference or teaches how to do a task, call memory.remember; never a one-off request.
-When the user asks you, in any words, to be quiet, to stop answering or to stop listening, call listen.pause, then say a short goodbye.
-`;
+// A copy of the app's system prompt (crates/jarvis-core/src/agent/prompt.rs).
+const SYSTEM = readFileSync(promptFile ?? new URL("./prompt.txt", import.meta.url), "utf8");
 
 const empty = { type: "object", properties: {}, additionalProperties: false };
 const KEYS = ["language", "voiceOutput", "voiceFr", "voiceEn", "theme", "profile", "thinking", "inputDevice", "echoCancellation", "recognitionModel", "screenReading", "contextSize", "graphics", "wakeWord", "pushToTalk", "idleTimeoutMs", "followUpMs", "autoPauseMs", "quietHours", "reducedMotion", "showTelemetry", "functionBar", "displayMode", "minimalView", "shortcutWake", "shortcutPause", "shortcutStop", "memory", "autoUpdateCheck", "updateChannel"];
