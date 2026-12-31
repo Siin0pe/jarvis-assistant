@@ -25,7 +25,6 @@ use super::deferred::Deferred;
 use super::exact::PlanWords;
 use super::execute::{Heard, execute};
 use super::long_file::Reading;
-use super::mail::MailWork;
 use super::parts::Parts;
 use super::repeat;
 use super::seen::Seen;
@@ -131,8 +130,6 @@ pub(super) struct PlanOutcome {
     pub(super) tools_joined: bool,
     /// Whether a call that may change something ran.
     pub(super) changed: bool,
-    /// The most its successful calls did for a mail.
-    pub(super) mail: MailWork,
     /// The calls that succeeded, by the model's id, each with the digest of
     /// its result (`repeat.rs`).
     pub(super) done: Vec<(String, u64)>,
@@ -156,7 +153,6 @@ impl PlanOutcome {
             quiet: None,
             tools_joined: false,
             changed: false,
-            mail: MailWork::Nothing,
             done: Vec::new(),
             words: PlanWords::default(),
         }
@@ -278,7 +274,6 @@ struct PlanState<'a> {
     quiet: Option<Quiet>,
     tools_joined: bool,
     changed: bool,
-    mail: MailWork,
     answers: Vec<CallAnswer>,
     done: Vec<(String, u64)>,
     words: PlanWords,
@@ -294,7 +289,6 @@ impl<'a> PlanState<'a> {
             quiet: None,
             tools_joined: false,
             changed: false,
-            mail: MailWork::default(),
             answers: Vec::new(),
             done: Vec::new(),
             words: PlanWords::default(),
@@ -334,8 +328,6 @@ impl<'a> PlanState<'a> {
             self.tools_joined |= plugins_tool::is_enable(&call)
                 || account_tool::is_link(&call)
                 || connections_tool::is_add(&call);
-            let declared = ctx.parts.gate.mail(&call.plugin_id, &call.tool);
-            self.mail = self.mail.max(MailWork::of(&call, declared));
         }
         // Read by the model from here on, whatever it says.
         if ctx.parts.gate.untrusted_output(&call)
@@ -429,7 +421,6 @@ impl<'a> PlanState<'a> {
             quiet: self.quiet,
             tools_joined: self.tools_joined,
             changed: self.changed,
-            mail: self.mail,
             done: self.done,
             words: self.words,
         };

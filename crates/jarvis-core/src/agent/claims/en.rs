@@ -256,36 +256,6 @@ pub(super) const NOT_SEEN: &[&str] = &["i don't see ", "i do not see "];
 /// The words that make it the screen.
 pub(super) const ON_SCREEN: &[&str] = &["screen"];
 
-/// The words that name a mail in an answer.
-pub(super) const MAIL_WORDS: &[&str] = &["mail", "e-mail", "email", "draft"];
-
-/// « Sent » with no object.
-pub(super) const SENT_ALONE: &[&str] = &["it's sent"];
-
-/// How an answer says a mail was sent.
-pub(super) const MAIL_SENT: &[&str] = &[
-    "has been sent",
-    "was sent",
-    "is sent",
-    "i sent",
-    "i've sent",
-    "i have sent",
-    "email sent",
-];
-
-/// How an answer says a mail, or its draft, was written.
-pub(super) const MAIL_WRITTEN: &[&str] = &[
-    "has been created",
-    "was created",
-    "i've created",
-    "i created",
-    "i've drafted",
-];
-
-/// What makes such a sentence a condition or a denial.
-pub(super) const MAIL_NOT_CLAIMED: &[&str] =
-    &["no", "not", "never", "when", "once", "after", "if", "trash"];
-
 /// English has no infinitive ending read here.
 pub(super) fn acts_after(_rest: &str) -> bool {
     false

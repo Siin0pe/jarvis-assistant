@@ -125,10 +125,6 @@ messages! {
     request_too_long() => "request-too-long";
     not_done_yet() => "not-done-yet";
     declined() => "declined";
-    mail_correction_draft() => "mail-correction-draft";
-    mail_correction_not_sent() => "mail-correction-not-sent";
-    mail_correction_not_written() => "mail-correction-not-written";
-    mail_link_hint() => "mail-link-hint";
     answer_not_counted() => "answer-not-counted";
     question_still(question: &str) => "question-still";
     profile_stayed(next: &str, previous: &str) => "profile-stayed";
