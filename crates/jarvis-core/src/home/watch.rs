@@ -273,17 +273,12 @@ impl Runner {
                     .filter(|id| !self.hidden.contains(*id))
                     .cloned()
                     .collect();
-                let now_shown: Vec<PluginId> = self
-                    .hidden
-                    .iter()
-                    .filter(|id| !next.contains(*id))
-                    .cloned()
-                    .collect();
+                let now_shown = self.hidden.iter().any(|id| !next.contains(id));
                 self.hidden = next;
                 for owner in now_hidden {
                     self.hide_source(&owner);
                 }
-                if !now_shown.is_empty() {
+                if now_shown {
                     self.sync_sources(true).await;
                 }
             }
