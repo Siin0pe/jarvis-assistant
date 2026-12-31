@@ -43,7 +43,8 @@ describe("the HUD's markup", () => {
   it.each(["button", "input", "select", "textarea", "dialog", "svg"])(
     "writes no <%s> outside the components",
     async (element) => {
-      const code = `<${element}></${element}>`;
+      // An input takes no closing tag.
+      const code = element === "input" ? "<input />" : `<${element}></${element}>`;
       expect(await markup(code)).toContain("svelte/no-restricted-html-elements");
       expect(await markup(code, "src/lib/ui/Foo.svelte")).toEqual([]);
     },
