@@ -47,11 +47,6 @@ pub(crate) const OFF_PLUGINS: &str = "Plugins installed but off:\n";
 /// Introduces the user's online accounts.
 pub(crate) const CONNECTIONS: &str = "Connections to online accounts: ";
 
-/// Follows the list of [`CONNECTIONS`] when an account is connected. Its tools may
-/// be out of the request (ADR-0111).
-pub(crate) const CONNECTED_RULE: &str = "A request about a connected account goes to that \
-account's own tools; when they are not offered yet, load them first with tools.load.\n";
-
 /// Introduces the accounts the user can link, or connect again: a request one of them serves
 /// gets it offered, never « I cannot » (ADR-0134).
 pub(crate) const LINKABLE: &str = "Accounts not connected: ";
@@ -159,9 +154,6 @@ pub(crate) fn system_prompt(
             };
             ["- ", known.name.as_str(), state, address, ")\n"]
         }));
-    }
-    if connections.iter().any(|known| known.connected) {
-        prompt.push_str(CONNECTED_RULE);
     }
     if !linkable.is_empty() {
         prompt.push_str(LINKABLE);
