@@ -1,18 +1,16 @@
 //! The user's words go only to a tool whose manifest declares `hearsRequest`
-//! (ADR-0182, ADR-0191), and only such a tool may mark a refused call unrun.
+//! (ADR-0182, ADR-0191).
 
 use crate::support::fakes;
 use crate::support::permissions::{DATA, INSTALLATION, MODELS, Paths, Saved, settings};
 
 use std::sync::Arc;
 
-use fakes::{
-    Behavior, FakeGate, FakeTools, agent, calls, context, returns, run, says, status, turn,
-};
+use fakes::{FakeGate, FakeTools, agent, calls, context, returns, run, says, status, turn};
 use jarvis_core::{AgentLoop, EventBus, OwnFolders, PermissionGate};
 use jarvis_protocol::{
-    Engine, EngineEvent, PluginEngineSpec, PluginId, ToolCall, ToolCallId, ToolContent, ToolEffect,
-    ToolOutcome, ToolPolicy, ToolResult, Turn, TurnStatus, UserInput,
+    Engine, PluginEngineSpec, PluginId, ToolCall, ToolCallId, ToolContent, ToolEffect, ToolOutcome,
+    ToolPolicy, ToolResult, Turn, TurnStatus, UserInput,
 };
 use serde_json::json;
 
@@ -106,98 +104,6 @@ async fn only_a_tool_declaring_hears_request_receives_what_the_user_said() {
     };
     assert_eq!(tool, "custom.create");
     assert_eq!(said[0].said, request);
-}
-
-#[tokio::test]
-async fn a_call_a_hearing_tool_ran_nothing_of_backs_no_claim() {
-    let claim = "C'est noté, j'ai ajouté cinq minutes.";
-    let model = fakes::model(vec![
-        calls(&[("reminders.update", r#"{"id":"r1"}"#)]),
-        says(&[claim]),
-        says(&[claim]),
-    ]);
-    let tools = FakeTools::new(&[(
-        "jarvis.reminders",
-        "reminders.update",
-        Behavior::Unrun("Not run.".to_owned()),
-    )]);
-    let gate = FakeGate {
-        hears: vec!["reminders.update".to_owned()],
-        ..FakeGate::default()
-    };
-    let events = run(
-        &agent(&model, &tools, &Arc::new(gate)),
-        context("Prolonge le minuteur.", vec![]),
-    )
-    .await;
-
-    let shown: String = events
-        .iter()
-        .filter_map(|event| match event {
-            EngineEvent::TextDelta(text) => Some(text.as_str()),
-            _ => None,
-        })
-        .collect();
-    assert!(!shown.contains(claim), "{shown}");
-    assert_eq!(model.requests().len(), 3, "the claim is asked again");
-    assert_eq!(status(&events).0, TurnStatus::Done);
-}
-
-#[tokio::test]
-async fn after_a_read_a_change_a_hearing_tool_ran_nothing_of_backs_no_claim() {
-    let claim = "C'est noté, j'ai ajouté cinq minutes.";
-    let model = fakes::model(vec![
-        calls(&[("reminders.list", "{}")]),
-        calls(&[("reminders.update", r#"{"id":"r1"}"#)]),
-        says(&[claim]),
-        says(&[claim]),
-    ]);
-    let tools = FakeTools::new(&[
-        ("jarvis.reminders", "reminders.list", returns("r1")),
-        (
-            "jarvis.reminders",
-            "reminders.update",
-            Behavior::Unrun("Not run.".to_owned()),
-        ),
-    ]);
-    let gate = FakeGate {
-        reads: vec!["reminders.list".to_owned()],
-        hears: vec!["reminders.list".to_owned(), "reminders.update".to_owned()],
-        ..FakeGate::default()
-    };
-    let events = run(
-        &agent(&model, &tools, &Arc::new(gate)),
-        context("Prolonge le minuteur.", vec![]),
-    )
-    .await;
-
-    assert_eq!(model.requests().len(), 4, "the claim is asked again");
-    assert_eq!(status(&events).0, TurnStatus::Done);
-}
-
-#[tokio::test]
-async fn a_tool_without_hears_request_gets_no_words_and_its_unrun_is_ignored() {
-    let claim = "C'est noté, j'ai ajouté cinq minutes.";
-    let model = fakes::model(vec![
-        calls(&[("reminders.update", r#"{"id":"r1"}"#)]),
-        says(&[claim]),
-    ]);
-    // Even under `jarvis.reminders`, no `hearsRequest` in the gate means no
-    // words and no trusted `unrun`.
-    let tools = FakeTools::new(&[(
-        "jarvis.reminders",
-        "reminders.update",
-        Behavior::Unrun("Not run.".to_owned()),
-    )]);
-    let events = run(
-        &agent(&model, &tools, &Arc::new(FakeGate::default())),
-        context("Prolonge le minuteur.", vec![]),
-    )
-    .await;
-
-    assert_eq!(*tools.heard.lock(), Vec::new());
-    assert_eq!(model.requests().len(), 2, "the claim is not asked again");
-    assert_eq!(status(&events).0, TurnStatus::Done);
 }
 
 #[tokio::test]

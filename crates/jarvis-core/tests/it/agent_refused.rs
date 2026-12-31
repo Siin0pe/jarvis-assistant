@@ -11,7 +11,6 @@ use std::sync::Arc;
 use fakes::{FakeGate, FakeTools, agent, calls, context, returns, run, says};
 use jarvis_protocol::{EngineEvent, Lang};
 
-const NOT_DONE: &str = "Je ne l'ai pas encore fait.";
 const LEFT: &str = "D'accord, je ne le fais pas.";
 
 /// A gate where the user refuses to cancel.
@@ -92,23 +91,6 @@ async fn a_plan_partly_run_goes_on_after_a_non() {
 
     assert_eq!(said(&events), "Voici ton rappel : Pain.");
     assert_eq!(model.requests().len(), 2);
-}
-
-#[tokio::test]
-async fn a_success_claimed_after_a_rule_refused_is_replaced_and_an_honest_answer_stays() {
-    for (answer, shown) in [
-        ("Le rappel « Pain » a été annulé avec succès.", NOT_DONE),
-        ("C'est fait.", NOT_DONE),
-        ("J'ai annulé le rappel.", NOT_DONE),
-        ("Ce rappel est protégé.", "Ce rappel est protégé."),
-    ] {
-        let gate = FakeGate {
-            forget: Some("reminders.cancel".to_owned()),
-            ..FakeGate::default()
-        };
-        let (said, asked) = after_a_refusal(gate, vec![says(&[answer])]).await;
-        assert_eq!((said.as_str(), asked), (shown, 3), "{answer}");
-    }
 }
 
 #[tokio::test]

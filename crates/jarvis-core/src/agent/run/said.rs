@@ -8,23 +8,12 @@
 //! (ENF-01). A step that ends with calls drops what still waited; a full
 //! sentence written between two tools has gone out by then.
 //!
-//! The turn's first step, before any tool ran, streams as it comes unless its
-//! first words may begin a watched claim (`claims::second_try`): a wait there
-//! would hold the first word of every direct answer that calls no tool
-//! (ENF-01). When a first step begins a claim (« Je cherche sur le web. »,
-//! « Je n'ai pas… »), it waits for its end: if tool calls follow, the claim is
-//! dropped (the core handles long-task announcements, ADR-0118); if none
-//! follows, the step is cut, unseen and unheard, and the loop asks again
-//! (JAR-413). « Il fait » goes out at once.
-//!
-//! The second try of an answer already said, whose claim came after its
-//! first sentence, says nothing: the second only counts for the tool it
-//! calls. Without a call it would say the same answer twice.
+//! The turn's first step, before any tool ran, streams as it comes (ENF-01).
+//! No word of a text has it cut.
 //!
 //! The model still reads its whole text in the conversation: only what the
 //! user sees and hears is cut.
 
-use super::super::claims::{self, Watch};
 use crate::SentenceSplitter;
 
 /// What a step lets out of its text, one state at a time.
@@ -35,19 +24,13 @@ enum Release {
     /// Nothing until the step ends as an answer: a step after a tool that
     /// calls another tool drops all its text (ADR-0118).
     UntilSentence,
-    /// The first words may begin a watched claim: they wait until they
-    /// cannot, or until the first sentence closes and is judged.
-    Judging(Watch),
-    /// The first sentence made a watched claim: the step waits for its end,
-    /// dropped when tool calls follow it, cut when none does.
-    Claimed,
-    /// Nothing goes out: the second try of an answer already said.
+    /// Nothing goes out: the step is not to be shown.
     Held,
     /// The plugins' words are said in place of the step's
     /// (`StepText::replaced_by`).
     Replaced,
     /// Nothing goes out until the step ends: the second try of an awaited
-    /// tool, whose action claims are cut.
+    /// tool.
     UntilEnded,
 }
 
@@ -64,12 +47,11 @@ pub(super) enum StepEnd {
 
 /// How a step ends.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Ended {
-    /// The step's whole text, for the model, and what is left to send.
-    Kept { text: String, rest: Option<String> },
-    /// The step claimed an action and called no tool: nothing of it went
-    /// out, and the loop asks again.
-    Cut,
+pub(super) struct Ended {
+    /// The step's whole text, for the model.
+    pub(super) text: String,
+    /// What is left to send.
+    pub(super) rest: Option<String>,
 }
 
 /// The text of one step, and how much of it went out.
@@ -132,7 +114,7 @@ impl StepText {
         }
     }
 
-    /// The second try of an answer already said: nothing of it goes out.
+    /// A step of which nothing goes out.
     pub(super) fn held() -> Self {
         Self::with(Release::Held)
     }
@@ -142,42 +124,19 @@ impl StepText {
         Self::with(Release::UntilEnded)
     }
 
-    /// The text of a step of a turn where a tool ran (`acted`): held when
-    /// it is the second try of an answer already said (`held`), its start
-    /// judged against `watch` while a claim may still be cut.
-    pub(super) fn of_step(acted: bool, held: bool, watch: Option<Watch>) -> Self {
-        if held {
-            Self::held()
-        } else if let Some(watch) = watch {
-            Self::with(Release::Judging(watch))
-        } else {
-            Self::new(acted)
-        }
-    }
-
     /// Adds a delta; returns the text to send now, if any.
     pub(super) fn feed(&mut self, delta: &str) -> Option<String> {
         self.text.push_str(delta);
         let closed = self.splitter.feed(delta);
-        self.release = match self.release {
-            // An answer after a tool goes out from its first sentence: held
-            // until the step's end, the first word after a tool would wait
-            // for the whole answer (ENF-01).
-            Release::UntilSentence if !closed.is_empty() => Release::Open,
-            Release::Judging(watch) => match closed.first() {
-                Some(first) if claims::matches(first, watch) => Release::Claimed,
-                None if claims::could_begin(&self.text, watch) => Release::Judging(watch),
-                Some(_) | None => Release::Open,
-            },
-            unchanged => unchanged,
-        };
+        // An answer after a tool goes out from its first sentence: held until
+        // the step's end, the first word after a tool would wait for the
+        // whole answer (ENF-01).
+        if self.release == Release::UntilSentence && !closed.is_empty() {
+            self.release = Release::Open;
+        }
         match self.release {
             Release::Open => self.take(),
-            Release::UntilSentence
-            | Release::Judging(_)
-            | Release::Claimed
-            | Release::Held
-            | Release::UntilEnded => None,
+            Release::UntilSentence | Release::Held | Release::UntilEnded => None,
             Release::Replaced => {
                 let lists = self.text.trim().contains('\n');
                 lists.then(|| self.instead.take()).flatten()
@@ -185,51 +144,26 @@ impl StepText {
         }
     }
 
-    /// Ends the step (`end`): its text and what is left to send. A step
-    /// that makes a watched claim and calls no tool is cut. Any text still
-    /// held when tool calls follow is dropped so Jarvis speaks neither before
-    /// nor between tools (ADR-0118). An answer cut by the length limit keeps
-    /// its text, never asked again.
+    /// Ends the step (`end`): its text and what is left to send. Any text
+    /// still held when tool calls follow is dropped so Jarvis speaks neither
+    /// before nor between tools (ADR-0118). An answer cut by the length limit
+    /// keeps its text.
     pub(super) fn finish(mut self, end: StepEnd) -> Ended {
         if self.release == Release::Replaced {
             // Only what the user heard stays before a call.
             if end == StepEnd::Calls {
                 self.text.clear();
             }
-            return Ended::Kept {
+            return Ended {
                 text: self.text,
                 rest: None,
             };
         }
-        if self.release == Release::UntilEnded {
-            if end == StepEnd::Calls {
-                self.text.clear();
-            } else if claims::matches(&self.text, Watch::ActionOnly) {
-                return Ended::Cut;
-            }
+        if self.release == Release::UntilEnded && end == StepEnd::Calls {
+            self.text.clear();
         }
-        let claims = match self.release {
-            Release::Claimed => true,
-            Release::Judging(watch) => claims::matches(&self.text, watch),
-            Release::Open
-            | Release::UntilSentence
-            | Release::Held
-            | Release::UntilEnded
-            | Release::Replaced => false,
-        };
-        if claims && end == StepEnd::Answer {
-            return Ended::Cut;
-        }
-        let drop_on_calls = match self.release {
-            Release::Held
-            | Release::Claimed
-            | Release::UntilSentence
-            | Release::UntilEnded
-            | Release::Replaced => true,
-            Release::Judging(_) => claims,
-            Release::Open => false,
-        };
-        let rest = if self.release == Release::Held || (end == StepEnd::Calls && drop_on_calls) {
+        let dropped_on_calls = end == StepEnd::Calls && self.release != Release::Open;
+        let rest = if self.release == Release::Held || dropped_on_calls {
             let dropped = self.text.len() - self.sent;
             if dropped > 0 {
                 // Its size only: the text is the user's conversation.
@@ -239,7 +173,7 @@ impl StepText {
         } else {
             self.take()
         };
-        Ended::Kept {
+        Ended {
             text: self.text,
             rest,
         }

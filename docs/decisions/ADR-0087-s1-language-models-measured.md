@@ -1,6 +1,6 @@
 # ADR-0087: The language models measured by S1, and two models for 16 GB cards
 
-- Status: Proposed
+- Status: Proposed; the second try of a claim superseded by [ADR-0223](ADR-0223-an-answer-is-never-judged-by-its-words.md)
 - Date: 2026-12-13
 - Ticket: JAR-41 (spike S1)
 - Completes: [ADR-0071](ADR-0071-language-model-installed-at-first-start.md), which left each pick « to confirm by S1 »

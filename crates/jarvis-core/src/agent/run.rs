@@ -42,7 +42,7 @@ use repeat::Repeats;
 use retry::{Next, Retry};
 use said::StepText;
 use seen::Seen;
-use stop::{Stop, emit};
+use stop::Stop;
 use tools::{PreparedTurn, prepare, refresh_tools};
 use written::Written;
 
@@ -164,18 +164,10 @@ async fn turn(
     for _ in 0..MAX_STEPS {
         let size = context.profile.ctx_size;
         let kept = make_room(&mut request, &mut history_turns, with_tools, &retry, size)?;
-        // Only a second try thinks otherwise.
-        let step = written.step(|| retry.step(acted, request.thinking != thinking, thinking));
+        let step = written.step(|| retry.step(acted));
         let answered = answer(parts, &request, step, cancel, events).await?;
         request.messages.truncate(kept);
-        let Answer::Given { text, finish, said } = answered else {
-            let next = retry.after_cut();
-            let Some(second) = finish_no_calls(next, &retry, lang, cancel, events).await? else {
-                return Ok(());
-            };
-            request.thinking = second;
-            continue;
-        };
+        let Answer { text, finish, said } = answered;
         *usage = finish.usage.or(*usage);
         request.thinking = thinking;
         // The answer was cut mid-sentence: its text stays, but its tool
@@ -185,7 +177,7 @@ async fn turn(
         }
         let requested = finish.tool_calls;
         if requested.is_empty() {
-            let next = retry.after_answer(&text, thinking, acted, said);
+            let next = retry.after_answer(thinking, said);
             let messages = &mut request.messages;
             if (written.after_answer(next, &text, said, messages, cancel, events)).await? {
                 continue;
@@ -215,9 +207,9 @@ async fn turn(
             let proposed: Vec<String> = calls.iter().map(|(_, call)| call.tool.clone()).collect();
             let outcome =
                 run_plan(parts, within, calls, cancel, events, messages, &mut seen).await?;
-            acted |= aside.acted && outcome.backs_claim(!aside.loading.is_empty());
+            acted |= aside.acted && outcome.counts_as_run(!aside.loading.is_empty());
             written.note(outcome.words, outcome.calls);
-            if let Some(next) = retry.after_plan(&proposed, outcome.end, outcome.changed) {
+            if let Some(next) = retry.after_plan(&proposed, outcome.end) {
                 let ended = finish_no_calls(next, &retry, lang, cancel, events).await;
                 return ended.map(drop);
             }
@@ -235,8 +227,8 @@ async fn turn(
         retry_malformed(&mut retried, &mut request, model_ids, read)?;
     }
 
-    let did = (acted, written.into_waiting());
-    let last = Last(request, history_turns, budget, repeats, retry, did);
+    let waiting = written.into_waiting();
+    let last = Last(request, history_turns, budget, repeats, retry, waiting);
     *usage = (wrap_up(parts, last, lang, cancel, events).await?).or(*usage);
     Ok(())
 }
@@ -286,8 +278,7 @@ struct SetAside {
     counted: Vec<repeat::Tried>,
     calls: Vec<(String, ToolCall)>,
     answers: Vec<ChatMessage>,
-    /// Whether a call is left to run or to load: one that never ran backs no
-    /// claim.
+    /// Whether a call is left to run or to load.
     acted: bool,
     /// The calls held until their tool is loaded, to be asked again.
     loading: Vec<String>,
@@ -395,19 +386,7 @@ async fn finish_no_calls(
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<Option<Thinking>, Stop> {
     match next {
-        Next::AskAgain {
-            thinking,
-            add_newline,
-        } => {
-            if add_newline {
-                emit(events, cancel, EngineEvent::TextDelta("\n".to_owned())).await?;
-            }
-            Ok(Some(thinking))
-        }
-        Next::SayNotDone { after_text } => {
-            ending::say_not_done(lang, after_text, cancel, events).await?;
-            Ok(None)
-        }
+        Next::AskAgain { thinking } => Ok(Some(thinking)),
         Next::SayRefused => {
             ending::say_refused(lang, cancel, events).await?;
             // A wait the « non » did not end keeps its question.
@@ -428,15 +407,15 @@ async fn finish_no_calls(
 }
 
 /// What the turn's last request is made of: the conversation, what it was
-/// bounded by, then what the turn's steps did, `(acted, waiting)`
-/// included: `waiting` is what the plugins wrote and is still to be said.
+/// bounded by, then what the turn's steps did, `waiting` included: what the
+/// plugins wrote and is still to be said.
 struct Last(
     ChatRequest,
     Vec<usize>,
     prompt::PromptBudget,
     Repeats,
     Retry,
-    (bool, Option<String>),
+    Option<String>,
 );
 
 /// After twelve steps, or a call repeated for nothing, the model says what it
@@ -450,8 +429,7 @@ async fn wrap_up(
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<Option<TokenUsage>, Stop> {
-    let Last(mut request, mut history_turns, budget, repeats, mut retry, did) = last;
-    let (acted, waiting) = did;
+    let Last(mut request, mut history_turns, budget, repeats, mut retry, waiting) = last;
     if let Some(words) = waiting {
         ending::say_words(words, false, cancel, events).await?;
         return Ok(None);
@@ -460,29 +438,14 @@ async fn wrap_up(
     request.tools.clear();
     // No tool is sent with this one.
     prompt::bound(&mut request.messages, &mut history_turns, budget);
-    let guard = repeats.stuck().then(|| retry.last_step(acted)).flatten();
+    let guard = repeats.stuck().then(|| retry.last_step()).flatten();
     let held = guard.is_some();
-    // An open step is never cut.
     let step = guard.unwrap_or_else(StepText::open);
-    let answered = answer(parts, &request, step, cancel, events).await?;
-    let Answer::Given { text, finish, said } = answered else {
-        if !held {
-            return Err(Stop::Failed("the wrap-up was cut".to_owned()));
-        }
-        let next = retry.after_cut();
-        finish_no_calls(next, &retry, lang, cancel, events).await?;
-        return Ok(None);
-    };
+    let Answer { finish, said, .. } = answer(parts, &request, step, cancel, events).await?;
     if finish.reason == FinishReason::Length {
         ending::say_cut(lang, cancel, events).await?;
-    } else {
-        let next = if held {
-            retry.after_answer(&text, request.thinking, false, said)
-        } else if repeats.stuck() && retry.claims_unbacked(&text) {
-            Next::SayNotDone { after_text: said }
-        } else {
-            Next::Finish
-        };
+    } else if held {
+        let next = retry.after_answer(request.thinking, said);
         finish_no_calls(next, &retry, lang, cancel, events).await?;
     }
     Ok(finish.usage)

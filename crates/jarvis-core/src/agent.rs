@@ -23,7 +23,6 @@ use crate::settings_tool::SettingsLink;
 
 mod attached;
 mod calls;
-mod claims;
 mod earlier_ids;
 mod given;
 mod outside_turn;
@@ -40,7 +39,6 @@ pub(crate) use prompt::{IMAGES_MAX, MAX_ARGUMENTS};
 pub(crate) use run::TOOL_TIMEOUT;
 mod skills;
 
-pub use claims::{Claim, claim};
 pub use ports::{PlanFacts, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
 
 /// Runs turns: asks the model, has every tool call reviewed by the gate,

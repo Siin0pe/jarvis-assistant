@@ -9,7 +9,6 @@
 //! the listening states and their timers; the [`Telemetry`] a visible HUD
 //! gets; the [`PluginHost`] with its [`ToolRegistry`]; and the
 //! [`ConnectionHost`], whose MCP servers online sit beside the plugins.
-//! [`claim`] judges an answer that called no tool, as the agent loop does.
 //!
 //! # Example
 //!
@@ -58,8 +57,8 @@ mod ui_show;
 mod update;
 
 pub use agent::{
-    AgentLoop, Claim, ENGINE_EVENTS_KEPT, PlanFacts, PlanGate, RegisteredTool, Reviewed,
-    ToolExecutor, Verdict, claim,
+    AgentLoop, ENGINE_EVENTS_KEPT, PlanFacts, PlanGate, RegisteredTool, Reviewed, ToolExecutor,
+    Verdict,
 };
 pub use clock::Clock;
 pub use connections::{CONNECT_TIMEOUT, ConnectionHost, ServerSearch};

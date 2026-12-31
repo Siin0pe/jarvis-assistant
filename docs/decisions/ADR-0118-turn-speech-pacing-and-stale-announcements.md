@@ -1,6 +1,6 @@
 # ADR-0118: Turn speech pacing — one opening phrase on long tasks, silence on short ones, stale announcements dropped
 
-- Status: Accepted
+- Status: Accepted; the claim of point 2 superseded by [ADR-0223](ADR-0223-an-answer-is-never-judged-by-its-words.md)
 - Date: 2026-12-20
 - Ticket: JAR-450
 - Amends: [ADR-0010](ADR-0010-announce-steps-and-validation-levels.md), [ADR-0031](ADR-0031-wait-announcement.md), [ADR-0079](ADR-0079-announcement-written-to-be-heard.md), [ADR-0108](ADR-0108-slow-tool-says-its-wait.md)

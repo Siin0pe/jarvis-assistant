@@ -125,6 +125,15 @@ fn a_slow_stream_gives_the_same_sentences() {
 }
 
 #[test]
+fn a_flush_with_nothing_left_keeps_the_line_breaks() {
+    let mut splitter = SentenceSplitter::new();
+    splitter.feed_lines("Voici.\n");
+    assert!(splitter.flush_lines().is_none());
+    let next = splitter.feed_lines("La suite.\n");
+    assert_eq!(next.first().map(|sentence| sentence.breaks), Some(1));
+}
+
+#[test]
 fn releases_a_sentence_as_soon_as_the_next_character_arrives() {
     let mut splitter = SentenceSplitter::new();
     assert_eq!(splitter.feed("Bonjour."), Vec::<String>::new());

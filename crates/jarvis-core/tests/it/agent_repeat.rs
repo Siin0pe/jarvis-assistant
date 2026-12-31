@@ -8,7 +8,7 @@ use fakes::{
     Answer, Behavior, FakeGate, FakeTools, MockChatModel, agent, calls, context, returns, run,
     says, status, text_of,
 };
-use jarvis_protocol::{EngineEvent, TurnStatus};
+use jarvis_protocol::TurnStatus;
 
 /// `times` answers asking for `tool` with `arguments`, then a last one in
 /// words.
@@ -82,64 +82,4 @@ async fn a_call_set_aside_before_the_plan_three_times_ends_the_turn() {
     assert_eq!(status(&events).0, TurnStatus::Done);
     assert_eq!(gate.plans(), Vec::<Vec<String>>::new());
     ended_on_the_repetition(&model, 3);
-}
-
-/// What the turn says when `tool`, asked `times` times through `gate`, ends it
-/// on the repetition and the model then answers `answer`.
-async fn said_after_repeating(
-    gate: FakeGate,
-    times: usize,
-    (tool, arguments): (&str, &str),
-    answer: &str,
-) -> String {
-    let mut answers: Vec<Answer> = (0..times).map(|_| calls(&[(tool, arguments)])).collect();
-    answers.push(says(&[answer]));
-    let model = fakes::model(answers);
-    let tools = FakeTools::new(&[
-        ("jarvis.reminders", "reminders.cancel", returns("cancelled")),
-        ("jarvis.reminders", "reminders.list", returns("- r1")),
-        ("mcp:gmail", "create_draft", returns("saved")),
-    ]);
-    let events = run(
-        &agent(&model, &tools, &Arc::new(gate)),
-        context("Annule mon rappel.", vec![]),
-    )
-    .await;
-    assert_eq!(model.requests().len(), times + 1);
-    events
-        .iter()
-        .filter_map(|event| match event {
-            EngineEvent::TextDelta(text) => Some(text.as_str()),
-            _ => None,
-        })
-        .collect()
-}
-
-#[tokio::test]
-async fn a_success_claimed_after_a_repeated_refusal_of_a_rule_is_replaced() {
-    let gate = FakeGate {
-        forget: Some("reminders.cancel".to_owned()),
-        ..FakeGate::default()
-    };
-    let call = ("reminders.cancel", "{}");
-    let said = said_after_repeating(gate, 3, call, "C'est fait.").await;
-    assert_eq!(said, "Je ne l'ai pas encore fait.");
-}
-
-#[tokio::test]
-async fn a_success_claimed_when_no_call_ran_is_replaced_after_a_repetition() {
-    let call = ("create_draft", r#"{"to":["test@example.com"]}"#);
-    let said = said_after_repeating(FakeGate::default(), 3, call, "C'est fait.").await;
-    assert_eq!(said, "Je ne l'ai pas encore fait.");
-}
-
-#[tokio::test]
-async fn a_change_claimed_after_a_repeated_reading_is_denied() {
-    let gate = FakeGate {
-        reads: vec!["reminders.list".to_owned()],
-        ..FakeGate::default()
-    };
-    let claim = "Je t'ai annulé le rappel « Pain ».";
-    let said = said_after_repeating(gate, 4, ("reminders.list", "{}"), claim).await;
-    assert_eq!(said, format!("{claim}\nJe ne l'ai pas encore fait."));
 }

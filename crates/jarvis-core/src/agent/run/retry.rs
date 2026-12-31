@@ -1,64 +1,42 @@
-//! An answer that claimed an action or a refusal and called no tool, asked
-//! again once in a turn (`claims::second_try`), and what each step then
-//! shows. When the second try still calls no tool and claims an action, an
-//! honest notice takes its place (JAR-425).
-//!
-//! While a plugin waits for the user's answer (`pending.rs`), an answer that
-//! does not call the awaited tool is asked again once, unsaid; the second
-//! one goes out, followed by the question again.
+//! The one case where an answer with no call is asked again: while a plugin
+//! waits for the user's answer (`pending.rs`), an answer that does not call
+//! the awaited tool is asked again once, unsaid; the second one goes out,
+//! followed by the question again. What an answer says never has it cut nor
+//! asked again.
 
 use jarvis_protocol::Thinking;
 
-use super::super::claims::{self, Claim, SECOND_TRY_THINKING_TOKENS, Watch};
 use super::super::pending::Pending;
 use super::plan::PlanEnd;
 use super::said::StepText;
 
-/// Where the turn's single retry stands.
+/// Thinking tokens of the second try (`docs/rules/numbers.md`).
+const SECOND_TRY_THINKING_TOKENS: u32 = 32;
+
+/// Where the turn stands with an answer that called no tool.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 enum State {
-    /// No answer asked again yet.
+    /// The answer stands as it is.
     #[default]
     Idle,
-    /// First answer was cut unseen and unheard; the second try runs now.
-    SecondAfterCut,
-    /// First answer already streamed (its claim came after sentence 1); the
-    /// second try runs held, only for any tool it calls.
-    SecondAfterSaid { claimed_action: bool },
-    /// A rule refused the turn's last plan whole: an action claim would
-    /// report what did not run (JAR-484).
-    Refused,
     /// The user said « not now » to linking an account, the turn's last
     /// plan. The request may go on without it (ADR-0134), but what the model
     /// then says is never shown: it tells of a success or a breakdown, or
     /// offers the same step again (JAR-500).
     UserRefused,
-    /// The first answer said Jarvis changed something (JAR-502) or was about
-    /// to do something (JAR-527), after tools that only read; the second try
-    /// runs held, only for any tool it calls.
-    SecondAfterRead,
     /// A plugin waits for the user's answer: nothing is said until the step
     /// calls its tool.
     Awaiting,
     /// The awaited tool was not called; the second try runs, its text said
     /// only once it ends.
     SecondAwaiting,
-    /// Second try ended.
-    Done,
 }
 
-/// What the loop does after a step that called no tool (cut or answered).
+/// What the loop does after a step that called no tool.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Next {
-    /// Ask the model again with `thinking`, ending the first answer with a
-    /// newline when `add_newline` holds.
-    AskAgain {
-        thinking: Thinking,
-        add_newline: bool,
-    },
-    /// Second try still called no tool after an action claim: emit an honest
-    /// notice, starting with a newline when `after_text` holds.
-    SayNotDone { after_text: bool },
+    /// Ask the model again with `thinking`.
+    AskAgain { thinking: Thinking },
     /// The user refused the step: say that it is left undone.
     SayRefused,
     /// The second try still did not call the awaited tool: say the answer is
@@ -69,12 +47,10 @@ pub(super) enum Next {
     Finish,
 }
 
-/// Tracks the turn's single retry of an answer that called no tool.
+/// Tracks what the turn holds an answer with no call to.
 #[derive(Debug, Default)]
 pub(super) struct Retry {
     state: State,
-    /// Whether a call that may change something ran in the turn.
-    changed: bool,
     /// The answer a plugin waited for when the turn began.
     pending: Option<Pending>,
 }
@@ -85,7 +61,6 @@ impl Retry {
         Self {
             state: State::Awaiting,
             pending: Some(pending),
-            ..Self::default()
         }
     }
 
@@ -102,76 +77,26 @@ impl Retry {
             .map(Pending::second_try_line)
     }
 
-    /// The text of the next step.
-    pub(super) fn step(&self, acted: bool, second: bool, thinking: Thinking) -> StepText {
-        self.watched(acted, second, thinking)
-    }
-
-    /// The text of the next step: before any tool, a first step watches for
-    /// any claim while thinking is off; a second try after a cut watches for
-    /// action claims so a repeated false claim is never shown (while a true
-    /// refusal passes through); a second try after a said answer is held.
-    fn watched(&self, acted: bool, second: bool, thinking: Thinking) -> StepText {
+    /// The text of the next step, `acted` when a tool ran in the turn.
+    pub(super) fn step(&self, acted: bool) -> StepText {
         match self.state {
-            State::UserRefused | State::SecondAfterRead | State::Awaiting => {
-                return StepText::held();
-            }
-            State::SecondAwaiting => return StepText::until_ended(),
-            State::Refused => return StepText::of_step(false, false, Some(Watch::ActionOnly)),
-            State::Idle | State::SecondAfterCut | State::SecondAfterSaid { .. } | State::Done => {}
+            State::UserRefused | State::Awaiting => StepText::held(),
+            State::SecondAwaiting => StepText::until_ended(),
+            State::Idle => StepText::new(acted),
         }
-        if acted {
-            return StepText::new(true);
-        }
-        if second {
-            return match self.state {
-                State::SecondAfterSaid { .. } => StepText::held(),
-                State::SecondAfterCut => StepText::of_step(false, false, Some(Watch::ActionOnly)),
-                State::Idle
-                | State::Refused
-                | State::UserRefused
-                | State::SecondAfterRead
-                | State::Awaiting
-                | State::SecondAwaiting
-                | State::Done => StepText::new(false),
-            };
-        }
-        let watch = (self.state == State::Idle && thinking == Thinking::Off).then_some(Watch::Any);
-        StepText::of_step(false, false, watch)
     }
 
     /// The text of the last step of a turn ended on a repetition, when what it
-    /// says is still held back: after a refusal, an awaited tool not called,
-    /// or with no call that ran (`acted`) to back a claim. `after_cut` and
-    /// `after_answer` then never ask again.
-    pub(super) fn last_step(&mut self, acted: bool) -> Option<StepText> {
+    /// says is still held back: after a « not now », or an awaited tool not
+    /// called. `after_answer` then never asks again.
+    pub(super) fn last_step(&mut self) -> Option<StepText> {
         match self.state {
             // No step is left to call the tool: this one is the second try.
             State::Awaiting => self.state = State::SecondAwaiting,
-            State::SecondAwaiting
-            | State::Refused
-            | State::UserRefused
-            | State::SecondAfterRead => {}
-            // The claim already said is still to be answered.
-            State::SecondAfterSaid {
-                claimed_action: true,
-            } if !acted => {}
-            State::Idle | State::SecondAfterCut | State::SecondAfterSaid { .. } | State::Done
-                if !acted =>
-            {
-                self.state = State::SecondAfterCut;
-            }
-            State::Idle | State::SecondAfterCut | State::SecondAfterSaid { .. } | State::Done => {
-                return None;
-            }
+            State::SecondAwaiting | State::UserRefused => {}
+            State::Idle => return None,
         }
-        Some(self.watched(false, true, Thinking::Off))
-    }
-
-    /// Whether `text`, said after calls that only read, claims a change: the
-    /// case `after_reading` asks again, with no step left to do it here.
-    pub(super) fn claims_unbacked(&self, text: &str) -> bool {
-        self.state == State::Idle && !self.changed && claims::says_it_changed(text)
+        Some(self.step(false))
     }
 
     /// The awaited answer the turn still owes a reminder of, its wait not
@@ -182,19 +107,10 @@ impl Retry {
         })
     }
 
-    /// A plan ended as `end`. After one a rule refused whole, a claim is
-    /// replaced by the honest notice, never asked again: a second try could
-    /// show the same card twice. `proposed`: the tools of the calls the gate
-    /// reviewed. `changed`: a call that may change something ran. Returns how
-    /// the turn ends when the model is not to be asked again: the user said
-    /// « non » to the plan.
-    pub(super) fn after_plan(
-        &mut self,
-        proposed: &[String],
-        end: PlanEnd,
-        changed: bool,
-    ) -> Option<Next> {
-        self.changed |= changed;
+    /// A plan ended as `end`. `proposed`: the tools of the calls the gate
+    /// reviewed. Returns how the turn ends when the model is not to be asked
+    /// again: the user said « non » to the plan.
+    pub(super) fn after_plan(&mut self, proposed: &[String], end: PlanEnd) -> Option<Next> {
         let ran = matches!(end, PlanEnd::Failed | PlanEnd::Ran);
         if self
             .pending
@@ -202,166 +118,53 @@ impl Retry {
             .is_some_and(|pending| pending.ended_by(proposed, ran))
         {
             self.state = match self.state {
-                State::Awaiting => State::Idle,
-                State::SecondAwaiting => State::Done,
-                state => state,
+                State::Awaiting | State::SecondAwaiting => State::Idle,
+                state @ (State::Idle | State::UserRefused) => state,
             };
         }
         match end {
-            PlanEnd::Refused => self.state = State::Refused,
+            // Never asked again: a second try could show the same card twice.
+            PlanEnd::Refused => self.state = State::Idle,
             PlanEnd::UserRefused => return Some(Next::SayRefused),
             PlanEnd::NotNow => self.state = State::UserRefused,
-            PlanEnd::Empty => {}
-            PlanEnd::Ran | PlanEnd::Failed => {
-                self.state = match self.state {
-                    State::Refused | State::UserRefused | State::SecondAfterRead => State::Done,
-                    state @ (State::Idle
-                    | State::SecondAfterCut
-                    | State::SecondAfterSaid { .. }
-                    | State::Awaiting
-                    | State::SecondAwaiting
-                    | State::Done) => state,
-                };
+            PlanEnd::Ran | PlanEnd::Failed if self.state == State::UserRefused => {
+                self.state = State::Idle;
             }
+            PlanEnd::Empty | PlanEnd::Ran | PlanEnd::Failed => {}
         }
         None
     }
 
-    /// A step made a watched claim and called no tool, unsaid.
-    pub(super) fn after_cut(&mut self) -> Next {
+    /// A step answered with no call, its text `said` or not; `thinking` is the
+    /// turn's.
+    pub(super) fn after_answer(&mut self, thinking: Thinking, said: bool) -> Next {
         match self.state {
-            State::Awaiting => self.ask_awaited(Thinking::Off),
-            State::SecondAwaiting => self.after_second_awaiting(true, false),
-            State::Idle => {
-                self.state = State::SecondAfterCut;
+            // Whatever ran before (`ended_by`): a tool only loaded did nothing.
+            State::Awaiting => {
+                self.state = State::SecondAwaiting;
                 Next::AskAgain {
-                    thinking: Thinking::Budget(SECOND_TRY_THINKING_TOKENS),
-                    add_newline: false,
+                    thinking: if thinking == Thinking::Off {
+                        Thinking::Budget(SECOND_TRY_THINKING_TOKENS)
+                    } else {
+                        thinking
+                    },
+                }
+            }
+            // The second try, without the call: the question again, unless it
+            // was just said.
+            State::SecondAwaiting => {
+                self.state = State::Idle;
+                if self.pending.as_ref().is_some_and(Pending::reminded) {
+                    Next::Finish
+                } else {
+                    Next::SayReminder { after_text: said }
                 }
             }
             State::UserRefused => {
-                self.state = State::Done;
+                self.state = State::Idle;
                 Next::SayRefused
             }
-            State::SecondAfterCut
-            | State::SecondAfterSaid { .. }
-            | State::SecondAfterRead
-            | State::Refused
-            | State::Done => {
-                self.state = State::Done;
-                Next::SayNotDone { after_text: false }
-            }
-        }
-    }
-
-    /// A step answered `text` with no call, `said` or not.
-    pub(super) fn after_answer(
-        &mut self,
-        text: &str,
-        thinking: Thinking,
-        acted: bool,
-        said: bool,
-    ) -> Next {
-        // Whatever ran before (`ended_by`), `acted` included: a tool only
-        // loaded did nothing.
-        if self.state == State::Awaiting {
-            return self.ask_awaited(thinking);
-        }
-        if self.state == State::SecondAwaiting {
-            let claimed = claims::claim(text) == Some(Claim::Action);
-            return self.after_second_awaiting(claimed, said);
-        }
-        if self.state == State::UserRefused {
-            self.state = State::Done;
-            return Next::SayRefused;
-        }
-        if self.state == State::SecondAfterRead {
-            self.state = State::Done;
-            // The newline was already emitted after the first answer.
-            return Next::SayNotDone { after_text: false };
-        }
-        if acted && self.state != State::Refused {
-            return self.after_reading(text, thinking, said);
-        }
-        match self.state {
-            State::Idle => {
-                let Some(second) = claims::second_try(text, thinking, false) else {
-                    return Next::Finish;
-                };
-                let claimed_action = claims::claim(text) == Some(Claim::Action);
-                self.state = State::SecondAfterSaid { claimed_action };
-                Next::AskAgain {
-                    thinking: second,
-                    add_newline: said,
-                }
-            }
-            State::SecondAfterCut | State::Refused => {
-                self.state = State::Done;
-                if claims::claim(text) == Some(Claim::Action) {
-                    Next::SayNotDone { after_text: said }
-                } else {
-                    Next::Finish
-                }
-            }
-            State::SecondAfterSaid { claimed_action } => {
-                self.state = State::Done;
-                if claimed_action || claims::claim(text) == Some(Claim::Action) {
-                    // The newline was already emitted after the first answer.
-                    Next::SayNotDone { after_text: false }
-                } else {
-                    Next::Finish
-                }
-            }
-            // A question back or a true « je ne peux pas »: the model already
-            // thought.
-            State::UserRefused
-            | State::SecondAfterRead
-            | State::Awaiting
-            | State::SecondAwaiting
-            | State::Done => Next::Finish,
-        }
-    }
-
-    /// The second try of an answer that did not call the awaited tool.
-    fn ask_awaited(&mut self, turn: Thinking) -> Next {
-        self.state = State::SecondAwaiting;
-        Next::AskAgain {
-            thinking: if turn == Thinking::Off {
-                Thinking::Budget(SECOND_TRY_THINKING_TOKENS)
-            } else {
-                turn
-            },
-            add_newline: false,
-        }
-    }
-
-    /// The end of that second try, without the call: the question again,
-    /// unless it was just said; then only a claimed action is answered.
-    fn after_second_awaiting(&mut self, claimed: bool, said: bool) -> Next {
-        self.state = State::Done;
-        if !self.pending.as_ref().is_some_and(Pending::reminded) {
-            Next::SayReminder { after_text: said }
-        } else if claimed {
-            Next::SayNotDone { after_text: said }
-        } else {
-            Next::Finish
-        }
-    }
-
-    /// An answer after tools ran: asked again when they only read and it says
-    /// Jarvis changed something, or announces a step it does not call. The second try has nothing to run twice.
-    fn after_reading(&mut self, text: &str, thinking: Thinking, said: bool) -> Next {
-        let false_claim = self.state == State::Idle
-            && !self.changed
-            && thinking == Thinking::Off
-            && (claims::says_it_changed(text) || claims::announces(text));
-        if !false_claim {
-            return Next::Finish;
-        }
-        self.state = State::SecondAfterRead;
-        Next::AskAgain {
-            thinking: Thinking::Budget(SECOND_TRY_THINKING_TOKENS),
-            add_newline: said,
+            State::Idle => Next::Finish,
         }
     }
 }

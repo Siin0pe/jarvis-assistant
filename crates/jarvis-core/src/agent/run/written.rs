@@ -85,8 +85,8 @@ impl Written {
     /// The step answered `text`, and `next` is what the loop makes of it.
     /// Words that wait are said, unless they went out already (`said`), and
     /// the model is asked to go on from them: returns whether to ask it. When
-    /// the answer is judged wrong, they wait for the second try, or come
-    /// before what Jarvis says of it.
+    /// the answer is not taken, they wait for the second try, or come before
+    /// what Jarvis says of it.
     pub(super) async fn after_answer(
         &mut self,
         next: Next,

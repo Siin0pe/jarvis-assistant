@@ -161,14 +161,14 @@ async fn wait_ended(
 }
 
 #[tokio::test]
-async fn a_short_multi_tool_turn_speaks_only_the_final_answer() {
+async fn a_short_multi_tool_turn_speaks_nothing_between_its_tools() {
     let tools = FakeTools::new(&[
         ("jarvis.test", "notes.create", returns("created")),
         ("jarvis.test", "notes.tag", returns("tagged")),
     ]);
     let answers = vec![
-        // A claim before call 1, then words between call 1 and call 2 that
-        // close no sentence: both wait, and the next call drops them. A full
+        // The text before call 1 goes out as it comes. Words between call 1
+        // and call 2 that close no sentence wait, and the call drops them. A full
         // sentence between two tools would go out, as an answer after a tool
         // streams from its first sentence (ENF-01).
         text_then_call(&["Je crée ta note."], "notes.create", "{}"),
@@ -187,7 +187,10 @@ async fn a_short_multi_tool_turn_speaks_only_the_final_answer() {
         .unwrap();
     until_ended(&mut events, &turn_id).await;
 
-    assert_eq!(spoken_texts(&voice), ["Ta note est créée et taguée."]);
+    assert_eq!(
+        spoken_texts(&voice),
+        ["Je crée ta note.", "Ta note est créée et taguée."]
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -323,4 +326,76 @@ async fn a_tool_needing_confirmation_is_still_spoken_aloud_before_the_card() {
             "Le fichier est supprimé."
         ]
     );
+}
+
+#[tokio::test]
+async fn the_text_before_a_call_is_spoken_before_the_card() {
+    let tools = FakeTools::new(&[("jarvis.test", "files.delete", returns("deleted"))]);
+    let answers = vec![
+        text_then_call(&["Je m'en charge."], "files.delete", "{}"),
+        says(&["Le fichier est supprimé."]),
+    ];
+    let policies = vec![policy_changes(
+        "files.delete",
+        "Supprimer a.txt",
+        perm::DELETE_EFFECT,
+    )];
+
+    let (orchestrator, voice, gate, mut events) = wire(answers, tools, policies).await;
+    let turn_id = orchestrator.submit(ask("Supprime a.txt")).await.unwrap();
+
+    let plan = perm::next_card(&mut events).await;
+    support::eventually(|| voice.spoken().len() >= 2).await;
+    assert_eq!(
+        spoken_texts(&voice),
+        ["Je m'en charge.", "Je vais supprimer a.txt, je le fais ?"]
+    );
+
+    perm::decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
+    until_ended(&mut events, &turn_id).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_text_before_a_call_with_no_card_is_spoken_at_the_call() {
+    let tools = FakeTools::new(&[(
+        "jarvis.test",
+        "notes.create",
+        Behavior::Takes(
+            Duration::from_secs(7),
+            vec![jarvis_protocol::ToolContent::Text {
+                text: "created".to_owned(),
+            }],
+        ),
+    )]);
+    let answers = vec![
+        text_then_call(&["Je m'en charge."], "notes.create", "{}"),
+        says(&["C'est prêt."]),
+    ];
+    let policies = vec![policy_changes(
+        "notes.create",
+        "Créer la note",
+        perm::CHANGE_EFFECT,
+    )];
+
+    let (orchestrator, voice, _gate, mut events) = wire(answers, tools, policies).await;
+    let turn_id = orchestrator.submit(ask("Crée une note")).await.unwrap();
+
+    while !matches!(
+        events.recv().await.unwrap().event,
+        jarvis_protocol::Event::ToolCall { .. }
+    ) {}
+    assert_eq!(spoken_texts(&voice), ["Je m'en charge."]);
+    wait_ended(&mut events, &turn_id).await;
+}
+
+#[tokio::test]
+async fn the_text_before_a_stop_is_not_spoken() {
+    let answers = vec![text_then_call(&["D'accord."], "turn.stop", "{}")];
+
+    let (orchestrator, voice, _gate, mut events) =
+        wire(answers, FakeTools::new(&[]), Vec::new()).await;
+    let turn_id = orchestrator.submit(ask("Arrête de parler")).await.unwrap();
+    until_ended(&mut events, &turn_id).await;
+
+    assert_eq!(spoken_texts(&voice), Vec::<String>::new());
 }

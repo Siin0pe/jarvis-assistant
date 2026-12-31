@@ -201,8 +201,8 @@ pub trait PlanGate: Send + Sync {
     }
 
     /// Whether `call` is of a plugin's tool that changes nothing (its
-    /// manifest's `access`): an answer that says it cancelled or wrote
-    /// something is not backed by it. By default, no.
+    /// manifest's `access`): adjacent such calls may run together. By
+    /// default, no.
     fn changes_nothing(&self, _call: &ToolCall) -> bool {
         false
     }
