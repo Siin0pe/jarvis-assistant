@@ -16,7 +16,7 @@ use crate::support::{fake_llama, shell};
 use std::fs;
 use std::time::{Duration, Instant};
 
-use fake_llama::{AFTER_TOOL, ANSWER, FakeLlama, SLOW_WORDS};
+use fake_llama::{AFTER_TOOL, ANSWER, FakeLlama, REFUSED, SLOW_WORDS};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Event, EventEnvelope, HudView, ModelHealth, PlanId,
     TurnId, TurnStatus, UserDecision,
@@ -246,8 +246,8 @@ async fn a_denied_card_runs_nothing() {
     let seen = answer_card(UserDecision::Deny).await;
     assert_eq!(decided(&seen), Some(UserDecision::Deny));
     assert!(!shown(&seen), "{seen:?}");
-    // The core's words: the model is not asked again after a refusal.
-    assert_eq!(text_of(&seen), "D'accord, je ne le fais pas.");
+    // The model reads the refusal and answers.
+    assert_eq!(text_of(&seen), REFUSED);
 }
 
 #[tokio::test]

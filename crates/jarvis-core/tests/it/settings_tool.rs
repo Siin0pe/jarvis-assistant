@@ -295,6 +295,7 @@ async fn privacy_and_online_settings_are_asked_every_time_whatever_the_tool_s_pe
             set("memory", "false"),
             set("memory", "true"),
             set("autoUpdateCheck", "false"),
+            says(&["Non."]),
         ],
         permissions.clone(),
         "",
@@ -326,7 +327,7 @@ async fn privacy_and_online_settings_are_asked_every_time_whatever_the_tool_s_pe
     decide(&s.gate, &card, UserDecision::AllowOnce, Vec::new()).await;
     eventually(|| s.orchestrator.settings().memory).await;
 
-    // A « non » ends the turn: asked last.
+    // A « non » leaves the setting unchanged.
     let card = next_card(&mut s.events).await;
     decide(&s.gate, &card, UserDecision::Deny, Vec::new()).await;
     until_ended(&mut s.events, &turn).await;

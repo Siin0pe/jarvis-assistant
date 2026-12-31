@@ -155,11 +155,6 @@ async fn a_reminder_cancelled_is_named_and_the_listing_before_it_has_no_receipt(
 
 #[tokio::test]
 async fn an_action_the_user_refuses_says_the_step_that_was_not_done() {
-    let mut answers = cancels();
-    answers.pop();
-    // Never asked for: the « non » ends the turn.
-    answers.push(calls(&[("reminders.create", r#"{"text":"autre"}"#)]));
-    answers.push(says(&["C'est fait."]));
     let made = receipts(
         &[
             (
@@ -167,9 +162,8 @@ async fn an_action_the_user_refuses_says_the_step_that_was_not_done() {
                 returns_named(LISTED, &[("r1", "appeler le garage")]),
             ),
             ("reminders.cancel", returns("cancelled")),
-            ("reminders.create", returns("created")),
         ],
-        answers,
+        cancels(),
         Some(UserDecision::Deny),
     )
     .await;
