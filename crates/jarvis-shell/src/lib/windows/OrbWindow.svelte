@@ -237,10 +237,12 @@
     gap: var(--space-8);
   }
 
-  /* An empty notices region takes no gap; the orb keeps the mockup's 12 px
-     above it, together with the stack's 8 px. */
+  /* An empty notices region leaves the flow without leaving the accessibility
+     tree, so a first notice is still announced; the orb keeps the mockup's
+     12 px above it, together with the stack's 8 px. */
   .content > :global(.notices:not(:has(*))) {
-    display: none;
+    position: absolute;
+    pointer-events: none;
   }
 
   .content > :global(.orb) {
