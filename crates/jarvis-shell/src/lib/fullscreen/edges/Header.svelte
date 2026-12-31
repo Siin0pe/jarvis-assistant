@@ -38,6 +38,7 @@
     credits = {},
     onopenline,
     cornerHeight = $bindable(0),
+    startHeight = $bindable(0),
   }: {
     /** Jarvis's language, for the date. */
     lang: Lang;
@@ -71,6 +72,8 @@
     onopenline?: (source: PluginId, anchor: HTMLElement) => void;
     /** The top right corner's height, under which the right column starts. */
     cornerHeight?: number;
+    /** The top left corner's height, under which the left column starts. */
+    startHeight?: number;
   } = $props();
 
   let now = $state(0);
@@ -104,7 +107,7 @@
 </script>
 
 <header>
-  <div class="start">
+  <div class="start" bind:offsetHeight={startHeight}>
     <h1 class="visually-hidden" tabindex="-1" use:focusOnMount>{texts.brand.name}</h1>
     {#if !minimal}
       <time class="clock" datetime={clock.datetime}>

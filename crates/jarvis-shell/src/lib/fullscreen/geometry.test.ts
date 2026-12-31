@@ -19,6 +19,7 @@ function around(width: number, height: number, with_: Partial<Around> = {}): Aro
     notices: false,
     window: "none",
     activity: false,
+    startHeight: 0,
     cornerHeight: 0,
     noticesHeight: 0,
     cardHeight: 0,
@@ -73,6 +74,36 @@ describe("nothing covers anything", () => {
       if (at.sources.shown) expect(left).toBeGreaterThanOrEqual(at.side + at.sources.width);
       // The request and the answer stay between the same neighbours.
       if (open.card) expect(at.talk.left + at.talk.width).toBeLessThanOrEqual(width - at.side - at.card.width);
+    }
+  });
+
+  it("ends the columns above the request and the answer", () => {
+    for (const [width, height] of SIZES) {
+      const at = places(around(width, height, { activity: true }));
+      expect(at.sources.top + at.sources.maxHeight).toBeLessThan(at.talk.top);
+      expect(at.activity.top + at.activity.maxHeight).toBeLessThan(at.talk.top);
+    }
+  });
+
+  it("starts the left column and a window under the lines of the clock", () => {
+    const at = places(around(960, 600, { window: "placed", startHeight: 140 }));
+    expect(at.sources.top).toBeGreaterThan(140);
+    expect(at.window.at.y).toBeGreaterThan(140);
+  });
+
+  it("shows Activity beside a window the user moved", () => {
+    for (const [width, height] of SIZES) {
+      expect(places(around(width, height, { window: "moved", bar: "right", activity: true })).activity.shown).toBe(true);
+    }
+  });
+
+  it("leaves a window under long messages half of their column, and one the user moved all its height", () => {
+    for (const [width, height] of SIZES) {
+      const open = { window: "placed", bar: "right", notices: true } as const;
+      const long = places(around(width, height, { ...open, noticesHeight: 2000 }));
+      expect(long.notices.room).toBe(1);
+      expect(long.window.size.height).toBeGreaterThanOrEqual(long.notices.maxHeight - 8 * long.unit - 1);
+      expect(long.window.movedSize).toEqual(places(around(width, height, open)).window.movedSize);
     }
   });
 

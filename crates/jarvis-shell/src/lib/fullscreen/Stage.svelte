@@ -97,6 +97,7 @@
         notices: false,
         window: "none",
         activity: activity.rows.length > 0,
+        startHeight: 0,
         cornerHeight: 0,
         noticesHeight: 0,
         cardHeight: 0,

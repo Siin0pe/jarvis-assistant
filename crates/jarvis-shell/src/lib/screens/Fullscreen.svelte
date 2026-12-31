@@ -29,7 +29,7 @@
   import { coreMode } from "../fullscreen/core/mode";
   import { places as zonePlaces, type WindowState } from "../fullscreen/geometry";
   import { activityRows } from "../fullscreen/panels/activity";
-  import { answerLines, lineChars } from "../fullscreen/answer/size";
+  import { answerLines, lineChars, READING_WIDTH } from "../fullscreen/answer/size";
   import FunctionBar from "../fullscreen/edges/FunctionBar.svelte";
   import Header from "../fullscreen/edges/Header.svelte";
   import Telemetry from "../fullscreen/edges/Telemetry.svelte";
@@ -301,6 +301,7 @@
   );
   const card = $derived(send !== undefined && (turn?.permission ?? null) !== null);
   let noticesOpen = $state(false);
+  let startHeight = $state(0);
   let cornerHeight = $state(0);
   let noticesHeight = $state(0);
   let cardHeight = $state(0);
@@ -314,12 +315,14 @@
       notices: noticesOpen,
       window: windowState,
       activity: activityRows(turn, hud?.settings?.language).rows.length > 0,
+      startHeight,
       cornerHeight,
       noticesHeight,
       cardHeight,
     }),
   );
-  const atPoint = (moved: Point | null): Point => (moved === null ? at.window.at : inside(moved, at.window.size, room));
+  const sizeOf = (moved: Point | null) => (moved === null ? at.window.size : at.window.movedSize);
+  const atPoint = (moved: Point | null): Point => (moved === null ? at.window.at : inside(moved, at.window.movedSize, room));
 
   function openAt(id: PluginId): void {
     windows = [...windows, { id, moved: places.get(id) }];
@@ -357,7 +360,7 @@
   }
 
   function move(id: PluginId, to: Point): void {
-    windows = windows.map((w) => (w.id === id ? { id, moved: inside(to, at.window.size, room) } : w));
+    windows = windows.map((w) => (w.id === id ? { id, moved: inside(to, at.window.movedSize, room) } : w));
   }
 
   function nudge(id: PluginId, by: Point): void {
@@ -409,6 +412,7 @@
     credits={homeCredits}
     onopenline={openLine}
     bind:cornerHeight
+    bind:startHeight
   />
 
   {#if children !== undefined}
@@ -429,7 +433,11 @@
     {#if store !== null}
       <Answer {turn} {partial} clock={store.clock} {reducedMotion} lines={answerLines(height)} perLine={lineChars(at.unit, at.talk.width)} />
       {#if showSuggestions}
-        <Suggestions {suggestions} send={send ?? coreSend} />
+        <!-- A narrowed box holds one: a second row would reach the footer. -->
+        <Suggestions
+          suggestions={at.talk.width < READING_WIDTH * at.unit ? suggestions.slice(0, 1) : suggestions}
+          send={send ?? coreSend}
+        />
       {/if}
     {/if}
   </div>
@@ -440,7 +448,7 @@
       <FunctionWindow
         plugin={open.plugin}
         at={atPoint(open.moved)}
-        size={at.window.size}
+        size={sizeOf(open.moved)}
         send={send ?? coreSend}
         listen={listen ?? ((listener) => store?.listen(listener) ?? (() => {}))}
         {lang}
@@ -582,12 +590,6 @@
     transform: translateX(-50%);
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .bottom {
-      transition: none;
-    }
-  }
-
   /* The windows' layer: over the core and the bar, under the card and the
      messages, which wait for an answer. */
   .window {
@@ -614,8 +616,15 @@
     }
   }
 
+  /* Past its room, the column stays scrolled to its end, on the newest message. */
+  .notices[hidden] {
+    display: none;
+  }
+
   .notices {
     position: absolute;
+    display: flex;
+    flex-direction: column-reverse;
     overflow-y: auto;
   }
 
@@ -650,8 +659,9 @@
   .entry {
     display: flex;
     justify-content: center;
+    align-items: center;
     min-width: var(--entry-width);
-    height: var(--target-min);
+    min-height: var(--target-min);
   }
 
   .entry > :global(.composer) {

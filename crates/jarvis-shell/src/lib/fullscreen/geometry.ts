@@ -24,7 +24,8 @@ export interface Around {
   window: WindowState;
   /** Whether the turn has steps to list. */
   activity: boolean;
-  /** The measured heights, 0 when not drawn: the top right corner, the messages and the card. */
+  /** The measured heights, 0 when not drawn: the two top corners, the messages and the card. */
+  startHeight: number;
   cornerHeight: number;
   noticesHeight: number;
   cardHeight: number;
@@ -50,7 +51,8 @@ export interface Places {
   sources: Column;
   activity: Column;
   links: { left: Link | null; right: Link | null };
-  window: { at: Point; size: Size };
+  /** A window in its place: `size` there, `movedSize` once the user moved it, whatever the messages. */
+  window: { at: Point; size: Size; movedSize: Size };
   /** The messages: `room` of them at most. */
   notices: Column & { room: number };
   card: { width: number; bottom: number };
@@ -110,7 +112,7 @@ export function places(around: Around): Places {
   const showActivity =
     !minimal &&
     around.activity &&
-    !(open && (!windowLeft || width < NARROW_WIDTH)) &&
+    !(placed && (!windowLeft || width < NARROW_WIDTH)) &&
     !(low && (card || notices)) &&
     !(card && notices);
   const showNotices = !(card && height < CARD_ALONE_HEIGHT);
@@ -136,25 +138,33 @@ export function places(around: Around): Places {
 
   const sideTop = SIDE_TOP * scale + offset;
   const corner = minimal || around.cornerHeight === 0 ? 0 : edge.y + around.cornerHeight;
-  const leftTop = Math.max(sideTop, edge.y + hit);
+  const start = around.startHeight === 0 ? 0 : edge.y + around.startHeight + gap;
+  const leftTop = Math.max(sideTop, edge.y + hit, start);
   const rightTop = Math.max(sideTop, corner + gap);
-  const stacked = showNotices && around.noticesHeight > 0 ? around.noticesHeight + 8 * u : 0;
-  const underNotices = rightTop + stacked;
   const floor = card && around.cardHeight > 0 ? height - (low ? 92 : 140) * u - around.cardHeight - gap : height - foot;
+  // A window under the messages keeps half of their column.
+  const windowUnder = placed && !windowLeft;
+  const noticesRoom = Math.max(0, windowUnder ? (height - foot - rightTop) / 2 : floor - rightTop);
+  const noticesShownHeight = showNotices ? Math.min(around.noticesHeight, noticesRoom) : 0;
+  const underNotices = rightTop + (noticesShownHeight > 0 ? noticesShownHeight + 8 * u : 0);
+
+  const talkTop = Math.min(height - below, coreTop + 2 * radius + 40 * u);
+  // The columns end above the request, which is wider than the gap between them.
+  const columnEnd = talkTop - gap;
 
   const showSources = !minimal && !leftWindow && x - radius >= side + sideWidth + 4;
-  const sources: Column = { shown: showSources, top: leftTop, width: sideWidth, maxHeight: Math.max(0, height - foot - leftTop) };
+  const sources: Column = { shown: showSources, top: leftTop, width: sideWidth, maxHeight: Math.max(0, columnEnd - leftTop) };
   const activity: Column = {
     shown: showActivity,
     top: underNotices,
     width: sideWidth,
-    maxHeight: Math.max(0, floor - underNotices),
+    maxHeight: Math.max(0, Math.min(floor, columnEnd) - underNotices),
   };
 
   const windowTop = windowLeft ? leftTop : underNotices;
-  const windowSize = fit({ width, height }, { width: windowWidth, height: Math.min(WINDOW_SIZE.height, height - foot - windowTop) });
-
-  const talkTop = Math.min(height - below, coreTop + 2 * radius + 40 * u);
+  const sizeFrom = (top: number): Size =>
+    fit({ width, height }, { width: windowWidth, height: Math.min(WINDOW_SIZE.height, height - foot - top) });
+  const windowSize = sizeFrom(windowTop);
   const talkWidth = Math.max(0, Math.min(840 * u, 2 * ((big ? highest : width - side) - x), 2 * (x - lowest)));
 
   const line = { core: { x, top: coreTop, scale }, width, side, sideWidth, unit: u };
@@ -169,13 +179,18 @@ export function places(around: Around): Places {
       left: showSources ? linkLine("left", { ...line, top: leftTop }) : null,
       right: showActivity && !notices ? linkLine("right", { ...line, top: rightTop }) : null,
     },
-    window: { at: { x: windowLeft ? side : width - side - windowSize.width, y: windowTop }, size: windowSize },
+    // Whole px: the user's moves start from this corner, and it is what gets kept.
+    window: {
+      at: { x: Math.round(windowLeft ? side : width - side - windowSize.width), y: Math.round(windowTop) },
+      size: windowSize,
+      movedSize: sizeFrom(leftTop),
+    },
     notices: {
       shown: showNotices,
       top: rightTop,
       width: noticeWidth,
-      maxHeight: Math.max(0, floor - rightTop),
-      room: low || card || (open && around.bar !== "left") ? 1 : NOTICES_ROOM,
+      maxHeight: noticesRoom,
+      room: low || card || windowUnder ? 1 : NOTICES_ROOM,
     },
     card: { width: cardWidth, bottom: (low ? 92 : 140) * u },
     entryWidth: Math.max(240, Math.min(0.26 * width, 380 * u)),

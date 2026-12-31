@@ -168,6 +168,14 @@ describe("the update's notice", () => {
     return memory;
   }
 
+  it("keeps the newest message beside it where there is room for one", () => {
+    const { send } = fakeSend();
+    const notices = [notice("a"), notice("b")];
+    const root = render(NoticeStack, { notices, send, actions: true, update: ready, closedUpdate: closedAt(null), room: 1 });
+    expect([...root.querySelectorAll(".notice:not(.update) .text")].map((p) => p.textContent)).toEqual(["texte b"]);
+    expect(root.querySelector(".update")).not.toBeNull();
+  });
+
   it("names the version and installs on a click only", async () => {
     const { send, sent } = fakeSend();
     const root = render(NoticeStack, { notices: [], send, actions: true, update: ready, closedUpdate: closedAt(null) });

@@ -153,7 +153,7 @@
   :global(.microphone-error) {
     position: absolute;
     bottom: 100%;
-    left: 0;
+    right: 0;
     margin: 0 0 var(--space-4);
     white-space: nowrap;
   }

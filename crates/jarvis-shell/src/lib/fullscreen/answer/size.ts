@@ -25,6 +25,9 @@ export function answerLines(height: number): number {
   return height > 0 && height < SHORT_WINDOW ? 2 : ANSWER_LINES;
 }
 
+/** `--width-prose` at the unit 1, in px. */
+export const READING_WIDTH = 640;
+
 /** Characters one line holds: `--text-subtitle` (21 px) in Saira Light on `--width-prose` (640 px). */
 const LINE_CHARS = 60;
 
@@ -33,7 +36,7 @@ const LINE_CHARS = 60;
  * reading width grows with the unit, the text only past its floor.
  */
 export function lineChars(p: number, width = Number.POSITIVE_INFINITY): number {
-  const reading = Math.min(1, width / (640 * p));
+  const reading = Math.min(1, width / (READING_WIDTH * p));
   return Math.floor((LINE_CHARS * SIZES["--text-subtitle"].size * p * reading) / sized("--text-subtitle", p));
 }
 

@@ -95,13 +95,16 @@ describe("the full screen's panels", () => {
       notices: false,
       window: "none",
       activity: true,
+      startHeight: 0,
       cornerHeight: 0,
       noticesHeight: 0,
       cardHeight: 0,
     });
     const root = render(Stage, { store, framed: true, at });
-    expect(find<HTMLElement>(root, ".core").style.top).toBe(`${at.core.top}px`);
-    expect(find<HTMLElement>(root, ".side.right").style.top).toBe(`${at.activity.top}px`);
-    expect(find<HTMLElement>(root, ".side.right").style.width).toBe(`${at.activity.width}px`);
+    // The DOM keeps six digits of a length.
+    const px = (selector: string, property: "top" | "width") => parseFloat(find<HTMLElement>(root, selector).style[property]);
+    expect(px(".core", "top")).toBeCloseTo(at.core.top, 2);
+    expect(px(".side.right", "top")).toBeCloseTo(at.activity.top, 2);
+    expect(px(".side.right", "width")).toBeCloseTo(at.activity.width, 2);
   });
 });

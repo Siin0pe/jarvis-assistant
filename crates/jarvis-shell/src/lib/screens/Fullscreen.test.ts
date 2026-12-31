@@ -316,13 +316,13 @@ describe("« Parler » beside the microphone", () => {
       flushSync();
     };
 
-    expect(entryButtons()).toEqual(["Écrire", "Parler", "Couper le micro"]);
+    expect(entryButtons()).toEqual(["Écrire", "Parler", "Couper le micro", "Couper le son"]);
     find<HTMLButtonElement>(root, "footer .talk .button").click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(sent).toEqual([{ type: "listen.wake" }]);
 
     receive(1, { type: "listen.state", state: "active" });
-    expect(entryButtons()).toEqual(["Écrire", "Mettre l'écoute en pause", "Je t'écoute", "Couper le micro"]);
+    expect(entryButtons()).toEqual(["Écrire", "Mettre l'écoute en pause", "Je t'écoute", "Couper le micro", "Couper le son"]);
 
     receive(2, { type: "speech.state", speaking: true });
     const speaking = find<HTMLButtonElement>(root, "footer .talk .button");
