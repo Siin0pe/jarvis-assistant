@@ -98,12 +98,61 @@ describe("the answer opened large", () => {
     flushSync();
     const dialog = find<HTMLDialogElement>(document.body, "dialog");
     expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalled();
-    expect(find(dialog, ".subtitle").textContent).toBe("« Cherche les derniers résultats du build et résume-moi les erreurs. »");
+    expect(find(dialog, "h2").textContent).toBe("Cherche les derniers résultats du build et résume-moi les erreurs.");
     expect(find(dialog, ".whole").textContent).toBe(turn.text);
 
     dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     flushSync();
     expect(document.body.querySelector("dialog")).toBeNull();
+  });
+
+  it("says a long answer opens whole, by a link that gets the focus back", async () => {
+    showModalOpens();
+    const { turn, clock } = await turnAt("long_answer", 20_000);
+    const root = render(Answer, { turn, clock, reducedMotion: true });
+    expect(root.querySelector(".see-sources")).toBeNull();
+    const link = find<HTMLButtonElement>(root, ".read-all");
+    link.click();
+    flushSync();
+    const dialog = find<HTMLDialogElement>(document.body, "dialog");
+    expect(dialog.classList.contains("split")).toBe(false);
+    dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    flushSync();
+    expect(document.body.querySelector("dialog")).toBeNull();
+    expect(document.activeElement).toBe(link);
+  });
+
+  it("opens the pages read beside the answer, a number of the text leading to its page", async () => {
+    showModalOpens();
+    const { turn, clock } = await turnAt("activity_turn", 20_000);
+    turn.text = "Le délai est en cause [2].";
+    const root = render(Answer, { turn, clock, reducedMotion: true });
+    find(root, ".see-sources").click();
+    flushSync();
+    const dialog = find<HTMLDialogElement>(document.body, "dialog");
+    const pages = [...dialog.querySelectorAll<HTMLAnchorElement>(".sources a")];
+    expect(pages.map((a) => a.getAttribute("href"))).toEqual([
+      "https://github.com/jarvis/ci",
+      "https://jestjs.io/docs/troubleshooting",
+      "https://www.postgresql.org/docs/current/runtime-config-connection.html",
+    ]);
+    expect(find(dialog, ".aside").textContent).toContain(texts.answer.webNote);
+    find(dialog, ".whole button").click();
+    expect(document.activeElement).toBe(pages[1]);
+  });
+
+  it("says nothing of the web for pages of this computer only", async () => {
+    showModalOpens();
+    const { turn, clock } = await turnAt("activity_turn", 20_000);
+    for (const step of turn.steps) {
+      for (const part of step.result?.content ?? []) if (part.type === "resource_link") part.uri = "http://127.0.0.1/page";
+    }
+    const root = render(Answer, { turn, clock, reducedMotion: true });
+    find(root, ".see-sources").click();
+    flushSync();
+    const aside = find(document.body, "dialog .aside");
+    expect(aside.querySelector(".sources li")).not.toBeNull();
+    expect(aside.textContent).not.toContain(texts.answer.webNote);
   });
 
   it("opens on Enter while the answer has the focus", async () => {

@@ -11,8 +11,9 @@
   // (`follow.ts`). The model's text is shown as plain text, its Markdown
   // marks hidden (`shownWord`): never `{@html}`. Once it has text or a receipt, the
   // answer lights up under the pointer; a click, or Enter while it has the
-  // focus, opens it whole in a large panel (`AnswerPanel`), which follows
-  // the text as it goes on: all of it received, ahead of the voice too.
+  // focus, opens it whole in a large window (`AnswerPanel`), which follows
+  // the text as it goes on: all of it received, ahead of the voice too. Once
+  // the turn is over, a long answer and one with pages read say so by a link.
   // Under the words, a receipt per action done, failed or refused, as soon as
   // the core sends it (ADR-0132): last in the box, so they stay in view.
   import { untrack } from "svelte";
@@ -23,8 +24,10 @@
   import { briefReceipts, receiptLines, receiptsOf } from "../../receipts";
   import { stillMotion } from "../../still";
   import { texts } from "../../texts";
+  import Button from "../../ui/Button.svelte";
   import FileChips from "../../ui/FileChips.svelte";
   import ReceiptLine from "../../ui/ReceiptLine.svelte";
+  import { sourcesOf } from "../panels/sources";
   import AnswerPanel from "./AnswerPanel.svelte";
   import { Follow, atBottom } from "./follow";
   import { FrameTime } from "./frames.svelte";
@@ -152,31 +155,40 @@
     requestBelow = !atBottom(requestBox);
   }
 
-  // The whole answer, large.
-  let whole = $state(false);
+  // The whole answer, large, alone or beside its sources.
+  let whole: "answer" | "sources" | null = $state(null);
   // Closed with its turn: left open, it would come back over the next one's
   // answer and take the focus. By id: a reload makes a new object for the
   // same turn (`stores/snapshot.ts`), still being read.
   const turnId = $derived(turn?.id ?? null);
   $effect(() => {
     void turnId;
-    whole = false;
+    whole = null;
   });
   const hintId = $props.id();
   const written = $derived(turn !== null && turn.text.trim() !== "");
   // A receipt cut or only counted is read whole there, before any word too.
   const openable = $derived(written || receipts.length > 0);
+  const sources = $derived(sourcesOf(turn));
+  const readAll = $derived(!running && written && size === "compact");
+  const seeSources = $derived(!running && written && sources.length > 0);
 
   function openWhole(): void {
     // A click that ends a selection of words leaves them selected.
     if (!openable || window.getSelection()?.isCollapsed === false) return;
-    whole = true;
+    whole = "answer";
+  }
+
+  function openFrom(link: EventTarget | null, view: "answer" | "sources"): void {
+    // WebKit does not focus a clicked button: the window gives the focus back to it.
+    if (link instanceof HTMLElement) link.focus({ preventScroll: true });
+    whole = view;
   }
 
   function onkeydown(event: KeyboardEvent): void {
     if (event.key !== "Enter" || event.repeat || !openable) return;
     event.preventDefault();
-    whole = true;
+    whole = "answer";
   }
 
   function endingOf(shown: TurnView | null): { text: string; failed: boolean } | null {
@@ -264,12 +276,22 @@
         </div>
       </div>
     {/if}
+    {#if answerShown && (readAll || seeSources)}
+      <div class="links">
+        {#if readAll}
+          <Button variant="quiet" onclick={(e) => openFrom(e.currentTarget, "answer")} class="read-all">{texts.answer.readAll}</Button>
+        {/if}
+        {#if seeSources}
+          <Button variant="quiet" onclick={(e) => openFrom(e.currentTarget, "sources")} class="see-sources">{texts.answer.seeSources}</Button>
+        {/if}
+      </div>
+    {/if}
   </div>
   {#if openable && answerShown}
     <span class="visually-hidden" id={hintId}>{texts.answer.open}</span>
   {/if}
-  {#if whole && openable && answerShown}
-    <AnswerPanel {request} text={turn?.text ?? ""} lang={turn?.lang} {receipts} onclose={() => (whole = false)} />
+  {#if whole !== null && openable && answerShown}
+    <AnswerPanel view={whole} {request} text={turn?.text ?? ""} lang={turn?.lang} {receipts} {sources} onclose={() => (whole = null)} />
   {/if}
 {/if}
 
@@ -427,6 +449,14 @@
     -webkit-line-clamp: var(--receipt-lines);
     line-clamp: var(--receipt-lines);
     overflow: hidden;
+  }
+
+  /* Close under the box whose answer they open. */
+  .links {
+    margin-top: calc(var(--space-4) - var(--space-12));
+    display: flex;
+    justify-content: center;
+    gap: var(--space-16);
   }
 
   /* The mockup's caret: shown, then hidden, each half of 1 s. Stopped with

@@ -36,6 +36,16 @@ export const conversation = {
     get region() { return msg("conversation-answer-region"); },
     /** How the answer opens whole in a large panel, read by a screen reader. */
     get open() { return msg("conversation-answer-open"); },
+    /** The link under a long answer. */
+    get readAll() { return msg("conversation-answer-readAll"); },
+    /** The link under an answer that read pages of the web. */
+    get seeSources() { return msg("conversation-answer-seeSources"); },
+    /** The heading of the pages' column, in the answer's window. */
+    get sources() { return msg("conversation-answer-sources"); },
+    /** A source's number in the answer, read by a screen reader. */
+    cite: (number: number, title: string) => msg("conversation-answer-cite", { number, title }),
+    /** Under the pages: what left the computer. */
+    get webNote() { return msg("conversation-answer-webNote"); },
     /** The request's scrolling region, read by a screen reader. */
     get request() { return msg("conversation-answer-request"); },
     /** The receipts under the answer, read by a screen reader. */
