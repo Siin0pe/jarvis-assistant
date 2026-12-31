@@ -259,7 +259,7 @@ fn weather() -> PluginInfo {
 /// `plugin.list`: the built-in plugins, all running.
 #[must_use]
 pub(super) fn plugin_list() -> CommandOutcome {
-    use PluginPermission::{Network, Office};
+    use PluginPermission::{Files, Network};
     CommandOutcome::Plugins {
         plugins: vec![
             plugin(
@@ -282,7 +282,7 @@ pub(super) fn plugin_list() -> CommandOutcome {
                 "office",
                 "Documents Office",
                 "Writes and edits your Word, PowerPoint and Excel documents while keeping their formatting. In Word, everything goes into tracked changes.",
-                vec![Office],
+                vec![Files],
                 &[],
                 vec![
                     tool("docx.read", "Lire un Word", READ),

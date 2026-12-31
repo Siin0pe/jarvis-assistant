@@ -126,12 +126,6 @@ pub enum PluginPermission {
     Screen,
     /// System commands.
     SystemCommands,
-    /// Word, `PowerPoint` and Excel documents.
-    Office,
-    /// The mailbox.
-    Mail,
-    /// The agenda.
-    Agenda,
     /// The clipboard (selected text).
     Clipboard,
     /// The conversation: requests and answers, and notices.

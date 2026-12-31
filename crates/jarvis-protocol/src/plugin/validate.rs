@@ -49,6 +49,25 @@ fn retired_surface(table: &toml::Table) -> Option<&'static str> {
     None
 }
 
+/// A permission Jarvis no longer grants, with the technical access to
+/// declare instead, so a plugin author knows what to write.
+fn retired_permission(table: &toml::Table) -> Option<(&'static str, &'static str)> {
+    let plugin = table.get("plugin")?.as_table()?;
+    let permissions = plugin.get("permissions")?.as_array()?;
+    for value in permissions {
+        let Some(name) = value.as_str() else {
+            continue;
+        };
+        match name {
+            "mail" => return Some(("mail", "network with its hosts")),
+            "agenda" => return Some(("agenda", "network with its hosts")),
+            "office" => return Some(("office", "files")),
+            _ => {}
+        }
+    }
+    None
+}
+
 /// A window's page stays inside the plugin, is an HTML file, and sits in a
 /// folder of its own: the HUD serves that folder, so a page at the plugin's
 /// root would serve its manifest and skills with it.
@@ -74,12 +93,20 @@ impl PluginManifest {
     /// # Errors
     ///
     /// [`ManifestError::RetiredSurface`] for a section or field Jarvis no
-    /// longer reads, [`ManifestError::Parse`] for invalid TOML, a missing or an
-    /// unknown field; otherwise the errors of [`PluginManifest::validate`].
+    /// longer reads, [`ManifestError::RetiredPermission`] for a permission it
+    /// no longer grants, [`ManifestError::Parse`] for invalid TOML, a missing
+    /// or an unknown field; otherwise the errors of
+    /// [`PluginManifest::validate`].
     pub fn from_toml(text: &str) -> Result<Self, ManifestError> {
         let table: toml::Table = toml::from_str(text)?;
         if let Some(surface) = retired_surface(&table) {
             return Err(ManifestError::RetiredSurface(surface.to_owned()));
+        }
+        if let Some((permission, instead)) = retired_permission(&table) {
+            return Err(ManifestError::RetiredPermission {
+                permission: permission.to_owned(),
+                instead,
+            });
         }
         let manifest: Self = toml::from_str(text)?;
         manifest.validate()?;

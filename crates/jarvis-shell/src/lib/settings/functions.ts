@@ -55,7 +55,7 @@ export function stateLine(state: PluginState): { text: string; problem: boolean 
 export interface Access {
   right: PluginPermission;
   title: string;
-  /** « oui », « non », or the hosts its network reaches. */
+  /** « oui », « non », the hosts its network reaches, or « Tous les sites ». */
   value: string;
   granted: boolean;
   /** It leaves the computer (spec §5 principle 5): drawn amber. */
@@ -68,17 +68,21 @@ const ALWAYS_SHOWN: readonly PluginPermission[] = ["files", "network", "notify",
 /**
  * The plugin's accesses from its manifest's `permissions`: files, network,
  * notifications and clipboard always, then any other it declares. The
- * network names the hosts the manifest lists.
+ * network names the hosts the manifest lists, or « Tous les sites » when it
+ * lists none.
  */
 export function accesses(meta: PluginMeta): Access[] {
   const others = meta.permissions.filter((right) => !ALWAYS_SHOWN.includes(right));
   return [...ALWAYS_SHOWN, ...others].map((right) => {
     const granted = meta.permissions.includes(right);
-    const hosts = right === "network" && granted && meta.hosts.length > 0 ? meta.hosts.join(", ") : null;
+    let value = granted ? texts.functions.access.yes : texts.functions.access.no;
+    if (right === "network" && granted) {
+      value = meta.hosts.length > 0 ? meta.hosts.join(", ") : texts.functions.access.allSites;
+    }
     return {
       right,
       title: texts.functions.access.rights[right],
-      value: hosts ?? (granted ? texts.functions.access.yes : texts.functions.access.no),
+      value,
       granted,
       outside: granted && ONLINE.includes(right),
     };

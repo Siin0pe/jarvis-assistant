@@ -88,18 +88,15 @@ mod tests {
     use jarvis_protocol::{Lang, PluginManifest, PluginPermission, ToolAsk};
 
     #[test]
-    fn the_manifest_declares_the_office_tools_and_its_right() {
+    fn the_manifest_declares_the_office_tools_and_its_files_right() {
         let manifest = PluginManifest::from_toml(include_str!("../jarvis-plugin.toml"))
             .expect("the office manifest is valid");
         assert_eq!(manifest.plugin.id.as_str(), "jarvis.office");
         // The user turns it on: it drives Office and changes the documents.
         assert!(!manifest.plugin.default_enabled);
-        assert!(
-            manifest
-                .plugin
-                .permissions
-                .contains(&PluginPermission::Office)
-        );
+        // Before, the manifest declared `office`; the retired right becomes
+        // the files it reads and changes.
+        assert_eq!(manifest.plugin.permissions, [PluginPermission::Files]);
         let engine = manifest.engine.expect("an engine surface");
         let tool = |name: &str| {
             engine
