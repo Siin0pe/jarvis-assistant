@@ -14,6 +14,7 @@ describe("citedParts", () => {
   });
 
   it("keeps a number with no source, and an index in code, as written", () => {
-    expect(citedParts("[0] et [4], puis argv[1].", 3)).toEqual(["[0] et [4], puis argv[1]."]);
+    const written = "[0] et [4], puis argv[1], été[1], split()[1], grid[0][1].";
+    expect(citedParts(written, 3)).toEqual([written]);
   });
 });
