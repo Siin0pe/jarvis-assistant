@@ -29,7 +29,10 @@ pub mod sheets;
 pub mod slides;
 
 pub use crate::ids::CatalogueId;
-pub use account::{ACCOUNT_ADDRESS_MAX_CHARS, AccountAddress};
+pub use account::{
+    ACCOUNT_ADDRESS_MAX_CHARS, AccountAddress, AccountInfo, AccountState, AccountToken,
+    PluginAccounts, PluginTokens,
+};
 pub use address::{
     CONNECTION_ENV_MAX, CONNECTION_ENV_VALUE_MAX_CHARS, CONNECTION_PROGRAM_MAX_BYTES,
     CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES, ConnectionArgument, ConnectionCommand,
@@ -44,8 +47,8 @@ pub use known::{
     KnownIds, KnownServer, KnownServices, KnownSuggestion, KnownTool, OfficialService,
 };
 pub use ports::{
-    ConnectError, ConnectionConsent, ConnectionSecret, ConnectionStore, ConnectionVault,
-    McpConnector,
+    AccountConnector, ConnectError, ConnectionConsent, ConnectionSecret, ConnectionStore,
+    ConnectionVault, McpConnector,
 };
 pub use record::{
     ClientRegistration, Connection, ConnectionAuthorization, ConnectionFailure, ConnectionInfo,

@@ -31,6 +31,7 @@ export function reload(state: HudState, snapshot: Snapshot): void {
     state.reloaded = { missed: snapshot.missed, atMs: tsMs };
     state.plugins = {};
     state.connections = {};
+    state.accounts = {};
     state.modelsFolder = null;
   }
   if (state.listen?.value !== status.listen) state.listen = { value: status.listen, sinceMs: tsMs };

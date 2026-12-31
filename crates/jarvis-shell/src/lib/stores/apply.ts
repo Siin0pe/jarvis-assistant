@@ -93,6 +93,9 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
     case "connection.removed":
       state.connections[event.connectionId] = null;
       return;
+    case "account.state":
+      state.accounts[`${event.pluginId}/${event.accountId}`] = event.state;
+      return;
     case "profile.changed":
       state.profile = event.profile;
       return;

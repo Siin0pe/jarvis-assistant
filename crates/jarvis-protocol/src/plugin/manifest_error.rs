@@ -15,6 +15,8 @@ pub enum DuplicateKind {
     Requirement,
     /// A card field of a tool (`engine.tools.card`).
     CardField,
+    /// An account a plugin declares (`accounts`).
+    Account,
 }
 
 impl DuplicateKind {
@@ -27,6 +29,7 @@ impl DuplicateKind {
             Self::Tool => "tool",
             Self::Requirement => "requirement",
             Self::CardField => "card field",
+            Self::Account => "account",
         }
     }
 }
@@ -198,6 +201,20 @@ pub enum ManifestError {
     /// A text field of an approval card with a label: its value reads alone.
     #[error("tool {0} card text field cannot have a label")]
     CardTextWithLabel(String),
+    /// A plugin that declares an account without the `network` right.
+    #[error("plugin {0} declares an account without the network permission")]
+    AccountWithoutNetwork(String),
+    /// An account whose endpoint is not in the plugin's declared hosts.
+    #[error("account {account} reaches {host}, which the plugin does not declare in hosts")]
+    AccountHostNotDeclared {
+        /// The account.
+        account: String,
+        /// The host it reaches.
+        host: String,
+    },
+    /// An account whose id, label, client id or scopes are not valid.
+    #[error("account {0} is not valid")]
+    BadAccount(String),
 }
 
 #[cfg(test)]
@@ -212,6 +229,7 @@ mod tests {
             (DuplicateKind::Tool, "tool"),
             (DuplicateKind::Requirement, "requirement"),
             (DuplicateKind::CardField, "card field"),
+            (DuplicateKind::Account, "account"),
         ] {
             let error = ManifestError::Duplicate {
                 kind,

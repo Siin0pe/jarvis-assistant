@@ -147,6 +147,22 @@ async fn a_plugin_enabled_from_the_hud_runs_the_models_call_and_stays_enabled() 
 }
 
 #[tokio::test]
+async fn the_test_plugins_declared_account_is_listed_for_connexions() {
+    let setup = setup();
+    let installed = install();
+    let jarvis = assembled(&setup, &installed);
+
+    let CommandOutcome::Accounts { accounts } = handle(&jarvis, Command::AccountList).await else {
+        panic!("account.list does not answer accounts");
+    };
+    assert_eq!(accounts.len(), 1, "{accounts:?}");
+    assert_eq!(accounts[0].plugin_id.as_str(), ECHO);
+    assert_eq!(accounts[0].account_id.as_str(), "echo");
+    assert_eq!(accounts[0].scopes, ["echo.read"]);
+    assert_eq!(accounts[0].state, jarvis_protocol::AccountState::Unlinked);
+}
+
+#[tokio::test]
 async fn a_broken_plugin_is_left_out_and_told_while_jarvis_starts() {
     let setup = setup();
     let installed = install();

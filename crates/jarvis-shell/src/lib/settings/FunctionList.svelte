@@ -2,6 +2,8 @@
   // The installed functions, one line each with its tools, its state and
   // its switch; then the connections to services online, which are
   // connected from their page; then the button that adds a connection.
+  import type { AccountInfo } from "../protocol/AccountInfo";
+  import type { AccountState } from "../protocol/AccountState";
   import type { ConnectionId } from "../protocol/ConnectionId";
   import type { ConnectionInfo } from "../protocol/ConnectionInfo";
   import type { PluginId } from "../protocol/PluginId";
@@ -9,7 +11,7 @@
   import type { PluginState } from "../protocol/PluginState";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
-  import { connectionLine, connectionTools, isConnected } from "./connections";
+  import { accountKey, accountLine, connectionLine, connectionTools, isConnected } from "./connections";
   import FunctionRow from "./FunctionRow.svelte";
   import { stateLine } from "./functions";
   import { localized } from "../localized";
@@ -19,6 +21,8 @@
     plugins,
     selected,
     connections,
+    accounts,
+    publishedAccounts,
     language,
     stateOf,
     onOf,
@@ -26,14 +30,19 @@
     onchoose,
     onswitch,
     onchooseconnection,
+    onchooseaccount,
     onadd,
   }: {
     /** Every plugin installed. */
     plugins: readonly PluginInfo[];
-    /** The plugin or connection whose page is shown. */
+    /** The plugin, connection or account whose page is shown. */
     selected: PluginId | ConnectionId | null;
     /** Every connection recorded, with its last state. */
     connections: readonly ConnectionInfo[];
+    /** Every account the plugins declare. */
+    accounts: readonly AccountInfo[];
+    /** Each account's last state, by `pluginId/accountId`. */
+    publishedAccounts: Readonly<Record<string, AccountState | null>>;
     /** The settings' language, for the plugins' names. */
     language: Lang;
     stateOf: (info: PluginInfo) => PluginState;
@@ -43,6 +52,7 @@
     onchoose: (id: PluginId) => void;
     onswitch: (info: PluginInfo, on: boolean) => void;
     onchooseconnection: (id: ConnectionId) => void;
+    onchooseaccount: (info: AccountInfo) => void;
     onadd: () => void;
   } = $props();
 </script>
@@ -72,6 +82,18 @@
         problem={line.problem}
         chosen={info.connection.id === selected}
         onchoose={() => onchooseconnection(info.connection.id)}
+      />
+    {/each}
+    {#each accounts as info (accountKey(info))}
+      {@const key = accountKey(info)}
+      {@const state = publishedAccounts[key] ?? info.state}
+      {@const line = accountLine(state)}
+      <FunctionRow
+        name={localized(info.name, language)}
+        line="{texts.connections.accountTag} · {line.text}"
+        problem={line.problem}
+        chosen={key === selected}
+        onchoose={() => onchooseaccount(info)}
       />
     {/each}
   </ul>

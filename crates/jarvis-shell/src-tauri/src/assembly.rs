@@ -292,29 +292,6 @@ impl Jarvis {
         orchestrator.answer_settings_tools(&links.settings);
         orchestrator.answer_memory_tool(&links.memory);
         profiles.restart_between_answers(Arc::<Orchestrator>::downgrade(&orchestrator));
-        let (plugins, windows) = plugin_host(HostPorts {
-            sources: plugins,
-            choices: &plugin_choices,
-            engine,
-            registry: Arc::clone(&registry),
-            bus: &bus,
-            store: Arc::clone(&store) as Arc<dyn PluginStore>,
-            orchestrator: &orchestrator,
-            catalogues: catalogues.as_ref(),
-            language: settings.language,
-        });
-        orchestrator.answer_plugins(&plugins, &links.plugins);
-        let home = HomeWatch::new(
-            plugins.home(),
-            registry as Arc<dyn HomeReader>,
-            Arc::new(permissions.clone()),
-            bus.clone(),
-            Arc::new(SystemClock),
-            {
-                let orchestrator = Arc::clone(&orchestrator);
-                Arc::new(move || orchestrator.settings().display.hidden_home_lines)
-            },
-        );
         let local_consent = Arc::new(NativeConsent::new(
             {
                 let orchestrator = Arc::clone(&orchestrator);
@@ -333,6 +310,30 @@ impl Jarvis {
         );
         connections.answer_tool(&links.connections);
         ServerSearch::answer_tool(&search, &links.connections);
+        let (plugins, windows) = plugin_host(HostPorts {
+            sources: plugins,
+            choices: &plugin_choices,
+            engine,
+            registry: Arc::clone(&registry),
+            bus: &bus,
+            store: Arc::clone(&store) as Arc<dyn PluginStore>,
+            orchestrator: &orchestrator,
+            catalogues: catalogues.as_ref(),
+            language: settings.language,
+            connections: &connections,
+        });
+        orchestrator.answer_plugins(&plugins, &links.plugins);
+        let home = HomeWatch::new(
+            plugins.home(),
+            registry as Arc<dyn HomeReader>,
+            Arc::new(permissions.clone()),
+            bus.clone(),
+            Arc::new(SystemClock),
+            {
+                let orchestrator = Arc::clone(&orchestrator);
+                Arc::new(move || orchestrator.settings().display.hidden_home_lines)
+            },
+        );
         let version = updater.current_version();
         let status = StatusBoard::new(
             bus.clone(),

@@ -6,6 +6,8 @@
 //!
 //! - `echo.say { text }` answers `text`;
 //! - `echo.turn` answers the turn id it got in `_meta["jarvis/turnId"]`;
+//! - `echo.account` answers the ids and lengths of the account tokens it got
+//!   in `_meta["jarvis/accounts"]`;
 //! - `echo.wait` waits until the call is cancelled, then sends the notice
 //!   « cancelled »;
 //! - `echo.notify { text }` sends a notice with `text`
@@ -33,7 +35,7 @@ use serde::Deserialize;
 use std::process::ExitCode;
 
 use jarvis_protocol::{
-    Localized, MCP_META_TURN_ID, NoticeLevel, PLUGIN_NOTICE_METHOD, PluginNotice,
+    Localized, MCP_META_ACCOUNTS, MCP_META_TURN_ID, NoticeLevel, PLUGIN_NOTICE_METHOD, PluginNotice,
 };
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, CustomNotification,
@@ -53,6 +55,8 @@ enum EchoTool {
     Say,
     #[serde(rename = "echo.turn")]
     Turn,
+    #[serde(rename = "echo.account")]
+    Account,
     #[serde(rename = "echo.wait")]
     Wait,
     #[serde(rename = "echo.notify")]
@@ -89,6 +93,11 @@ impl Echo {
             (
                 EchoTool::Turn.name(),
                 "Answers the turn id it gets.",
+                &no_argument,
+            ),
+            (
+                EchoTool::Account.name(),
+                "Answers the account tokens' ids and lengths.",
                 &no_argument,
             ),
             (
@@ -190,6 +199,23 @@ impl ServerHandler for Echo {
                     .unwrap_or("none")
                     .to_owned();
                 Ok(answer(turn))
+            }
+            EchoTool::Account => {
+                let Some(accounts) = context
+                    .meta
+                    .get(MCP_META_ACCOUNTS)
+                    .and_then(Value::as_object)
+                else {
+                    return Ok(answer("none"));
+                };
+                let parts: Vec<String> = accounts
+                    .iter()
+                    .map(|(id, token)| {
+                        let len = token.as_str().map_or(0, str::len);
+                        format!("{id}:{len}")
+                    })
+                    .collect();
+                Ok(answer(parts.join(",")))
             }
             EchoTool::Wait => {
                 context.ct.cancelled().await;

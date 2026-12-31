@@ -17,8 +17,10 @@
   // the conversation.
   import { onDestroy, untrack } from "svelte";
   import type { Send } from "../bridge/send";
+  import { localized } from "../localized";
   import type { Navigator } from "../nav/navigator.svelte";
   import { FULLSCREEN } from "../nav/screen";
+  import type { AccountInfo } from "../protocol/AccountInfo";
   import type { Command } from "../protocol/Command";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { ConnectionId } from "../protocol/ConnectionId";
@@ -32,9 +34,10 @@
   import { type Sentence, texts } from "../texts";
   import type { ToolLevel } from "../texts/plugins";
   import Button from "../ui/Button.svelte";
+  import AccountCard from "./AccountCard.svelte";
   import ConnectionCard from "./ConnectionCard.svelte";
   import ConnectionDialog from "./ConnectionDialog.svelte";
-  import { connectionRefusal, current, isConnected, unlisted } from "./connections";
+  import { accountKey, accountRefusal, connectionRefusal, current, isConnected, unlisted } from "./connections";
   import FunctionCard from "./FunctionCard.svelte";
   import FunctionList from "./FunctionList.svelte";
   import { alsoOn, drawnState, isOn, pluginRefusal } from "./functions";
@@ -82,6 +85,13 @@
   let removing = $state<ConnectionId | null>(null);
   /** The window that adds a connection is open. */
   let adding = $state(false);
+  /** The accounts `account.list` gave. */
+  let listedAccounts = $state<AccountInfo[]>([]);
+  /** Whether the first read of `account.list` ended. */
+  let accountsRead = $state(false);
+  /** Account commands not yet answered, and the last refusal of each. */
+  let accountSending = $state<Record<string, boolean>>({});
+  let accountRefusals = $state<Record<string, Sentence>>({});
   /** Switches moved and not yet answered. */
   let sending = $state<Record<PluginId, boolean>>({});
   let asked = $state<Record<PluginId, Asked>>({});
@@ -94,15 +104,27 @@
 
   const plugins = $derived(listed.kind === "ready" ? listed.plugins : []);
   const connections = $derived(current(listedConnections, hud.connections));
+  const accountRows = $derived(
+    listedAccounts.map((info) => ({ info, state: hud.accounts[accountKey(info)] ?? info.state })),
+  );
   const onCount = $derived(
-    plugins.filter((info) => onOf(info)).length + connections.filter((info) => isConnected(info.state)).length,
+    plugins.filter((info) => onOf(info)).length +
+      connections.filter((info) => isConnected(info.state)).length +
+      accountRows.filter((entry) => entry.state.status === "linked").length,
   );
   const selectedConnection = $derived(connections.find((info) => info.connection.id === chosen) ?? null);
+  const selectedAccount = $derived(accountRows.find((entry) => accountKey(entry.info) === chosen) ?? null);
   const selected = $derived(
-    selectedConnection !== null
+    selectedConnection !== null || selectedAccount !== null
       ? null
       : (plugins.find((info) => info.manifest.plugin.id === chosen) ?? plugins[0] ?? null),
   );
+
+  function pluginName(pluginId: PluginId): string {
+    const info = plugins.find((one) => one.manifest.plugin.id === pluginId);
+    const name = info?.manifest.plugin.name;
+    return name === undefined ? pluginId : localized(name, hud.settings?.language ?? "fr");
+  }
 
   /** The plugin's state in the core: the last `plugin.state`, or the list's. */
   function coreState(info: PluginInfo): PluginState {
@@ -123,6 +145,7 @@
 
   let pluginsGen = 0;
   let connectionsGen = 0;
+  let accountsGen = 0;
   let seenReload = untrack(() => hud.reloaded);
 
   async function load(refresh = false): Promise<void> {
@@ -155,9 +178,23 @@
     }
   }
 
-  // After lost events, the store cleared `plugins` and `connections`: forget
-  // accepted switches (whose `seen` was `undefined` before any event) and read
-  // both lists again without flashing the loading state.
+  /** Reads the plugin accounts; none when the core has no account service. */
+  async function loadAccounts(): Promise<void> {
+    const gen = ++accountsGen;
+    try {
+      const outcome = await send({ type: "account.list" });
+      if (gen !== accountsGen) return;
+      if (outcome.status === "accounts") listedAccounts = outcome.accounts;
+    } catch {
+      if (gen === accountsGen && !accountsRead) listedAccounts = [];
+    } finally {
+      if (gen === accountsGen) accountsRead = true;
+    }
+  }
+
+  // After lost events, the store cleared `plugins`, `connections` and
+  // `accounts`: forget accepted switches (whose `seen` was `undefined` before
+  // any event) and read the lists again without flashing the loading state.
   $effect(() => {
     const reloaded = hud.reloaded;
     if (reloaded === null || reloaded === seenReload) return;
@@ -166,13 +203,38 @@
       asked = {};
       void load(true);
       void loadConnections();
+      void loadAccounts();
     });
   });
 
   onDestroy(() => {
     pluginsGen += 1;
     connectionsGen += 1;
+    accountsGen += 1;
   });
+
+  /** Sends a command about one plugin account, and keeps why it was refused. */
+  async function onAccount(
+    info: AccountInfo,
+    command: Extract<Command, { type: "account.link" | "account.unlink" }>,
+  ): Promise<void> {
+    const key = accountKey(info);
+    accountSending[key] = true;
+    delete accountRefusals[key];
+    let outcome: CommandOutcome | null;
+    try {
+      outcome = await send(command);
+    } catch {
+      outcome = null;
+    } finally {
+      delete accountSending[key];
+    }
+    if (outcome === null) accountRefusals[key] = () => texts.connections.refused.unreachable;
+    else if (outcome.status === "rejected") {
+      const { error } = outcome;
+      accountRefusals[key] = () => accountRefusal(error);
+    }
+  }
 
   // A connection id published with no entry in the list was added while
   // the page is open: read the list again for it.
@@ -313,13 +375,14 @@
 
   void load();
   void loadConnections();
+  void loadAccounts();
   void loadPermissions();
 </script>
 
 <div class="head">
   <p class="lead">{texts.functions.lead}</p>
-  {#if listed.kind === "ready" && plugins.length + connections.length > 0}
-    <p class="count">{texts.functions.count(onCount, plugins.length + connections.length)}</p>
+  {#if listed.kind === "ready" && plugins.length + connections.length + accountRows.length > 0}
+    <p class="count">{texts.functions.count(onCount, plugins.length + connections.length + accountRows.length)}</p>
   {/if}
 </div>
 {#if listed.kind === "loading"}
@@ -329,15 +392,17 @@
 {:else if listed.kind === "failed"}
   <p class="note problem" role="alert">{texts.functions.loadFailed}</p>
   <Button onclick={() => void load()}>{texts.functions.retry}</Button>
-{:else if plugins.length === 0 && connections.length === 0}
+{:else if plugins.length === 0 && connections.length === 0 && accountRows.length === 0}
   <p class="note">{texts.functions.none}</p>
   <Button onclick={() => (adding = true)}>{texts.connections.add}</Button>
 {:else}
   <div class="manager">
     <FunctionList
       {plugins}
-      selected={selectedConnection?.connection.id ?? selected?.manifest.plugin.id ?? null}
+      selected={chosen ?? selected?.manifest.plugin.id ?? null}
       {connections}
+      accounts={listedAccounts}
+      publishedAccounts={hud.accounts}
       language={hud.settings?.language ?? "fr"}
       {stateOf}
       {onOf}
@@ -345,9 +410,32 @@
       onchoose={choose}
       onswitch={switched}
       onchooseconnection={choose}
+      onchooseaccount={(info) => choose(accountKey(info))}
       onadd={() => (adding = true)}
     />
-    {#if selectedConnection !== null}
+    {#if selectedAccount !== null}
+      {@const key = accountKey(selectedAccount.info)}
+      <AccountCard
+        info={selectedAccount.info}
+        state={selectedAccount.state}
+        pluginName={pluginName(selectedAccount.info.pluginId)}
+        language={hud.settings?.language ?? "fr"}
+        sending={accountSending[key] !== undefined}
+        refusal={accountRefusals[key]?.() ?? null}
+        onlink={() =>
+          void onAccount(selectedAccount.info, {
+            type: "account.link",
+            pluginId: selectedAccount.info.pluginId,
+            accountId: selectedAccount.info.accountId,
+          })}
+        onunlink={() =>
+          void onAccount(selectedAccount.info, {
+            type: "account.unlink",
+            pluginId: selectedAccount.info.pluginId,
+            accountId: selectedAccount.info.accountId,
+          })}
+      />
+    {:else if selectedConnection !== null}
       {@const connectionId = selectedConnection.connection.id}
       <ConnectionCard
         info={selectedConnection}

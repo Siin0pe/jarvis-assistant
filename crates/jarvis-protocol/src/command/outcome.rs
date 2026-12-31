@@ -8,7 +8,9 @@ use ts_rs::TS;
 use super::error::CommandError;
 use super::status::CoreStatus;
 use crate::autostart::Autostart;
-use crate::connection::{CatalogueEntry, ConnectionInfo, ConnectionMetadata, ConnectionSearch};
+use crate::connection::{
+    AccountInfo, CatalogueEntry, ConnectionInfo, ConnectionMetadata, ConnectionSearch,
+};
 use crate::display::ScreenInfo;
 use crate::history::{HistoryCursor, SessionSummary};
 use crate::ids::{ModelProfileId, TurnId};
@@ -179,6 +181,11 @@ pub enum CommandOutcome {
     ConnectionSearch {
         /// What the search ended with.
         search: ConnectionSearch,
+    },
+    /// Answer to `account.list`.
+    Accounts {
+        /// The accounts the plugins declare, in the manifest order.
+        accounts: Vec<AccountInfo>,
     },
     /// Refused.
     Rejected {

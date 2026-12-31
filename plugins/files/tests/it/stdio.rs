@@ -27,6 +27,7 @@ async fn a_file_written_through_the_server_is_read_back_and_journaled() {
             "JARVIS_DATA_DIR".to_owned(),
             data.path().to_string_lossy().into_owned(),
         )],
+        accounts: None,
     };
     let plugin = PluginId::new("jarvis.files");
     let session = timeout(WAIT, StdioLauncher.start(&plugin, &server, sender))
@@ -123,6 +124,7 @@ async fn a_filled_folder_goes_to_the_bin_only_with_its_content_approved() {
             ("JARVIS_DATA_DIR".to_owned(), own.clone()),
             ("XDG_DATA_HOME".to_owned(), own),
         ],
+        accounts: None,
     };
     let plugin = PluginId::new("jarvis.files");
     let session = timeout(WAIT, StdioLauncher.start(&plugin, &server, sender))

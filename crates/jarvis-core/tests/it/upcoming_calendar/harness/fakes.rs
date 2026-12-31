@@ -380,6 +380,7 @@ pub(super) fn reminders_plugin() -> BuiltinPlugin {
                 credit: None,
             }),
             settings: Vec::new(),
+            accounts: Vec::new(),
         },
         engine: Some(PluginEngineSpec {
             plugin_id: id,
@@ -388,11 +389,13 @@ pub(super) fn reminders_plugin() -> BuiltinPlugin {
                 command: "reminders".to_owned(),
                 args: Vec::new(),
                 env: Vec::new(),
+                accounts: None,
             }],
             skills: Vec::new(),
             tools: Vec::new(),
         }),
         enabled: true,
         icon_svg: None,
+        team: true,
     }
 }

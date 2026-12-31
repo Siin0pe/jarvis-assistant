@@ -6,12 +6,15 @@
     reason = "test support code outside #[test] functions"
 )]
 
+use std::sync::Arc;
 use std::time::Duration;
 
+use async_trait::async_trait;
 use jarvis_plugins::{PLUGIN_EXIT_GRACE, StdioLauncher};
 use jarvis_protocol::{
-    EngineError, Lang, McpLauncher, McpServerSpec, McpSession, PluginId, PluginNoticeMessage,
-    ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolResult, TurnId,
+    AccountId, AccountToken, EngineError, Lang, McpLauncher, McpServerSpec, McpSession,
+    PluginAccounts, PluginId, PluginNoticeMessage, PluginTokens, ToolCall, ToolCallId, ToolContent,
+    ToolOutcome, ToolResult, TurnId,
 };
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
@@ -29,6 +32,7 @@ fn server(command: &str) -> McpServerSpec {
         command: command.to_owned(),
         args: Vec::new(),
         env: Vec::new(),
+        accounts: None,
     }
 }
 
@@ -107,6 +111,7 @@ async fn lists_its_tools_and_answers_with_the_turn_id() {
         [
             "echo.say",
             "echo.turn",
+            "echo.account",
             "echo.wait",
             "echo.notify",
             "echo.crash"
@@ -124,6 +129,46 @@ async fn lists_its_tools_and_answers_with_the_turn_id() {
 
     let refused = run(session.as_ref(), "echo.say", json!(["not", "an", "object"])).await;
     assert_eq!(refused.outcome, ToolOutcome::Failed);
+    session.stop().await;
+}
+
+struct ShortToken;
+
+#[async_trait]
+impl PluginAccounts for ShortToken {
+    async fn tokens(&self, _plugin_id: &PluginId) -> Vec<AccountToken> {
+        vec![AccountToken {
+            account_id: AccountId::new("echo"),
+            token: "short-token".to_owned(),
+        }]
+    }
+}
+
+#[tokio::test]
+async fn the_short_account_token_arrives_in_meta_and_not_in_the_environment() {
+    let (sender, _notices) = mpsc::channel(8);
+    let spec = McpServerSpec {
+        accounts: Some(PluginTokens::new(Arc::new(ShortToken))),
+        ..server(env!("CARGO_BIN_EXE_jarvis-echo"))
+    };
+    assert!(
+        spec.env.is_empty(),
+        "the token must not travel in the environment"
+    );
+    let session = timeout(
+        WAIT,
+        StdioLauncher.start(&PluginId::new("jarvis.echo"), &spec, sender),
+    )
+    .await
+    .expect("the start took too long")
+    .expect("the echo server starts");
+    let got = run(session.as_ref(), "echo.account", json!({})).await;
+    assert_eq!(text(&got), "echo:11");
+    session.stop().await;
+
+    let (session, _notices) = start().await;
+    let none = run(session.as_ref(), "echo.account", json!({})).await;
+    assert_eq!(text(&none), "none");
     session.stop().await;
 }
 

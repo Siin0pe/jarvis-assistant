@@ -4,9 +4,10 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use jarvis_core::{Delivery, EventBus, Orchestrator, PluginHost, ToolRegistry};
+use jarvis_core::{ConnectionHost, Delivery, EventBus, Orchestrator, PluginHost, ToolRegistry};
 use jarvis_protocol::{
-    CatalogueError, Catalogues, Engine, Lang, NoticeLevel, PluginId, PluginStore,
+    CatalogueError, Catalogues, Engine, Lang, NoticeLevel, PluginAccounts, PluginId, PluginStore,
+    PluginTokens,
 };
 
 use crate::builtin_plugins::{self, PluginSources};
@@ -24,6 +25,7 @@ pub(super) struct HostPorts<'a> {
     pub(super) orchestrator: &'a Arc<Orchestrator>,
     pub(super) catalogues: &'a Catalogues,
     pub(super) language: Lang,
+    pub(super) connections: &'a ConnectionHost,
 }
 
 /// The host of the plugins read from `sources`, each on or off as `choices`
@@ -41,6 +43,7 @@ pub(super) fn plugin_host(ports: HostPorts<'_>) -> (PluginHost, PluginWindows) {
         orchestrator,
         catalogues,
         language,
+        connections,
     } = ports;
     let notice = |text| bus.notify(NoticeLevel::Error, text, Delivery::Shown);
     let show = |text: Result<String, CatalogueError>| match text {
@@ -55,7 +58,15 @@ pub(super) fn plugin_host(ports: HostPorts<'_>) -> (PluginHost, PluginWindows) {
     for folder in &loaded.refused {
         show(texts::refused(catalogues, language, folder));
     }
+    for plugin in &loaded.plugins {
+        connections.register_plugin_accounts(
+            &plugin.manifest.plugin.id,
+            plugin.team,
+            plugin.manifest.accounts.clone(),
+        );
+    }
     let orchestrator = Arc::clone(orchestrator);
+    let accounts: Arc<dyn PluginAccounts> = Arc::new(connections.clone());
     let host = PluginHost::new(
         engine,
         registry,
@@ -63,7 +74,8 @@ pub(super) fn plugin_host(ports: HostPorts<'_>) -> (PluginHost, PluginWindows) {
         store,
         Arc::new(move || orchestrator.voice_output()),
         loaded.plugins,
-    );
+    )
+    .with_accounts(PluginTokens::new(accounts));
     (host, loaded.windows)
 }
 

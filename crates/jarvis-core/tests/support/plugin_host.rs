@@ -48,6 +48,7 @@ pub(crate) fn plugin(
             front: None,
             home,
             settings: Vec::new(),
+            accounts: Vec::new(),
         },
         engine: Some(PluginEngineSpec {
             plugin_id,
@@ -56,12 +57,14 @@ pub(crate) fn plugin(
                 command: command.to_owned(),
                 args: Vec::new(),
                 env: Vec::new(),
+                accounts: None,
             }],
             skills: Vec::new(),
             tools: Vec::new(),
         }),
         enabled,
         icon_svg: None,
+        team: true,
     }
 }
 

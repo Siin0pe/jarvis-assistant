@@ -166,6 +166,7 @@ fn builtin(
                             .ok_or_else(|| server.bin.clone())?,
                         args: Vec::new(),
                         env: Vec::new(),
+                        accounts: None,
                     })
                 })
                 .collect::<Result<_, String>>()?;
@@ -182,6 +183,7 @@ fn builtin(
         engine,
         enabled,
         icon_svg,
+        team: true,
     })
 }
 

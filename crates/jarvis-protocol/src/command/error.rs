@@ -8,7 +8,8 @@ use ts_rs::TS;
 use crate::RequirementError;
 use crate::connection::ConnectionFailure;
 use crate::ids::{
-    ConnectionId, MemoryId, ModelProfileId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
+    AccountId, ConnectionId, MemoryId, ModelProfileId, PlanId, PluginId, SessionId, ToolCallId,
+    TurnId,
 };
 use crate::shortcut::ShortcutAction;
 use crate::voice::VoiceMode;
@@ -97,6 +98,20 @@ pub enum CommandError {
     /// `connection.add_local` could not keep its variables in the vault.
     #[error("the connection command failed: {failure:?}")]
     ConnectionFailed {
+        /// Why.
+        failure: ConnectionFailure,
+    },
+    /// No such account a plugin declares.
+    #[error("unknown account {account_id} of plugin {plugin_id}")]
+    UnknownAccount {
+        /// The plugin.
+        plugin_id: PluginId,
+        /// The account.
+        account_id: AccountId,
+    },
+    /// `account.unlink` could not forget the account's tokens in the vault.
+    #[error("the account command failed: {failure:?}")]
+    AccountFailed {
         /// Why.
         failure: ConnectionFailure,
     },

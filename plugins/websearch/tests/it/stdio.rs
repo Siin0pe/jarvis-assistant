@@ -42,6 +42,7 @@ async fn start(server: &FakeServer) -> Box<dyn McpSession> {
         command: env!("CARGO_BIN_EXE_jarvis-websearch").to_owned(),
         args: vec!["--search-url".to_owned(), server.url("/html/")],
         env: Vec::new(),
+        accounts: None,
     };
     timeout(
         WAIT,

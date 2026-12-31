@@ -18,6 +18,15 @@ export const connectionTexts = {
     get authorizing() { return msg("functions-connections-authorizing"); },
     get connecting() { return msg("functions-connections-connecting"); },
     get connected() { return msg("functions-connections-connected"); },
+    /** What a plugin account is, first on its line in the list and on its page. */
+    get accountTag() { return msg("functions-connections-accountTag"); },
+    get accountUnlinked() { return msg("functions-connections-accountUnlinked"); },
+    get accountLinked() { return msg("functions-connections-accountLinked"); },
+    accountScopes: (scopes: string) => msg("functions-connections-accountScopes", { scopes }),
+    accountRefused: {
+      get unknown() { return msg("functions-connections-accountRefusedUnknown"); },
+      get unavailable() { return msg("functions-connections-accountRefusedUnavailable"); },
+    },
     /** While the sign-in page is open in the browser. */
     get authorizingHint() { return msg("functions-connections-authorizingHint"); },
     failures: {

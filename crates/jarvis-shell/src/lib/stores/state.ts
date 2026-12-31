@@ -4,6 +4,7 @@
 
 import type { Answer } from "./answer";
 import type { ConnectionId } from "../protocol/ConnectionId";
+import type { AccountState } from "../protocol/AccountState";
 import type { ConnectionState } from "../protocol/ConnectionState";
 import type { CoreSettings } from "../protocol/CoreSettings";
 import type { Event } from "../protocol/Event";
@@ -199,6 +200,8 @@ export interface HudState {
    * `connection.removed` said it is gone.
    */
   connections: Record<ConnectionId, ConnectionState | null>;
+  /** Plugin account states, by `pluginId/accountId`, from `account.state`. */
+  accounts: Record<string, AccountState | null>;
   /** Model profile in use. */
   profile: ModelProfileId | null;
   /** Theme in use: a plugin's colors or Jarvis's, dark or light. */
@@ -255,6 +258,7 @@ export function initialState(): HudState {
     voice: null,
     plugins: {},
     connections: {},
+    accounts: {},
     profile: null,
     theme: null,
     settings: null,

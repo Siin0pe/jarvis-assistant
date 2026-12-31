@@ -162,6 +162,9 @@ pub struct McpServerSpec {
     /// Environment: the plugin's settings as `JARVIS_SETTING_<KEY>`, secrets
     /// included. Never logged.
     pub env: Vec<(String, String)>,
+    /// Where the server gets the short tokens of its linked accounts at each
+    /// call, when the host lends some.
+    pub accounts: Option<crate::connection::PluginTokens>,
 }
 
 /// A skill a plugin ships: one Markdown file of its `skills/` folder. The

@@ -5,8 +5,8 @@ use async_trait::async_trait;
 use jarvis_process::Child;
 use jarvis_protocol::{
     AccountAddress, CallCard, CallObject, CallRefusal, HomeLine, HomeLineRequest, HomeLineSource,
-    Lang, McpSession, ObjectTool, PluginId, ProcessExit, SaidResult, SaidTurn, Timestamp, ToolCall,
-    ToolResult, ToolSpec, TurnId,
+    Lang, McpSession, ObjectTool, PluginId, PluginTokens, ProcessExit, SaidResult, SaidTurn,
+    Timestamp, ToolCall, ToolResult, ToolSpec, TurnId,
 };
 use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult};
 use rmcp::service::{RoleClient, RunningService, ServiceError};
@@ -57,6 +57,8 @@ pub(crate) struct RmcpSession {
     home_line: Option<HomeLineReader>,
     /// The address of the account the server acts for, when known.
     account: Option<AccountAddress>,
+    /// Where a plugin server gets its linked accounts' short tokens.
+    accounts: Option<PluginTokens>,
     /// Whether a form the server requires may be answered by a « oui » on
     /// Jarvis's card; a local server never gets an answer (ADR-0181).
     approval: bool,
@@ -103,6 +105,7 @@ impl RmcpSession {
             cards: None,
             home_line: None,
             account: None,
+            accounts: None,
             approval: true,
             peer,
             exit,
@@ -138,6 +141,13 @@ impl RmcpSession {
     /// Says whose account the server acts for.
     pub(crate) fn with_account(mut self, account: Option<AccountAddress>) -> Self {
         self.account = account;
+        self
+    }
+
+    /// Gives a plugin server the short tokens of its linked accounts at
+    /// each call (`_meta["jarvis/accounts"]`).
+    pub(crate) fn with_accounts(mut self, accounts: Option<PluginTokens>) -> Self {
+        self.accounts = accounts;
         self
     }
 
@@ -384,6 +394,17 @@ impl McpSession for RmcpSession {
             }
         };
         convert::add_said(&mut params, said);
+        let tokens = match &self.accounts {
+            Some(accounts) => tokio::select! {
+                biased;
+                () = cancel.cancelled() => {
+                    return convert::error_result(&call.id, "the call was cancelled").into();
+                }
+                tokens = accounts.tokens(&self.plugin_id) => tokens,
+            },
+            None => Vec::new(),
+        };
+        convert::add_accounts(&mut params, &tokens);
         tokio::select! {
             // Dropping the request tells the server (`notifications/cancelled`).
             () = cancel.cancelled() => convert::error_result(&call.id, "the call was cancelled").into(),

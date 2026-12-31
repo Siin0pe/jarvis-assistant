@@ -5,12 +5,13 @@
 
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
-    AlwaysOffer, Command, CommandOutcome, ConnectionId, ConnectionState, EVENT_TYPES, Event,
-    EventEnvelope, Hello, HomeEntry, HomeOpen, InstallPhase, LatencyStats, ListenState,
-    ModelHealth, ModelInstall, ModelProfile, ModelProfileId, ModelsFolderInfo, ModelsFolderMove,
-    ModelsFolderState, PROTOCOL_VERSION, PermissionRequest, PipeFrame, PlanId, PlannedCall,
-    PluginId, PluginState, ProfileOrigin, ToolAsk, ToolCall, ToolCallId, ToolContent, ToolEffect,
-    ToolPlan, ToolResult, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent, check_version,
+    AccountId, AccountState, AlwaysOffer, Command, CommandOutcome, ConnectionId, ConnectionState,
+    EVENT_TYPES, Event, EventEnvelope, Hello, HomeEntry, HomeOpen, InstallPhase, LatencyStats,
+    ListenState, ModelHealth, ModelInstall, ModelProfile, ModelProfileId, ModelsFolderInfo,
+    ModelsFolderMove, ModelsFolderState, PROTOCOL_VERSION, PermissionRequest, PipeFrame, PlanId,
+    PlannedCall, PluginId, PluginState, ProfileOrigin, ToolAsk, ToolCall, ToolCallId, ToolContent,
+    ToolEffect, ToolPlan, ToolResult, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
+    check_version,
 };
 use jarvis_protocol::{
     Appearance, CoreSettings, HudView, Lang, Localized, Notice, NoticeId, NoticeLevel,
@@ -182,6 +183,14 @@ fn events_use_spec_names() {
                 connection_id: ConnectionId::new("c1"),
             },
             "connection.removed",
+        ),
+        (
+            Event::AccountState {
+                plugin_id: PluginId::new("jarvis.echo"),
+                account_id: AccountId::new("echo"),
+                state: AccountState::Unlinked,
+            },
+            "account.state",
         ),
         (
             Event::ProfileChanged {

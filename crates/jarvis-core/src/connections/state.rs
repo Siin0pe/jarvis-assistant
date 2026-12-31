@@ -6,9 +6,10 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
 use jarvis_protocol::{
-    AccountAddress, CommandError, Connection, ConnectionConsent, ConnectionEnvName, ConnectionId,
-    ConnectionSecret, ConnectionState, ConnectionStore, ConnectionVault, Event, KnownServices,
-    McpConnector, ServerHost, StoreError,
+    AccountAddress, AccountConnector, AccountDecl, AccountState, CommandError, Connection,
+    ConnectionConsent, ConnectionEnvName, ConnectionId, ConnectionSecret, ConnectionState,
+    ConnectionStore, ConnectionVault, Event, KnownServices, McpConnector, PluginId, ServerHost,
+    StoreError,
 };
 use parking_lot::Mutex;
 use tokio::sync::watch;
@@ -55,6 +56,28 @@ pub(super) struct Run {
     pub(super) task: JoinHandle<()>,
 }
 
+/// One account a plugin declares, its state and its sign-in under way.
+pub(super) struct AccountEntry {
+    pub(super) plugin_id: PluginId,
+    pub(super) decl: AccountDecl,
+    pub(super) state: AccountState,
+    /// No token is lent while an unlink has not finished.
+    pub(super) blocked: bool,
+    pub(super) run: Option<(CancellationToken, JoinHandle<()>)>,
+}
+
+impl AccountEntry {
+    pub(super) fn new(plugin_id: PluginId, decl: AccountDecl) -> Self {
+        Self {
+            plugin_id,
+            decl,
+            state: AccountState::Unlinked,
+            blocked: false,
+            run: None,
+        }
+    }
+}
+
 /// What the host and its tasks share.
 pub(crate) struct Inner {
     pub(super) connector: Arc<dyn McpConnector>,
@@ -65,7 +88,9 @@ pub(crate) struct Inner {
     pub(super) permissions: OnceLock<PermissionGate>,
     pub(super) vault: OnceLock<Arc<dyn ConnectionVault>>,
     pub(super) consent: OnceLock<Arc<dyn ConnectionConsent>>,
+    pub(super) account_connector: OnceLock<Arc<dyn AccountConnector>>,
     pub(super) entries: Mutex<BTreeMap<ConnectionId, Entry>>,
+    pub(super) accounts: Mutex<Vec<AccountEntry>>,
     /// One change at a time: a connect racing a remove of the same
     /// connection would leave a server without its record.
     pub(super) changes: tokio::sync::Mutex<()>,

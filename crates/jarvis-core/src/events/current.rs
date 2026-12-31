@@ -98,6 +98,7 @@ impl Current {
             | Event::PluginState { .. }
             | Event::ConnectionState { .. }
             | Event::ConnectionRemoved { .. }
+            | Event::AccountState { .. }
             | Event::ModelHealth { .. }
             | Event::ProfileChanged { .. }
             | Event::VoiceLevel { .. }

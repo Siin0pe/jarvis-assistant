@@ -8,8 +8,8 @@ use std::sync::Arc;
 use jarvis_core::{ConnectionHost, EventBus, PermissionGate, ServerSearch};
 use jarvis_plugins::{HttpConnector, McpRegistry, SystemBrowser, google_servers, microsoft_client};
 use jarvis_protocol::{
-    Connection, ConnectionConsent, ConnectionInputError, ConnectionStore, ConnectionVault,
-    KnownServices, McpConnector, ServerHost,
+    AccountConnector, Connection, ConnectionConsent, ConnectionInputError, ConnectionStore,
+    ConnectionVault, KnownServices, McpConnector, ServerHost,
 };
 use jarvis_storage::{Config, ConfigStore};
 
@@ -39,11 +39,13 @@ pub(super) fn connection_host(
     known: Arc<KnownServices>,
 ) -> (ConnectionHost, Arc<ServerSearch>) {
     let vault = Arc::clone(store) as Arc<dyn ConnectionVault>;
-    let connector: Arc<dyn McpConnector> = Arc::new(
+    let http = Arc::new(
         HttpConnector::new(Arc::clone(&vault), Arc::new(SystemBrowser))
             .with_registered(google_servers())
             .with_microsoft(microsoft_client()),
     );
+    let connector: Arc<dyn McpConnector> = Arc::clone(&http) as Arc<dyn McpConnector>;
+    let accounts: Arc<dyn AccountConnector> = http;
     let search = Arc::new(ServerSearch::new(
         Arc::clone(&connector),
         Arc::new(McpRegistry::default()),
@@ -59,6 +61,7 @@ pub(super) fn connection_host(
     )
     .with_permissions(permissions)
     .with_vault(vault)
-    .with_consent(consent);
+    .with_consent(consent)
+    .with_accounts(accounts);
     (host, search)
 }

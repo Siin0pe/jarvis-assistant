@@ -6,10 +6,14 @@
 
 use async_trait::async_trait;
 
+use tokio_util::sync::CancellationToken;
+
+use super::account::AccountToken;
 use super::address::{ConnectionArgument, ConnectionCommand, ConnectionEnvName, ConnectionUrl};
 use super::record::{Connection, ConnectionFailure, ConnectionMetadata};
-use crate::ids::ConnectionId;
+use crate::ids::{AccountId, ConnectionId, PluginId};
 use crate::mcp::McpSession;
+use crate::plugin::AccountDecl;
 use crate::traits::StoreError;
 use crate::voice::Lang;
 
@@ -190,4 +194,62 @@ pub trait McpConnector: Send + Sync {
     /// [`ConnectionFailure::VaultUnavailable`] when the credential store
     /// refuses.
     async fn forget(&self, connection: &Connection) -> Result<(), ConnectError>;
+}
+
+/// Signs a plugin in to its declared account, keeps the long token in the
+/// vault and lends a short one. Implemented by `jarvis-plugins`.
+#[async_trait]
+pub trait AccountConnector: Send + Sync {
+    /// Whether a kept grant covers every scope of `account`.
+    ///
+    /// # Errors
+    ///
+    /// [`ConnectError::Failed`] when the credential store cannot be read.
+    async fn linked(
+        &self,
+        plugin_id: &PluginId,
+        account: &AccountDecl,
+    ) -> Result<bool, ConnectError>;
+
+    /// Signs in to `account`: opens its authorization page in the browser,
+    /// keeps the long token in the vault, and cancels with `cancel`.
+    ///
+    /// # Errors
+    ///
+    /// [`ConnectError::Failed`] when the sign-in is refused, cannot start,
+    /// gives no long token or is left unanswered too long.
+    async fn authorize(
+        &self,
+        plugin_id: &PluginId,
+        account: &AccountDecl,
+        lang: Lang,
+        cancel: &CancellationToken,
+    ) -> Result<(), ConnectError>;
+
+    /// A short access token for `account`, `None` when it is not linked or
+    /// its grant does not cover every scope the manifest asks.
+    ///
+    /// # Errors
+    ///
+    /// [`ConnectError::Failed`] when the token endpoint cannot be reached or
+    /// refuses the refresh; its detail never holds a token.
+    async fn token(
+        &self,
+        plugin_id: &PluginId,
+        account: &AccountDecl,
+    ) -> Result<Option<AccountToken>, ConnectError>;
+
+    /// Forgets the long token of `account` and its cached short token at
+    /// once.
+    ///
+    /// # Errors
+    ///
+    /// [`ConnectError::Failed`] with
+    /// [`ConnectionFailure::VaultUnavailable`] when the credential store
+    /// refuses.
+    async fn forget(
+        &self,
+        plugin_id: &PluginId,
+        account_id: &AccountId,
+    ) -> Result<(), ConnectError>;
 }
