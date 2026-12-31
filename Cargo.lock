@@ -3840,6 +3840,7 @@ name = "jarvis-protocol"
 version = "1.0.0-beta.2"
 dependencies = [
  "async-trait",
+ "caseless",
  "fluent-bundle",
  "futures",
  "icu_properties",
@@ -3855,6 +3856,7 @@ dependencies = [
  "toml",
  "ts-rs",
  "unic-langid",
+ "unicode-normalization",
  "url",
 ]
 
@@ -4046,7 +4048,6 @@ dependencies = [
  "anyhow",
  "arc-swap",
  "async-trait",
- "caseless",
  "cpal",
  "dbus",
  "jarvis-models",
@@ -4067,7 +4068,6 @@ dependencies = [
  "tokio-util",
  "toml",
  "tracing",
- "unicode-normalization",
  "windows-sys 0.61.2",
  "xn",
 ]
