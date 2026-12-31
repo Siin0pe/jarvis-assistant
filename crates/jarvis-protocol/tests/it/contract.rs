@@ -8,10 +8,9 @@ use jarvis_protocol::{
     AlwaysOffer, Command, CommandOutcome, ConnectionId, ConnectionState, EVENT_TYPES, Event,
     EventEnvelope, Exchange, Hello, HomeEntry, HomeOpen, InstallPhase, LatencyStats, ListenState,
     ModelHealth, ModelInstall, ModelProfile, ModelProfileId, ModelsFolderInfo, ModelsFolderMove,
-    ModelsFolderState, PROTOCOL_VERSION, PermissionReason, PermissionRequest, PipeFrame, PlanId,
-    PlannedCall, PluginId, PluginState, ProfileOrigin, ToolAsk, ToolCall, ToolCallId, ToolContent,
-    ToolEffect, ToolPlan, ToolResult, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
-    check_version,
+    ModelsFolderState, PROTOCOL_VERSION, PermissionRequest, PipeFrame, PlanId, PlannedCall,
+    PluginId, PluginState, ProfileOrigin, ToolAsk, ToolCall, ToolCallId, ToolContent, ToolEffect,
+    ToolPlan, ToolResult, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent, check_version,
 };
 use jarvis_protocol::{
     Appearance, CoreSettings, HudView, Lang, Localized, Notice, NoticeId, NoticeLevel,
