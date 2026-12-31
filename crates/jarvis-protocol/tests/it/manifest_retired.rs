@@ -66,7 +66,10 @@ fn retired_permissions_are_refused_with_the_access_to_declare() {
             ),
             "{permission}: {error:?}"
         );
-        assert!(error.to_string().contains(permission), "{permission}: {error}");
+        assert!(
+            error.to_string().contains(permission),
+            "{permission}: {error}"
+        );
         assert!(error.to_string().contains(instead), "{permission}: {error}");
     }
 }
