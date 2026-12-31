@@ -8,7 +8,7 @@
 //!   │                         │                    ▼            ▼
 //!   │                         └─────────────► listening thread (microphone, echo
 //!   │                                         canceller, detector, recognizer,
-//!   │                                         echo filter)
+//!   │                                         lone short answers)
 //!   └──── voice events ◄── tts.started / tts.ended / voice.speech_start / voice.wake /
 //!                          voice.final / voice.bargein / voice.health
 //! ```
@@ -16,8 +16,8 @@
 //! The speaker's output goes through an [`EchoTap`](crate::EchoTap), whose reference the
 //! listening thread's [`EchoCanceller`](crate::EchoCanceller) removes from
 //! the microphone (ADR-0036). The speaker's `tts.started` and `tts.ended`
-//! and each sentence given to it also reach the listening thread, so its
-//! echo filter tells Jarvis's voice from the user's.
+//! and each sentence given to it also reach the listening thread, so a lone
+//! « oui » or « non » is his echo only while his voice plays.
 //!
 //! Nothing loads when it is built: [`VoiceServiceClient::start`] opens the
 //! parts on a blocking thread, so the window never waits for the voices.
@@ -320,19 +320,14 @@ impl VoiceServiceClient {
         let text = spoken(text, lang);
         // Never waits: the speaker's queue takes the sentence at once.
         let queued = speaker
-            .enqueue(text.clone(), turn_id.clone(), lang, still_relevant)
+            .enqueue(text, turn_id.clone(), lang, still_relevant)
             .map_err(|error| VoiceError::Synthesis(error.to_string()))?;
         if !queued {
             return Ok(());
         }
-        // Its echo may come back: the listening thread's filter knows the
-        // words it hears. A sentence of a silenced turn is never heard, and
-        // the user's words like it are no echo.
-        self.to_listening(Command::Said {
-            turn_id,
-            text,
-            lang,
-        });
+        // Its lone answers count as its echo while it speaks; a sentence of
+        // a silenced turn is never heard.
+        self.to_listening(Command::Said(turn_id));
         Ok(())
     }
 }
@@ -341,9 +336,9 @@ impl VoiceServiceClient {
 impl VoiceLink for VoiceServiceClient {
     /// Refuses a language without a voice at once (ADR-0035): the core
     /// then shows the rest of the turn, with one warning, instead of the
-    /// synthesis thread failing on every sentence. The voice and the echo
-    /// filter get the sentence with its numbers, dates, times, units and
-    /// Roman numerals in words (`reading`).
+    /// synthesis thread failing on every sentence. The voice gets the
+    /// sentence with its numbers, dates, times, units and Roman numerals in
+    /// words (`reading`).
     async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError> {
         self.speak_inner(&text, turn_id, lang, None)
     }
@@ -517,7 +512,7 @@ impl VoiceLink for VoiceServiceClient {
 mod tests {
     use jarvis_models::ManifestVoiceModels;
 
-    use super::{Arc, Command, Lang, SystemVoice, TurnId, VoiceLink, VoiceServiceClient, control};
+    use super::{Arc, Command, SystemVoice, TurnId, VoiceLink, VoiceServiceClient, control};
     use crate::clock::SystemClock;
 
     /// The listening thread is told the end of a stopped turn twice: at the
@@ -531,11 +526,7 @@ mod tests {
         let (commands, told) = control::commands(Arc::new(SystemClock::start()));
         voice.state.lock().commands = Some(commands);
         let turn = TurnId::new("t1");
-        let said = Command::Said {
-            turn_id: turn.clone(),
-            text: "Bonjour.".to_owned(),
-            lang: Lang::Fr,
-        };
+        let said = Command::Said(turn.clone());
 
         voice.stop_turn(turn.clone()).await;
         // Handed over as the stop came, told just after it.

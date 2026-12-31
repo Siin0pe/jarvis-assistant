@@ -10,11 +10,9 @@
 //!
 //! No echo canceller: a caller that plays Jarvis's voice over a recording
 //! gives the audio the canceller cleaned, and tells when the voice sounds
-//! and what it says ([`speaks`](OfflineListening::speaks),
-//! [`silent`](OfflineListening::silent)), so the echo filter and the
+//! ([`speaks`](OfflineListening::speaks),
+//! [`silent`](OfflineListening::silent)), so the lone-answer rule and the
 //! barge-in judge as on the listening thread.
-
-use std::time::Instant;
 
 use jarvis_protocol::{Lang, TurnId, VoiceEvent};
 
@@ -80,17 +78,16 @@ impl OfflineListening {
         })
     }
 
-    /// Jarvis's voice says `text` in `lang` for `turn`, sounding from
-    /// `now`: the voice's `tts.started` and the sentence the echo filter is
-    /// told.
-    pub fn speaks(&mut self, turn: &TurnId, text: &str, lang: Lang, now: Instant) {
-        self.hearing.said(turn, text, lang, now);
-        self.hearing.sounds(turn.clone(), now);
+    /// Jarvis's voice for `turn` sounds: the voice's `tts.started` and the
+    /// sentence given to it.
+    pub fn speaks(&mut self, turn: &TurnId) {
+        self.hearing.said(turn);
+        self.hearing.sounds(turn.clone());
     }
 
-    /// Jarvis's voice for `turn` stopped at `now`: its `tts.ended`.
-    pub fn silent(&mut self, turn: &TurnId, now: Instant) {
-        self.hearing.silent(turn, now);
+    /// Jarvis's voice for `turn` stopped: its `tts.ended`.
+    pub fn silent(&mut self, turn: &TurnId) {
+        self.hearing.silent(turn);
     }
 
     /// `turn` starts to run, silent: the core's `VoiceLink::turn_started`.
@@ -100,18 +97,11 @@ impl OfflineListening {
 
     /// Reads one block of 16 kHz samples, as the thread reads one frame
     /// ([`FRAME_SAMPLES`](crate::FRAME_SAMPLES)) of the microphone, at
-    /// `at_ms` since the Unix epoch and `now`: appends the events the
-    /// thread would send to `out`. `voice.speech_start` is sent while
-    /// requests are heard, as the thread sends it, and when they start to
-    /// be heard during an utterance.
-    pub fn read(
-        &mut self,
-        samples: &[f32],
-        at_ms: u64,
-        now: Instant,
-        listen: Listen,
-        out: &mut Vec<VoiceEvent>,
-    ) {
+    /// `at_ms` since the Unix epoch: appends the events the thread would
+    /// send to `out`. `voice.speech_start` is sent while requests are heard,
+    /// as the thread sends it, and when they start to be heard during an
+    /// utterance.
+    pub fn read(&mut self, samples: &[f32], at_ms: u64, listen: Listen, out: &mut Vec<VoiceEvent>) {
         let requests = listen == Listen::Requests;
         let before = self.listen.replace(listen);
         let opened = requests && before != Some(Listen::Requests);
@@ -132,7 +122,6 @@ impl OfflineListening {
             samples,
             speech: &self.found,
             at_ms,
-            now,
             requests,
             names: true,
         };
@@ -142,7 +131,7 @@ impl OfflineListening {
 
 #[cfg(test)]
 mod tests {
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     use jarvis_protocol::{Lang, VoiceEvent};
 
@@ -183,18 +172,10 @@ mod tests {
             .expect("the thread's settings");
         let loud = vec![0.3_f32; FRAME_SAMPLES];
         let quiet = vec![0.0_f32; FRAME_SAMPLES];
-        let start = Instant::now();
         let mut out = Vec::new();
         for frame in 0..125_u64 {
             let samples = if frame < 31 { &loud } else { &quiet };
-            let elapsed = Duration::from_millis(frame * 32);
-            listening.read(
-                samples,
-                1_000 + frame * 32,
-                start + elapsed,
-                listen(frame),
-                &mut out,
-            );
+            listening.read(samples, 1_000 + frame * 32, listen(frame), &mut out);
         }
         out
     }

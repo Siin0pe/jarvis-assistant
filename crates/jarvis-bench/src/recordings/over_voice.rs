@@ -5,14 +5,13 @@
 //! 300 ms reverberation, the voice as loud as the echo), the sentence
 //! starts [`OVER_AT`] later, and Jarvis's
 //! [`EchoCanceller`](jarvis_voice::EchoCanceller) cleans the microphone
-//! before the listening chain hears it, told what Jarvis says and when his
-//! voice sounds. Jarvis stops [`STOP_AFTER`] after the barge-in, as the
-//! core cuts him: a first replay finds the barge-in, a second plays the
-//! voice cut there.
+//! before the listening chain hears it, told when Jarvis's voice sounds.
+//! Jarvis stops [`STOP_AFTER`] after the barge-in, as the core cuts him: a
+//! first replay finds the barge-in, a second plays the voice cut there.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use jarvis_protocol::{Lang, TurnId, VoiceEvent};
+use jarvis_protocol::{TurnId, VoiceEvent};
 use jarvis_voice::{CancellerSettings, FRAME_SAMPLES, Listen, OfflineListening};
 
 use crate::echo::{Mixing, Room, Scene, cancel};
@@ -30,25 +29,21 @@ pub const STOP_AFTER: Duration = Duration::from_millis(100);
 /// ([`PAD`](super::PAD)).
 const PAD_S: f64 = 3.0;
 
-/// Jarvis's voice, its words, and the room it is heard through.
+/// Jarvis's voice and the room it is heard through.
 #[derive(Debug, Clone)]
 pub struct Voice {
     /// What the loudspeaker plays.
     pub played: Vec<f32>,
-    /// What it says, as the recognizer reads it alone: what the echo filter
-    /// is told.
-    pub text: String,
     mixing: Mixing,
     settings: CancellerSettings,
 }
 
 impl Voice {
-    /// `played`, saying `text`, through the echo bench's room.
+    /// `played` through the echo bench's room.
     #[must_use]
-    pub fn new(played: Vec<f32>, text: String) -> Self {
+    pub fn new(played: Vec<f32>) -> Self {
         Self {
             played,
-            text,
             mixing: Mixing {
                 room: Room {
                     delay: Duration::from_millis(80),
@@ -100,8 +95,7 @@ fn play(
     let mut mic = cancel(&scene, &voice.settings, FRAME_SAMPLES);
     mic.resize(mic.len() + wav::sample_at(PAD_S), 0.0);
     let turn = TurnId::new("over-voice");
-    let started = Instant::now();
-    listening.speaks(&turn, &voice.text, Lang::Fr, started);
+    listening.speaks(&turn);
     let mut sounding = true;
     let mut out = Vec::new();
     let mut played_out = Played {
@@ -112,12 +106,11 @@ fn play(
     for block in mic.chunks(FRAME_SAMPLES) {
         let audio_ms = u64::try_from(at).unwrap_or(u64::MAX).saturating_mul(1_000)
             / u64::from(wav::SAMPLE_RATE);
-        let now = started + Duration::from_millis(audio_ms);
         if sounding && at >= played.len() {
-            listening.silent(&turn, now);
+            listening.silent(&turn);
             sounding = false;
         }
-        listening.read(block, audio_ms, now, Listen::Requests, &mut out);
+        listening.read(block, audio_ms, Listen::Requests, &mut out);
         at += block.len();
         for event in out.drain(..) {
             match event {
@@ -131,7 +124,7 @@ fn play(
         }
     }
     if sounding {
-        listening.silent(&turn, started + Duration::from_secs_f64(wav::seconds(at)));
+        listening.silent(&turn);
     }
     played_out
 }

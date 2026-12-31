@@ -93,7 +93,7 @@ fn a_stop_with_no_turn_or_a_turn_over_is_not_told() {
     let mut over = rig("stop", Lang::Fr);
     let turn = TurnId::new("t1");
     over.hearing.turn_started(turn.clone());
-    over.hearing.turn_ended(&turn, over.now);
+    over.hearing.turn_ended(&turn);
     assert_eq!(stops(&over.utterance(true)), []);
 }
 
@@ -119,10 +119,8 @@ fn a_stop_out_of_a_conversation_or_over_jarvis_is_not_told() {
     let mut sounding = rig("stop", Lang::Fr);
     let turn = TurnId::new("t1");
     sounding.hearing.turn_started(turn.clone());
-    sounding
-        .hearing
-        .said(&turn, "Il fera beau.", Lang::Fr, sounding.now);
-    sounding.hearing.sounds(turn, sounding.now);
+    sounding.hearing.said(&turn);
+    sounding.hearing.sounds(turn);
     let events = sounding.utterance(true);
     assert_eq!(stops(&events), []);
     assert!(events.contains(&VoiceEvent::BargeIn), "{events:?}");

@@ -1,8 +1,7 @@
 //! A room without a sound device: a microphone that plays clips
 //! from files at a sound card's pace, and a loudspeaker that renders the
 //! voice in real time, records it, and sends it back into the microphone
-//! as a room would, so the echo canceller and the echo filter have
-//! Jarvis's own voice to remove.
+//! as a room would, so the echo canceller has Jarvis's own voice to remove.
 //!
 //! ```text
 //! say(clip) ──► queue ──► microphone thread (10 ms a callback) ──► SampleSink ──► listening thread

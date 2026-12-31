@@ -13,13 +13,13 @@
 //! speech recognizer ([`StreamingTransducer`] behind [`SttEngine`]),
 //! loaded with the model and settings of its bench, whose
 //! [`Endpointer`] ends each utterance and gives its `voice.final`,
-//! with the filter that tells Jarvis's own voice from the user in its
-//! transcripts ([`EchoFilter`]), echo cancellation
+//! with the lone short answers kept from echoing over Jarvis's voice
+//! ([`EchoFilter`]), echo cancellation
 //! ([`EchoCanceller`], fed by an [`EchoTap`] on the speaker's output),
 //! and the look for Jarvis's name in a transcript ([`names_jarvis`]).
 //! [`VoiceServiceClient`] wires the chain behind the core's `VoiceLink` port,
 //! on the parts [`SystemVoice`] opens; its listening thread runs
-//! the canceller, the recognizer and the echo filter, and gives
+//! the canceller, the recognizer and the lone-answer rule, and gives
 //! `voice.wake` (Jarvis's name in the transcript at rest, ADR-0080),
 //! `voice.final` and the barge-in. The listening states are the core's
 //! (`ListenController`), which tells the chain each one through `VoiceLink`.
@@ -104,7 +104,7 @@ pub use capture::{
     StopReporter, StreamFormat, SystemAudio,
 };
 pub use clock::{Clock, QueueEvent, QueueId, SteppedClock, SystemClock, Worker, WorkerGuard};
-pub use echo::{ECHO_RUN_WORDS, EchoFilter, EchoSettings, Heard, SHORT_PHRASE_WORDS};
+pub use echo::{EchoFilter, Heard};
 pub use history::{AudioHistory, HistoryError};
 pub use kernels::{CpuFeatures, int8_kernels_usable};
 pub use levels::{InputMeter, LEVELS_INTERVAL, Levels};

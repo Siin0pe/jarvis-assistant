@@ -23,7 +23,6 @@ mod gate;
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError};
-use std::time::Instant;
 
 use jarvis_protocol::{Lang, RecognitionModel, VoiceEvent, VoiceHealth, VoiceMode};
 use tokio::sync::mpsc::UnboundedSender;
@@ -256,9 +255,7 @@ impl Thread {
             };
             raw.clear();
             let read = capture.read(&mut raw);
-            // The echo filter compares its own readings; the levels are
-            // measured on the clock a test can step.
-            let now = Instant::now();
+            // The levels are measured on the clock a test can step.
             let clock_now = self.clock.now();
             self.meter.feed(&raw, clock_now);
             let samples = match self.canceller.as_mut() {
@@ -285,7 +282,6 @@ impl Thread {
                     samples,
                     speech: &found,
                     at_ms: epoch_ms(),
-                    now,
                     requests: self.gate.open(),
                     names: self.gate.hears_wake(),
                 };
@@ -304,7 +300,6 @@ impl Thread {
 
     fn apply(&mut self, command: Command) {
         let was_open = self.gate.open();
-        let now = Instant::now();
         let released = match command {
             Command::PushToTalk(Key {
                 pressed: false,
@@ -335,25 +330,21 @@ impl Thread {
                     hearing.set_language(lang);
                 }
             }
-            Command::Said {
-                turn_id,
-                text,
-                lang,
-            } => {
+            Command::Said(turn_id) => {
                 if let Some(hearing) = self.hearing.as_mut() {
-                    hearing.said(&turn_id, &text, lang, now);
+                    hearing.said(&turn_id);
                 }
                 return;
             }
             Command::Sounds(turn_id) => {
                 if let Some(hearing) = self.hearing.as_mut() {
-                    hearing.sounds(turn_id, now);
+                    hearing.sounds(turn_id);
                 }
                 return;
             }
             Command::Silent(turn_id) => {
                 if let Some(hearing) = self.hearing.as_mut() {
-                    hearing.silent(&turn_id, now);
+                    hearing.silent(&turn_id);
                 }
                 return;
             }
@@ -373,7 +364,7 @@ impl Thread {
             }
             Command::TurnEnded(turn_id) => {
                 if let Some(hearing) = self.hearing.as_mut() {
-                    hearing.turn_ended(&turn_id, now);
+                    hearing.turn_ended(&turn_id);
                 }
                 return;
             }
@@ -386,7 +377,7 @@ impl Thread {
         } else if self.capture.is_none() && self.started {
             self.open();
         }
-        self.gate_moved(was_open, now);
+        self.gate_moved(was_open);
         if let Some(press) = released {
             // After the transcript of what the key ended.
             self.send(VoiceEvent::Released { press });

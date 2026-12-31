@@ -4,10 +4,9 @@
 //! The rule: while Jarvis speaks, only « stop »
 //! counts, and an answer is taken for his echo; once he has finished (the
 //! « Je continue ? » card, the follow-up window), « oui » and « non » count
-//! too. The echo filter reads the answer here and applies
-//! [`ShortAnswer::counts`] to a transcript of one word; a short word
-//! recovered from the audio itself goes as heard, and the echo filter judges
-//! it the same way.
+//! too. The echo filter reads the answer here for a transcript of one
+//! word; a short word recovered from the audio itself goes as heard, and
+//! the echo filter judges it the same way.
 //!
 //! Only exact words count, one per language (`fr.rs`, `en.rs`): no spelling
 //! list and no rewrite.
@@ -21,14 +20,27 @@ use jarvis_protocol::stop_words::STOP;
 pub use self::short::{JarvisVoice, ShortAnswer};
 
 impl ShortAnswer {
-    /// The answer one word, cut as [`crate::normalize_words`] cuts,
-    /// says: only exact forms count.
+    /// The answer one word, lower case and without punctuation, says: only
+    /// exact forms count.
     pub(crate) fn of_word(word: &str) -> Option<Self> {
         if word == STOP {
             Some(Self::Stop)
         } else {
             fr::of_word(word).or_else(|| en::of_word(word))
         }
+    }
+
+    /// The answer `text` says alone: exactly one word of letters or digits,
+    /// case and punctuation around it left out.
+    pub(crate) fn of_text(text: &str) -> Option<Self> {
+        let mut words = text
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty());
+        let word = words.next()?.to_lowercase();
+        if words.next().is_some() {
+            return None;
+        }
+        Self::of_word(&word)
     }
 
     /// Whether this answer counts while the voice is as `voice` says: « stop »
@@ -59,6 +71,31 @@ mod tests {
             "nah", "arrete", "stoppe",
         ] {
             assert_eq!(ShortAnswer::of_word(word), None, "{word}");
+        }
+    }
+
+    #[test]
+    fn a_lone_word_is_cut_from_a_transcript() {
+        for (text, answer) in [
+            ("oui", ShortAnswer::Yes),
+            ("Oui.", ShortAnswer::Yes),
+            (" non ! ", ShortAnswer::No),
+            ("YES", ShortAnswer::Yes),
+            ("No.", ShortAnswer::No),
+            ("Stop !", ShortAnswer::Stop),
+        ] {
+            assert_eq!(ShortAnswer::of_text(text), Some(answer), "{text:?}");
+        }
+        for text in [
+            "",
+            "…",
+            "oui oui",
+            "euh, oui",
+            "ouais",
+            "l'heure",
+            "stop stop",
+        ] {
+            assert_eq!(ShortAnswer::of_text(text), None, "{text:?}");
         }
     }
 

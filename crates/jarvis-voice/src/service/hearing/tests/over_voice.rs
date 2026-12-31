@@ -1,21 +1,17 @@
-//! Replays of the user speaking over Jarvis's voice, in an utterance that
-//! began on his echo.
+//! Replays of a user speaking over Jarvis's voice: a transcript arrives
+//! whole, without comparing its words with his; only a lone « oui » or
+//! « non » while he speaks is still taken for his echo.
 
 use jarvis_protocol::{Lang, TurnId, VoiceEvent};
 
-use super::{Rig, SPOKEN_MS, rig, speech_ms, texts};
+use super::{Rig, SPOKEN_MS, partials, rig, speech_ms, texts};
 
-/// What Jarvis says in the replays of a voice over his own: the
-/// recognizer hears his echo first, in the same utterance as the user's
-/// words, as the detector hears what the echo canceller leaves of him.
-const SAID: &str = "Demain il fera beau sur toute la région, avec un vent léger.";
-
-/// A rig whose recognizer hears `text` while Jarvis says [`SAID`].
+/// A rig whose recognizer hears `text` while Jarvis's voice sounds.
 fn over_jarvis(text: &str) -> Rig {
     let mut rig = rig(text, Lang::Fr);
     let turn = TurnId::new("t1");
-    rig.hearing.said(&turn, SAID, Lang::Fr, rig.now);
-    rig.hearing.sounds(turn, rig.now);
+    rig.hearing.said(&turn);
+    rig.hearing.sounds(turn);
     rig
 }
 
@@ -28,29 +24,39 @@ fn replay(rig: &mut Rig, speech_ms: u64, requests: bool) -> Vec<Vec<VoiceEvent>>
         .collect()
 }
 
-/// The block, counted from the speech's start, by which the recognizer
-/// has written `words` words: the first 100 ms in, one more every 200 ms.
-const fn by_word(words: usize) -> usize {
-    (100 + (words - 1) * 200) / 32 + 1
+#[test]
+fn a_sentence_that_resembles_jarvis_s_arrives_whole_without_cutting_him() {
+    // The whole of what Jarvis said is heard again: nothing is dropped and
+    // he is not cut.
+    let mut rig = over_jarvis("demain il fera beau sur toute la région");
+    let mut events: Vec<VoiceEvent> = replay(&mut rig, 3_000, true)
+        .into_iter()
+        .flatten()
+        .collect();
+    events.extend(rig.read(3_000, false, true));
+    assert!(!events.contains(&VoiceEvent::BargeIn), "{events:?}");
+    assert_eq!(
+        texts(&events),
+        ["final: demain il fera beau sur toute la région"]
+    );
 }
 
 #[test]
-fn a_stop_said_after_jarvis_s_echo_cuts_him_with_its_first_word() {
-    // Seven words of his echo, then « stop » in the same utterance.
-    let mut rig = over_jarvis("demain il fera beau sur toute la stop");
-    let blocks = replay(&mut rig, 2_000, false);
-    let cut = blocks
-        .iter()
-        .position(|events| events.contains(&VoiceEvent::BargeIn));
-    let cut = cut.expect("the stop cuts Jarvis");
-    assert!(cut <= by_word(8) + 2, "cut at block {cut}");
-    assert!(cut > by_word(6), "his echo alone cut him at block {cut}");
-    let all: Vec<VoiceEvent> = blocks.into_iter().flatten().collect();
-    assert_eq!(texts(&all), ["BargeIn"]);
+fn a_request_holding_jarvis_s_words_keeps_them_whole() {
+    let mut rig = over_jarvis("attends demain il fera beau sur toute la région ?");
+    let mut events: Vec<VoiceEvent> = replay(&mut rig, 3_000, true)
+        .into_iter()
+        .flatten()
+        .collect();
+    events.extend(rig.read(3_000, false, true));
+    assert_eq!(
+        texts(&events),
+        ["final: attends demain il fera beau sur toute la région ?"]
+    );
 }
 
 #[test]
-fn the_name_said_after_jarvis_s_echo_wakes_him_without_cutting_him() {
+fn the_name_said_with_jarvis_s_echo_wakes_him_and_the_whole_text_is_the_request() {
     let mut rig = over_jarvis("demain il fera beau sur toute la Jarvis, quelle heure est-il ?");
     rig.names = true;
     let mut events: Vec<VoiceEvent> = replay(&mut rig, 3_000, false)
@@ -58,61 +64,64 @@ fn the_name_said_after_jarvis_s_echo_wakes_him_without_cutting_him() {
         .flatten()
         .collect();
     events.extend(rig.read(3_000, false, false));
-    // The request is the user's words, without his echo.
     assert_eq!(
         texts(&events),
-        ["Wake", "final: Jarvis, quelle heure est-il ?"]
+        [
+            "Wake",
+            "final: demain il fera beau sur toute la Jarvis, quelle heure est-il ?"
+        ]
     );
 }
 
 #[test]
-fn a_request_said_after_jarvis_s_echo_in_a_conversation_is_the_user_s_words() {
+fn a_request_over_jarvis_s_echo_in_a_conversation_arrives_whole() {
     let mut rig = over_jarvis("demain il fera beau sur toute la attends quelle heure est-il ?");
     let mut events: Vec<VoiceEvent> = replay(&mut rig, 3_000, true)
         .into_iter()
         .flatten()
         .collect();
     events.extend(rig.read(3_000, false, true));
-    assert_eq!(texts(&events), ["final: attends quelle heure est-il ?"]);
-    // The speech began on his echo: the user's start is not known.
-    assert_eq!(speech_ms(&events), [None]);
+    assert_eq!(
+        texts(&events),
+        ["final: demain il fera beau sur toute la attends quelle heure est-il ?"]
+    );
 }
 
 #[test]
-fn a_word_of_jarvis_misheard_in_his_echo_neither_cuts_him_nor_asks_anything() {
-    // « bo » for « beau », alone between his words.
+fn a_word_of_jarvis_misheard_arrives_whole() {
+    // « bo » for « beau », alone between his words: no longer dropped.
     let mut rig = over_jarvis("demain il fera bo sur toute la région avec un vent léger");
     let mut events: Vec<VoiceEvent> = replay(&mut rig, 3_000, true)
         .into_iter()
         .flatten()
         .collect();
     events.extend(rig.read(3_000, false, true));
-    assert_eq!(events, []);
+    assert_eq!(
+        texts(&events),
+        ["final: demain il fera bo sur toute la région avec un vent léger"]
+    );
 }
 
 #[test]
-fn jarvis_s_echo_ending_on_a_word_misheard_asks_nothing() {
-    let mut rig = over_jarvis("demain il fera beau sur toute la rejoins");
-    let mut events: Vec<VoiceEvent> = replay(&mut rig, 3_000, true)
+fn an_echo_residue_shows_in_the_partial_after_a_stop() {
+    let mut rig = over_jarvis("stop demain il fera beau");
+    let mut events: Vec<VoiceEvent> = replay(&mut rig, 1_500, true)
         .into_iter()
         .flatten()
         .collect();
     events.extend(rig.read(3_000, false, true));
-    assert_eq!(events, []);
-}
-
-#[test]
-fn an_echo_told_once_jarvis_is_silent_hides_when_the_user_began() {
-    // His voice ends before a word is written: only the whole text is
-    // judged.
-    let mut rig = over_jarvis("demain il fera beau attends quelle heure est-il ?");
-    assert_eq!(rig.read(2_000, false, true), []);
-    assert_eq!(rig.read(96, true, true), []);
-    rig.hearing.silent(&TurnId::new("t1"), rig.now);
-    let mut events = rig.read(3_000, true, true);
-    events.extend(rig.read(3_000, false, true));
-    assert_eq!(texts(&events), ["final: attends quelle heure est-il ?"]);
-    assert_eq!(speech_ms(&events), [None]);
+    assert!(events.contains(&VoiceEvent::BargeIn), "{events:?}");
+    let shown = partials(&events);
+    assert!(
+        shown
+            .iter()
+            .any(|text| text.contains("demain il fera beau")),
+        "{shown:?}"
+    );
+    assert_eq!(
+        texts(&events),
+        ["BargeIn", "final: stop demain il fera beau"]
+    );
 }
 
 #[test]
@@ -124,96 +133,18 @@ fn a_voice_over_jarvis_with_no_echo_tells_when_it_began() {
     assert_eq!(speech_ms(&events), [Some(SPOKEN_MS)]);
 }
 
-/// Jarvis asks a card's question behind the turn's words, and an utterance
-/// begun on his echo goes on over it: `ended` when the core had told the
-/// turn's end first, so what follows is another answer.
-fn stop_over_what_follows(ended: bool) -> Vec<String> {
-    let mut rig = over_jarvis("demain il fera beau sur toute la stop");
-    let (turn, next) = (TurnId::new("t1"), TurnId::new("q1"));
-    if ended {
-        rig.hearing.turn_ended(&turn, rig.now);
-    }
-    let asks = "Je vais supprimer le fichier, je le fais ?";
-    rig.hearing.said(&next, asks, Lang::Fr, rig.now);
-    rig.hearing.turn_ended(&next, rig.now);
-    // Three words of his echo over the turn's own.
-    let mut events: Vec<VoiceEvent> = replay(&mut rig, 512, false).into_iter().flatten().collect();
-    rig.hearing.silent(&turn, rig.now);
-    rig.hearing.sounds(next, rig.now);
-    events.extend(rig.read(1_500, true, false));
-    texts(&events)
-}
-
-#[test]
-fn a_stop_over_a_question_cuts_it_though_the_speech_began_on_the_words_before() {
-    assert_eq!(stop_over_what_follows(false), ["BargeIn"]);
-    assert_eq!(stop_over_what_follows(true), Vec::<String>::new());
-}
-
-/// The turn goes on as soon as its question ends, its card clicked meanwhile:
-/// speech begun over one is over the other, and a second question too.
-#[test]
-fn a_stop_cuts_what_follows_a_question_in_the_same_turn() {
-    for asks_again in [false, true] {
-        let mut rig = over_jarvis("je vais supprimer le stop");
-        let (turn, asked, next) = (TurnId::new("t1"), TurnId::new("q1"), TurnId::new("q2"));
-        let ask = |rig: &mut Rig, id: &TurnId| {
-            let text = "Je vais supprimer le fichier, je le fais ?";
-            rig.hearing.said(id, text, Lang::Fr, rig.now);
-            rig.hearing.turn_ended(id, rig.now);
-        };
-        ask(&mut rig, &asked);
-        rig.hearing.silent(&turn, rig.now);
-        rig.hearing.sounds(asked.clone(), rig.now);
-        let mut events: Vec<VoiceEvent> =
-            replay(&mut rig, 512, false).into_iter().flatten().collect();
-        let after = if asks_again { next } else { turn };
-        if asks_again {
-            ask(&mut rig, &after);
-        } else {
-            (rig.hearing).said(&after, "C'est supprimé.", Lang::Fr, rig.now);
-        }
-        rig.hearing.silent(&asked, rig.now);
-        rig.hearing.sounds(after, rig.now);
-        events.extend(rig.read(1_000, true, false));
-        assert_eq!(texts(&events), ["BargeIn"], "asks again: {asks_again}");
-    }
-}
-
-/// The question is handed over while the first words of a long text sound:
-/// they are still told as his.
-#[test]
-fn a_long_text_before_a_question_is_his_echo_to_its_first_words() {
-    let mut rig = over_jarvis("demain il fera beau sur toute la région");
-    let turn = TurnId::new("t1");
-    for _ in 0..20 {
-        let text = "Ensuite je range chaque document dans un dossier par année.";
-        rig.hearing.said(&turn, text, Lang::Fr, rig.now);
-    }
-    let asks = "Je vais supprimer le fichier, je le fais ?";
-    (rig.hearing).said(&TurnId::new("q1"), asks, Lang::Fr, rig.now);
-    rig.hearing.turn_ended(&TurnId::new("q1"), rig.now);
-    let mut events: Vec<VoiceEvent> = replay(&mut rig, 2_000, true)
-        .into_iter()
-        .flatten()
-        .collect();
-    events.extend(rig.read(3_000, false, true));
-    assert_eq!(events, []);
-}
-
 /// The turn ends without another word while its question sounds
 /// (`tts.silent`): he speaks still.
 #[test]
 fn a_turn_over_during_its_question_leaves_him_speaking() {
     let mut rig = over_jarvis("oui");
     let (turn, asked) = (TurnId::new("t1"), TurnId::new("q1"));
-    let asks = "Je vais supprimer le fichier, je le fais ?";
-    rig.hearing.said(&asked, asks, Lang::Fr, rig.now);
-    rig.hearing.turn_ended(&asked, rig.now);
-    rig.hearing.silent(&turn, rig.now);
-    rig.hearing.sounds(asked, rig.now);
-    rig.hearing.turn_ended(&turn, rig.now);
-    rig.hearing.silent(&turn, rig.now);
+    rig.hearing.said(&asked);
+    rig.hearing.turn_ended(&asked);
+    rig.hearing.silent(&turn);
+    rig.hearing.sounds(asked);
+    rig.hearing.turn_ended(&turn);
+    rig.hearing.silent(&turn);
     let mut events: Vec<VoiceEvent> = replay(&mut rig, 512, true).into_iter().flatten().collect();
     events.extend(rig.read(3_000, false, true));
     assert_eq!(events, [], "« oui » alone over his voice may be his");

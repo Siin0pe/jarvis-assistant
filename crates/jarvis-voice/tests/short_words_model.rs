@@ -41,7 +41,7 @@ fn env_dir(name: &str) -> PathBuf {
     std::env::var_os(name).map_or_else(|| panic!("set {name}"), PathBuf::from)
 }
 
-/// What a clip says, from its name, normalized as the echo filter reads a
+/// What a clip says, from its name, normalized as the bench reads a
 /// transcript: `None` for a noise.
 fn expected(path: &Path) -> Option<String> {
     let stem = path

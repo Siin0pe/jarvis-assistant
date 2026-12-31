@@ -1,6 +1,6 @@
 //! Text normalization before the word error rate: case, punctuation, and
 //! numbers spelled out in French or English, by
-//! [`jarvis_voice::normalize_words`], which the echo filter shares.
+//! [`jarvis_voice::normalize_words`].
 
 use serde::{Deserialize, Serialize};
 

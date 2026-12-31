@@ -2,8 +2,8 @@
 //! CI machines have no sound device. A voice that fails to start says so in
 //! `voice.health` and refuses to speak; one that starts speaks a turn and
 //! ends it; an utterance heard while the conversation is active reaches the
-//! recognizer and the core; a voice over Jarvis cuts him, his own echo does
-//! not; the wake word wakes him at rest.
+//! recognizer and the core; a voice over Jarvis cuts him on « stop », his own
+//! echo does not; the wake word wakes him at rest.
 
 #![expect(
     clippy::unwrap_used,
@@ -117,11 +117,10 @@ async fn the_voice_is_ready_once_the_recognizer_has_loaded_and_speaks_meanwhile(
     assert!(microphone.sink.lock().is_some(), "the microphone is open");
 }
 
-/// A sentence spoken while the recognizer loads reaches the echo filter
-/// once it has loaded: the voice speaks during the load, and its
-/// echo heard after it must not cut it.
+/// The voice speaks while the recognizer loads, and its echo heard after
+/// it does not cut it.
 #[tokio::test]
-async fn a_sentence_spoken_while_the_recognizer_loads_is_known_as_jarvis_s_echo() {
+async fn a_sentence_spoken_while_the_recognizer_loads_does_not_cut_him() {
     let mut parts = FakeParts::new(Start::Works, Start::Works);
     parts.heard = "il fera beau";
     parts.sentence = Duration::from_secs(5);
