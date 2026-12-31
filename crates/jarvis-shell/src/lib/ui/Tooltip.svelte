@@ -143,10 +143,4 @@
   .tooltip.dismissed:not(.read) {
     visibility: hidden;
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    .tooltip {
-      transition: none;
-    }
-  }
 </style>

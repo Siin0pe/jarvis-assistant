@@ -235,6 +235,15 @@ describe("the design scale", () => {
     expect(drawn).toEqual([]);
   });
 
+  // Its `*` rule reaches every element: a component's own copy adds nothing.
+  it("stops motion for the system's preference in base.css alone", () => {
+    const written = sources
+      .filter(({ name }) => !name.endsWith(".test.ts"))
+      .filter(({ css }) => /@media[^{]*prefers-reduced-motion/.test(css))
+      .map(({ name }) => name);
+    expect(written).toEqual(["src/lib/design/base.css"]);
+  });
+
   it("writes no text size outside the tokens", () => {
     const literal = /(?<![-\w])font(?:-size)?\s*:[^;{}]*?\d(?:px|rem)\b/g;
     const written = sources

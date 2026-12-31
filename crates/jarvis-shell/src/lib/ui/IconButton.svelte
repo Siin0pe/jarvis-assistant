@@ -127,10 +127,4 @@
     height: var(--space-8);
     background: var(--color-accent);
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    .action {
-      transition: none;
-    }
-  }
 </style>
