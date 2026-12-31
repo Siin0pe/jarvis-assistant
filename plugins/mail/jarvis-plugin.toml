@@ -10,9 +10,9 @@
 id = "jarvis.mail"
 name = { en = "Mail", fr = "Mail" }
 description = { en = "Reads your mailbox with your address and password, and sends a mail after your approval on each send.", fr = "Lit ta boîte avec ton adresse et ton mot de passe, et envoie un mail après ton accord à chaque envoi." }
-version = "0.1.9"
+version = "0.1.10"
 api = "1"
-icon = "pen"
+icon = "icon.svg"
 # The user turns it on once the account is set: it reaches the mail server
 # they choose, so it names no host and reaches every site.
 defaultEnabled = false

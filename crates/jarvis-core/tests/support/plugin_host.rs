@@ -61,6 +61,7 @@ pub(crate) fn plugin(
             tools: Vec::new(),
         }),
         enabled,
+        icon_svg: None,
     }
 }
 

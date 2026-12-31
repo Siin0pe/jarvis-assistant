@@ -3,7 +3,7 @@
 //! their state in memory, and the revision cards are the plugin's own record,
 //! shown in its window.
 
-use jarvis_protocol::{PluginIcon, PluginId, PluginManifest, ToolAsk};
+use jarvis_protocol::{PluginId, PluginManifest, ToolAsk};
 
 const MANIFEST: &str = include_str!("../../jarvis-plugin.toml");
 
@@ -95,5 +95,5 @@ fn the_cards_have_a_window_with_the_book_icon() {
         .and_then(|front| front.window)
         .expect("a window");
     assert_eq!(window.page, "window/index.html");
-    assert_eq!(manifest.plugin.icon, Some(PluginIcon::Book));
+    assert_eq!(manifest.plugin.icon, Some("icon.svg".to_owned()));
 }

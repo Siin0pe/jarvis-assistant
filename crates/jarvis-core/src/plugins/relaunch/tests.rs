@@ -34,6 +34,7 @@ fn entry(id: &str, name: &str, state: PluginState) -> (PluginId, Entry) {
         },
         engine: None,
         enabled: false,
+        icon_svg: None,
     });
     let mut item = Entry::new(plugin);
     item.state = state;

@@ -68,6 +68,19 @@ fn retired_permission(table: &toml::Table) -> Option<(&'static str, &'static str
     None
 }
 
+/// An icon is an SVG file at the plugin's root, named and not reached by a
+/// path.
+fn icon_file(name: &str) -> Result<(), ManifestError> {
+    let named = name
+        .strip_suffix(".svg")
+        .is_some_and(|stem| !stem.is_empty() && !stem.starts_with('.'));
+    if named && !name.contains(['/', '\\', ':']) {
+        Ok(())
+    } else {
+        Err(ManifestError::BadIcon(name.to_owned()))
+    }
+}
+
 /// A window's page stays inside the plugin, is an HTML file, and sits in a
 /// folder of its own: the HUD serves that folder, so a page at the plugin's
 /// root would serve its manifest and skills with it.
@@ -179,6 +192,9 @@ impl PluginManifest {
             if meta.icon.is_none() {
                 return Err(ManifestError::WindowWithoutIcon);
             }
+        }
+        if let Some(icon) = &meta.icon {
+            icon_file(icon)?;
         }
         self.validate_settings()
     }

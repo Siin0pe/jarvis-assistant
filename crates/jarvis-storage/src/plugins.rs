@@ -9,8 +9,8 @@
 //! manifest at all is no plugin: it is set aside, not refused.
 
 use std::collections::HashMap;
-use std::fs;
-use std::io;
+use std::fs::{self, File};
+use std::io::{self, Read as _};
 use std::path::Path;
 
 use jarvis_protocol::{PluginId, PluginManifest, SkillDoc};
@@ -22,6 +22,10 @@ use crate::skills;
 /// A plugin's manifest file, in its folder.
 pub const MANIFEST_FILE: &str = "jarvis-plugin.toml";
 
+/// The most bytes of a plugin's icon, the bound of a catalogue file
+/// (`CATALOGUE_MAX_BYTES`).
+pub const ICON_MAX_BYTES: u64 = 32 * 1024;
+
 /// A plugin as read from its folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginFolder {
@@ -31,6 +35,9 @@ pub struct PluginFolder {
     pub manifest: PluginManifest,
     /// Its skills, empty when the manifest names no `skills` folder.
     pub skills: Vec<SkillDoc>,
+    /// The text of its icon's file, `None` when it names none or the file
+    /// cannot be used: the plugin is accepted all the same.
+    pub icon_svg: Option<String>,
 }
 
 /// A folder that holds no plugin Jarvis accepts.
@@ -84,12 +91,8 @@ pub fn read(root: &Path) -> Result<Plugins> {
 
     let mut found = Plugins::default();
     for (folder, path) in folders {
-        match read_one(&root, &path) {
-            Ok(Some((manifest, skills))) => found.plugins.push(PluginFolder {
-                folder,
-                manifest,
-                skills,
-            }),
+        match read_one(&root, &folder, &path) {
+            Ok(Some(plugin)) => found.plugins.push(plugin),
             Ok(None) => found.without_manifest.push(folder),
             Err(error) => found.refused.push(RefusedFolder { folder, error }),
         }
@@ -101,7 +104,7 @@ pub fn read(root: &Path) -> Result<Plugins> {
 /// The plugin of `dir`, a folder of `root`; `None` when `dir` holds no
 /// manifest at all. A manifest that is a link, even one leading nowhere, is
 /// there: it is checked, and refused when it leads out of `dir`.
-fn read_one(root: &Path, dir: &Path) -> Result<Option<(PluginManifest, Vec<SkillDoc>)>> {
+fn read_one(root: &Path, folder: &str, dir: &Path) -> Result<Option<PluginFolder>> {
     // A link would let a folder of the build point anywhere.
     let dir = inside(root, dir)?;
     let file = dir.join(MANIFEST_FILE);
@@ -118,7 +121,40 @@ fn read_one(root: &Path, dir: &Path) -> Result<Option<(PluginManifest, Vec<Skill
         Some(relative) => skills::read_within(&dir, &inside(&dir, &dir.join(relative))?)?,
         None => Vec::new(),
     };
-    Ok(Some((manifest, skills)))
+    let icon_svg = manifest.plugin.icon.as_ref().and_then(|name| {
+        read_icon(&dir, name)
+            .inspect_err(|error| tracing::warn!(%error, "plugin icon left out"))
+            .ok()
+    });
+    Ok(Some(PluginFolder {
+        folder: folder.to_owned(),
+        manifest,
+        skills,
+        icon_svg,
+    }))
+}
+
+/// The text of the icon `name` of the plugin in `dir`: a file of that folder,
+/// UTF-8, at most [`ICON_MAX_BYTES`] bytes.
+fn read_icon(dir: &Path, name: &str) -> Result<String> {
+    let file = inside(dir, &dir.join(name))?;
+    let unusable = |reason: &'static str| {
+        StorageError::io(&file, io::Error::new(io::ErrorKind::InvalidData, reason))
+    };
+    // A pipe would block the read.
+    if !file.is_file() {
+        return Err(unusable("the icon is not a file"));
+    }
+    // One byte past the bound, so a longer file is refused, not cut.
+    let mut text = String::new();
+    File::open(&file)
+        .and_then(|open| open.take(ICON_MAX_BYTES + 1).read_to_string(&mut text))
+        .map_err(|source| StorageError::io(&file, source))?;
+    if u64::try_from(text.len()).is_ok_and(|length| length <= ICON_MAX_BYTES) {
+        Ok(text)
+    } else {
+        Err(unusable("the icon is too large"))
+    }
 }
 
 fn refuse_shared_ids(found: &mut Plugins) {

@@ -15,9 +15,9 @@
 id = "jarvis.files"
 name = { en = "Files", fr = "Fichiers" }
 description = { en = "Lists, searches, reads, writes, renames, moves and deletes files.", fr = "Liste, cherche, lit, écrit, renomme, déplace et supprime des fichiers." }
-version = "0.1.9"
+version = "0.1.10"
 api = "1"
-icon = "folder"
+icon = "icon.svg"
 # Off by default: the user turns it on in « Fonctions ». The core guards the
 # installation folder since JAR-296 (ADR-0077), so it may ship.
 defaultEnabled = false

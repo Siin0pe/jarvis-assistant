@@ -76,6 +76,6 @@ fn retired_permissions_are_refused_with_the_access_to_declare() {
 
 #[test]
 fn a_plugin_window_is_still_a_contribution() {
-    let valid = "[plugin]\nid = \"jarvis.x\"\nname = \"X\"\ndescription = \"D\"\nversion = \"0.1.0\"\napi = \"1\"\nicon = \"bell\"\n[front.window]\npage = \"window/index.html\"\n";
+    let valid = "[plugin]\nid = \"jarvis.x\"\nname = \"X\"\ndescription = \"D\"\nversion = \"0.1.0\"\napi = \"1\"\nicon = \"icon.svg\"\n[front.window]\npage = \"window/index.html\"\n";
     assert!(PluginManifest::from_toml(valid).is_ok());
 }

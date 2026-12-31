@@ -75,24 +75,30 @@ export function pluginSection(text) {
 }
 
 /**
- * The `[plugin]` section's `id` and `requires` (the plugins it needs, by
- * id, ADR-0095), as the manifests write them: each key on one line, `id` a
- * basic string, `requires` an array of them. `id` is null when the section
+ * The `[plugin]` section's `id`, `requires` (the plugins it needs, by
+ * id, ADR-0095) and `icon` (an SVG file of the folder), as the manifests
+ * write them: each key on one line, `id` and `icon` a basic string,
+ * `requires` an array of them. `id` and `icon` are null when the section
  * names none; a value it cannot read fails rather than being skipped.
  *
  * @param {string} text The manifest.
- * @returns {{ id: string | null, requires: string[] }}
+ * @returns {{ id: string | null, requires: string[], icon: string | null }}
  */
 export function manifestIdentity(text) {
   let id = null;
   let requires = [];
+  let icon = null;
   for (const [key, raw] of pluginSection(text)) {
-    if (key !== "id" && key !== "requires") continue;
+    if (key !== "id" && key !== "requires" && key !== "icon") continue;
     const value = raw.replace(/\s+#.*$/, "");
     if (key === "id") {
       const string = /^"([a-z0-9_.-]+)"$/.exec(value);
       if (!string) throw new Error(`the manifest's id = ${value} is not a plain string`);
       id = string[1];
+    } else if (key === "icon") {
+      const string = /^"([A-Za-z0-9_-][A-Za-z0-9_.-]*\.svg)"$/.exec(value);
+      if (!string) throw new Error(`the manifest's icon = ${value} is not the name of an .svg file`);
+      icon = string[1];
     } else {
       const array = /^\[(.*)\]$/.exec(value);
       const items = array ? array[1].split(",").map((item) => item.trim()).filter((item) => item !== "") : null;
@@ -103,7 +109,7 @@ export function manifestIdentity(text) {
       requires = ids;
     }
   }
-  return { id, requires };
+  return { id, requires, icon };
 }
 
 /**
@@ -132,10 +138,10 @@ export function exeSuffix(triple) {
  * repository's `plugins/` (sources) and to `src-tauri` (destinations), and the
  * `bundle` part of the configuration naming them. A program is a sidecar
  * (`binaries/<name>-<triple>`, which Tauri writes beside the executable as
- * `<name>`); a manifest, its skills, window and catalogues folders are resources under `plugins/<folder>/`,
+ * `<name>`); a manifest, its icon, its skills, window and catalogues folders are resources under `plugins/<folder>/`,
  * the folder the application reads (ADR-0060).
  *
- * @param {Array<{ folder: string, programs: string[], skills: string | null, window?: string | null, texts?: string | null }>} plugins
+ * @param {Array<{ folder: string, programs: string[], skills: string | null, window?: string | null, texts?: string | null, icon?: string | null }>} plugins
  * @param {string} triple The Rust target the installer is built for.
  * @returns {{ programs: Array<{ program: string, destination: string }>,
  *   folders: Array<{ source: string, destination: string }>,
@@ -150,6 +156,7 @@ export function stagingPlan(plugins, triple) {
     { source: `${plugin.folder}/jarvis-plugin.toml`, destination: `resources/plugins/${plugin.folder}/jarvis-plugin.toml` },
     ...[plugin.skills, plugin.window, plugin.texts]
       .filter((sub) => typeof sub === "string")
+      .concat(plugin.icon ?? [])
       .map((sub) => ({ source: `${plugin.folder}/${sub}`, destination: `resources/plugins/${plugin.folder}/${sub}` })),
   ]);
   const resources = Object.fromEntries(
@@ -220,6 +227,8 @@ export function missingFrom(entries, plugins, format) {
     }
     const manifest = `${layout.resources}plugins/${plugin.folder}/jarvis-plugin.toml`;
     if (!has(manifest)) missing.push(manifest);
+    const icon = plugin.icon && `${layout.resources}plugins/${plugin.folder}/${plugin.icon}`;
+    if (icon && !has(icon)) missing.push(icon);
     for (const sub of [plugin.skills, plugin.window, plugin.texts]) {
       if (typeof sub !== "string") continue;
       const folder = `${layout.resources}plugins/${plugin.folder}/${sub}`;

@@ -143,7 +143,10 @@ fn builtin(
     choices: &BTreeMap<PluginId, bool>,
 ) -> Result<BuiltinPlugin, String> {
     let PluginFolder {
-        manifest, skills, ..
+        manifest,
+        skills,
+        icon_svg,
+        ..
     } = plugin;
     let id = manifest.plugin.id.clone();
     let enabled = choices
@@ -178,6 +181,7 @@ fn builtin(
         manifest,
         engine,
         enabled,
+        icon_svg,
     })
 }
 
@@ -292,6 +296,20 @@ mod tests {
 
         assert_eq!(enabled(&loaded), [("jarvis.a", true)]);
         assert_eq!(loaded.refused, ["jarvis.gone"]);
+    }
+
+    #[test]
+    fn a_plugin_keeps_the_text_of_its_icon() {
+        let (_temp, sources) = sources(&[("jarvis.a", "jarvis-here", true)]);
+        let dir = sources.manifests.clone().unwrap().join("jarvis.a");
+        let manifest = fs::read_to_string(dir.join("jarvis-plugin.toml")).unwrap();
+        let iconed = manifest.replace("[engine]", "icon = \"icon.svg\"\n[engine]");
+        fs::write(dir.join("jarvis-plugin.toml"), iconed).unwrap();
+        fs::write(dir.join("icon.svg"), "<svg/>").unwrap();
+
+        let loaded = load(&sources, &BTreeMap::new()).unwrap();
+
+        assert_eq!(loaded.plugins[0].icon_svg.as_deref(), Some("<svg/>"));
     }
 
     /// A folder without a manifest beside the plugins, such as a plugin's

@@ -5,9 +5,9 @@
 id = "jarvis.screen"
 name = { en = "Screen", fr = "Écran" }
 description = { en = "Looks at your screens.", fr = "Regarde tes écrans." }
-version = "0.1.5"
+version = "0.1.6"
 api = "1"
-icon = "monitor"
+icon = "icon.svg"
 # Off until the user draws the zone: the model chooses it today, and a look
 # asks no card (JAR-25).
 defaultEnabled = false

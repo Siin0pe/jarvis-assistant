@@ -12,4 +12,6 @@ pub struct BuiltinPlugin {
     /// Whether the user has it on: their recorded choice, else the
     /// manifest's `defaultEnabled`.
     pub enabled: bool,
+    /// The text of its icon's file, listed with it for the HUD to show.
+    pub icon_svg: Option<String>,
 }

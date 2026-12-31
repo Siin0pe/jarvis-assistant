@@ -45,11 +45,7 @@
         data-plugin={entry.id}
         onclick={(event) => ontoggle(entry.id, event.currentTarget)}
       >
-        {#if entry.icon !== null}
-          <FunctionIcon icon={entry.icon} />
-        {:else}
-          <span class="initial" aria-hidden="true">{entry.name.slice(0, 1)}</span>
-        {/if}
+        <FunctionIcon svg={entry.icon} />
       </IconButton>
     {/each}
   </nav>
@@ -90,11 +86,5 @@
   .top :global(.action[aria-pressed="true"]::after) {
     inset: auto var(--space-8) calc(-1 * var(--space-4)) var(--space-8);
     height: var(--stroke-hairline);
-  }
-
-  .initial {
-    font-family: var(--font-condensed);
-    font-size: var(--text-body);
-    font-weight: var(--weight-medium);
   }
 </style>

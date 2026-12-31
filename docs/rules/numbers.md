@@ -76,6 +76,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Log rotation | 10 MB, JSON Lines, 5 files kept (current included) | §6.6 | confirmed |
 | OOXML part's nesting depth | 128 levels, refused past them (`xml::MAX_DEPTH`) | serde_json 1.0.157 `remaining_depth: 128` (its src/de.rs) | proposed |
 | Openers (`{`, `(`) in a Fluent catalogue | 128 a message, 512 a whole plugin catalogue (`jarvis_protocol::i18n`) | `serde_json`'s depth limit of 128; 4 KiB a level of Rust's 2 MiB thread stack, frames not measured | proposed |
+| Icon of a plugin (`ICON_MAX_BYTES`) | 32 KiB | the bound of a catalogue file (`CATALOGUE_MAX_BYTES`) | proposed |
 | Test time limit (nextest) | 30 s per test, then killed; 150 s for real llama-server test (ADR-0013's 120 s start + 30 s); 90 s for real recognition tests; 45 min for wake-by-transcript measure | project default; exceptions: `nextest.toml` | confirmed; 45 min proposed |
 | `cargo modules` analyses of module checks at once | 4, or machine parallelism when lower (`ANALYSES`), after a first alone | [GitHub runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners): 4 cores; 4 faster than 2 in JAR-520, > 8 GiB free | confirmed |
 | Secret Service connection (Linux) | 5 s, then error | project default | confirmed |
