@@ -537,6 +537,14 @@ test("workflow jobs wire the detector, module-cycles, supply-chain, the release 
   assert.ok(agentDocsStep, "supply-chain must run check-agent-docs.mjs");
   assert.equal(agentDocsStep.hasIf, false, "supply-chain check-agent-docs step must run unconditionally");
 
+  // `Release profile` builds every published plugin, the offered ones included.
+  const ciLines = readLines(".github/workflows/ci.yml");
+  const releaseProfile = ciLines.slice(ciLines.indexOf("  release-profile:"), ciLines.indexOf("  coverage:"));
+  assert.ok(
+    releaseProfile.some((line) => line.includes("node .github/scripts/plugins-release.mjs packages")),
+    "release-profile must build the plugins plugins-release.mjs lists",
+  );
+
   // What users install is built with `[profile.release]` as it is.
   for (const file of [
     ".github/workflows/release.yml",
