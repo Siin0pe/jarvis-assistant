@@ -77,6 +77,15 @@ impl Browser for FollowingBrowser {
     }
 }
 
+/// A browser whose page nobody answers.
+struct IdleBrowser;
+
+impl Browser for IdleBrowser {
+    fn open(&self, _url: &str) -> Result<(), String> {
+        Ok(())
+    }
+}
+
 fn connection(fake: &Fake) -> Connection {
     let (Ok(name), Ok(url)) = (
         ConnectionText::new("Agenda"),
