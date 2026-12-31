@@ -199,12 +199,12 @@ fn an_old_hide_upcoming_switch_keeps_the_sources_it_hid_hidden() {
     );
 
     fs::write(&path, "[settings.display]\nhideUpcoming = false\n").unwrap();
-    assert!(
+    assert_eq!(
         Config::load(&path)
             .unwrap()
             .settings
             .display
-            .hidden_home_lines
-            .is_empty()
+            .hidden_home_lines,
+        [] as [PluginId; 0]
     );
 }
