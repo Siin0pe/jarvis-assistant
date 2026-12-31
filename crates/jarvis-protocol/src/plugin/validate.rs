@@ -184,7 +184,7 @@ impl PluginManifest {
             validate_home(&meta.id, home, &meta.permissions)?;
         }
         if let Some(engine) = &self.engine {
-            validate_engine(&meta.id, engine)?;
+            validate_engine(engine)?;
         }
         if let Some(front) = &self.front
             && let Some(window) = &front.window
@@ -326,7 +326,7 @@ fn validate_home(
 }
 
 /// The servers, the tools' policies and the skills folder.
-fn validate_engine(plugin_id: &PluginId, engine: &EngineSurface) -> Result<(), ManifestError> {
+fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
     unique(
         DuplicateKind::Mcp,
         engine.mcp.iter().map(|m| m.name.as_str()),

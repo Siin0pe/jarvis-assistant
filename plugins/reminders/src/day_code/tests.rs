@@ -6,6 +6,14 @@ use std::time::Duration;
 
 use super::{Moment, Shift, moment, shift};
 
+/// The local date and time of `moment`.
+fn local(moment: &Moment) -> DateTime {
+    match moment {
+        Moment::At(at) => *at,
+        Moment::After(ends) => ends.datetime(),
+    }
+}
+
 fn now(day: Date) -> ZonedDateTime {
     let zone = TimeZone::get("Europe/Paris").expect("a zone");
     day.at(13, 0, 0, 0).to_zoned_datetime(zone).expect("a time")
@@ -13,7 +21,7 @@ fn now(day: Date) -> ZonedDateTime {
 
 fn at(day: &str, time: &str, now: &ZonedDateTime) -> Option<DateTime> {
     let found = moment(day, time, now, None).expect("codes read");
-    found.map(|moment| moment.datetime())
+    found.map(|moment| local(&moment))
 }
 
 const WEEKDAYS: [(&str, Weekday); 7] = [
@@ -72,7 +80,7 @@ fn a_change_keeps_what_its_codes_leave_empty() {
     let kept = Some(date(2027, 1, 4).at(8, 30, 0, 0));
     let changed = |day, time| {
         let found = moment(day, time, &now, kept).expect("read");
-        found.map(|moment| moment.datetime())
+        found.map(|moment| local(&moment))
     };
     assert_eq!(changed("", ""), None);
     assert_eq!(changed("", "10:00"), Some(date(2027, 1, 4).at(10, 0, 0, 0)));
@@ -84,7 +92,7 @@ fn a_change_keeps_what_its_codes_leave_empty() {
     let rung = Some(date(2026, 12, 20).at(8, 30, 0, 0));
     let found = moment("", "15:00", &now, rung).expect("read");
     assert_eq!(
-        found.map(|moment| moment.datetime()),
+        found.map(|moment| local(&moment)),
         Some(date(2026, 12, 27).at(15, 0, 0, 0))
     );
 }

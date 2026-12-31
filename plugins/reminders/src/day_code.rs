@@ -18,16 +18,6 @@ pub(crate) enum Moment {
     After(ZonedDateTime),
 }
 
-impl Moment {
-    /// Its local date and time.
-    pub(crate) fn datetime(&self) -> DateTime {
-        match self {
-            Self::At(at) => *at,
-            Self::After(ends) => ends.datetime(),
-        }
-    }
-}
-
 /// Time added to the end a reminder has, or taken off it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Shift {

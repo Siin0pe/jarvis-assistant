@@ -23,7 +23,7 @@ use uuid::Uuid;
 
 use crate::day_code::{self, Shift};
 use crate::error::RemindersError;
-use crate::model::{Repeat, system_zone};
+use crate::model::system_zone;
 use crate::names::RemindersTool;
 use crate::period::Period;
 use crate::ring::{self, Reminders, SNOOZE_MINUTES};

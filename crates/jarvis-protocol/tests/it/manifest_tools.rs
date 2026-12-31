@@ -155,7 +155,7 @@ fn a_wait_sentence_belongs_to_a_read() {
 fn no_tool_can_ask_for_the_users_words() {
     let refused = tool(&format!("{}, hearsRequest = true", read()));
     assert!(
-        matches!(&refused, Err(ManifestError::Toml(_))),
+        matches!(&refused, Err(ManifestError::Parse(_))),
         "{refused:?}"
     );
     let reminders = PluginManifest::from_toml(
