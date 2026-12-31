@@ -106,6 +106,8 @@ jobs:
 
       - name: Build and package the plugins
         uses: ./.github/actions/plugin-packages
+        env:
+          JARVIS_MICROSOFT_CLIENT_ID: ${{ secrets.JARVIS_MICROSOFT_CLIENT_ID }}
 
       - name: Upload the packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

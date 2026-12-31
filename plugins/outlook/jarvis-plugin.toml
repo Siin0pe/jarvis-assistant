@@ -1,0 +1,45 @@
+# Jarvis's Outlook plugin (ADR-0189): reads, writes and sends the user's
+# Outlook e-mails and manages their Outlook calendar over Microsoft Graph.
+# The accounts are linked once in Connexions; the core keeps the long token
+# and lends a short token at each call in `_meta["jarvis/accounts"]`. Off by
+# default. The client id is filled in from JARVIS_MICROSOFT_CLIENT_ID when the
+# plugin is staged or packaged; without it, the plugin is left out.
+[plugin]
+id = "jarvis.outlook"
+name = { en = "Outlook", fr = "Outlook" }
+description = { en = "Reads, writes and sends your Outlook e-mails and manages your Outlook calendar once the account is linked in Connexions.", fr = "Lit, écrit et envoie tes mails Outlook et gère ton agenda Outlook une fois le compte lié dans Connexions." }
+version = "0.1.0"
+api = "1"
+icon = "icon.svg"
+defaultEnabled = false
+permissions = ["network"]
+hosts = ["login.microsoftonline.com", "graph.microsoft.com"]
+
+[[accounts]]
+id = "outlook"
+name = { en = "Outlook", fr = "Outlook" }
+authorizationUrl = "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize"
+tokenUrl = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token"
+clientId = "${JARVIS_MICROSOFT_CLIENT_ID}"
+scopes = ["offline_access", "User.Read", "Mail.ReadWrite", "Mail.Send"]
+
+[[accounts]]
+id = "outlook_calendar"
+name = { en = "Outlook Calendar", fr = "Agenda Outlook" }
+authorizationUrl = "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize"
+tokenUrl = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token"
+clientId = "${JARVIS_MICROSOFT_CLIENT_ID}"
+scopes = ["offline_access", "User.Read", "Calendars.ReadWrite"]
+
+[engine]
+mcp = [{ name = "outlook", bin = "jarvis-outlook" }]
+tools = [
+  { name = "outlook_search_messages", effect = { changes = true, reversible = true, leaves = true, ask = "default" }, mail = "reads", untrustedOutput = true, label = { en = "Search e-mails", fr = "Chercher des mails" }, receipt = { en = "E-mails searched", fr = "Mails cherchés" }, card = [{ at = "/query", label = { en = "Query", fr = "Recherche" } }, { at = "/count", label = { en = "Count", fr = "Nombre" } }] },
+  { name = "outlook_get_message", effect = { changes = true, reversible = true, leaves = true, ask = "default" }, mail = "reads", untrustedOutput = true, ids = ["/messageId"], label = { en = "Read an e-mail", fr = "Lire un mail" }, receipt = { en = "E-mail read", fr = "Mail lu" }, card = [{ at = "/messageId", label = { en = "E-mail", fr = "Mail" } }] },
+  { name = "outlook_create_draft", effect = { changes = true, reversible = true, leaves = true, ask = "default" }, mail = "drafts", untrustedOutput = true, label = { en = "Create a draft", fr = "Créer un brouillon" }, receipt = { en = "Draft created", fr = "Brouillon créé" }, card = [{ at = "/to", kind = "people", label = { en = "To", fr = "À" } }, { at = "/cc", kind = "people", label = { en = "Cc", fr = "Copie" } }, { at = "/bcc", kind = "people", label = { en = "Bcc", fr = "Copie cachée" } }, { at = "/subject", label = { en = "Subject", fr = "Objet" } }, { at = "/body", kind = "text" }] },
+  { name = "outlook_send_message", effect = { changes = true, reversible = false, leaves = true, ask = "each-time" }, mail = "sends", untrustedOutput = true, label = { en = "Send an e-mail", fr = "Envoyer un mail" }, receipt = { en = "E-mail sent", fr = "Mail envoyé" }, card = [{ at = "/to", kind = "people", label = { en = "To", fr = "À" } }, { at = "/cc", kind = "people", label = { en = "Cc", fr = "Copie" } }, { at = "/bcc", kind = "people", label = { en = "Bcc", fr = "Copie cachée" } }, { at = "/subject", label = { en = "Subject", fr = "Objet" } }, { at = "/body", kind = "text" }] },
+  { name = "outlook_list_events", effect = { changes = true, reversible = true, leaves = true, ask = "default" }, untrustedOutput = true, label = { en = "List calendar events", fr = "Lister les événements" }, receipt = { en = "Events listed", fr = "Événements listés" }, card = [{ at = "/start", label = { en = "Start", fr = "Début" } }, { at = "/end", label = { en = "End", fr = "Fin" } }, { at = "/count", label = { en = "Count", fr = "Nombre" } }] },
+  { name = "outlook_get_event", effect = { changes = true, reversible = true, leaves = true, ask = "default" }, untrustedOutput = true, ids = ["/eventId"], label = { en = "Read an event", fr = "Lire un événement" }, receipt = { en = "Event read", fr = "Événement lu" }, card = [{ at = "/eventId", label = { en = "Event", fr = "Événement" } }] },
+  { name = "outlook_create_event", effect = { changes = true, reversible = false, leaves = true, ask = "each-time" }, untrustedOutput = true, label = { en = "Create an event", fr = "Créer un événement" }, summary = { en = "Create an event", fr = "Créer un événement" }, receipt = { en = "Event created", fr = "Événement créé" }, card = [{ at = "/subject", label = { en = "Subject", fr = "Objet" } }, { at = "/start", label = { en = "Start", fr = "Début" } }, { at = "/end", label = { en = "End", fr = "Fin" } }, { at = "/location", label = { en = "Location", fr = "Lieu" } }, { at = "/attendees", kind = "people", label = { en = "Guests", fr = "Invités" } }, { at = "/body", kind = "text" }] },
+  { name = "outlook_update_event", effect = { changes = true, reversible = false, leaves = true, ask = "each-time" }, untrustedOutput = true, ids = ["/eventId"], label = { en = "Change an event", fr = "Modifier un événement" }, summary = { en = "Change an event", fr = "Modifier un événement" }, receipt = { en = "Event changed", fr = "Événement modifié" }, card = [{ at = "/eventId", label = { en = "Event", fr = "Événement" } }, { at = "/subject", label = { en = "Subject", fr = "Objet" } }, { at = "/start", label = { en = "Start", fr = "Début" } }, { at = "/end", label = { en = "End", fr = "Fin" } }, { at = "/location", label = { en = "Location", fr = "Lieu" } }, { at = "/body", kind = "text" }] },
+]

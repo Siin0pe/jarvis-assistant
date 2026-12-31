@@ -164,6 +164,38 @@ const PLUGIN_OLD: &[(&str, OldGuard)] = &[
         old(OldAccess::Change, OldAsk::Default, false, true),
     ),
     (
+        "outlook_create_draft",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "outlook_create_event",
+        old(OldAccess::Change, OldAsk::EachTime, true, false),
+    ),
+    (
+        "outlook_get_event",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "outlook_get_message",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "outlook_list_events",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "outlook_search_messages",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "outlook_send_message",
+        old(OldAccess::Change, OldAsk::EachTime, true, false),
+    ),
+    (
+        "outlook_update_event",
+        old(OldAccess::Change, OldAsk::EachTime, true, false),
+    ),
+    (
         "notes.update",
         old(OldAccess::Change, OldAsk::Never, false, false),
     ),
@@ -423,14 +455,6 @@ const KNOWN_OLD: &[(&str, &str, OldAsk)] = &[
     ("google_slides", "read_presentation", OldAsk::Default),
     ("google_slides", "read_slide_page", OldAsk::Default),
     ("google_slides", "replace_in_slides", OldAsk::EachTime),
-    ("outlook", "outlook_create_draft", OldAsk::Default),
-    ("outlook", "outlook_get_message", OldAsk::Default),
-    ("outlook", "outlook_search_messages", OldAsk::Default),
-    ("outlook", "outlook_send_message", OldAsk::EachTime),
-    ("outlook_calendar", "outlook_create_event", OldAsk::EachTime),
-    ("outlook_calendar", "outlook_get_event", OldAsk::Default),
-    ("outlook_calendar", "outlook_list_events", OldAsk::Default),
-    ("outlook_calendar", "outlook_update_event", OldAsk::EachTime),
 ];
 
 fn old_plugin(name: &str) -> OldGuard {

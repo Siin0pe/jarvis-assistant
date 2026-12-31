@@ -3772,6 +3772,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "jarvis-outlook"
+version = "1.0.0-beta.2"
+dependencies = [
+ "jarvis-plugin-kit",
+ "jarvis-protocol",
+ "jarvis-protocol-derive",
+ "jiff 1.1.1",
+ "parking_lot 0.13.0",
+ "reqwest",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
 name = "jarvis-plugin-kit"
 version = "1.0.0-beta.2"
 dependencies = [

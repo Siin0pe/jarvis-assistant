@@ -8,20 +8,14 @@ use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use parking_lot::Mutex;
 
 /// The objects a session has listed, by the id given for each.
-pub(super) struct Aliases {
+pub(crate) struct Aliases {
     prefix: char,
     ids: Mutex<HashMap<String, String>>,
 }
 
-impl Default for Aliases {
-    fn default() -> Self {
-        Self::new('m')
-    }
-}
-
 impl Aliases {
     /// An empty table whose short ids start with `prefix`.
-    pub(super) fn new(prefix: char) -> Self {
+    pub(crate) fn new(prefix: char) -> Self {
         Self {
             prefix,
             ids: Mutex::default(),
@@ -30,7 +24,7 @@ impl Aliases {
 
     /// The id to give for the object Graph names `graph_id`. The same object
     /// has the same one in every session, so an earlier id never names another.
-    pub(super) fn of(&self, graph_id: &str) -> String {
+    pub(crate) fn of(&self, graph_id: &str) -> String {
         let mut hasher = DefaultHasher::new();
         graph_id.hash(&mut hasher);
         let alias = format!("{}{:016x}", self.prefix, hasher.finish());
@@ -41,7 +35,7 @@ impl Aliases {
 
     /// Graph's id of the object given as `alias`, `None` when this session has
     /// not listed it.
-    pub(super) fn graph_id(&self, alias: &str) -> Option<String> {
+    pub(crate) fn graph_id(&self, alias: &str) -> Option<String> {
         self.ids.lock().get(alias).cloned()
     }
 }

@@ -4,21 +4,19 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use jarvis_protocol::connection::outlook::{CREATE_EVENT, GET_EVENT, LIST_EVENTS, UPDATE_EVENT};
 use jarvis_protocol::{AccountAddress, ToolSpec};
 use jiff::Timestamp;
 use jiff::civil;
 use jiff::tz::TimeZone;
-use reqwest::{Client, RequestBuilder, Response};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
-use super::aliases::Aliases;
-use super::failure::MicrosoftError;
-use super::graph::{Graph, GraphError};
-use super::tools::{SEND_LIMIT, never_left};
+use crate::aliases::Aliases;
+use crate::graph::{Client, Graph, GraphError, RequestBuilder, Response, Url};
+use crate::names::{CREATE_EVENT, GET_EVENT, LIST_EVENTS, UPDATE_EVENT};
+use crate::tools::{SEND_LIMIT, never_left};
 
 /// How many events a listing asks for when none is given: Graph's default page
 /// (<https://learn.microsoft.com/en-us/graph/api/user-list-calendarview>).
@@ -32,7 +30,7 @@ const SEVEN_DAYS_MS: i64 = 7 * 24 * 60 * 60 * 1_000;
 const CHANGE_LIMIT: Duration = SEND_LIMIT;
 
 /// What the model reads of a change that may have been made.
-pub(super) const MAYBE_CHANGED: &str = "The change may have been made: Outlook Calendar did not \
+pub(crate) const MAYBE_CHANGED: &str = "The change may have been made: Outlook Calendar did not \
      confirm it. List the events before trying again.";
 
 /// What the list of events reads of each.
@@ -41,9 +39,8 @@ const LISTED: &str =
 /// What reading one event reads.
 const READ: &str = "subject,start,end,isAllDay,location,organizer,attendees,isCancelled,body";
 
-/// The calendar tools, in the order of
-/// [`CALENDAR_OFFERED`](jarvis_protocol::connection::outlook::CALENDAR_OFFERED).
-pub(super) fn specs() -> Vec<ToolSpec> {
+/// The calendar tools, in the order of `CALENDAR_OFFERED`.
+pub(crate) fn specs() -> Vec<ToolSpec> {
     let text = |description: &str| json!({ "type": "string", "description": description });
     let people = |description: &str| json!({ "type": "array", "items": { "type": "string" }, "description": description });
     let spec = |name: &str, description: &str, input_schema: Value| ToolSpec {
@@ -219,7 +216,7 @@ struct Address {
 }
 
 /// Why a call gave nothing, in words the model reads.
-pub(super) type Refusal = String;
+pub(crate) type Refusal = String;
 
 fn arguments<T: DeserializeOwned>(arguments: &Value) -> Result<T, Refusal> {
     // serde's message is left out: it quotes the value, and the guard on
@@ -230,12 +227,12 @@ fn arguments<T: DeserializeOwned>(arguments: &Value) -> Result<T, Refusal> {
 }
 
 /// What a call gave.
-pub(super) struct Done {
+pub(crate) struct Done {
     /// What the model reads.
-    pub(super) text: String,
+    pub(crate) text: String,
     /// The events listed or read, by the id given for each, so that the card
     /// of a change names its event (ADR-0112).
-    pub(super) names: Option<BTreeMap<String, String>>,
+    pub(crate) names: Option<BTreeMap<String, String>>,
 }
 
 impl From<String> for Done {
@@ -246,7 +243,7 @@ impl From<String> for Done {
 
 /// Runs the calendar tool `name` with what the model gave. `zone` is the
 /// user's: the model reads and writes local times.
-pub(super) async fn run(
+pub(crate) async fn run(
     graph: &Graph,
     aliases: &Aliases,
     zone: &TimeZone,
@@ -264,7 +261,7 @@ pub(super) async fn run(
     }
 }
 
-fn address(graph: &Graph, segments: &[&str]) -> Result<reqwest::Url, Refusal> {
+fn address(graph: &Graph, segments: &[&str]) -> Result<Url, Refusal> {
     graph
         .address(segments)
         .ok_or_else(|| "Nothing was done: this is not an id of an event.".to_owned())
@@ -710,11 +707,7 @@ fn said_of_change(err: &GraphError) -> Refusal {
 /// What the model reads of a failed request.
 fn said(err: &GraphError) -> Refusal {
     match err {
-        GraphError::Account(MicrosoftError::SignIn) => {
-            "Outlook Calendar asks for a new sign-in: the user reconnects it in Fonctions."
-                .to_owned()
-        }
-        GraphError::Account(_) | GraphError::NoAnswer => {
+        GraphError::NoAnswer => {
             tracing::warn!(error = %err, "an Outlook Calendar request failed");
             "Outlook Calendar could not be reached.".to_owned()
         }

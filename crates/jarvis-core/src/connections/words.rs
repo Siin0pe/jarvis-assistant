@@ -86,14 +86,6 @@ mod tests {
             receipt("google_slides", "add_slide").as_deref(),
             Some("Diapo ajoutée à la présentation")
         );
-        assert_eq!(
-            receipt("outlook_calendar", "outlook_create_event").as_deref(),
-            Some("Événement créé")
-        );
-        assert_eq!(
-            receipt("outlook_calendar", "outlook_update_event").as_deref(),
-            Some("Événement modifié")
-        );
         let known = known_services();
         let agenda = known
             .service(&jarvis_protocol::CatalogueId::new("google_calendar"))
@@ -113,26 +105,6 @@ mod tests {
             words.receipt.as_ref().map(|r| r.get(Lang::En)),
             Some("Draft created")
         );
-        let outlook = known
-            .service(&jarvis_protocol::CatalogueId::new("outlook"))
-            .expect("outlook");
-        let words = of(Some(outlook), "outlook_send_message");
-        assert_eq!(
-            words.label.as_ref().map(|l| l.get(Lang::Fr)),
-            Some("Envoyer un mail")
-        );
-        assert_eq!(
-            words.label.as_ref().map(|l| l.get(Lang::En)),
-            Some("Send an e-mail")
-        );
-        assert_eq!(
-            words.receipt.as_ref().map(|r| r.get(Lang::Fr)),
-            Some("Mail envoyé")
-        );
-        assert_eq!(
-            words.receipt.as_ref().map(|r| r.get(Lang::En)),
-            Some("E-mail sent")
-        );
     }
 
     #[test]
@@ -143,8 +115,6 @@ mod tests {
         assert_eq!(receipt("google_sheets", "get_values"), None);
         assert_eq!(receipt("google_docs", "read_doc"), None);
         assert_eq!(receipt("google_slides", "read_slide_page"), None);
-        assert_eq!(receipt("outlook_calendar", "outlook_list_events"), None);
-        assert_eq!(receipt("outlook_calendar", "outlook_get_event"), None);
         for (id, tool) in [
             // Another server's, whatever it says; a tool Google adds later.
             ("unknown", "search_threads"),

@@ -346,3 +346,18 @@ test("every shipped plugin brings its icon, staged, packaged and checked in the 
   ]);
   assert.throws(() => manifestIdentity('[plugin]\nicon = "../icon.svg"'), /\.svg file/);
 });
+
+test("a manifest placeholder is filled from the environment, and the plugin is left out without it", async () => {
+  await temp(async (folder) => {
+    const root = join(folder, "plugins");
+    await mkdir(join(root, "outlook"), { recursive: true });
+    await writeFile(
+      join(root, "outlook", "jarvis-plugin.toml"),
+      '[plugin]\nid = "jarvis.outlook"\n[[accounts]]\nclientId = "${JARVIS_TEST_CLIENT_ID}"\n[engine]\nmcp = [{ name = "o", bin = "jarvis-outlook" }]\n',
+    );
+    const filled = await shippedPlugins(root, ["outlook"], { JARVIS_TEST_CLIENT_ID: "app-id" });
+    assert.equal(filled.length, 1);
+    assert.match(filled[0].manifestText, /clientId = "app-id"/);
+    assert.deepEqual(await shippedPlugins(root, ["outlook"], {}), []);
+  });
+});

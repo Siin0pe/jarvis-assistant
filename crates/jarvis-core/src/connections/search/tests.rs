@@ -332,11 +332,6 @@ async fn a_catalogue_service_is_given_without_asking_the_registry() {
         ("google_docs", CatalogueId::new("google_docs")),
         ("Google Slides", CatalogueId::new("google_slides")),
         ("google_slides", CatalogueId::new("google_slides")),
-        ("Outlook", CatalogueId::new("outlook")),
-        ("outlook", CatalogueId::new("outlook")),
-        ("Agenda Outlook", CatalogueId::new("outlook_calendar")),
-        ("Outlook Calendar", CatalogueId::new("outlook_calendar")),
-        ("outlook_calendar", CatalogueId::new("outlook_calendar")),
     ] {
         let setup = listing(Vec::new());
         let url = known_services()
@@ -382,8 +377,6 @@ fn the_known_ids_list_the_catalogue_and_the_official_services() {
         "google_sheets",
         "google_docs",
         "google_slides",
-        "outlook",
-        "outlook_calendar",
         "notion",
         "linear",
     ] {

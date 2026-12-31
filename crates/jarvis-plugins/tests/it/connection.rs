@@ -22,8 +22,6 @@ mod account;
 mod agenda;
 mod approval;
 mod fake;
-mod microsoft;
-mod microsoft_calendar;
 mod object_lookup;
 mod translated;
 
@@ -75,15 +73,6 @@ impl Browser for FollowingBrowser {
                 panic!("the fake browser could not follow the sign-in: {err}");
             }
         });
-        Ok(())
-    }
-}
-
-/// A browser whose page nobody answers.
-struct IdleBrowser;
-
-impl Browser for IdleBrowser {
-    fn open(&self, _url: &str) -> Result<(), String> {
         Ok(())
     }
 }

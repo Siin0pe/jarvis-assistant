@@ -1,4 +1,5 @@
-use jarvis_protocol::connection::outlook::CALENDAR_OFFERED;
+use crate::graph::StatusCode;
+use crate::names::CALENDAR_OFFERED;
 
 use super::*;
 
@@ -85,7 +86,7 @@ fn times_are_said_in_the_users_zone_and_an_all_day_event_as_days() {
 fn a_change_with_no_clear_answer_asks_to_look_before_retrying() {
     let lost = said_of_change(&GraphError::NoAnswer);
     assert!(lost.contains("may have been made"), "{lost}");
-    let refused = said_of_change(&GraphError::Status(reqwest::StatusCode::BAD_REQUEST));
+    let refused = said_of_change(&GraphError::Status(StatusCode::BAD_REQUEST));
     assert!(refused.contains("status 400"), "{refused}");
 }
 

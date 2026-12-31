@@ -90,19 +90,7 @@ export const EXCEPTIONS = [
     name: "microsoft",
     reason: "current occurrences, until the provider moves to its plugin",
     files: {
-      "crates/jarvis-core/src/permissions/sending_card.rs": 1,
-      "crates/jarvis-protocol/src/connection/outlook.rs": 3,
       "crates/jarvis-shell/src/lib/settings/connect/programs.ts": 1,
-    },
-  },
-  {
-    name: "outlook",
-    reason: "current occurrences, until the provider moves to its plugin",
-    files: {
-      "crates/jarvis-core/src/account_tool.rs": 2,
-      "crates/jarvis-core/src/permissions/sending_card.rs": 3,
-      "crates/jarvis-protocol/src/connection.rs": 1,
-      "crates/jarvis-protocol/src/connection/outlook.rs": 11,
     },
   },
 ];

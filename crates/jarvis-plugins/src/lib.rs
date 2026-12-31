@@ -60,8 +60,8 @@ mod texts;
 
 pub use connection::{
     AUTHORIZATION_WAIT, AccountLookup, Browser, CLIENT_METADATA_URL, CLIENT_NAME, HttpConnector,
-    McpRegistry, MicrosoftClient, RegisteredClient, RegisteredServer, SystemBrowser,
-    google_agenda_home_line, google_servers, known_services, microsoft_client,
+    McpRegistry, RegisteredClient, RegisteredServer, SystemBrowser, google_agenda_home_line,
+    google_servers, known_services,
 };
 use notices::Notices;
 pub use object_lookup::{ObjectCards, ObjectLookup};

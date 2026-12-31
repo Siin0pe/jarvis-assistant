@@ -26,6 +26,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import {
   exeSuffix,
+  expandManifest,
   manifestIdentity,
   manifestNeeds,
   missingFrom,
@@ -45,25 +46,31 @@ export const PLUGINS = resolve(dirname(fileURLToPath(import.meta.url)), "..", ".
  * The shipped plugins, as their manifests name them. A folder with no
  * manifest fails: the installer would ship a plugin the application refuses.
  * So does a plugin that requires one not shipped: it could never be turned
- * on (ADR-0095).
+ * on (ADR-0095). A shipped plugin whose manifest keeps a `${NAME}` placeholder
+ * the build does not fill in is left out.
  */
-export async function shippedPlugins(root = PLUGINS, shipped = SHIPPED) {
+export async function shippedPlugins(root = PLUGINS, shipped = SHIPPED, env = process.env) {
   const plugins = await Promise.all(
     shipped.map(async (folder) => {
-      const text = await readFile(join(root, folder, "jarvis-plugin.toml"), "utf8");
+      const source = await readFile(join(root, folder, "jarvis-plugin.toml"), "utf8");
+      const { text, missing } = expandManifest(source, env);
+      if (missing.length > 0) {
+        return null;
+      }
       const needs = manifestNeeds(text);
       if (needs.programs.length === 0) {
         throw new Error(`plugins/${folder} names no program to ship`);
       }
       const texts = existsSync(join(root, folder, "texts")) ? "texts" : null;
-      return { folder, ...needs, texts, ...manifestIdentity(text) };
+      return { folder, ...needs, texts, ...manifestIdentity(text), manifestText: text };
     }),
   );
-  const unshipped = unshippedRequirements(plugins);
+  const kept = plugins.filter((plugin) => plugin !== null);
+  const unshipped = unshippedRequirements(kept);
   if (unshipped.length > 0) {
     throw new Error(unshipped.join("\n"));
   }
-  return plugins;
+  return kept;
 }
 
 /** The `cargo build` arguments of the shipped programs: one package each. */
@@ -87,10 +94,16 @@ export async function stage(plugins, { root = PLUGINS, release, tauriFolder, tri
     }
     await copyFile(built, join(tauriFolder, destination));
   }
+  const manifests = new Map(plugins.map((plugin) => [`${plugin.folder}/jarvis-plugin.toml`, plugin.manifestText]));
   for (const { source, destination } of plan.folders) {
     const target = join(tauriFolder, destination);
     await mkdir(dirname(target), { recursive: true });
-    await cp(join(root, source), target, { recursive: true });
+    const manifest = manifests.get(source);
+    if (manifest !== undefined) {
+      await writeFile(target, manifest);
+    } else {
+      await cp(join(root, source), target, { recursive: true });
+    }
   }
   return { externalBin: plan.externalBin, resources: plan.resources };
 }

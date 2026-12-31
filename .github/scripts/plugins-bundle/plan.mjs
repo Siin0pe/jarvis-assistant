@@ -4,6 +4,28 @@
 // no disk, so a test judges them alone.
 
 /**
+ * Replaces each `${NAME}` placeholder of `text` with `env[NAME]`, escaped for
+ * a TOML basic string, and names those that have no non-empty value. A plugin
+ * whose manifest keeps one unresolved is left out of the bundle.
+ *
+ * @param {string} text The manifest.
+ * @param {Record<string, string | undefined>} [env] The variables, `process.env` by default.
+ * @returns {{ text: string, missing: string[] }}
+ */
+export function expandManifest(text, env = process.env) {
+  const missing = new Set();
+  const expanded = text.replace(/\$\{([A-Z][A-Z0-9_]*)\}/g, (_, name) => {
+    const value = env[name];
+    if (typeof value !== "string" || value === "") {
+      missing.add(name);
+      return "";
+    }
+    return value.replaceAll("\\", "\\\\").replaceAll('"', '\\"').replace(/[\r\n]/g, "");
+  });
+  return { text: expanded, missing: [...missing] };
+}
+
+/**
  * What the bundle needs from a plugin's `jarvis-plugin.toml`: the programs of
  * its MCP servers (`bin = "…"`), its skills folder (`skills = "…"`) and the
  * folder of its window's page (`page = "<folder>/<file>"`), if any. Not a TOML parser: the manifests write each key on one line with a

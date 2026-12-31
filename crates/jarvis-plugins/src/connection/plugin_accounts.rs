@@ -1,5 +1,5 @@
 //! A plugin's declared accounts (`[[accounts]]`, primitive Compte): the core
-//! signs in with OAuth 2.1 code + PKCE, keeps the long token (refresh) in the
+//! signs in with OAuth 2.0 code + PKCE, keeps the long token (refresh) in the
 //! credential store and lends a short access token per call. No token is
 //! logged, shown by `Debug`, or kept in a file.
 

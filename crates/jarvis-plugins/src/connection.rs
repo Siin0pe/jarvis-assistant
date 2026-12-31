@@ -5,9 +5,6 @@
 //! Metadata Document first, then Dynamic Client Registration), and for a
 //! local program over stdio (`local.rs`).
 //!
-//! Outlook has no MCP server: `microsoft.rs` answers the same port for its
-//! address (ADR-0189).
-//!
 //! The tokens and the local variables' values go to the [`ConnectionVault`],
 //! the system credential store, never to a file or a log; rmcp's own lines
 //! are kept out of the log but for its errors (`jarvis-storage`'s
@@ -47,7 +44,6 @@ mod failure;
 mod google;
 mod known;
 mod local;
-mod microsoft;
 mod plugin_accounts;
 mod registered;
 mod registry;
@@ -57,8 +53,6 @@ pub use account::AccountLookup;
 pub use browser::{Browser, SystemBrowser};
 pub use google::{google_agenda_home_line, google_servers};
 pub use known::known_services;
-use microsoft::Microsoft;
-pub use microsoft::{MicrosoftClient, microsoft_client};
 pub use registered::{RegisteredClient, RegisteredServer};
 pub use registry::McpRegistry;
 
@@ -102,8 +96,6 @@ pub struct HttpConnector {
     vault: Arc<dyn ConnectionVault>,
     browser: Arc<dyn Browser>,
     registered: Vec<RegisteredServer>,
-    /// Outlook, which no MCP server serves (ADR-0189).
-    microsoft: Microsoft,
     authorization_wait: Duration,
     /// The short tokens of the plugins' linked accounts, in memory only.
     account_tokens: parking_lot::Mutex<std::collections::HashMap<ConnectionId, CachedToken>>,
@@ -129,7 +121,6 @@ impl HttpConnector {
             vault,
             browser,
             registered: Vec::new(),
-            microsoft: Microsoft::new(None),
             authorization_wait: AUTHORIZATION_WAIT,
             account_tokens: parking_lot::Mutex::new(std::collections::HashMap::new()),
             account_locks: parking_lot::Mutex::new(std::collections::HashMap::new()),
@@ -140,13 +131,6 @@ impl HttpConnector {
     #[must_use]
     pub fn with_registered(mut self, servers: Vec<RegisteredServer>) -> Self {
         self.registered = servers;
-        self
-    }
-
-    /// Signs in to Outlook with `client`.
-    #[must_use]
-    pub fn with_microsoft(mut self, client: Option<MicrosoftClient>) -> Self {
-        self.microsoft = Microsoft::new(client);
         self
     }
 
@@ -264,9 +248,6 @@ fn newest_first() -> ClientLifecycleMode {
 #[async_trait]
 impl McpConnector for HttpConnector {
     fn can_sign_in(&self, url: &ConnectionUrl) -> bool {
-        if Microsoft::serves(url) {
-            return self.microsoft.can_sign_in();
-        }
         self.registered(url)
             .is_none_or(|server| server.client.is_some())
     }
@@ -279,9 +260,6 @@ impl McpConnector for HttpConnector {
     }
 
     async fn inspect(&self, url: &ConnectionUrl) -> Result<ConnectionMetadata, ConnectError> {
-        if Microsoft::serves(url) {
-            return Ok(self.microsoft.inspect(url));
-        }
         let manager = AuthorizationManager::new(url.as_str())
             .await
             .map_err(|err| failure::auth(&err))?;
@@ -339,9 +317,6 @@ impl McpConnector for HttpConnector {
                 return local::connect(&self.vault, id, command, args, env, client_info()).await;
             }
         };
-        if Microsoft::serves(url) {
-            return self.microsoft.connect(id, url, &self.vault).await;
-        }
         let mut manager = self.manager(connection).await?;
         // Kept tokens configure the client; without any, the requests go
         // without a token and a server that wants one answers 401.
@@ -421,19 +396,6 @@ impl McpConnector for HttpConnector {
                 detail: "a local server has no sign-in".to_owned(),
             });
         };
-        if Microsoft::serves(url) {
-            return self
-                .microsoft
-                .authorize(
-                    connection.id(),
-                    url,
-                    &self.vault,
-                    &self.browser,
-                    self.authorization_wait,
-                    lang,
-                )
-                .await;
-        }
         let registered = self
             .registered(url)
             .map(|server| registered_client(server).map(|client| (server, client)))
@@ -497,9 +459,6 @@ impl McpConnector for HttpConnector {
             // the host erases them from the vault (ADR-0181).
             return Ok(());
         };
-        if Microsoft::serves(url) {
-            return self.microsoft.forget(connection.id(), &self.vault).await;
-        }
         let vault = Arc::clone(&self.vault);
         // A copy: the blocking task takes its own.
         let id = connection.id().clone();
