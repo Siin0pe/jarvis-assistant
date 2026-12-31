@@ -126,7 +126,7 @@ impl AccountConnector for FakeAccounts {
         }
         Ok(Some(jarvis_protocol::AccountToken {
             account_id: account.id.clone(),
-            token: SHORT.to_owned(),
+            token: Some(SHORT.to_owned()),
         }))
     }
 
@@ -213,7 +213,7 @@ async fn a_team_plugin_account_is_listed_linked_lent_and_unlinked_at_once() {
     let lent = host.tokens(&plugin).await;
     assert_eq!(lent.len(), 1);
     assert_eq!(lent[0].account_id.as_str(), "echo");
-    assert_eq!(lent[0].token, SHORT);
+    assert_eq!(lent[0].token.as_deref(), Some(SHORT));
 
     let unlinked = host
         .try_handle(Command::AccountUnlink {

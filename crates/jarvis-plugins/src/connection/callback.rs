@@ -42,6 +42,8 @@ pub(super) struct Answer {
 pub(super) enum CallbackError {
     /// The authorization server sent an error: the user refused, say.
     Refused(String),
+    /// The authorization server says a consent is missing.
+    ConsentMissing,
     /// The local address failed.
     Io(std::io::Error),
 }
@@ -51,6 +53,7 @@ impl CallbackError {
     pub(super) fn into_connect_error(self) -> ConnectError {
         let detail = match self {
             Self::Refused(code) => format!("the authorization server answered {code}"),
+            Self::ConsentMissing => "the authorization server says a consent is missing".to_owned(),
             Self::Io(err) => format!("the local address failed: {err}"),
         };
         ConnectError::Failed {
@@ -59,6 +62,17 @@ impl CallbackError {
         }
     }
 }
+
+/// The Microsoft Entra codes of a consent that is missing: not given (65001),
+/// declined (65004, which the « need admin approval » page sends back), an
+/// administrator's to give (90093, 90094) or to ask one for (90095).
+const CONSENT_CODES: [&str; 5] = [
+    "AADSTS65001",
+    "AADSTS65004",
+    "AADSTS90093",
+    "AADSTS90094",
+    "AADSTS90095",
+];
 
 /// The loopback port of one sign-in.
 #[derive(Debug)]
@@ -207,16 +221,24 @@ pub(super) fn parse_redirect(target: &str) -> Option<Result<Answer, CallbackErro
         return None;
     }
     let (mut code, mut state, mut issuer, mut error) = (None, None, None, None);
+    let mut consent_missing = false;
     for (key, value) in url.query_pairs() {
         match key.as_ref() {
             "code" => code = Some(value.into_owned()),
             "state" => state = Some(value.into_owned()),
             "iss" => issuer = Some(value.into_owned()),
             "error" => error = Some(value.into_owned()),
+            // Read for its code only, never kept nor logged.
+            "error_description" => {
+                consent_missing = CONSENT_CODES.iter().any(|code| value.contains(code));
+            }
             _ => {}
         }
     }
     if let Some(error) = error {
+        if consent_missing || error == "consent_required" {
+            return Some(Err(CallbackError::ConsentMissing));
+        }
         // Only RFC 6749's error codes are named, never a text of the
         // server's: it goes to the log.
         let known = [
@@ -308,6 +330,22 @@ mod tests {
         );
         let missing = parse_redirect("/callback?code=abc");
         assert!(matches!(missing, Some(Err(CallbackError::Refused(_)))));
+    }
+
+    #[test]
+    fn a_missing_consent_is_told_apart_from_a_refusal() {
+        for target in [
+            "/callback?error=consent_required&state=xyz",
+            "/callback?error=access_denied&error_description=AADSTS65004%3A+declined&state=xyz",
+            "/callback?error=access_denied&error_description=AADSTS90094%3A+admin&state=xyz",
+            "/callback?error=access_denied&error_description=AADSTS90095%3A+ask&state=xyz",
+        ] {
+            let answer = parse_redirect(target);
+            assert!(
+                matches!(answer, Some(Err(CallbackError::ConsentMissing))),
+                "{target}"
+            );
+        }
     }
 
     #[test]

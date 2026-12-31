@@ -84,7 +84,7 @@ pub(crate) fn add_accounts(params: &mut CallToolRequestParams, tokens: &[Account
     for token in tokens {
         accounts.insert(
             token.account_id.as_str().to_owned(),
-            Value::String(token.token.clone()),
+            token.token.clone().map_or(Value::Null, Value::String),
         );
     }
     let meta = params
@@ -321,7 +321,7 @@ mod tests {
             &mut params,
             &[AccountToken {
                 account_id: AccountId::new("calendar"),
-                token: "short-secret".to_owned(),
+                token: Some("short-secret".to_owned()),
             }],
         );
         let wire = serde_json::to_value(&params).unwrap();

@@ -8,6 +8,10 @@ use serde::Deserialize;
 pub(crate) const MAILBOX_ACCOUNT: &str = "outlook";
 /// The calendar account declared in the manifest.
 pub(crate) const CALENDAR_ACCOUNT: &str = "outlook_calendar";
+/// The mailbox of a work or school account.
+pub(crate) const WORK_MAILBOX_ACCOUNT: &str = "outlook_work";
+/// The calendar of a work or school account.
+pub(crate) const WORK_CALENDAR_ACCOUNT: &str = "outlook_work_calendar";
 
 /// The tools of this plugin, in the order the model sees them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, WireName)]
@@ -32,14 +36,15 @@ pub(crate) enum OutlookTool {
 }
 
 impl OutlookTool {
-    /// The account whose short token this tool uses.
-    pub(crate) const fn account(self) -> &'static str {
+    /// The accounts whose short token this tool may use: the personal one,
+    /// then the work or school one.
+    pub(crate) const fn accounts(self) -> [&'static str; 2] {
         match self {
             Self::SearchMessages | Self::GetMessage | Self::CreateDraft | Self::SendMessage => {
-                MAILBOX_ACCOUNT
+                [MAILBOX_ACCOUNT, WORK_MAILBOX_ACCOUNT]
             }
             Self::ListEvents | Self::GetEvent | Self::CreateEvent | Self::UpdateEvent => {
-                CALENDAR_ACCOUNT
+                [CALENDAR_ACCOUNT, WORK_CALENDAR_ACCOUNT]
             }
         }
     }
