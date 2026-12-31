@@ -265,7 +265,7 @@ export class WindowHost {
     switch (event.type) {
       case "tool.call":
         if (event.call.pluginId === this.#id) {
-          const changes = !ownTools(this.plugin).some((tool) => tool.name === event.call.tool && readsOnly(tool.access));
+          const changes = !ownTools(this.plugin).some((tool) => tool.name === event.call.tool && readsOnly(tool.effect));
           this.#calls.set(event.call.id, { turn, changes });
         }
         break;

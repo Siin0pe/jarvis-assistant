@@ -9,8 +9,8 @@ use super::address::{
     validate_local,
 };
 use crate::ids::{ConnectionId, PluginId};
+use crate::plugin::access::ToolEffect;
 use crate::tool::Localized;
-use crate::verdict::PermissionReason;
 
 /// A connection the user added (`connection.add`, `connection.add_local`),
 /// as `config.toml` records it. Its tokens and environment values are never
@@ -176,9 +176,10 @@ pub struct ConnectionTool {
     pub name: String,
     /// What the server says it does: text from outside.
     pub description: String,
-    /// Why a call asks, as the permission gate holds it: the tool's
-    /// default permission in « Fonctions » (ADR-0084).
-    pub confirm: Option<PermissionReason>,
+    /// What the tool does, in neutral terms: the permission gate's effect
+    /// for its calls, and the tool's default permission in « Fonctions »
+    /// (ADR-0084).
+    pub effect: ToolEffect,
     /// The request the full screen offers at rest for this tool, from the
     /// catalogue's entry of its server (ADR-0167); none for a server outside
     /// the catalogue.

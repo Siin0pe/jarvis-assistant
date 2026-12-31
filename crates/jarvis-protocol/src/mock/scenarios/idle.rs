@@ -7,6 +7,7 @@ use crate::ids::NoticeId;
 use crate::ids::{ModelProfileId, PlanId, PluginId, ToolCallId};
 use crate::notice::{Notice, NoticeAction, NoticeLevel};
 use crate::permission::{AlwaysOffer, Decision, PlannedCall, ToolPlan};
+use crate::plugin::{ToolAsk, ToolEffect};
 use crate::tool::{ToolCall, ToolOutcome, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::{Lang, ListenState};
@@ -99,6 +100,12 @@ pub fn reminder_notice() -> Vec<EventEnvelope> {
             summary: "reporter « appeler Paul » de 10 minutes".into(),
             read_only: false,
             reason: None,
+            effect: ToolEffect {
+                changes: true,
+                reversible: true,
+                leaves: false,
+                ask: ToolAsk::Never,
+            },
             needs_validation: false,
             value: None,
             folder: None,

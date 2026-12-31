@@ -241,7 +241,7 @@ pub trait PlanGate: Send + Sync {
     }
 
     /// Whether `tool` hears the user's request (`hearsRequest`) and changes
-    /// something (`access = "changes"`): a past call to it marks that earlier
+    /// something (`effect.changes = true`): a past call to it marks that earlier
     /// request as handled (`SaidTurn::done`, ADR-0182, ADR-0191). By default,
     /// no.
     fn changes_heard(&self, _tool: &str) -> bool {

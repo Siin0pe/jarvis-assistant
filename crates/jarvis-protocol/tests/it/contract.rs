@@ -8,9 +8,9 @@ use jarvis_protocol::{
     AlwaysOffer, Command, CommandOutcome, ConnectionId, ConnectionState, EVENT_TYPES, Event,
     EventEnvelope, Exchange, Hello, HomeEntry, HomeOpen, InstallPhase, LatencyStats, ListenState,
     ModelHealth, ModelInstall, ModelProfile, ModelProfileId, ModelsFolderInfo, ModelsFolderMove,
-    ModelsFolderState, PROTOCOL_VERSION, PermissionReason, PermissionRequest, PipeFrame, PlanId,
-    PlannedCall, PluginId, PluginState, ProfileOrigin, ToolCall, ToolCallId, ToolContent, ToolPlan,
-    ToolResult, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent, check_version,
+    ModelsFolderState, PROTOCOL_VERSION, PermissionRequest, PipeFrame, PlanId, PlannedCall,
+    PluginId, PluginState, ProfileOrigin, ToolAsk, ToolCall, ToolCallId, ToolContent, ToolEffect,
+    ToolPlan, ToolResult, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent, check_version,
 };
 use jarvis_protocol::{
     Appearance, CoreSettings, HudView, Lang, Localized, Notice, NoticeId, NoticeLevel,
@@ -38,7 +38,13 @@ fn planned() -> PlannedCall {
         call: call(),
         summary: "Supprimer a.txt".into(),
         read_only: false,
-        reason: Some(PermissionReason::DeleteFile),
+        reason: None,
+        effect: ToolEffect {
+            changes: true,
+            reversible: false,
+            leaves: false,
+            ask: ToolAsk::Default,
+        },
         needs_validation: true,
         value: Some("C:\\Users\\me\\a.txt".into()),
         folder: None,

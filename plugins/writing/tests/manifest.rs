@@ -2,7 +2,7 @@
 //! card that shows the old and the new text, and the selected text is from
 //! outside (ADR-0007, ADR-0030).
 
-use jarvis_protocol::{PermissionReason, PluginManifest, PluginPermission};
+use jarvis_protocol::{PluginManifest, PluginPermission, ToolAsk};
 
 const MANIFEST: &str = include_str!("../jarvis-plugin.toml");
 
@@ -29,14 +29,14 @@ fn the_manifest_asks_for_a_replacement_and_keeps_the_selection_untrusted() {
             .expect("the tool is declared")
     };
     let read = tool("writing.get_selection");
-    assert!(read.access.reads_only());
+    assert!(!read.effect.changes);
     assert!(read.untrusted_output);
-    assert_eq!(read.confirm, None);
+    assert_eq!(read.effect.ask, ToolAsk::Never);
     assert!(read.paths.is_empty(), "{:?}", read.paths);
     let replace = tool("writing.replace_selection");
-    assert!(!replace.access.reads_only());
+    assert!(replace.effect.changes);
     assert!(!replace.untrusted_output);
-    assert_eq!(replace.confirm, Some(PermissionReason::EditDocument));
+    assert_eq!(replace.effect.ask, ToolAsk::Default);
     assert!(replace.paths.is_empty(), "{:?}", replace.paths);
     // The card shows the old text and the new text, so the user approves the
     // replacement itself.

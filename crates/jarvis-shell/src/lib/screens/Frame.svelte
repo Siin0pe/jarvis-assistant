@@ -1,14 +1,15 @@
 <script lang="ts">
   // The panel the settings and the history share (mockups `Reglages`,
   // `Historique`): a side navigation ending with « Revenir à Jarvis », and
-  // the screen's heading and content. Its entries take the class
-  // `side-entry`; the history's side is wider, has no title, and its content
-  // brings its own heading.
+  // the screen's heading and content. Its entries are `ListItem`s of the
+  // class `side-entry`; the history's side is wider, has no title, and its
+  // content brings its own heading.
   import type { Snippet } from "svelte";
   import { focusOnMount } from "../nav/focus";
   import { isMenuKey, menuTarget } from "../nav/menu";
   import type { Navigator } from "../nav/navigator.svelte";
   import { texts } from "../texts";
+  import ListItem from "../ui/ListItem.svelte";
 
   let {
     nav,
@@ -57,7 +58,7 @@
     <nav aria-label={label} {onkeydown}>
       {#if showLabel}<p class="side-title">{label}</p>{/if}
       {@render side?.()}
-      <button type="button" class="back" onclick={() => void nav.back()}>{texts.nav.back}</button>
+      <ListItem class="back" onclick={() => void nav.back()}>{texts.nav.back}</ListItem>
     </nav>
     <main>
       {#if title !== undefined}
@@ -94,8 +95,7 @@
   nav {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    padding: var(--space-24) var(--space-16);
+    padding: var(--space-24) var(--space-16) var(--space-16);
     background: var(--color-bg-glow-mid);
     border-right: var(--stroke-hairline) solid var(--color-line-faint);
   }
@@ -105,39 +105,18 @@
     overflow: auto;
   }
 
-  /* The side entries of both screens (the mockups' `.nav` and `.conv`), and
-     « Revenir à Jarvis ». `:where` keeps the rule at one class, so a
-     screen's own entry style wins without raising its own. */
-  .back,
-  :where(nav) :global(.side-entry) {
-    display: block;
-    width: 100%;
-    min-height: var(--field-min);
-    padding: var(--space-4) var(--space-12);
-    text-align: left;
-    font: inherit;
-    font-size: var(--text-body);
-    color: var(--color-text);
-    background: none;
-    border: 0;
-    border-radius: var(--radius);
-    cursor: pointer;
-  }
-
-  .back:hover,
-  :where(nav) :global(.side-entry:hover) {
-    background: var(--color-surface-raised);
-  }
-
-  :where(nav) :global(.side-entry[aria-current="page"]) {
-    background: var(--color-surface-raised);
-    font-weight: var(--weight-medium);
-  }
-
-  .back {
+  /* « Revenir à Jarvis » is a link at the foot, as wide as its words. */
+  nav :global(.back) {
+    align-self: flex-start;
+    width: auto;
     margin-top: auto;
-    padding-block: var(--space-8);
+    padding: var(--space-8) var(--space-12);
     color: var(--color-text-muted);
+  }
+
+  nav :global(.back:hover) {
+    background: transparent;
+    color: var(--color-text);
   }
 
   h1 {
@@ -146,7 +125,7 @@
 
   .side-title {
     margin: 0;
-    padding: 0 var(--space-12) var(--space-16);
+    padding: 0 var(--space-12) var(--space-12);
     font-size: var(--text-body);
     font-weight: var(--weight-semibold);
   }

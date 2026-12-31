@@ -79,9 +79,9 @@ mod tests {
                 .expect("the tool is declared")
         };
         let look = tool("screen.look");
-        assert!(look.access.reads_only());
+        assert!(!look.effect.changes);
         assert!(look.untrusted_output);
         let list = tool("screen.list");
-        assert!(list.access.reads_only());
+        assert!(!list.effect.changes);
     }
 }

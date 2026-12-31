@@ -256,7 +256,7 @@ describe("the window that adds a connection", () => {
     publish(store, { status: "authorizing" });
     expect(dialog().textContent).toContain(texts.connections.authorizingHint);
     expect(dialog().textContent).toContain(texts.connections.dialog.pageOpened("Google"));
-    publish(store, { status: "connected", tools: [{ name: "a", description: "A.", confirm: "online_service" }] });
+    publish(store, { status: "connected", tools: [{ name: "a", description: "A.", effect: { changes: true, reversible: true, leaves: true, ask: "default" } }] });
     expect(dialog().querySelector('[role="status"]')?.textContent).toBe("C'est prêt");
     expect(dialog().textContent).toContain("Les autorisations se règlent dans Fonctions.");
     button(dialog(), "Terminer").click();

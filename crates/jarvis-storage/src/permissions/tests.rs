@@ -432,3 +432,35 @@ fn a_missing_permissions_file_is_none() {
     let path = temp.path().join("permissions.toml");
     assert_eq!(load_permissions(&path).unwrap(), None);
 }
+/// A `permissions.toml` saved by the previous version (its `validation` key,
+/// rules named after the tools) keeps every rule as it was recorded.
+#[test]
+fn rules_of_an_older_file_keep_their_effect() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("permissions.toml");
+    let old = "revision = 6\nvalidation = \"sensitive\"\nprotectedFolders = []\n\
+               forbiddenFolders = []\nfolderDeletion = false\n\n\
+               [[rules]]\ntool = \"files.delete\"\neffect = \"allow\"\n\n\
+               [[rules]]\ntool = \"mail.send\"\neffect = \"deny\"\n\n\
+               [[rules]]\ntool = \"notes.remove\"\neffect = \"ask\"\n";
+    std::fs::write(&path, old).unwrap();
+    let read = load_permissions(&path).unwrap().unwrap();
+    assert_eq!(
+        read.settings.rules,
+        [
+            PermissionRule {
+                tool: "files.delete".to_owned(),
+                effect: Decision::Allow,
+            },
+            PermissionRule {
+                tool: "mail.send".to_owned(),
+                effect: Decision::Deny,
+            },
+            PermissionRule {
+                tool: "notes.remove".to_owned(),
+                effect: Decision::Ask,
+            },
+        ]
+    );
+    assert_eq!(read.value_rules, ValueRules::default());
+}

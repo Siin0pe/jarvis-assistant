@@ -4,7 +4,7 @@
 //! card waits for the answer, a full stop when the step runs. Past
 //! `ANNOUNCEMENT_CHARS`, Jarvis says only the names of the steps.
 
-use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PermissionReason, PlannedCall, ToolCall};
+use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PlannedCall, ToolCall};
 
 use super::content;
 use crate::agent::PlanFacts;
@@ -30,7 +30,7 @@ pub(super) fn announcement(
     facts: &PlanFacts<'_>,
     calls: &[PlannedCall],
     said: &[String],
-    has_people: &dyn Fn(&ToolCall) -> bool,
+    keeps_recipients: &dyn Fn(&ToolCall) -> bool,
 ) -> String {
     let lang = facts.lang;
     let steps: Vec<String> = calls
@@ -75,9 +75,7 @@ pub(super) fn announcement(
             .as_ref()
             .filter(|_| {
                 let owner = planned.call.plugin_id.as_str();
-                let sends =
-                    planned.reason == Some(PermissionReason::SendMail) || has_people(&planned.call);
-                !(sends
+                !(keeps_recipients(&planned.call)
                     || content::is_named(&planned.call)
                     || owner.starts_with(CONNECTION_OWNER_PREFIX))
             })
@@ -134,7 +132,9 @@ fn lowercase_first(text: &str) -> String {
 mod tests {
     use std::collections::HashMap;
 
-    use jarvis_protocol::{AlwaysOffer, CORE_PLUGIN, PluginId, ToolCall, ToolCallId, ToolLabel};
+    use jarvis_protocol::{
+        AlwaysOffer, CORE_PLUGIN, PluginId, ToolAsk, ToolCall, ToolCallId, ToolEffect, ToolLabel,
+    };
     use serde_json::json;
 
     use super::*;
@@ -153,6 +153,12 @@ mod tests {
             summary: summary.to_owned(),
             read_only: false,
             reason: None,
+            effect: ToolEffect {
+                changes: true,
+                reversible: true,
+                leaves: false,
+                ask: ToolAsk::Default,
+            },
             needs_validation: false,
             value: None,
             folder: None,
@@ -173,7 +179,9 @@ mod tests {
             found: &[],
         };
         let said: Vec<String> = calls.iter().map(|call| call.summary.clone()).collect();
-        announcement(&facts, calls, &said, &|_| false)
+        announcement(&facts, calls, &said, &|call| {
+            call.plugin_id.as_str() == "jarvis.mail"
+        })
     }
 
     fn set(key: &str, value: &serde_json::Value) -> PlannedCall {
@@ -267,7 +275,6 @@ mod tests {
         // The mail plugin's, too (ADR-0162).
         let mut plugins = asked(planned("jarvis.mail", "mail.send", &said));
         plugins.call.label = Some(ToolLabel::en_fr("Send a mail", "Envoyer un mail"));
-        plugins.reason = Some(PermissionReason::SendMail);
         assert_eq!(
             spoken(Lang::Fr, &[plugins]),
             format!("{said}, je le fais ?")

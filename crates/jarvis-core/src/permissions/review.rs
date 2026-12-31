@@ -26,13 +26,14 @@ use crate::account_tool;
 use crate::agent::{PlanFacts, PlanGate, Reviewed, TOOL_TIMEOUT, Verdict};
 use crate::messages;
 
-/// Whether a call's card declares a `people` field.
-fn has_people(state: &State, call: &ToolCall) -> bool {
+/// Whether a call names recipients its card shows or its tool sends mail to.
+fn keeps_recipients(state: &State, call: &ToolCall) -> bool {
     state.policy(call).is_some_and(|rules| {
-        rules
-            .card
-            .iter()
-            .any(|field| field.kind == CardFieldKind::People)
+        rules.mail == Some(MailUse::Sends)
+            || rules
+                .card
+                .iter()
+                .any(|field| field.kind == CardFieldKind::People)
     })
 }
 
@@ -208,7 +209,9 @@ impl PlanGate for PermissionGate {
 
         let plan = ToolPlan {
             id: PlanId::new(Uuid::now_v7().to_string()),
-            announcement: announcement(facts, &planned, &said, &|call| has_people(&state, call)),
+            announcement: announcement(facts, &planned, &said, &|call| {
+                keeps_recipients(&state, call)
+            }),
             calls: planned,
             untrusted_sources: {
                 let state = self.inner.state.load();

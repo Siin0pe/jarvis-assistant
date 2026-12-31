@@ -1,10 +1,24 @@
 use std::sync::Arc;
 
-use jarvis_protocol::{PermissionReason, PlannedCall, PluginId, ToolCall};
+use jarvis_protocol::{PlannedCall, PluginId, ToolAsk, ToolCall, ToolEffect};
 
 use super::{
     AlwaysOffer, Answer, CancellationToken, CommandError, Event, EventBus, OpenCards,
     PermissionRequest, PlanId, SpokenAnswer, ToolCallId, ToolPlan, TurnId, UserDecision,
+};
+
+const EDIT: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: true,
+    leaves: false,
+    ask: ToolAsk::Default,
+};
+
+const SEND: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: false,
+    leaves: true,
+    ask: ToolAsk::EachTime,
 };
 
 fn plan() -> ToolPlan {
@@ -93,8 +107,8 @@ async fn a_mistyped_call_id_leaves_the_card_open() {
     assert_eq!(waiting.await.unwrap().unwrap().decision, UserDecision::Deny);
 }
 
-/// A step the card asks for, for `reason`.
-fn asked(reason: PermissionReason) -> PlannedCall {
+/// A step the card asks for, with `effect`.
+fn asked(effect: ToolEffect) -> PlannedCall {
     PlannedCall {
         call: ToolCall {
             id: ToolCallId::new("t1.1"),
@@ -107,7 +121,8 @@ fn asked(reason: PermissionReason) -> PlannedCall {
         },
         summary: "Remplacer « hello world » par « Bonjour »".to_owned(),
         read_only: false,
-        reason: Some(reason),
+        reason: None,
+        effect,
         needs_validation: true,
         value: None,
         folder: None,
@@ -119,7 +134,7 @@ fn asked(reason: PermissionReason) -> PlannedCall {
 /// A card after text from outside, for a step that stays on the
 /// computer and is said in one sentence: it takes a spoken « oui ».
 fn local_after_untrusted() -> ToolPlan {
-    let call = asked(PermissionReason::EditDocument);
+    let call = asked(EDIT);
     ToolPlan {
         id: PlanId::new("p1"),
         calls: vec![call],
@@ -196,7 +211,7 @@ async fn a_spoken_yes_never_teaches_a_procedure() {
 #[tokio::test]
 async fn a_spoken_yes_never_sends_something_out_after_untrusted_text() {
     let mut plan = local_after_untrusted();
-    plan.calls[0].reason = Some(PermissionReason::SendMail);
+    plan.calls[0].effect = SEND;
     let heard = [plan.id.clone()];
     assert_eq!(
         spoken(plan.clone(), UserDecision::AllowOnce, &heard).await,
@@ -212,7 +227,7 @@ async fn a_spoken_yes_never_sends_something_out_after_untrusted_text() {
 async fn a_spoken_yes_answers_a_card_without_untrusted_text_heard_or_not() {
     let mut plan = local_after_untrusted();
     plan.untrusted_sources.clear();
-    plan.calls[0].reason = Some(PermissionReason::SendMail);
+    plan.calls[0].effect = SEND;
     assert_eq!(
         spoken(plan.clone(), UserDecision::AllowOnce, &[]).await,
         (SpokenAnswer::Decided, Some(UserDecision::AllowOnce))
@@ -331,6 +346,12 @@ async fn a_card_that_adds_a_connection_takes_only_a_no_by_voice() {
         summary: "Ajouter la connexion mcp.example.com".to_owned(),
         read_only: false,
         reason: None,
+        effect: ToolEffect {
+            changes: true,
+            reversible: true,
+            leaves: true,
+            ask: ToolAsk::Never,
+        },
         needs_validation: true,
         value: None,
         folder: None,

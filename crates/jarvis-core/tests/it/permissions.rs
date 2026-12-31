@@ -16,7 +16,7 @@ use jarvis_core::{EventBus, OwnFolders, PermissionGate};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, CoreSettings, Decision, Engine, Event, Lang,
     NoticeLevel, PermissionReason, PermissionRule, PermissionSettings, PermissionStore,
-    PluginEngineSpec, PluginId, StoreError, UserDecision,
+    PluginEngineSpec, PluginId, StoreError, ToolAsk, UserDecision,
 };
 use support::{
     Paths, Saved, allowing, decide, next_card, policies, ran, settings, setup, setup_with, whole,
@@ -230,7 +230,7 @@ async fn a_tool_whose_policy_does_not_parse_never_runs() {
     // the gate keeps no rules for it, and a tool it does not know never runs
     // (ADR-0053, ADR-0116).
     let mut tools = policies();
-    tools[1].confirm = Some(PermissionReason::DeleteFile);
+    tools[1].effect.ask = ToolAsk::Default;
     s.engine
         .register(PluginEngineSpec {
             plugin_id: PluginId::new("jarvis.files"),

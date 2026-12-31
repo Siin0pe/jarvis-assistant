@@ -10,8 +10,8 @@ use crate::home::{HomeEntry, HomeOpen};
 use crate::ids::{PlanId, PluginId, ToolCallId};
 use crate::model::ModelHealth;
 use crate::permission::{AlwaysOffer, Decision, PlannedCall, ToolPlan};
-use crate::tool::Localized;
-use crate::tool::{ToolCall, ToolOutcome};
+use crate::plugin::{ToolAsk, ToolEffect};
+use crate::tool::{Localized, ToolCall, ToolOutcome};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::units::Timestamp;
 use crate::voice::{Lang, ListenState, VoiceHealth};
@@ -257,6 +257,12 @@ fn planned(call: ToolCall, summary: &str) -> PlannedCall {
         summary: summary.into(),
         read_only: true,
         reason: None,
+        effect: ToolEffect {
+            changes: false,
+            reversible: true,
+            leaves: false,
+            ask: ToolAsk::Never,
+        },
         needs_validation: false,
         value: None,
         folder: None,

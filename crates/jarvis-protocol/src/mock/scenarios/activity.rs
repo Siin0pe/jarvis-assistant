@@ -9,8 +9,9 @@ use serde_json::json;
 use crate::event::{Event, EventEnvelope};
 use crate::ids::{PlanId, ToolCallId};
 use crate::permission::{
-    AlwaysOffer, Decision, PermissionReason, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
+    AlwaysOffer, Decision, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
 };
+use crate::plugin::{ToolAsk, ToolEffect};
 use crate::tool::ToolOutcome::{Done, Failed};
 use crate::tool::{ToolCall, ToolContent, ToolLabel};
 use crate::turn::{LatencyStats, TurnStatus};
@@ -158,7 +159,13 @@ fn card(call: ToolCall) -> ToolPlan {
             call,
             summary: "Lancer npm test".into(),
             read_only: false,
-            reason: Some(PermissionReason::SystemCommand),
+            reason: None,
+            effect: ToolEffect {
+                changes: true,
+                reversible: true,
+                leaves: true,
+                ask: ToolAsk::Default,
+            },
             needs_validation: true,
             value: None,
             folder: None,

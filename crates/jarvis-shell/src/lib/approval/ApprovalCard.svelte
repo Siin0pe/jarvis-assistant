@@ -193,7 +193,7 @@
   <div class="answers">
     <!-- `aria-disabled`, not `disabled`: the button pressed keeps the focus,
          so a second answer or Escape still reaches the card. -->
-    <Button variant="primary" aria-disabled={busy} onclick={() => { if (!busy) onanswer("allow_once"); }}>
+    <Button size="regular" variant="primary" aria-disabled={busy} onclick={() => { if (!busy) onanswer("allow_once"); }}>
       {connection !== null
         ? connection.server.official
           ? texts.approval.addConnection
@@ -202,7 +202,7 @@
           ? texts.approval.run
           : localized(account, language())}
     </Button>
-    <Button aria-disabled={busy} onclick={() => { if (!busy) onanswer("deny"); }}>
+    <Button size="regular" aria-disabled={busy} onclick={() => { if (!busy) onanswer("deny"); }}>
       {account === null ? texts.approval.no : texts.approval.notNow}
     </Button>
   </div>

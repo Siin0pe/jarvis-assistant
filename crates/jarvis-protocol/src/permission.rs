@@ -5,6 +5,7 @@ use ts_rs::TS;
 
 use crate::connection::ConnectionCard;
 use crate::ids::PlanId;
+use crate::plugin::access::{ToolAsk, ToolEffect};
 use crate::tool::{Localized, ToolCall};
 /// Defined in the leaf `verdict`, which `plugin` and `tool` import too:
 /// none of them imports this module back (AGENTS.md, « Split by dependency
@@ -23,10 +24,15 @@ pub struct PlannedCall {
     /// tool's `summary` template, for example "supprimer
     /// Documents\\brouillon.docx".
     pub summary: String,
-    /// `true` when the tool only reads (`ToolPolicy::read_only`).
+    /// `true` when the tool only reads (`effect.changes` is `false`).
     pub read_only: bool,
-    /// The spec's reason to confirm, for a sensitive tool.
+    /// The guard of the core that asks this call each time, if one applies:
+    /// a protected folder, a sensitive setting or an earlier identifier.
     pub reason: Option<PermissionReason>,
+    /// The call's effect: the tool's declared effect, with its `ask` taken
+    /// from `confirmWhen` when it names no argument, raised to `each-time`
+    /// for a folder deleted with its content.
+    pub effect: ToolEffect,
     /// `true` when the user must validate this call before it runs, given
     /// its tool's permission and the rules.
     pub needs_validation: bool,
@@ -45,6 +51,36 @@ pub struct PlannedCall {
     /// it: its service, address, origin and whether it is official, from
     /// the search and never from the model's arguments (ADR-0178).
     pub connection: Option<ConnectionCard>,
+}
+
+impl PlannedCall {
+    /// Whether the call is asked each time, whatever the rules allow: a
+    /// guard of the core, or an effect that asks every time.
+    #[must_use]
+    pub fn this_time_only(&self) -> bool {
+        self.reason.is_some_and(PermissionReason::this_time_only)
+            || self.effect.ask == ToolAsk::EachTime
+    }
+
+    /// Whether the step stays on the computer: it sends nothing to a person
+    /// or a service online (ADR-0106).
+    #[must_use]
+    pub fn stays_on_the_computer(&self) -> bool {
+        match self.reason {
+            Some(PermissionReason::SensitiveSetting) => false,
+            Some(reason) => reason.stays_on_the_computer(),
+            None => self.effect.ask != ToolAsk::Never && !self.effect.leaves,
+        }
+    }
+
+    /// Whether the call deletes something, for the filled folder and the
+    /// spoken « oui, supprime-le » (ADR-0130). A guard of the core keeps its
+    /// own word: an earlier identifier or a protected folder asks for what
+    /// it names, not as a deletion.
+    #[must_use]
+    pub fn deletes(&self) -> bool {
+        self.reason.is_none() && self.effect.deletes()
+    }
 }
 
 /// What « always allow » keeps for a call, as the card offers it.
@@ -175,10 +211,7 @@ impl PermissionRequest {
                 .calls
                 .iter()
                 .filter(|call| call.needs_validation)
-                .all(|call| {
-                    call.reason
-                        .is_some_and(PermissionReason::stays_on_the_computer)
-                })
+                .all(PlannedCall::stays_on_the_computer)
                 && is_one_sentence(&plan.announcement));
         Self {
             plan,
@@ -222,8 +255,8 @@ pub enum UserDecision {
 /// A rule of `permissions.toml` (spec §6.6): the tool's own permission, set
 /// in the settings' plugin page: `allow` (« Toujours »), `ask` (« Demander »)
 /// or `deny` (« Jamais ») for every call of the tool, any tool (ADR-0084). A
-/// tool without one keeps its default: « Demander » when it has a reason to
-/// confirm (`ToolPolicy::confirm`), « Toujours » otherwise.
+/// tool without one keeps its default: « Demander » when its effect asks
+/// (`ToolPolicy::effect.ask`), « Toujours » otherwise.
 ///
 /// Applied by the core's `PermissionGate`, never by the plugin. Fields are
 /// `camelCase`, like the rest of `permissions.toml`.

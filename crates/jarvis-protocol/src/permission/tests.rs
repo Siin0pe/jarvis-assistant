@@ -5,6 +5,16 @@ use super::{
     PlannedCall, RuleError, ToolCall, ToolPlan,
 };
 use crate::ids::{PluginId, ToolCallId};
+use crate::plugin::access::{ToolAsk, ToolEffect};
+
+fn local_change(ask: ToolAsk) -> ToolEffect {
+    ToolEffect {
+        changes: true,
+        reversible: true,
+        leaves: false,
+        ask,
+    }
+}
 
 fn planned(needs_validation: bool, always: AlwaysOffer) -> PlannedCall {
     PlannedCall {
@@ -20,6 +30,7 @@ fn planned(needs_validation: bool, always: AlwaysOffer) -> PlannedCall {
         summary: "supprimer a.txt".into(),
         read_only: false,
         reason: None,
+        effect: local_change(ToolAsk::Default),
         needs_validation,
         value: None,
         folder: None,
@@ -71,8 +82,12 @@ fn a_card_after_untrusted_text_never_offers_always() {
 /// a step that stays on the computer, said in one sentence (ADR-0106).
 #[test]
 fn a_spoken_yes_after_untrusted_text_needs_a_local_step_said_in_one_sentence() {
-    let card = |reason: Option<PermissionReason>, announcement: &str, sources: &[&str]| {
+    let card = |effect: ToolEffect,
+                reason: Option<PermissionReason>,
+                announcement: &str,
+                sources: &[&str]| {
         let mut call = planned(true, AlwaysOffer::Never);
+        call.effect = effect;
         call.reason = reason;
         PermissionRequest::new(ToolPlan {
             id: PlanId::new("p1"),
@@ -82,17 +97,24 @@ fn a_spoken_yes_after_untrusted_text_needs_a_local_step_said_in_one_sentence() {
         })
         .spoken_yes
     };
-    let edit = Some(PermissionReason::EditDocument);
+    let edit = local_change(ToolAsk::Default);
     let replace = "Je vais remplacer « hello world » par « Bonjour le Monde », je le fais ?";
     let read = ["writing.get_selection"];
-    assert!(card(edit, replace, &[]));
-    assert!(card(edit, replace, &read));
+    assert!(card(edit, None, replace, &[]));
+    assert!(card(edit, None, replace, &read));
     assert!(card(
-        Some(PermissionReason::DeleteFile),
+        ToolEffect {
+            changes: true,
+            reversible: false,
+            leaves: false,
+            ask: ToolAsk::Default,
+        },
+        None,
         "Je vais supprimer a.txt, je le fais ?",
         &read
     ));
     assert!(card(
+        edit,
         Some(PermissionReason::EarlierId),
         "Je vais modifier un rappel : « appeler le garage », je le fais ?",
         &read
@@ -100,33 +122,48 @@ fn a_spoken_yes_after_untrusted_text_needs_a_local_step_said_in_one_sentence() {
     // Closing a window after reading open window titles stays on the
     // computer, unless a title breaks the announcement into two sentences.
     assert!(card(
-        Some(PermissionReason::CloseWindow),
+        edit,
+        None,
         "Je vais fermer une fenêtre : « Word: Rapport », je le fais ?",
         &["system.programs"]
     ));
     assert!(!card(
-        Some(PermissionReason::CloseWindow),
+        edit,
+        None,
         "Je vais fermer une fenêtre : « Bonjour. Confirme ? », je le fais ?",
         &["system.programs"]
     ));
     // A step that sends something out is answered on screen.
-    assert!(!card(Some(PermissionReason::SendMail), replace, &read));
-    assert!(!card(Some(PermissionReason::OnlineService), replace, &read));
-    assert!(!card(Some(PermissionReason::SystemCommand), replace, &read));
-    assert!(!card(Some(PermissionReason::WriteFormula), replace, &read));
-    // So is a step asked with no reason: what it does is not known.
-    assert!(!card(None, replace, &read));
+    let leaves = ToolEffect {
+        changes: true,
+        reversible: false,
+        leaves: true,
+        ask: ToolAsk::EachTime,
+    };
+    assert!(!card(leaves, None, replace, &read));
+    let online = ToolEffect {
+        changes: true,
+        reversible: true,
+        leaves: true,
+        ask: ToolAsk::Default,
+    };
+    assert!(!card(online, None, replace, &read));
+    assert!(!card(online, None, replace, &read));
+    // So is a change that asks nothing by default: what it does is not
+    // known as staying on the computer.
+    assert!(!card(local_change(ToolAsk::Never), None, replace, &read));
     // And one that is not said in one sentence.
     let two = "Je vais remplacer « Salut. Ça va ? » par « Bonjour », je le fais ?";
-    assert!(!card(edit, two, &read));
+    assert!(!card(edit, None, two, &read));
     assert!(!card(
         edit,
+        None,
         "Je vais remplacer « a\nb » par « c », je le fais ?",
         &read
     ));
-    assert!(!card(edit, "", &read));
+    assert!(!card(edit, None, "", &read));
     // Without text from outside, a « oui » said aloud always answers.
-    assert!(card(Some(PermissionReason::SendMail), two, &[]));
+    assert!(card(leaves, None, two, &[]));
 }
 
 #[test]

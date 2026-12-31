@@ -412,7 +412,7 @@ fn server(spec: &ServerSpec) -> Option<KnownServer> {
                     name: tool.name.to_owned(),
                     label: tool.label.map(|(en, fr)| ToolLabel::en_fr(en, fr)),
                     receipt: tool.receipt.map(|(en, fr)| Localized::en_fr(en, fr)),
-                    confirm: tool.confirm,
+                    effect: tool.effect,
                     card: tool
                         .card
                         .iter()

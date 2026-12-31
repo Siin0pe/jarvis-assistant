@@ -68,7 +68,7 @@
             {
               name: "list_events",
               description: "",
-              confirm: "online_service",
+              effect: { changes: true, reversible: true, leaves: true, ask: "default" },
               suggestion: { en: "What's on my calendar?", fr: "Qu'est-ce que j'ai de prévu ?" },
             },
           ],
@@ -88,7 +88,7 @@
             {
               name: "search_threads",
               description: "",
-              confirm: "online_service",
+              effect: { changes: true, reversible: true, leaves: true, ask: "default" },
               suggestion: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" },
             },
           ],

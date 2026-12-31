@@ -7,7 +7,7 @@ use std::path::Path;
 
 use jarvis_protocol::{
     CONNECTION_OWNER_PREFIX, CORE_PLUGIN, KnownServices, Lang, MailUse, PermissionSettings,
-    PluginId, ToolCall, ToolEffect, ToolOutcome, ToolRules,
+    PluginId, ToolCall, ToolOutcome, ToolRules,
 };
 
 use super::assess::{self, FolderKey};
@@ -57,13 +57,7 @@ impl State {
     /// nothing. Never of a core tool: some that only read for the gate act
     /// for the user (`ui.show`, `listen.pause`).
     pub(super) fn changes_nothing(&self, call: &ToolCall) -> bool {
-        !assess::is_core(call)
-            && self.policy(call).is_some_and(|policy| match policy.effect {
-                ToolEffect::Reads { .. }
-                | ToolEffect::ReadsShallow { .. }
-                | ToolEffect::ChangesNothing => true,
-                ToolEffect::Changes { .. } => false,
-            })
+        !assess::is_core(call) && self.policy(call).is_some_and(|policy| policy.reads_only())
     }
 
     /// The arguments of `call` that name an object by an identifier a tool
@@ -80,9 +74,9 @@ impl State {
         let online = call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX);
         self.changes_nothing(call)
             || online
-                && self.policy(call).is_some_and(|policy| {
-                    matches!(policy.effect, ToolEffect::Changes { receipt: None, .. })
-                })
+                && self
+                    .policy(call)
+                    .is_some_and(|policy| policy.receipt.is_none())
     }
 
     /// What `tool` of `plugin` does for the user's mails. A plugin turned off
@@ -113,9 +107,7 @@ impl State {
     /// Kept after a plugin is turned off so an earlier turn still counts,
     /// while an active policy for the same owner shadows its stale entry.
     pub(super) fn changes_heard(&self, tool: &str) -> bool {
-        let is_changing_heard = |policy: &ToolRules| {
-            policy.hears_request && matches!(policy.effect, ToolEffect::Changes { .. })
-        };
+        let is_changing_heard = |policy: &ToolRules| policy.hears_request && policy.effect.changes;
         self.policies.iter().any(|((owner, name), policy)| {
             owner.as_str() != CORE_PLUGIN && name == tool && is_changing_heard(policy)
         }) || self.left.iter().any(|((owner, name), policy)| {
@@ -150,7 +142,7 @@ impl State {
     /// is slow (ADR-0108).
     pub(super) fn slow(&self, call: &ToolCall, lang: Lang) -> Option<String> {
         let policy = self.policy(call)?;
-        policy.effect.slow().map(|slow| slow.get(lang).to_owned())
+        policy.slow().map(|slow| slow.get(lang).to_owned())
     }
 
     /// What the user is told of `call`, ended as `outcome` (ADR-0132): `None`
@@ -225,7 +217,7 @@ fn keys(resolver: &dyn PathResolver, folders: &[String]) -> std::io::Result<Vec<
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{FileOpener, Localized, PluginId, ToolEffect};
+    use jarvis_protocol::{FileOpener, Localized, PluginId, ToolAsk, ToolEffect};
 
     use super::*;
     use crate::permissions::test_support::call;
@@ -269,19 +261,22 @@ mod tests {
         let mut state = state();
         let plugin = PluginId::new("jarvis.reminders");
         let other = PluginId::new("jarvis.notes");
-        let change = ToolEffect::Changes {
-            confirm: None,
-            receipt: None,
+        let change = ToolEffect {
+            changes: true,
+            reversible: true,
+            leaves: false,
+            ask: ToolAsk::Never,
+        };
+        let read = ToolEffect {
+            changes: false,
+            reversible: true,
+            leaves: false,
+            ask: ToolAsk::Never,
         };
         for (owner, name, hears_request, effect) in [
-            (&plugin, "reminders.create", true, change.clone()),
-            (
-                &plugin,
-                "reminders.list",
-                true,
-                ToolEffect::Reads { slow: None },
-            ),
-            (&plugin, "reminders.peek", true, ToolEffect::ChangesNothing),
+            (&plugin, "reminders.create", true, change),
+            (&plugin, "reminders.list", true, read),
+            (&plugin, "reminders.peek", true, read),
             (&other, "notes.add", false, change),
         ] {
             state.policies.insert(
@@ -310,9 +305,17 @@ mod tests {
         let mut state = state();
         let reminders = PluginId::new("jarvis.reminders");
         let other = PluginId::new("jarvis.notes");
-        let change = ToolEffect::Changes {
-            confirm: None,
-            receipt: None,
+        let change = ToolEffect {
+            changes: true,
+            reversible: true,
+            leaves: false,
+            ask: ToolAsk::Never,
+        };
+        let read = ToolEffect {
+            changes: false,
+            reversible: true,
+            leaves: false,
+            ask: ToolAsk::Never,
         };
         let rule = |hears_request, effect| ToolRules {
             hears_request,
@@ -322,7 +325,7 @@ mod tests {
         // A disabled plugin's changing tool that hears still counts.
         state.left.insert(
             (reminders.clone(), "reminders.create".to_owned()),
-            rule(true, change.clone()),
+            rule(true, change),
         );
         assert!(state.changes_heard("reminders.create"));
         // Another owner with the same tool name does not hide it.
@@ -333,7 +336,7 @@ mod tests {
         // Re-registering the same owner without `hearsRequest` shadows `left`.
         state.policies.insert(
             (reminders, "reminders.create".to_owned()),
-            rule(false, ToolEffect::Reads { slow: None }),
+            rule(false, read),
         );
         assert!(!state.changes_heard("reminders.create"));
     }
@@ -377,10 +380,7 @@ mod tests {
             state.policies.insert(
                 (PluginId::new(&owner), tool.to_owned()),
                 ToolRules {
-                    effect: ToolEffect::Changes {
-                        confirm: None,
-                        receipt,
-                    },
+                    receipt,
                     ..assess::core_policy("settings.set").expect("a core tool")
                 },
             );
@@ -446,17 +446,23 @@ mod tests {
     #[test]
     fn only_a_plugins_tool_whose_manifest_says_so_changes_nothing() {
         let mut state = state();
+        let read = ToolEffect {
+            changes: false,
+            reversible: true,
+            leaves: false,
+            ask: ToolAsk::Never,
+        };
+        let change = ToolEffect {
+            changes: true,
+            reversible: true,
+            leaves: false,
+            ask: ToolAsk::Never,
+        };
         for (tool, effect) in [
-            ("reminders.list", ToolEffect::Reads { slow: None }),
-            ("files.list", ToolEffect::ReadsShallow { slow: None }),
-            ("mail.fill", ToolEffect::ChangesNothing),
-            (
-                "reminders.cancel",
-                ToolEffect::Changes {
-                    confirm: None,
-                    receipt: None,
-                },
-            ),
+            ("reminders.list", read),
+            ("files.list", read),
+            ("mail.fill", read),
+            ("reminders.cancel", change),
         ] {
             state.policies.insert(
                 (PluginId::new("jarvis.some"), tool.to_owned()),
@@ -524,12 +530,10 @@ mod tests {
     fn a_slow_tool_says_its_wait_in_the_turns_language() {
         let mut state = state();
         let look = ToolRules {
-            effect: ToolEffect::Reads {
-                slow: Some(Localized::en_fr(
-                    "I'm looking at your screen.",
-                    "Je regarde ton écran.",
-                )),
-            },
+            slow: Some(Localized::en_fr(
+                "I'm looking at your screen.",
+                "Je regarde ton écran.",
+            )),
             ..assess::core_policy("ui.show").expect("a core tool")
         };
         // The same read, with no wait sentence.

@@ -2,8 +2,8 @@
 // and its permission (« Toujours », « Demander », « Jamais »), any of the
 // three for any tool. A tool's permission is its rule in
 // `permission.settings` (ADR-0084); without one the tool keeps its default,
-// « Demander » when it has a reason to confirm, else « Toujours », as the
-// core's gate does. Pure: the page sends what these return with
+// « Demander » when its effect asks, else « Toujours », as the core's gate
+// does. Pure: the page sends what these return with
 // `permission.update`, and the core checks it.
 
 import { language } from "../language.svelte";
@@ -12,7 +12,7 @@ import type { PermissionSettings } from "../protocol/PermissionSettings";
 import type { ToolPolicy } from "../protocol/ToolPolicy";
 import { texts } from "../texts";
 import type { ToolLevel, ToolRisk } from "../texts/plugins";
-import { readsOnly } from "../tool-access";
+import { deletes, readsOnly } from "../tool-access";
 import { toolLabel } from "../tool-label";
 
 /** The levels, in the order the page offers them. */
@@ -20,15 +20,8 @@ export const LEVELS: readonly ToolLevel[] = ["always", "ask", "never"];
 
 /** What the tool does to the data: it only reads, deletes, or changes something. */
 export function risk(policy: ToolPolicy): ToolRisk {
-  if (readsOnly(policy.access) || policy.access === "changesNothing") return "read";
-  switch (policy.confirm) {
-    case "delete_file":
-    case "delete_folder":
-    case "delete_data":
-      return "delete";
-    default:
-      return "change";
-  }
+  if (readsOnly(policy.effect)) return "read";
+  return deletes(policy.effect) ? "delete" : "change";
 }
 
 /** The tool's name for the user, in the HUD's language: its label, else its summary, else its name. */
@@ -37,9 +30,9 @@ export function toolTitle(policy: ToolPolicy): string {
   return toolLabel(policy.label, lang)?.text ?? policy.summary?.[lang] ?? policy.summary?.en ?? policy.name;
 }
 
-/** What the tool does with no rule of its own: it asks when it has a reason to confirm. */
+/** What the tool does with no rule of its own: it asks when its effect asks. */
 export function defaultLevel(policy: ToolPolicy): ToolLevel {
-  return policy.confirm === null ? "always" : "ask";
+  return policy.effect.ask === "never" ? "always" : "ask";
 }
 
 const STRENGTH: Record<Decision, number> = { allow: 0, ask: 1, deny: 2 };

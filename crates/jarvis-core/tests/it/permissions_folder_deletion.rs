@@ -11,7 +11,8 @@ use std::time::Duration;
 use fakes::{calls, context, run, says, text_of};
 use jarvis_core::{Cards, SpokenAnswer};
 use jarvis_protocol::{
-    Command, CommandOutcome, Event, HudView, PermissionReason, PermissionSettings, UserDecision,
+    Command, CommandOutcome, Event, HudView, PermissionReason, PermissionSettings, ToolAsk,
+    UserDecision,
 };
 use support::{Setup, allowing, next_card, ran, settings, setup};
 
@@ -119,7 +120,8 @@ async fn once_the_user_turns_it_on_the_same_request_is_asked() {
         async move { run(&engine, request).await }
     });
     let plan = next_card(&mut s.events).await;
-    assert_eq!(plan.calls[0].reason, Some(PermissionReason::DeleteFolder));
+    assert_eq!(plan.calls[0].reason, None);
+    assert_eq!(plan.calls[0].effect.ask, ToolAsk::EachTime);
     assert_eq!(
         plan.announcement,
         "Je vais supprimer full et tout ce qu'il contient, définitivement si la corbeille est \
@@ -194,8 +196,8 @@ async fn a_refusal_deletes_nothing() {
 #[tokio::test]
 async fn turned_off_while_the_card_is_open_a_yes_deletes_nothing() {
     for (path, reason) in [
-        ("/real/a/full", PermissionReason::DeleteFolder),
-        ("/real/secret/full", PermissionReason::ProtectedFolder),
+        ("/real/a/full", None),
+        ("/real/secret/full", Some(PermissionReason::ProtectedFolder)),
     ] {
         let mut s = deleting(&[path], on(settings())).await;
         let request = context("supprime ce dossier", vec![]);
@@ -205,7 +207,7 @@ async fn turned_off_while_the_card_is_open_a_yes_deletes_nothing() {
             async move { run(&engine, request).await }
         });
         let plan = next_card(&mut s.events).await;
-        assert_eq!(plan.calls[0].reason, Some(reason));
+        assert_eq!(plan.calls[0].reason, reason);
         let outcome = s
             .gate
             .try_handle(Command::PermissionUpdate {

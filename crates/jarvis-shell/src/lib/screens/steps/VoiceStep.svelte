@@ -20,6 +20,7 @@
   import { newest } from "../../settings/revision";
   import { type Sentence, texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
+  import ListItem from "../../ui/ListItem.svelte";
   import LanguageButtons from "../LanguageButtons.svelte";
   import {
     chosenVoice,
@@ -224,8 +225,7 @@
       {:else if listed !== null}
         <div class="voices">
           {#each rows as voice (voice.id)}
-            <button
-              type="button"
+            <ListItem
               class="voice"
               aria-pressed={chosen?.id === voice.id}
               aria-disabled={putting || !mayChoose(voice)}
@@ -237,7 +237,7 @@
               {#if !voice.installed}
                 <span class="state">{texts.journey.voiceStep.downloading}</span>
               {/if}
-            </button>
+            </ListItem>
           {/each}
         </div>
       {/if}
@@ -292,41 +292,14 @@
     color: var(--color-text);
   }
 
-  .voice[aria-disabled="true"] {
-    cursor: not-allowed;
-  }
-
   .voices {
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
-  .voice {
-    display: flex;
-    align-items: center;
+  .voices :global(.voice) {
     gap: var(--space-12);
-    width: 100%;
     min-height: var(--target-min);
-    padding: 0;
-    border: 0;
     border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
-    background: none;
-    color: var(--color-text-soft);
-    font: inherit;
-    font-size: var(--text-body);
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .voice:hover:not(:disabled) {
-    color: var(--color-text);
-  }
-
-  .voice[aria-pressed="true"] {
-    color: var(--color-text);
-  }
-
-  .voice:disabled {
-    color: var(--color-text-muted);
   }
 
   /* The chosen voice, in the rail's language: a filled accent dot. */
@@ -339,7 +312,7 @@
     border-radius: 50%;
   }
 
-  .voice[aria-pressed="true"] .mark {
+  .voices :global(.voice[aria-pressed="true"] .mark) {
     border-color: var(--color-accent);
     background: var(--color-accent);
   }

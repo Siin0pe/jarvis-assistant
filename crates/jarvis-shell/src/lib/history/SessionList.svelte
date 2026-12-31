@@ -5,6 +5,8 @@
   import { focusOnMount } from "../nav/focus";
   import type { SessionId } from "../protocol/SessionId";
   import { texts } from "../texts";
+  import Button from "../ui/Button.svelte";
+  import ListItem from "../ui/ListItem.svelte";
   import TextField from "../ui/TextField.svelte";
   import { groupByDay, timeLabel } from "./days";
   import type { HistoryList, ListFailure } from "./list.svelte";
@@ -71,7 +73,7 @@
   {:else if list.failure !== null}
     <div class="note" role="alert">
       <p>{message(list.failure)}</p>
-      <button type="button" class="retry" onclick={() => void list.search(text)}>{texts.history.retry}</button>
+      <Button class="retry" onclick={() => void list.search(text)}>{texts.history.retry}</Button>
     </div>
   {:else if list.sessions.length === 0}
     <p class="note" role="status">
@@ -83,15 +85,15 @@
       <ul>
         {#each group.items as session (session.id)}
           <li data-session-id={session.id}>
-            <button
-              type="button"
+            <ListItem
+              stack
               class="side-entry conversation"
               aria-current={session.id === selected ? "true" : undefined}
               onclick={() => onselect(session.id)}
             >
               <span class="preview">{session.preview || texts.history.untitled}</span>
               <span class="time">{timeLabel(session.updatedAtMs)}</span>
-            </button>
+            </ListItem>
           </li>
         {/each}
       </ul>
@@ -101,7 +103,7 @@
     {:else if list.moreFailure !== null}
       <div class="note" role="alert">
         <p>{texts.history.moreFailed}</p>
-        <button type="button" class="retry" onclick={() => void list.more()}>{texts.history.retry}</button>
+        <Button variant="quiet" class="retry" onclick={() => void list.more()}>{texts.history.retry}</Button>
       </div>
     {/if}
   {/if}
@@ -145,23 +147,10 @@
     list-style: none;
   }
 
-  /* A side entry (`Frame.svelte`) on two lines. */
-  .conversation {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    padding: var(--space-8) var(--space-12);
-  }
-
   .preview {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-  }
-
-  .conversation[aria-current="true"] {
-    background: var(--color-surface-raised);
-    font-weight: var(--weight-medium);
   }
 
   .time {
@@ -178,17 +167,6 @@
 
   .note p {
     margin: 0 0 var(--space-8);
-  }
-
-  .retry {
-    min-height: var(--target-inline);
-    padding: 0;
-    font: inherit;
-    color: var(--color-accent);
-    background: none;
-    border: 0;
-    cursor: pointer;
-    text-decoration: underline;
   }
 
   .end {

@@ -16,7 +16,7 @@ fn only_what_is_playing_is_a_reading_and_a_title_is_text_from_outside() {
         .map(|tool| {
             (
                 tool.name.as_str(),
-                tool.access.reads_only(),
+                !tool.effect.changes,
                 tool.untrusted_output,
             )
         })

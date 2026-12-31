@@ -3,8 +3,7 @@ import type { CardField } from "./CardField";
 import type { Localized } from "./Localized";
 import type { MailUse } from "./MailUse";
 import type { PathLookup } from "./PathLookup";
-import type { PermissionReason } from "./PermissionReason";
-import type { ToolAccess } from "./ToolAccess";
+import type { ToolEffect } from "./ToolEffect";
 import type { ToolLabel } from "./ToolLabel";
 
 /**
@@ -18,24 +17,24 @@ export type ToolPolicy = {
  */
 name: string, 
 /**
- * Why the tool needs confirmation, if it does (rule 2). It gives the
- * tool's default permission: « Demander » with a reason, « Toujours »
- * without (ADR-0084).
+ * What the tool does, in neutral terms: whether it changes something,
+ * whether that change is reversible, whether it leaves the computer and
+ * when it asks. An absent or unreadable effect reads as a change that
+ * cannot be taken back, leaves the computer and asks every time.
  */
-confirm: PermissionReason | null, 
+effect: ToolEffect, 
 /**
  * Confirm only when this argument is present and not empty, for
- * example `/attendees` for an event that invites people; needs
- * `confirm`.
+ * example `/attendees` for an event that invites people; needs an
+ * effect that asks (`effect.ask` is not `never`).
  */
 confirmWhen: string | null, 
 /**
- * What the tool does to the user's data: one value, so a combination
- * the gate cannot judge (a shallow tool that writes, a read that changes
- * nothing besides) cannot be written. A tool that changes something is
- * the default.
+ * Whether the tool reads one level only, the path it is given and what
+ * is directly in it, never what is below (ADR-0054). Only for a tool
+ * that does not change anything (`effect.changes` is `false`).
  */
-access: ToolAccess, 
+shallow: boolean, 
 /**
  * Template of the sentence shown on the plan and the card, in each
  * language, with arguments as JSON pointers in braces, for example
@@ -49,8 +48,8 @@ summary: Localized | null,
  * done, in the past, for example
  * `{ en = "Reminder cancelled", fr = "Rappel annulé" }`. The core adds
  * the name of an object the call names by its id (ADR-0132). Only for a
- * tool that changes something (`changes`); without it, the receipt
- * says the summary is done.
+ * tool that changes something (`effect.changes`); without it, the
+ * receipt says the summary is done.
  */
 receipt?: Localized, 
 /**
@@ -62,20 +61,19 @@ label?: ToolLabel,
 /**
  * JSON pointers of the arguments that are paths, for example `/path`.
  * The gate canonicalizes them, checks the protected folders (rule 1) and
- * sends the canonical values to the tool. For a tool whose access is not
- * `readsShallow`, a path that holds a guarded folder is judged too
+ * sends the canonical values to the tool. For a tool that is not
+ * `shallow`, a path that holds a guarded folder is judged too
  * (ADR-0054): give the paths the tool changes or walks, not their
  * parent.
  */
 paths: Array<string>, 
 /**
  * How the gate resolves a missing folder segment in `paths` (ADR-0092):
- * `exact` or `spokenFolders`. Without it, reading tools (`reads`,
- * `readsShallow`, `changesNothing`) use `spokenFolders` and changing
- * tools (`changes`) stay `exact`; a tool that changes state without
- * modifying files on disk (for example opening an existing folder)
- * declares `pathLookup = "spokenFolders"`. Requires `paths` and no
- * `confirm`.
+ * `exact` or `spokenFolders`. Without it, reading tools (`changes =
+ * false`) use `spokenFolders` and changing tools stay `exact`; a tool
+ * that changes state without modifying files on disk (for example
+ * opening an existing folder) declares `pathLookup = "spokenFolders"`.
+ * Requires `paths` and an effect that does not ask (`ask = "never"`).
  */
 pathLookup?: PathLookup, 
 /**
@@ -134,8 +132,8 @@ opens: Array<string>,
  * the tool takes long enough for the user to wonder, for example
  * `{ en = "I'm looking at your screen.", fr = "Je regarde ton écran." }`.
  * The core says it at the call, never the model (ADR-0108). Only for
- * a tool that only reads (`reads`, `readsShallow`): any other has its
- * plan announced already.
+ * a tool that does not change anything (`effect.changes` is `false`):
+ * any other has its plan announced already.
  */
 slow?: Localized, 
 /**
@@ -149,6 +147,6 @@ suggestion?: Localized,
  * The fields of the tool's approval card, in the order they read: the
  * labels, the people an action goes to (`people`) and the long texts
  * (`text`), last after an empty line. An argument no field names is
- * shown raw after them. Only for a tool that does not only read.
+ * shown raw after them. Only for a tool that changes something.
  */
 card?: Array<CardField>, };

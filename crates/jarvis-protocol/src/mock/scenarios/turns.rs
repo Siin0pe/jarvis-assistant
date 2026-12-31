@@ -6,8 +6,9 @@ use crate::event::{Event, EventEnvelope};
 use crate::ids::{PlanId, PluginId, ToolCallId};
 use crate::model::ModelHealth;
 use crate::permission::{
-    AlwaysOffer, Decision, PermissionReason, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
+    AlwaysOffer, Decision, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
 };
+use crate::plugin::{ToolAsk, ToolEffect};
 use crate::tool::{ToolCall, ToolOutcome, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::{Lang, ListenState, WakeSource};
@@ -93,7 +94,13 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
             call: delete_call(None),
             summary: "supprimer Documents\\brouillon.docx".into(),
             read_only: false,
-            reason: Some(PermissionReason::DeleteFile),
+            reason: None,
+            effect: ToolEffect {
+                changes: true,
+                reversible: false,
+                leaves: false,
+                ask: ToolAsk::Default,
+            },
             needs_validation: true,
             value: Some("C:\\Users\\me\\Documents\\brouillon.docx".into()),
             folder: None,

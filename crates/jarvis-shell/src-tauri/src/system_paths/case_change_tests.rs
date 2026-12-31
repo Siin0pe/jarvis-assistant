@@ -8,7 +8,7 @@ use std::sync::Arc;
 use jarvis_core::{EventBus, OwnFolders, PermissionGate, PlanFacts, PlanGate, Verdict};
 use jarvis_protocol::{
     AlwaysOffer, Command, Event, Lang, Localized, PermissionReason, PermissionSettings, PluginId,
-    ToolAccess, ToolCall, ToolCallId, ToolPolicy, TurnId, UserDecision,
+    ToolAsk, ToolCall, ToolCallId, ToolEffect, ToolPolicy, TurnId, UserDecision,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -20,9 +20,14 @@ fn files_move() -> ToolPolicy {
     ToolPolicy {
         ids: Vec::new(),
         name: "files.move".to_owned(),
-        confirm: None,
+        effect: ToolEffect {
+            changes: true,
+            reversible: true,
+            leaves: false,
+            ask: ToolAsk::Never,
+        },
         confirm_when: None,
-        access: ToolAccess::Changes,
+        shallow: false,
         summary: Some(Localized::en_fr(
             "Move {/from} to {/to}",
             "Déplacer {/from} vers {/to}",

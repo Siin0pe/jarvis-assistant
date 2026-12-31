@@ -9,6 +9,7 @@
   import { texts } from "../texts";
   import type { ToolLevel } from "../texts/plugins";
   import Button from "../ui/Button.svelte";
+  import Segmented from "../ui/Segmented.svelte";
   import { LEVELS, toolLines } from "./tools";
 
   let {
@@ -51,20 +52,13 @@
           <span class="title">{line.title}</span>
           <span class="risk" class:changes={line.risk !== "read"}>{line.riskText}</span>
         </p>
-        <div class="levels" role="group" aria-label={line.title}>
-          {#each LEVELS as wanted (wanted)}
-            <button
-              type="button"
-              aria-pressed={line.level === wanted}
-              aria-disabled={busy}
-              onclick={() => {
-                if (!busy && line.level !== wanted) onlevel(line.policy, wanted);
-              }}
-            >
-              {texts.functions.levels[wanted]}
-            </button>
-          {/each}
-        </div>
+        <Segmented
+          options={LEVELS.map((wanted) => ({ value: wanted, label: texts.functions.levels[wanted] }))}
+          value={line.level}
+          disabled={busy}
+          onchoose={(wanted) => onlevel(line.policy, wanted)}
+          label={line.title}
+        />
       </li>
     {/each}
   </ul>
@@ -120,42 +114,6 @@
 
   .risk.changes {
     color: var(--color-warning);
-  }
-
-  .levels {
-    display: inline-flex;
-    border: var(--stroke-hairline) solid var(--color-line);
-    border-radius: var(--radius);
-  }
-
-  .levels button {
-    min-height: var(--target-compact);
-    padding: 0 var(--space-12);
-    font: inherit;
-    font-size: var(--text-body);
-    color: var(--color-text-soft);
-    background: transparent;
-    border: 0;
-    cursor: pointer;
-  }
-
-  .levels button + button {
-    border-left: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .levels button:hover {
-    background: var(--color-surface-raised);
-  }
-
-  .levels button[aria-pressed="true"] {
-    color: var(--color-on-accent);
-    font-weight: var(--weight-medium);
-    background: var(--color-accent);
-  }
-
-  .levels button[aria-disabled="true"] {
-    cursor: default;
-    opacity: var(--opacity-disabled);
   }
 
   .foot {

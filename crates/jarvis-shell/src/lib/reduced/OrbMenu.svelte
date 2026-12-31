@@ -7,6 +7,7 @@
   // component decides nothing (`reduced/orb_menu.ts`).
   import { onMount } from "svelte";
   import { texts } from "../texts";
+  import ListItem from "../ui/ListItem.svelte";
   import { menuItems, type OrbMenuItem, type OrbMenuState } from "./orb_menu";
 
   let {
@@ -98,9 +99,9 @@
   {onkeydown}
 >
   {#each menuItems(core) as item (item)}
-    <button type="button" role="menuitem" tabindex="-1" onclick={() => onchoose(item)}>
+    <ListItem role="menuitem" tabindex={-1} onclick={() => onchoose(item)}>
       {label(item)}
-    </button>
+    </ListItem>
   {/each}
 </div>
 
@@ -112,37 +113,11 @@
     min-width: 210px;
     display: flex;
     flex-direction: column;
-    padding: var(--space-4) 0;
+    padding: var(--space-8) 0;
     background: var(--color-scrim);
     border: var(--stroke-hairline) solid var(--color-line-soft);
     box-shadow: var(--shadow-window);
     animation: up var(--duration-enter) var(--ease-out) both;
-  }
-
-  .menu button {
-    display: block;
-    width: 100%;
-    min-height: var(--target-compact);
-    padding: var(--space-8) var(--space-16);
-    border: 0;
-    background: none;
-    text-align: left;
-    font: inherit;
-    font-size: var(--text-body);
-    color: var(--color-text);
-    cursor: pointer;
-  }
-
-  .menu button:hover {
-    background: var(--color-accent-fill);
-    color: var(--color-accent);
-  }
-
-  /* The ring is the global `:focus-visible` (`base.css`); the item also
-     takes the hover ground, which does not move the focus. */
-  .menu button:focus-visible {
-    background: var(--color-accent-fill);
-    color: var(--color-accent);
   }
 
   @keyframes up {

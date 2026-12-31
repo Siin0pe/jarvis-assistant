@@ -19,8 +19,8 @@ use jarvis_core::{EventBus, Orchestrator, SessionManager};
 use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
 use jarvis_protocol::{
     AlwaysOffer, Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang, ListenState,
-    Notice, PermissionReason, PermissionRequest, PlanId, PlannedCall, PluginId, ToolCall,
-    ToolCallId, ToolPlan, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
+    Notice, PermissionRequest, PlanId, PlannedCall, PluginId, ToolAsk, ToolCall, ToolCallId,
+    ToolEffect, ToolPlan, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
 };
 use support::{
     DrivenEngine, FakeCards, done, eventually, next, said, setup, setup_engine_with_cards,
@@ -251,7 +251,13 @@ async fn oui_answers_the_card_with_the_plans_jarvis_said_aloud() {
             },
             summary: "remplacer « hello » par « Bonjour »".to_owned(),
             read_only: false,
-            reason: Some(PermissionReason::EditDocument),
+            reason: None,
+            effect: ToolEffect {
+                changes: true,
+                reversible: true,
+                leaves: false,
+                ask: ToolAsk::Default,
+            },
             needs_validation: true,
             value: None,
             folder: None,

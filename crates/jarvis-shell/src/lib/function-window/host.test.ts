@@ -21,9 +21,11 @@ function plugin(id: string, tools: string[], page: string | null = "window/index
         skills: null,
         tools: tools.map((name) => ({
           name,
-          confirm: null,
+          effect: reads.includes(name)
+            ? { changes: false, reversible: true, leaves: false, ask: "never" as const }
+            : { changes: true, reversible: true, leaves: false, ask: "never" as const },
           confirmWhen: null,
-          access: reads.includes(name) ? "reads" : "changes",
+          shallow: false,
           summary: null,
           label: null,
           paths: [],

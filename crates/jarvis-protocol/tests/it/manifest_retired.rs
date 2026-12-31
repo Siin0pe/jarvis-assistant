@@ -31,7 +31,7 @@ fn retired_surfaces_are_refused_with_their_name() {
         ("engine.hooks", "[engine]\nhooks = [\"turn.before\"]\n"),
         (
             "engine.tools.liveData",
-            "[engine]\ntools = [{ name = \"x.a\", access = \"reads\" }, { name = \"x.b\", access = \"reads\", liveData = true }]\n",
+            "[engine]\ntools = [{ name = \"x.a\", effect = { changes = false, reversible = true, leaves = false, ask = \"never\" } }, { name = \"x.b\", effect = { changes = false, reversible = true, leaves = false, ask = \"never\" }, liveData = true }]\n",
         ),
         (
             "engine.tools.liveData",

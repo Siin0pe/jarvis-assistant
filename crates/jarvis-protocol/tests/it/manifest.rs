@@ -1,7 +1,7 @@
 //! `jarvis-plugin.toml`: the spec's example parses, each validation rule refuses.
 
 // Every public type of the manifest is reachable from the crate root.
-use jarvis_protocol::{DuplicateKind, ManifestError, PathLookup, PermissionReason, PluginManifest};
+use jarvis_protocol::{DuplicateKind, ManifestError, PathLookup, PluginManifest, ToolAsk};
 use jarvis_protocol::{
     EngineSurface, FrontSurface, McpServerDecl, PluginMeta, PluginPermission, SettingKind,
     SettingValue,
@@ -32,8 +32,8 @@ hosts = ["api.search.brave.com"]
 mcp = [{ name = "search", bin = "jarvis-websearch" }]
 skills = "skills/"
 tools = [
-  { name = "search.save", confirm = "delete_file", confirmWhen = "/overwrite", paths = ["/path"], summary = { en = "Save to {/path}", fr = "Enregistrer dans {/path}" } },
-  { name = "search.query", access = "reads", summary = { en = 'Search "{/query}"', fr = "Chercher « {/query} »" } },
+  { name = "search.save", effect = { changes = true, reversible = false, leaves = false, ask = "default" }, confirmWhen = "/overwrite", paths = ["/path"], summary = { en = "Save to {/path}", fr = "Enregistrer dans {/path}" } },
+  { name = "search.query", effect = { changes = false, reversible = true, leaves = false, ask = "never" }, summary = { en = 'Search "{/query}"', fr = "Chercher « {/query} »" } },
 ]
 
 [[settings]]
@@ -71,9 +71,9 @@ fn spec_example_parses() {
     assert_eq!(manifest.plugin.hosts, ["api.search.brave.com"]);
     let engine = manifest.engine.unwrap();
     assert_eq!(engine.mcp[0].bin, "jarvis-websearch");
-    assert_eq!(engine.tools[0].confirm, Some(PermissionReason::DeleteFile));
-    assert!(!engine.tools[0].access.reads_only());
-    assert!(engine.tools[1].access.reads_only());
+    assert_eq!(engine.tools[0].effect.ask, ToolAsk::Default);
+    assert!(engine.tools[0].effect.changes);
+    assert!(!engine.tools[1].effect.changes);
     assert_eq!(manifest.settings[1].kind, SettingKind::Secret);
     assert_eq!(manifest.settings[2].default, Some(SettingValue::Number(5)));
 }
@@ -111,10 +111,6 @@ fn unknown_fields_are_refused() {
 fn unknown_values_are_refused() {
     assert!(matches!(
         with("\"network\"", "\"registry\""),
-        Err(ManifestError::Parse(_))
-    ));
-    assert!(matches!(
-        with("delete_file", "format_disk"),
         Err(ManifestError::Parse(_))
     ));
 }
@@ -295,7 +291,10 @@ fn confirm_when_needs_confirm_and_a_pointer() {
         Err(ManifestError::BadPointer(_))
     ));
     assert!(matches!(
-        with("confirm = \"delete_file\", confirmWhen", "confirmWhen"),
+        with(
+            "effect = { changes = true, reversible = false, leaves = false, ask = \"default\" }, confirmWhen",
+            "effect = { changes = true, reversible = false, leaves = false, ask = \"never\" }, confirmWhen"
+        ),
         Err(ManifestError::ConfirmWhenWithoutConfirm(_))
     ));
 }
@@ -321,7 +320,7 @@ fn snake_case_keys_are_refused() {
 #[test]
 fn path_lookup_parses_in_toml_and_requires_paths_without_confirm() {
     let valid = format!(
-        "{MINIMAL}[engine]\nskills = \"skills/\"\ntools = [{{ name = \"x.open\", paths = [\"/path\"], pathLookup = \"spokenFolders\" }}]\n"
+        "{MINIMAL}[engine]\nskills = \"skills/\"\ntools = [{{ name = \"x.open\", effect = {{ changes = true, reversible = true, leaves = false, ask = \"never\" }}, paths = [\"/path\"], pathLookup = \"spokenFolders\" }}]\n"
     );
     let manifest = PluginManifest::from_toml(&valid).unwrap();
     assert_eq!(
@@ -335,11 +334,11 @@ fn path_lookup_parses_in_toml_and_requires_paths_without_confirm() {
         ),
         Err(ManifestError::PathLookupWithoutPaths(_))
     ));
+    let confirmed = format!(
+        "{MINIMAL}[engine]\nskills = \"skills/\"\ntools = [{{ name = \"x.open\", effect = {{ changes = true, reversible = true, leaves = false, ask = \"default\" }}, paths = [\"/path\"], pathLookup = \"spokenFolders\" }}]\n"
+    );
     assert!(matches!(
-        with(
-            "paths = [\"/path\"]",
-            "paths = [\"/path\"], pathLookup = \"spokenFolders\""
-        ),
+        PluginManifest::from_toml(&confirmed),
         Err(ManifestError::SpokenFoldersWithConfirm(_))
     ));
 }
