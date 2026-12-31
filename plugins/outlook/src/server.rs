@@ -220,6 +220,7 @@ impl ServerHandler for OutlookServer {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        self.handle_call(request, &context.meta, context.ct.clone()).await
+        self.handle_call(request, &context.meta, context.ct.clone())
+            .await
     }
 }

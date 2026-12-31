@@ -165,7 +165,8 @@ async fn call_tool_routes_by_name_reads_meta_tokens_and_returns_names() {
             .expect("an unlinked account is a tool error"),
     );
     assert_eq!(unlinked.is_error, Some(true), "{unlinked:?}");
-    assert!(fake.requests("GET /v1.0/me/mailFolders/inbox/messages?").is_empty());
+    let inbox = fake.requests("GET /v1.0/me/mailFolders/inbox/messages?");
+    assert!(inbox.is_empty());
 
     // Pre-cancelled call: error result without hitting Graph.
     let cancelled = CancellationToken::new();
