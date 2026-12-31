@@ -5,6 +5,8 @@
   import type { Snippet } from "svelte";
   import Button from "../ui/Button.svelte";
   import Checkbox from "../ui/Checkbox.svelte";
+  import FoldedMessage from "../ui/FoldedMessage.svelte";
+  import IconButton from "../ui/IconButton.svelte";
   import RadioCard from "../ui/RadioCard.svelte";
   import Select from "../ui/Select.svelte";
   import Switch from "../ui/Switch.svelte";
@@ -32,6 +34,10 @@
     { name: "Bouton principal", cell: primary },
     { name: "Bouton secondaire", cell: secondary },
     { name: "Bouton danger", cell: danger },
+    { name: "Bouton à icône", cell: iconButton },
+    { name: "Bouton à icône enfoncé", cell: pressedButton },
+    { name: "Croix de fermeture", cell: closeCross },
+    { name: "Message replié", cell: folded },
     { name: "Interrupteur", cell: switchCell },
     { name: "Case à cocher", cell: checkbox },
     { name: "Carte de choix", cell: radioCard },
@@ -50,6 +56,26 @@
 
 {#snippet danger(state: DemoState)}
   <Button variant="danger" disabled={state === "disabled"}>Annuler</Button>
+{/snippet}
+
+{#snippet iconButton(state: DemoState)}
+  <IconButton label="Historique" icon="history" tip="right" aria-disabled={state === "disabled"} />
+{/snippet}
+
+{#snippet pressedButton(state: DemoState)}
+  <IconButton label="Couper le micro" tipText="Rétablir le micro" icon="micoff" tip="right" pressed warning aria-disabled={state === "disabled"} />
+{/snippet}
+
+{#snippet closeCross(state: DemoState)}
+  <IconButton label="Fermer" icon="close" size="small" aria-disabled={state === "disabled"} />
+{/snippet}
+
+{#snippet folded(state: DemoState)}
+  {#if state === "disabled"}
+    <span class="text-caption" aria-label="sans objet">—</span>
+  {:else}
+    <FoldedMessage message="Le disque est presque plein." hint="Afficher le message" onclick={() => {}} />
+  {/if}
 {/snippet}
 
 {#snippet switchCell(state: DemoState)}

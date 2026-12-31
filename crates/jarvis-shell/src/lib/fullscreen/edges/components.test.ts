@@ -66,8 +66,6 @@ describe("Header", () => {
     expect(headerStyle).toMatch(/\.actions\s*\{[^}]*margin-right:/);
     expect(headerStyle).not.toMatch(/\.actions\s*\{[^}]*margin-left:/);
     const cornerStyle = styleOf(CornerActionsSource);
-    expect(cornerStyle).toMatch(/\.tooltip\s*\{[^}]*right:\s*0/);
-    expect(cornerStyle).not.toMatch(/\.tooltip\s*\{[^}]*left:\s*0/);
     expect(cornerStyle).toMatch(/\.help\s*\{[^}]*right:\s*0/);
     expect(cornerStyle).not.toMatch(/\.help\s*\{[^}]*left:\s*0/);
   });
@@ -96,6 +94,8 @@ describe("Header", () => {
       "Réglages",
       "Historique",
     ]);
+    // In the top right corner, each opens toward the screen.
+    expect([settings, history].every((b) => b.querySelector(".tooltip")?.classList.contains("below-end"))).toBe(true);
     settings.focus();
     expect(document.activeElement).toBe(settings);
     history.focus();

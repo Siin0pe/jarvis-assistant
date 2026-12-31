@@ -49,6 +49,8 @@ describe("the voice button of the full screen", () => {
 
     publish(2, false);
     expect(words(root)).toBe("Rétablir le son");
+    expect(button(root).getAttribute("aria-label")).toBe("Couper le son");
+    expect(button(root).getAttribute("aria-pressed")).toBe("true");
     button(root).click();
     expect(sent.at(-1)).toEqual({ type: "voice.output", enabled: true });
   });
@@ -87,7 +89,8 @@ describe("the voice button of the full screen", () => {
       const root = render(VoiceOutput, { on: true, send });
       button(root).click();
       await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toBe(said));
-      expect(words(root)).toBe("Couper le son");
+      expect(root.querySelector(".tooltip"), "over the refusal").toBeNull();
+      expect(button(root).getAttribute("aria-label")).toBe("Couper le son");
     }
   });
 
