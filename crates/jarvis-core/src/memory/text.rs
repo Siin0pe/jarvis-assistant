@@ -7,10 +7,10 @@ use crate::messages;
 
 /// Longest preference or procedure steps, in characters of UTF-8.
 ///
-/// A preference or a procedure is a short text of the user's words, and the
-/// longest request kept is [`MEMORY_ITEM_MAX_BYTES`] bytes. The byte limit also applies, so
-/// that four recalled items still fit the system prompt's budget whatever
-/// the script.
+/// A preference or a procedure is a short text of the user's words. The
+/// limit of [`MEMORY_ITEM_MAX_BYTES`] bytes also applies, so that four
+/// recalled items still fit the system prompt's budget whatever the
+/// script.
 pub(crate) const PREFERENCE_MAX_CHARS: usize = 300;
 
 /// Longest procedure task name, in characters of UTF-8: same short-name bound

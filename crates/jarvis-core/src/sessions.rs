@@ -38,8 +38,6 @@ pub(crate) fn cut_unheard(turn: &Turn) -> bool {
 pub(crate) struct OpenSession {
     head: SessionHead,
     turns: Vec<Arc<Turn>>,
-    /// How many of `turns` were read back by `history.resume`.
-    resumed: usize,
 }
 
 impl OpenSession {
@@ -54,7 +52,6 @@ impl OpenSession {
                 created_at_ms: session.created_at_ms,
                 updated_at_ms: session.updated_at_ms,
             },
-            resumed: session.turns.len(),
             turns: session.turns.into_iter().map(Arc::new).collect(),
         }
     }
@@ -69,7 +66,6 @@ impl OpenSession {
                 updated_at_ms: now,
             },
             turns: Vec::new(),
-            resumed: 0,
         }
     }
 
@@ -85,13 +81,6 @@ impl OpenSession {
     /// The turns the next one reads as history, one pointer each.
     pub(crate) fn context(&self) -> Vec<Arc<Turn>> {
         self.turns.clone()
-    }
-
-    /// The turns since the conversation was opened: what the memory takes at
-    /// its close. A resumed one gave its earlier requests when it closed then,
-    /// and they may have been corrected or forgotten since.
-    pub(crate) fn context_since_opened(&self) -> Vec<Arc<Turn>> {
-        self.turns.get(self.resumed..).unwrap_or_default().to_vec()
     }
 
     /// Adds `turn` on `profile` at `now`.

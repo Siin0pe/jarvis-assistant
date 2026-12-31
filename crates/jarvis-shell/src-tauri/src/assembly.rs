@@ -20,10 +20,10 @@ use std::sync::Arc;
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    ConnectionHost, EventBus, HomeReader, HomeWatch, JourneyHost, LanguageGate, Memory,
-    ModelInstaller, ModelsFolderService, Onboarding, Orchestrator, OrchestratorConfig,
-    OrchestratorPorts, PermissionGate, PluginHost, ProfileManager, Profiles, RecognitionChoice,
-    ServerSearch, SessionManager, StatusBoard, Telemetry, ToolRegistry, UpdateManager,
+    ConnectionHost, EventBus, HomeReader, HomeWatch, JourneyHost, LanguageGate, ModelInstaller,
+    ModelsFolderService, Onboarding, Orchestrator, OrchestratorConfig, OrchestratorPorts,
+    PermissionGate, PluginHost, ProfileManager, Profiles, RecognitionChoice, ServerSearch,
+    SessionManager, StatusBoard, Telemetry, ToolRegistry, UpdateManager,
 };
 use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
@@ -87,8 +87,6 @@ pub struct Jarvis {
     permissions: PermissionGate,
     /// The conversations, recorded in `jarvis.db`.
     sessions: Arc<SessionManager>,
-    /// The long-term memory, flushed at the end.
-    memory: Arc<Memory>,
     voice: Arc<VoiceServiceClient>,
     /// Answers `status`.
     status: StatusBoard,
@@ -386,7 +384,7 @@ impl Jarvis {
             &orchestrator,
         );
         Ok(Self {
-            updates: update_manager(data, &bus, updater, &orchestrator, &sessions, &memory),
+            updates: update_manager(data, &bus, updater, &orchestrator, &sessions),
             orchestrator,
             settings,
             autostart_asked,
@@ -397,7 +395,6 @@ impl Jarvis {
             server,
             permissions,
             sessions,
-            memory,
             voice,
             status,
             telemetry,
