@@ -6,7 +6,7 @@ use jarvis_protocol::{
 use super::messages::{assistant, text_part};
 use super::{
     Arc, BTreeMap, CONNECTIONS, ChatMessage, HashMap,
-    KnownConnection, LINKABLE, LINKABLE_RULE, Lang, LinkableAccount, MemoryItem,
+    KnownConnection, LINKABLE, Lang, LinkableAccount, MemoryItem,
     OFF_PLUGINS, OffPlugin, ReplayedNames, SkillEntry, TurnContext, conversation, input_text,
     is_attached_paths, past_turn, system_prompt, this_request,
 };
@@ -263,12 +263,6 @@ fn names_no_example_tool_or_service_whether_plugins_are_on_or_off() {
     for word in ["mails, agenda", "Drive files", "(mails"] {
         assert!(!prompt.contains(word), "{word} in prompt:\n{prompt}");
     }
-    assert!(
-        prompt.contains(
-            ". When a request needs one, never say you cannot: call connections.link, then go on.\n"
-        ),
-        "{prompt}"
-    );
 }
 
 #[test]

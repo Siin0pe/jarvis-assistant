@@ -75,15 +75,10 @@ fn the_prompt_offers_the_accounts_the_user_can_link() {
     let prompt = system_prompt(&context(), &[], &[], &[], &every_account());
     assert!(
         prompt.contains(&format!(
-            "{LINKABLE}Google Agenda, Gmail, Google Drive, Google Sheets, Google Docs, Google Slides, Outlook, Agenda Outlook{LINKABLE_RULE}"
+            "{LINKABLE}Google Agenda, Gmail, Google Drive, Google Sheets, Google Docs, Google Slides, Outlook, Agenda Outlook.\n"
         )),
         "{prompt}"
     );
-    assert!(
-        LINKABLE_RULE.contains(crate::account_tool::CONNECTIONS_LINK),
-        "the line names the tool that links one"
-    );
-
     let none = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(!none.contains(LINKABLE), "{none}");
 }

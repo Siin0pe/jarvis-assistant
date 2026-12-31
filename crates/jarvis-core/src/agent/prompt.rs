@@ -47,13 +47,8 @@ pub(crate) const OFF_PLUGINS: &str = "Plugins installed but off:\n";
 /// Introduces the user's online accounts.
 pub(crate) const CONNECTIONS: &str = "Connections to online accounts: ";
 
-/// Introduces the accounts the user can link, or connect again: a request one of them serves
-/// gets it offered, never « I cannot » (ADR-0134).
+/// Introduces the accounts the user can link, or connect again (ADR-0134).
 pub(crate) const LINKABLE: &str = "Accounts not connected: ";
-
-/// Follows the names after [`LINKABLE`].
-pub(crate) const LINKABLE_RULE: &str = ". When a request needs one, never say you cannot: call \
-connections.link, then go on.\n";
 
 /// The role line, before the system's name.
 const ROLE: &str = "You are Jarvis, a voice assistant running locally on the user's computer";
@@ -161,7 +156,7 @@ pub(crate) fn system_prompt(
             let separator = if index == 0 { "" } else { ", " };
             prompt.extend([separator, account.name.as_str()]);
         }
-        prompt.push_str(LINKABLE_RULE);
+        prompt.push_str(".\n");
     }
     prompt
 }
