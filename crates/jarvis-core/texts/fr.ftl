@@ -1,8 +1,6 @@
 # Catalogue du cœur (ADR-0175) : ce que Jarvis affiche et dit.
 paused = Je me mets en pause.
-here = Oui, je suis là.
 goodbye = Au revoir.
-nothing-said = Je n'ai encore rien répondu.
 still-answering = Je n'ai pas fini de répondre.
 confirm-on-screen = Confirme celle-là à l'écran.
 no-card-open = Je ne t'avais rien demandé.

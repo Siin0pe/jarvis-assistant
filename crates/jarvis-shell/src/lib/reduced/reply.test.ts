@@ -2,7 +2,7 @@
 // The reduced window's reply box, mounted in `OrbWindow` on the app's `HudStore`:
 // shows the request and received answer in text (voice on or off), handles
 // short turns, visibility, snapshots, speech tail after `turn.ended`, closing,
-// « répète », approval cards, notices, endings, scrolling and focus.
+// speech under another id, approval cards, notices, endings, scrolling and focus.
 import { flushSync } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -241,7 +241,7 @@ describe("the reduced window's reply box", () => {
     expect(replyOf(root)).toBeNull();
   });
 
-  it("reopens on « répète » spoken aloud under a fresh speech id, but never on a voice test", () => {
+  it("reopens on speech under another id, but never on a voice test", () => {
     const { store, root } = mountBubble();
     send(store, "turn-1", {
       type: "turn.started", lang: "fr",
@@ -259,10 +259,9 @@ describe("the reduced window's reply box", () => {
     expect(replyOf(root)).toBeNull();
     send(store, null, { type: "speech.state", speaking: false });
 
-    // « répète » speaks under a fresh non-null speech id (`direct.rs`).
-    send(store, "speech-repeat-1", { type: "speech.state", speaking: true });
+    send(store, "speech-9", { type: "speech.state", speaking: true });
     expect(find(root, ".reply .answer").textContent).toBe("Il est 10 h.");
-    send(store, "speech-repeat-1", { type: "speech.state", speaking: false });
+    send(store, "speech-9", { type: "speech.state", speaking: false });
     expect(find(root, ".reply .answer").textContent).toBe("Il est 10 h.");
   });
 
@@ -435,7 +434,7 @@ describe("the reduced window's reply box", () => {
     expect(replyOf(root)).toBeNull();
   });
 
-  it("does not reopen a turn without text when « répète » says an earlier answer", () => {
+  it("does not reopen a turn without text on speech under another id", () => {
     const { store, root } = mountBubble();
     send(store, "turn-1", {
       type: "turn.started", lang: "fr",
@@ -451,7 +450,7 @@ describe("the reduced window's reply box", () => {
     closeButton(root).click();
     flushSync();
 
-    send(store, "speech-repeat-1", { type: "speech.state", speaking: true });
+    send(store, "speech-9", { type: "speech.state", speaking: true });
     expect(replyOf(root)).toBeNull();
   });
 

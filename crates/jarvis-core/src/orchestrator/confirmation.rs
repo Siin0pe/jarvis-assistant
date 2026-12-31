@@ -12,13 +12,9 @@ use crate::{messages, quiet_tool};
 pub(super) enum Confirmation {
     /// « pause »: listening stopped, the conversation is kept.
     Paused,
-    /// « tu es là ? »: Jarvis is there.
-    Here,
     /// « au revoir »: the conversation ended.
     Goodbye,
-    /// « répète » or « plus court » before any answer.
-    NothingSaid,
-    /// « répète » while a turn runs.
+    /// A command refused because a turn runs, which goes on.
     StillAnswering,
     /// « oui » to a card that takes it on screen only
     /// ([`SpokenAnswer::OnScreenOnly`](super::SpokenAnswer::OnScreenOnly)).
@@ -53,9 +49,7 @@ impl Confirmation {
     pub(super) fn text(self, lang: Lang) -> String {
         match self {
             Self::Paused => quiet_tool::paused_text(lang),
-            Self::Here => messages::here(lang),
             Self::Goodbye => messages::goodbye(lang),
-            Self::NothingSaid => messages::nothing_said(lang),
             Self::StillAnswering => messages::still_answering(lang),
             Self::OnScreen => messages::confirm_on_screen(lang),
             Self::NoCardOpen => messages::no_card_open(lang),
@@ -80,13 +74,7 @@ mod tests {
     fn every_confirmation_is_written_in_the_users_language() {
         for (confirmation, french, english) in [
             (Confirmation::Paused, "Je me mets en pause.", "Pausing."),
-            (Confirmation::Here, "Oui, je suis là.", "Yes, I'm here."),
             (Confirmation::Goodbye, "Au revoir.", "Goodbye."),
-            (
-                Confirmation::NothingSaid,
-                "Je n'ai encore rien répondu.",
-                "I haven't answered anything yet.",
-            ),
             (
                 Confirmation::StillAnswering,
                 "Je n'ai pas fini de répondre.",

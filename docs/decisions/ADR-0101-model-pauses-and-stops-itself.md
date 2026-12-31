@@ -1,6 +1,6 @@
 # ADR-0101: The model pauses or stops itself when the user asks it in their own words
 
-- Status: Proposed; the spoken pause phrases of its JAR-485 amendment amended by [ADR-0195](ADR-0195-four-slots-and-a-short-intent-request.md)
+- Status: Proposed; the spoken pause phrases of its JAR-485 amendment amended by [ADR-0195](ADR-0195-four-slots-and-a-short-intent-request.md); point 5 superseded by [ADR-0216](ADR-0216-phrases-about-the-answer-go-to-the-model.md)
 - Date: 2026-12-13
 - Ticket: JAR-375
 - Replaces: point 4 of [ADR-0083](ADR-0083-rest-and-pause-on-request.md)

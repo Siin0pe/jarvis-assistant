@@ -423,7 +423,7 @@ async fn a_cut_question_shows_the_rest_of_the_answer() {
 }
 
 /// A question whose end never comes, its voice gone, does not hide the end
-/// of what is said later under another id (« répète »).
+/// of what is said later under another id.
 #[tokio::test(start_paused = true)]
 async fn another_speech_ends_beside_a_question_without_an_end() {
     let mut s = Asked::start(true).await;

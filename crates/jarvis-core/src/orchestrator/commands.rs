@@ -207,7 +207,7 @@ impl Orchestrator {
             plugin_id: action.plugin_id.clone(),
             text: label,
         };
-        started(self.start_with(input, None, None, Some(action)).await)
+        started(self.start_with(input, None, Some(action)).await)
     }
 
     /// Whether `config.toml` has the profile `name`.

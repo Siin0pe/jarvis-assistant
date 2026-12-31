@@ -162,7 +162,7 @@ export interface HudState {
   speaking: Since<boolean>;
   /**
    * The turn whose words Jarvis says, from `speech.state`'s envelope: not
-   * always the turn shown (« répète », a spoken notice).
+   * always the turn shown (a card's question, a spoken notice).
    */
   speechTurn: TurnId | null;
   /** Sound levels, 0 to 100. */

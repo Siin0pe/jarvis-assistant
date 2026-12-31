@@ -14,10 +14,6 @@ pub enum DirectCommand {
     /// « arrête d'écouter », « au revoir », « goodbye »: stop listening and
     /// close the session (EF-27).
     EndSession,
-    /// « répète »: say the last answer again.
-    Repeat,
-    /// « plus court »: ask for a shorter answer.
-    Shorter,
     /// « oui », « yes »: accept the pending card.
     Yes,
     /// « non », « no »: refuse the pending card.
@@ -34,6 +30,4 @@ pub enum DirectCommand {
     /// « oui, relance-le »: turn on again the plugin whose notice asks for
     /// it.
     Relaunch,
-    /// « es-tu là ? », « tu es là ? »: say that Jarvis is there.
-    Presence,
 }

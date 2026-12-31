@@ -3,47 +3,34 @@
 //! anything else starts a turn.
 //!
 //! « stop » cuts the voice and the turn (EF-05); the short intent request's
-//! `pause` pauses listening (EF-26); « au revoir » ends the conversation (EF-27); « répète » says the
-//! last answer again; « plus court » starts a turn that asks the model for a
-//! shorter version of it; « nouvelle conversation » closes the session and
-//! goes on listening; « coupe ta voix » and « reparle » are `voice.output`;
-//! « oui, relance-le » turns on again the plugin given up after
-//! its crashes; « tu es là ? » is answered « Oui, je suis là. »; « oui » and « non » answer the card the running
-//! turn waits on (ADR-0010), for the calls exactly as the card shows them;
+//! `pause` pauses listening (EF-26); « au revoir » ends the conversation
+//! (EF-27); « nouvelle conversation » closes the session and goes on
+//! listening; « coupe ta voix » and « reparle » are `voice.output`;
+//! « oui, relance-le » turns on again the plugin given up after its crashes;
+//! « oui » and « non » answer the card the running turn waits on (ADR-0010),
+//! for the calls exactly as the card shows them;
 //! a « oui » the card does not take by voice is asked on screen (ADR-0030,
 //! ADR-0106, ADR-0156). Any other phrase over a card is a request for the
 //! model (ADR-0190).
 //! A short ready-made phrase confirms what the user cannot see happen, in
 //! the language they spoke.
 
-use std::sync::Arc;
-
-use jarvis_protocol::{CommandError, CommandOutcome, Lang, NoticeLevel, TurnId, UserInput};
-use uuid::Uuid;
+use jarvis_protocol::{CommandError, CommandOutcome, Lang, NoticeLevel, UserInput};
 
 use super::Orchestrator;
 use super::confirmation::Confirmation;
 use super::ports::SpokenAnswer;
-use super::speech::SpeechFilter;
 use super::spoken::{Spoken, SpokenAt};
-use super::tool_names::ToolNames;
 use crate::DirectCommand;
 use crate::events::Delivery;
-use crate::sentence::SentenceSplitter;
-
-/// What the model reads, beside the request, of a turn started by « plus
-/// court »: the user's words stay the request.
-pub(super) const SHORTER: &str = "The user asks for a shorter version of your last answer: \
-     say it again in one or two short sentences, without anything new.";
 
 /// Who handles a spoken request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Handled {
     /// A direct command, run without the model.
     Here,
-    /// The model: a turn starts, with the instruction told
-    /// beside its request, if any.
-    ByTheModel(Option<&'static str>),
+    /// The model: a turn starts.
+    ByTheModel,
 }
 
 impl Orchestrator {
@@ -51,23 +38,21 @@ impl Orchestrator {
     /// else goes to the model.
     pub(super) async fn on_said(&self, text: String, lang: Lang, at: SpokenAt) {
         let handled = match DirectCommand::recognize(&text) {
-            None => Handled::ByTheModel(None),
+            None => Handled::ByTheModel,
             Some(command) => {
                 // Never the transcript: it is what the user said (ENF-10).
                 tracing::debug!(?command, "direct command");
                 self.run(command, lang, Spoken::of(&text, at)).await
             }
         };
-        if let Handled::ByTheModel(instruction) = handled {
+        if handled == Handled::ByTheModel {
             // As a typed request (`turn.submit`): a model that cannot answer
             // starts no turn, which would only fail.
             if self.model_ready().is_err() {
                 self.confirm(Confirmation::ModelNotReady, lang);
                 return;
             }
-            let started = self
-                .start_with(UserInput::Voice { text, lang }, Some(at), instruction, None)
-                .await;
+            let started = self.start(UserInput::Voice { text, lang }, Some(at)).await;
             // Its one refusal: an update is being installed.
             if started.is_err() {
                 self.confirm(Confirmation::UpdateInstalling, lang);
@@ -99,13 +84,6 @@ impl Orchestrator {
                 self.end_conversation().await;
                 self.confirm(Confirmation::Goodbye, lang);
             }
-            DirectCommand::Repeat => self.repeat(lang).await,
-            DirectCommand::Shorter => {
-                if self.shared.lock().session.has_answer() {
-                    return Handled::ByTheModel(Some(SHORTER));
-                }
-                self.confirm(Confirmation::NothingSaid, lang);
-            }
             DirectCommand::Yes | DirectCommand::No => {
                 if command == DirectCommand::Yes
                     && (self.may_be_his_voice(&spoken).await
@@ -119,7 +97,7 @@ impl Orchestrator {
                     // No turn runs: « oui » answers what Jarvis asked, the
                     // model reads it.
                     None => {
-                        return Handled::ByTheModel(None);
+                        return Handled::ByTheModel;
                     }
                     Some(SpokenAnswer::Decided) => {}
                     Some(SpokenAnswer::OnScreenOnly) => {
@@ -154,16 +132,8 @@ impl Orchestrator {
             DirectCommand::Relaunch => {
                 // No plugin waits: the words are for the model.
                 if !self.relaunch(lang).await {
-                    return Handled::ByTheModel(None);
+                    return Handled::ByTheModel;
                 }
-            }
-            DirectCommand::Presence => {
-                // The answer is an exchange: a follow-up window opens. Not
-                // over a running turn, whose own end opens it.
-                if self.running_turn().await.is_none() {
-                    self.listen.answered().await;
-                }
-                self.confirm(Confirmation::Here, lang);
             }
         }
         Handled::Here
@@ -240,55 +210,6 @@ impl Orchestrator {
                 reason: refused.text(lang),
             },
         })
-    }
-
-    /// Says the last answer again, in its own language. A running turn is
-    /// left alone: the request it answers, or the card it waits on, would be
-    /// lost. With the voice off, shows the answer again instead.
-    ///
-    /// The speech is spoken under an id of its own and ended under that id
-    /// ([`VoiceLink::end_turn`](jarvis_protocol::VoiceLink::end_turn)): the
-    /// voice then reports its `tts.ended`, which clears `speech.state` and
-    /// opens the follow-up window like any other answer.
-    async fn repeat(&self, lang: Lang) {
-        if self.running_turn().await.is_some() {
-            self.confirm(Confirmation::StillAnswering, lang);
-            return;
-        }
-        let Some(turn) = self.shared.lock().session.last_answer() else {
-            self.confirm(Confirmation::NothingSaid, lang);
-            return;
-        };
-        self.listen.on_activity().await;
-        if !self.voice_output() {
-            self.bus
-                .notify(NoticeLevel::Info, turn.output.clone(), Delivery::Shown);
-            return;
-        }
-        let mut splitter = SentenceSplitter::new();
-        let mut sentences = splitter.feed_lines(&turn.output);
-        sentences.extend(splitter.flush_lines());
-        // Its own id, not the answer's: a « stop » that cut the answer
-        // leaves the voice silent for that turn, and its first word heard
-        // (ENF-01) is never this one.
-        let speech_id = TurnId::new(Uuid::now_v7().to_string());
-        self.voice.stop().await;
-        let names = ToolNames::new(&self.plugins.spoken_tools(), turn.lang);
-        let mut filter = SpeechFilter::new(Arc::new(names));
-        let mut spoke = false;
-        for text in sentences.iter().filter_map(|s| filter.speakable_next(s)) {
-            if let Err(err) = self.voice.speak(text, speech_id.clone(), turn.lang).await {
-                tracing::warn!(turn_id = %turn.id.as_str(), error = %err, "cannot repeat the answer");
-                break;
-            }
-            spoke = true;
-        }
-        // The voice is told that no more sentences come, as a turn tells it:
-        // without that end, it never sends `tts.ended`, so the HUD keeps
-        // `speech.state` on and the automatic pause stays held.
-        if spoke {
-            self.voice.end_turn(speech_id).await;
-        }
     }
 
     /// Confirms a command with a ready-made phrase in `lang`: said aloud

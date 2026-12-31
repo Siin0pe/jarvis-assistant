@@ -1,8 +1,6 @@
 # The core's catalogue (ADR-0175): what Jarvis shows and says.
 paused = Pausing.
-here = Yes, I'm here.
 goodbye = Goodbye.
-nothing-said = I haven't answered anything yet.
 still-answering = I'm not done answering yet.
 confirm-on-screen = Confirm that one on screen.
 no-card-open = I hadn't asked you anything.

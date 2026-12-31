@@ -137,16 +137,6 @@ impl OpenSession {
         self.turns.last().map(Arc::as_ref)
     }
 
-    /// The last turn that answered something, shared: « répète » reads it
-    /// again.
-    pub(crate) fn last_answer(&self) -> Option<Arc<Turn>> {
-        self.turns
-            .iter()
-            .rev()
-            .find(|turn| !turn.output.trim().is_empty())
-            .cloned()
-    }
-
     /// The turn not ended yet, if any: the last one, while it runs or waits
     /// on a card.
     pub(crate) fn running(&self) -> Option<&TurnId> {
@@ -164,11 +154,6 @@ impl OpenSession {
     /// Whether the conversation has a turn yet: an empty one is not shown.
     pub(crate) fn is_empty(&self) -> bool {
         self.turns.is_empty()
-    }
-
-    /// Whether a turn answered something yet.
-    pub(crate) fn has_answer(&self) -> bool {
-        self.turns.iter().any(|turn| !turn.output.trim().is_empty())
     }
 
     /// The turn `id`, to change. Copied first only when an engine still
