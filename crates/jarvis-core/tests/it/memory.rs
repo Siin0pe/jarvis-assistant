@@ -334,24 +334,31 @@ fn contents(s: &Setup) -> Vec<String> {
 
 #[tokio::test]
 async fn a_corrected_memory_replaces_the_old_text_from_the_next_request() {
-    let mut s = setup(
-        vec![says(&["Voilà."]), says(&["Voilà."])],
-        FakeTools::new(&[]),
-        false,
-    );
-    s.memory.remember(&[item("m1", "mets du jazz", 1)]).unwrap();
+    let mut s = setup(vec![says(&["Voilà."])], FakeTools::new(&[]), false);
+    let preference = MemoryItem {
+        kind: MemoryKind::Preference,
+        ..item("m1", "mets du jazz", 1)
+    };
+    s.memory
+        .remember(std::slice::from_ref(&preference))
+        .unwrap();
 
     assert_eq!(
         handle(&s.orchestrator, correct("m1", "  écoute   Bach ")).await,
         CommandOutcome::Accepted
     );
 
-    assert_eq!(s.memory.items(), [item("m1", "écoute Bach", 1)]);
+    assert_eq!(
+        s.memory.items(),
+        [MemoryItem {
+            kind: MemoryKind::Preference,
+            ..item("m1", "écoute Bach", 1)
+        }]
+    );
     turn(&mut s, "Jazz ?").await;
-    assert!(!last_told(&s).contains("écoute Bach"));
-    assert!(!last_told(&s).contains("mets du jazz"));
-    turn(&mut s, "Bach ?").await;
-    assert!(last_told(&s).contains("\n- écoute Bach]"));
+    let prompt = last_told(&s);
+    assert!(prompt.contains("\n- écoute Bach]"), "{prompt}");
+    assert!(!prompt.contains("mets du jazz"), "{prompt}");
 }
 
 #[tokio::test]
