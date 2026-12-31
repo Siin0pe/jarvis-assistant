@@ -2,13 +2,13 @@
 //! request too long for the model's context, and a turn that `listen.pause`
 //! or `turn.stop` ends.
 
-use jarvis_protocol::{EngineEvent, Lang, ToolCallId, TurnContext};
+use jarvis_protocol::{EngineEvent, Lang};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::stop::{Stop, emit};
 use crate::messages;
-use crate::quiet_tool::{self, Quiet};
+use crate::quiet_tool::Quiet;
 
 /// Says the model's answer was cut by its length limit, in the
 /// turn's language: the text received stays, and none of the cut answer's
@@ -59,22 +59,6 @@ pub(super) async fn say_refused(
 ) -> Result<(), Stop> {
     let text = messages::declined(lang);
     emit(events, cancel, EngineEvent::TextDelta(text)).await
-}
-
-/// Says that the long file `call_id` opened is being read whole, in the turn's
-/// language: it takes a minute. The orchestrator says it once a turn, and
-/// not after other words of the turn (ADR-0108); the step shows its progress.
-pub(super) async fn say_reading_whole(
-    lang: Lang,
-    call_id: ToolCallId,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-) -> Result<(), Stop> {
-    let slow = EngineEvent::ToolSlow {
-        call_id,
-        text: messages::long_file_reading(lang),
-    };
-    emit(events, cancel, slow).await
 }
 
 /// Says that only the beginning of the file `name` is read, in the
@@ -140,23 +124,11 @@ pub(super) async fn say_words(
 }
 
 /// Ends a turn after `listen.pause` or `turn.stop`, without asking the
-/// model again. A pause ends with the ready-made phrase, in the turn's
-/// language, unless the step that called it said something (`said`): the
-/// user hears the same words as for a pause. A stop ends the turn
-/// interrupted, as « stop » does: nothing more is said.
-pub(super) async fn end_quietly(
-    quiet: Quiet,
-    context: &TurnContext,
-    said: bool,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-) -> Result<(), Stop> {
+/// model again and with no phrase of Jarvis's: a pause ends it done, a stop
+/// interrupted, as « stop » does.
+pub(super) const fn end_quietly(quiet: Quiet) -> Result<(), Stop> {
     match quiet {
+        Quiet::Pause => Ok(()),
         Quiet::Stop => Err(Stop::Interrupted),
-        Quiet::Pause if said => Ok(()),
-        Quiet::Pause => {
-            let text = quiet_tool::paused_text(context.turn.lang);
-            emit(events, cancel, EngineEvent::TextDelta(text)).await
-        }
     }
 }

@@ -96,10 +96,9 @@ impl Orchestrator {
 
     /// « pause », said through the short intent request or the model's
     /// `listen.pause`: listening pauses, the turn that runs goes on.
-    pub(super) async fn pause(&self, lang: Lang) {
+    pub(super) async fn pause(&self) {
         self.forget_awaited();
         self.listen.pause().await;
-        self.confirm(Confirmation::Paused, lang);
     }
 
     /// Answers with a ready-made phrase in `lang`: said aloud

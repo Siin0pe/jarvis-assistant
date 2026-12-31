@@ -53,7 +53,7 @@ impl Orchestrator {
             Some(SpokenIntent::Pause) => {
                 self.listen.forget_transcript(said).await;
                 self.interrupt_said(spoken.end_ms).await;
-                self.pause(lang).await;
+                self.pause().await;
             }
             Some(SpokenIntent::Request) => {
                 if self.hears(&text).await {

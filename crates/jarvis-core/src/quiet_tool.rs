@@ -7,13 +7,12 @@
 //! which calls one of these. Each ends the turn: the model is not asked
 //! again. The turn's relay pauses listening (`ListenController::pause`, the
 //! direct command's path) or cuts the voice when it sees the call; the loop
-//! then says the pause's ready-made phrase, or ends the turn interrupted,
-//! with nothing more said.
+//! then ends the turn, done after a pause and interrupted after a stop, with
+//! nothing more said than the model's own words.
 //!
 //! A leaf: the agent loop, the permission gate and the orchestrator name it.
 
-use crate::messages;
-use jarvis_protocol::{CORE_PLUGIN, CoreToolName, Lang, ToolCall, ToolSpec};
+use jarvis_protocol::{CORE_PLUGIN, CoreToolName, ToolCall, ToolSpec};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -32,7 +31,7 @@ pub(crate) const STOPPED: &str = "Stopped: say nothing more.";
 /// How a call of these tools ends the turn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Quiet {
-    /// Listening is paused, and the pause's phrase ends the answer.
+    /// Listening is paused, and the turn ends done.
     Pause,
     /// The voice is cut, and the turn ends interrupted.
     Stop,
@@ -87,12 +86,6 @@ pub(crate) fn result(quiet: Quiet) -> &'static str {
         Quiet::Pause => PAUSED,
         Quiet::Stop => STOPPED,
     }
-}
-
-/// The phrase that confirms a pause, in `lang`: the same for the direct
-/// command and the tool.
-pub(crate) fn paused_text(lang: Lang) -> String {
-    messages::paused(lang)
 }
 
 /// Whether the arguments of `call` can be read.

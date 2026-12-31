@@ -1,6 +1,6 @@
 # ADR-0108: A slow tool's wait is said by the core as the tool starts
 
-- Status: Accepted
+- Status: Accepted; the sentence of `screen.look` superseded by [ADR-0231](ADR-0231-no-fixed-phrase-while-jarvis-works.md)
 - Amended by: [ADR-0116](ADR-0116-tool-access-and-parsed-rules.md): the flags are one `access` (`reads`, `readsShallow`, `changesNothing`, `changes`), and the gate judges the tool parsed (`ToolRules`); [ADR-0118](ADR-0118-turn-speech-pacing-and-stale-announcements.md): spoken through `VoiceLink::speak_while` and dropped if the slow call ends before playback starts; [ADR-0192](ADR-0192-no-spoken-wait-sentence.md): no announcement of the core is left for it to replace; [ADR-0226](ADR-0226-general-rules-only-in-the-prompt.md): the prompt rule on announcing is gone
 - Date: 2026-12-14
 - Ticket: JAR-441

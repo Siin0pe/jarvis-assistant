@@ -1,12 +1,10 @@
 # The core's catalogue (ADR-0175): what Jarvis shows and says.
-paused = Pausing.
 still-answering = I'm not done answering yet.
 confirm-on-screen = Confirm that one on screen.
 unclear-answer = I didn't understand your answer.
 model-not-ready = The model isn't ready yet.
 too-many-files = I take 10 files at most per request.
 too-many-images = I look at 4 images at most per request.
-long-file-reading = It's a long file, I'm reading all of it.
 long-file-partly-read = { $name } is too long for me to read whole: I'm only reading its beginning.
 long-file-lines-cut = { $name }: you're asking for { $asked } lines, that's too many at once, I'm only taking { $given }.
 update-installing = Jarvis is updating: ask again in a moment.

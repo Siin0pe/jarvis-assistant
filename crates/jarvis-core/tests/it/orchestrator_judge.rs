@@ -55,6 +55,16 @@ async fn a_judged_pause_pauses_listening_and_ends_the_turn() {
         }
     ));
     eventually(|| s.orchestrator.listen_state() == ListenState::Paused).await;
+    for _ in 0..100 {
+        tokio::task::yield_now().await;
+    }
+    let after = std::iter::from_fn(|| s.events.try_recv().ok());
+    let said: Vec<_> = ended
+        .into_iter()
+        .chain(after)
+        .filter(|envelope| matches!(envelope.event, Event::Notice { .. }))
+        .collect();
+    assert!(said.is_empty(), "no phrase of Jarvis's: {said:?}");
 }
 
 #[tokio::test]

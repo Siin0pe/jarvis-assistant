@@ -80,14 +80,12 @@ macro_rules! messages {
 }
 
 messages! {
-    paused() => "paused";
     still_answering() => "still-answering";
     confirm_on_screen() => "confirm-on-screen";
     unclear_answer() => "unclear-answer";
     model_not_ready() => "model-not-ready";
     too_many_files() => "too-many-files";
     too_many_images() => "too-many-images";
-    long_file_reading() => "long-file-reading";
     long_file_partly_read(name: &str) => "long-file-partly-read";
     long_file_lines_cut(name: &str, given: i64, asked: i64) => "long-file-lines-cut";
     update_installing() => "update-installing";

@@ -48,11 +48,9 @@ async fn the_lines_a_request_names_are_given_as_they_are_with_no_note() {
         );
         let expected: String = text.split_inclusive('\n').take(to).skip(from - 1).collect();
         assert_eq!(given, expected);
-        // Nothing is read in parts, so nothing says that the file is.
+        // Nothing is read in parts.
         assert_eq!(parts(&model).len(), 0);
         assert_eq!(said(&events), "Voilà.");
-        let waits = |event: &EngineEvent| matches!(event, EngineEvent::ToolSlow { .. });
-        assert!(!events.iter().any(waits));
         // The same request always names the same lines.
         let requests = model.requests();
         let certain = |asked: &ChatRequest| asked.sampling == Sampling::MostLikely;

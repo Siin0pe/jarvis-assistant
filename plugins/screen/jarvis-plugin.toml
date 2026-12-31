@@ -5,7 +5,7 @@
 id = "jarvis.screen"
 name = { en = "Screen", fr = "Écran" }
 description = { en = "Looks at your screens.", fr = "Regarde tes écrans." }
-version = "0.1.6"
+version = "0.1.7"
 api = "1"
 icon = "icon.svg"
 # Off until the user draws the zone: the model chooses it today, and a look
@@ -17,5 +17,5 @@ permissions = ["screen"]
 mcp = [{ name = "screen", bin = "jarvis-screen" }]
 tools = [
   { name = "screen.list", effect = { changes = false, reversible = true, leaves = false, ask = "never" }, label = { en = "List the screens", fr = "Lister les écrans" }, summary = { en = "List the screens", fr = "Lister les écrans" } },
-  { name = "screen.look", effect = { changes = false, reversible = true, leaves = false, ask = "never" }, label = { en = "Look at the screen", fr = "Regarder l'écran" }, summary = { en = "Look at the screen", fr = "Regarder l'écran" }, untrustedOutput = true, slow = { en = "I'm looking at your screen.", fr = "Je regarde ton écran." } },
+  { name = "screen.look", effect = { changes = false, reversible = true, leaves = false, ask = "never" }, label = { en = "Look at the screen", fr = "Regarder l'écran" }, summary = { en = "Look at the screen", fr = "Regarder l'écran" }, untrustedOutput = true },
 ]
