@@ -451,7 +451,7 @@
 
   /* Close under the box whose answer they open. */
   .links {
-    margin-top: calc(var(--space-4) - var(--space-12));
+    margin-top: calc(var(--space-4) - var(--space-8));
     display: flex;
     justify-content: center;
     gap: var(--space-16);
