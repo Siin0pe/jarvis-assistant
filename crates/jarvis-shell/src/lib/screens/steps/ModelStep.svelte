@@ -290,7 +290,7 @@
     margin-top: var(--space-4);
     font-size: var(--text-small);
     line-height: var(--leading-list);
-    color: var(--color-text-soft);
+    color: var(--color-text-muted);
   }
 
   .reason {

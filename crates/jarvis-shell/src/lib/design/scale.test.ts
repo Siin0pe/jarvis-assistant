@@ -133,7 +133,7 @@ describe("the design scale", () => {
         .at(-1)?.[1];
     const kit = read("src/lib/function-window/kit.css");
     const button = read("src/lib/ui/Button.svelte");
-    const field = read("src/lib/ui/TextField.svelte");
+    const field = read("src/lib/design/base.css");
     // The kit's plain button is the HUD's compact one; its primary, the regular one.
     for (const property of ["min-height", "padding", "font-size"]) {
       expect(value(kit, "button", property), property).toBe(value(button, ".compact", property));
@@ -143,7 +143,7 @@ describe("the design scale", () => {
       expect(value(kit, "button.primary", property), property).toBe(hud);
     }
     for (const property of ["min-height", "padding", "font", "border", "background"]) {
-      expect(value(kit, "input", property), property).toBe(value(field, "input", property));
+      expect(value(kit, "input", property), property).toBe(value(field, ".hud-field-box", property));
     }
   });
 

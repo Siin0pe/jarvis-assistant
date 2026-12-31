@@ -5,6 +5,7 @@
 // reads in the same colours, a model the card cannot hold adding its reason.
 import { describe, expect, it } from "vitest";
 import button from "../ui/Button.svelte?raw";
+import radioCard from "../ui/RadioCard.svelte?raw";
 import mainWindow from "../windows/MainWindow.svelte?raw";
 import journey from "./Journey.svelte?raw";
 import modelStep from "./steps/ModelStep.svelte?raw";
@@ -71,8 +72,8 @@ describe("the model step's rows", () => {
   });
 
   it("writes what a model brings and its download in one colour, and its reason in the warning colour", () => {
-    expect(declarations(modelStep, ".facts, .strength").color).toBe("var(--color-text-soft)");
-    expect(declarations(modelStep, ".gain").color).toBe("var(--color-text-soft)");
+    // What a model brings is the card's help line; its download takes its colour.
+    expect(declarations(modelStep, ".facts, .reason").color).toBe(declarations(radioCard, ".description").color);
     expect(declarations(modelStep, ".reason").color).toBe("var(--color-warning)");
   });
 });
