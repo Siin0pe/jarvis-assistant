@@ -15,7 +15,6 @@ mod budget;
 mod en;
 mod fr;
 mod messages;
-mod numbers;
 mod past_turn;
 mod request;
 mod this_request;
@@ -241,10 +240,7 @@ pub(crate) fn conversation(
         history_turns.push(messages.len() - before);
     }
     messages.push(this_request::message(context, memories)?);
-    messages.push(ChatMessage::User(request_parts(
-        &context.turn.input,
-        context.turn.lang,
-    )?));
+    messages.push(ChatMessage::User(request_parts(&context.turn.input)?));
     Ok((
         Conversation {
             messages,

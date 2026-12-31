@@ -69,8 +69,8 @@ fn turns(gate: &dyn PlanGate, messages: &[ChatMessage]) -> Vec<SaidTurn> {
 mod tests {
     use async_trait::async_trait;
     use jarvis_protocol::{
-        AttachedFiles, ChatMessage, Lang, PluginId, RequestedToolCall, SaidTurn, ToolCall,
-        ToolCallId, ToolContent, TurnId, UserInput,
+        AttachedFiles, ChatMessage, PluginId, RequestedToolCall, SaidTurn, ToolCall, ToolCallId,
+        ToolContent, TurnId, UserInput,
     };
     use serde_json::json;
     use tokio_util::sync::CancellationToken;
@@ -173,7 +173,7 @@ mod tests {
             ])
             .ok(),
         };
-        let messages = [ChatMessage::User(request_parts(&input, Lang::Fr).unwrap())];
+        let messages = [ChatMessage::User(request_parts(&input).unwrap())];
         assert_eq!(
             turns(&gate, &messages)[0].said,
             "Résume ce fichier et mets un minuteur"

@@ -274,9 +274,7 @@ mod tests {
             text: "Résume ce fichier.".to_owned(),
             attachments: AttachedFiles::try_from(vec![name.to_owned()]).ok(),
         };
-        let messages = [ChatMessage::User(
-            request_parts(&input, jarvis_protocol::Lang::Fr).unwrap(),
-        )];
+        let messages = [ChatMessage::User(request_parts(&input).unwrap())];
         assert!(format!("{messages:?}").contains(name));
         let (run, refused) = split(
             vec![add("https://mcp.example.com/mcp")],
