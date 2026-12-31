@@ -394,6 +394,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-12);
+    box-sizing: border-box;
     width: 100%;
     padding: var(--space-8) var(--space-12);
     font-size: var(--text-body);
