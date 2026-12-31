@@ -226,6 +226,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0222](ADR-0222-model-opens-attached-files.md) | The core opens no attached file and adds no instruction: the request lists each file's path and type, and the model calls the tool it wants, again if it wants | Proposed, amends [0126](ADR-0126-attached-files.md) |
 | [0224](ADR-0224-a-sentence-is-never-joined-to-the-last.md) | Each sentence is a request of its own: speech that resumes is no longer joined to the last request, and no list of words decides that it corrects it | Proposed; supersedes parts of 0133, 0188, 0190, 0195, 0205 and 0213 |
 | [0225](ADR-0225-a-plugin-given-up-is-only-shown.md) | A plugin given up is shown in a notice: never said, and no question to restart it | Proposed; supersedes parts of 0061 and 0219 |
+| [0226](ADR-0226-general-rules-only-in-the-prompt.md) | The system prompt says who Jarvis is, the language, the time zone, the state and general rules only; a request gets no note on files opened earlier | Proposed; supersedes parts of 0099, 0108, 0118, 0126 and 0222 |
 
 ## Template
 

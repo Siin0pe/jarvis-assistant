@@ -6,8 +6,7 @@
 //! text waits until its first sentence closes, then goes out as it comes: the
 //! first word after a tool waits one sentence, never the whole answer
 //! (ENF-01). A step that ends with calls drops what still waited; a full
-//! sentence written between two tools has gone out by then, which the prompt
-//! asks the model never to write.
+//! sentence written between two tools has gone out by then.
 //!
 //! The turn's first step, before any tool ran, streams as it comes unless its
 //! first words may begin a watched claim (`claims::second_try`): a wait there

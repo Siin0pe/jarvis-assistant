@@ -231,11 +231,7 @@ async fn a_plugin_left_off_is_offered_in_the_prompt_and_turned_on_after_the_user
 
     let system = text_of(&model.requests()[0].messages[0]);
     assert!(
-        system.contains("never say you cannot; call plugins.enable with its id"),
-        "{system}"
-    );
-    assert!(
-        system.contains("\n- jarvis.files: Écrit des fichiers\n"),
+        system.contains("Plugins installed but off:\n- jarvis.files: Écrit des fichiers\n"),
         "{system}"
     );
     assert_eq!(*gate.plugins_off.lock(), ["files"], "the card names it");

@@ -1,6 +1,6 @@
 # ADR-0099: The model knows the plugins that are off and offers one, which the user turns on from a card
 
-- Status: Proposed; point 4 amended 2026-12-20 (JAR-415): the newly enabled plugin's tools join the same turn
+- Status: Proposed; point 4 amended 2026-12-20 (JAR-415): the newly enabled plugin's tools join the same turn; the order of point 1 superseded by [ADR-0226](ADR-0226-general-rules-only-in-the-prompt.md)
 - Date: 2026-12-14
 - Ticket: JAR-418, JAR-415
 

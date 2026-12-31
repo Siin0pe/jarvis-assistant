@@ -27,7 +27,7 @@ pub(super) fn every_account() -> [LinkableAccount; 8] {
 fn the_prompt_says_there_is_no_connection_when_the_user_has_none() {
     let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(
-        prompt.contains(&format!("{CONNECTIONS}none.\n{CONNECTIONS_RULE}")),
+        prompt.contains(&format!("{CONNECTIONS}none.\n")),
         "{prompt}"
     );
 }
@@ -48,16 +48,9 @@ fn the_prompt_names_each_connection_and_whether_it_is_connected() {
     );
     assert!(
         prompt.contains(&format!(
-            "{CONNECTIONS}\n- Gmail (connected)\n- Google Agenda (not connected)\n{CONNECTIONS_RULE}{CONNECTED_RULE}"
+            "{CONNECTIONS}\n- Gmail (connected)\n- Google Agenda (not connected)\n"
         )),
         "{prompt}"
-    );
-    let none = system_prompt(&context(), &[], &[], &[known("Gmail", false)], &[]);
-    assert!(!none.contains(CONNECTED_RULE), "{none}");
-    assert_eq!(
-        CONNECTED_RULE,
-        "A request about a connected account goes to that account's own tools; when they are \
-         not offered yet, load them first with tools.load.\n"
     );
 }
 
@@ -82,15 +75,10 @@ fn the_prompt_offers_the_accounts_the_user_can_link() {
     let prompt = system_prompt(&context(), &[], &[], &[], &every_account());
     assert!(
         prompt.contains(&format!(
-            "{LINKABLE}Google Agenda, Gmail, Google Drive, Google Sheets, Google Docs, Google Slides, Outlook, Agenda Outlook{LINKABLE_RULE}"
+            "{LINKABLE}Google Agenda, Gmail, Google Drive, Google Sheets, Google Docs, Google Slides, Outlook, Agenda Outlook.\n"
         )),
         "{prompt}"
     );
-    assert!(
-        LINKABLE_RULE.contains(crate::account_tool::CONNECTIONS_LINK),
-        "the line names the tool that links one"
-    );
-
     let none = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(!none.contains(LINKABLE), "{none}");
 }

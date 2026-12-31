@@ -133,7 +133,7 @@ fn loads_tools(name: &str) -> bool {
 
 /// Whether `call` did what it asked. One refused or failed is told by the
 /// answer.
-pub(in crate::agent) fn ran(call: &ToolCall, turn: &Turn) -> bool {
+fn ran(call: &ToolCall, turn: &Turn) -> bool {
     turn.tool_results
         .iter()
         .any(|result| result.call_id == call.id && result.outcome == ToolOutcome::Done)

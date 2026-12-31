@@ -1,6 +1,6 @@
 # ADR-0222: The model opens attached files itself
 
-- Status: Proposed; supersedes points 3 and 4 of [ADR-0126](ADR-0126-attached-files.md) and the last sentence of its point 11
+- Status: Proposed; supersedes points 3 and 4 of [ADR-0126](ADR-0126-attached-files.md) and the last sentence of its point 11; the note on files opened earlier, kept here, is dropped by [ADR-0226](ADR-0226-general-rules-only-in-the-prompt.md)
 - Date: 2026-12-31
 - Ticket: JAR-871
 
