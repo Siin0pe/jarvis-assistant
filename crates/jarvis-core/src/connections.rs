@@ -419,7 +419,7 @@ impl ConnectionHost {
             Command::AccountLink {
                 plugin_id,
                 account_id,
-            } => done(self.link_account(&plugin_id, &account_id).await),
+            } => done(self.link_account(&plugin_id, &account_id)),
             Command::AccountUnlink {
                 plugin_id,
                 account_id,

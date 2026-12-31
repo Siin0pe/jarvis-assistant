@@ -256,9 +256,7 @@ async fn a_grant_narrower_than_the_manifest_lends_nothing_until_linked_again() {
     let plugin = PluginId::new("jarvis.echo");
     host.register_plugin_accounts(&plugin, true, vec![decl(&["read", "write"])]);
 
-    host.link_account(&plugin, &AccountId::new("echo"))
-        .await
-        .unwrap();
+    host.link_account(&plugin, &AccountId::new("echo")).unwrap();
     let state = wait_linked(&host).await;
     assert_eq!(state, AccountState::Unlinked);
     assert!(
@@ -267,9 +265,7 @@ async fn a_grant_narrower_than_the_manifest_lends_nothing_until_linked_again() {
     );
 
     accounts.0.lock().narrow = false;
-    host.link_account(&plugin, &AccountId::new("echo"))
-        .await
-        .unwrap();
+    host.link_account(&plugin, &AccountId::new("echo")).unwrap();
     assert_eq!(wait_linked(&host).await, AccountState::Linked);
     assert_eq!(host.tokens(&plugin).await.len(), 1);
 }
@@ -286,9 +282,7 @@ async fn unlinking_cancels_a_sign_in_under_way_and_a_vault_failure_keeps_the_tok
     let plugin = PluginId::new("jarvis.echo");
     host.register_plugin_accounts(&plugin, true, vec![decl(&["read"])]);
 
-    host.link_account(&plugin, &AccountId::new("echo"))
-        .await
-        .unwrap();
+    host.link_account(&plugin, &AccountId::new("echo")).unwrap();
     let unlinked = host
         .unlink_account(&plugin, &AccountId::new("echo"))
         .await
@@ -313,7 +307,7 @@ async fn a_failed_sign_in_after_a_failed_unlink_keeps_the_token_blocked() {
     let account = AccountId::new("echo");
     host.register_plugin_accounts(&plugin, true, vec![decl(&["read"])]);
 
-    host.link_account(&plugin, &account).await.unwrap();
+    host.link_account(&plugin, &account).unwrap();
     assert_eq!(wait_linked(&host).await, AccountState::Linked);
     let unlinked = host.unlink_account(&plugin, &account).await.unwrap_err();
     assert!(matches!(
@@ -324,7 +318,7 @@ async fn a_failed_sign_in_after_a_failed_unlink_keeps_the_token_blocked() {
     ));
 
     accounts.0.lock().refuse = true;
-    host.link_account(&plugin, &account).await.unwrap();
+    host.link_account(&plugin, &account).unwrap();
     assert!(matches!(
         wait_linked(&host).await,
         AccountState::Failed {
@@ -337,7 +331,7 @@ async fn a_failed_sign_in_after_a_failed_unlink_keeps_the_token_blocked() {
     );
 
     accounts.0.lock().refuse = false;
-    host.link_account(&plugin, &account).await.unwrap();
+    host.link_account(&plugin, &account).unwrap();
     assert_eq!(wait_linked(&host).await, AccountState::Linked);
     assert_eq!(host.tokens(&plugin).await.len(), 1);
 }
