@@ -34,7 +34,8 @@ pub(crate) struct Setting {
     /// What the model reads beyond the value's type, when its values need
     /// a word.
     note: &'static str,
-    /// Whether only Jarvis's window shows it: the orb may be up instead.
+    /// The window's display, whose result says that no window was opened:
+    /// the orb may be up instead.
     pub(crate) of_window: bool,
     /// Its name on the card and in a notice, in the reader's language.
     pub(crate) name: fn(Lang) -> String,

@@ -150,6 +150,10 @@ async fn the_minimal_view_asked_for_changes_at_once_and_opens_nothing() {
             .any(|envelope| matches!(envelope.event, Event::UiShow { .. })),
         "{seen:?}"
     );
+    assert_eq!(
+        results(&s.model)[0],
+        "minimalView was false, now true; no window was opened"
+    );
 }
 
 #[tokio::test]
