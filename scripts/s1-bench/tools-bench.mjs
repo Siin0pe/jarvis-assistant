@@ -592,7 +592,7 @@ for (const scenario of SCENARIOS) {
     const { name, text, args } = await once(scenario, process.env.THINKING === "1");
     const counted = name === "reminders.create" || (name === "reminders.update" && scenario.delay !== null);
     const madeUp = counted && (dayMadeUp(args, scenario) || unitMadeUp(args, scenario) || delayWrong(args, scenario));
-    const refused = counted && (madeUp || reminderRefused(args) || (scenario.at !== null && !args?.time?.startsWith(scenario.at)));
+    const refused = counted && (madeUp || reminderRefused(args) || (scenario.at !== null && (!args?.time?.startsWith(scenario.at) || !["", "today", undefined].includes(args?.day))));
     const pass =
       scenario.accept.length === 0
         ? (name === null && (!scenario.ask || asks(text, scenario.request, scenario.ask))) ||
