@@ -111,11 +111,6 @@ impl OpenSession {
         self.turns.iter().rev().find(|turn| &turn.id == id)
     }
 
-    /// The last turn, whatever became of it.
-    pub(crate) fn last(&self) -> Option<&Turn> {
-        self.turns.last().map(Arc::as_ref)
-    }
-
     /// The turn not ended yet, if any: the last one, while it runs or waits
     /// on a card.
     pub(crate) fn running(&self) -> Option<&TurnId> {

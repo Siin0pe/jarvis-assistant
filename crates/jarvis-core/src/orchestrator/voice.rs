@@ -161,16 +161,14 @@ impl Orchestrator {
             self.await_answer().await;
         } else if self.judged_while_busy(&text).await {
             self.judge_spoken(text, lang, spoken);
+        } else if self.hears(&text).await {
+            self.on_said(text, lang, spoken).await;
+        } else if self.stops_outside_window(&text).await {
+            tracing::debug!("stop outside a listening window");
+            self.interrupt_said(spoken.end_ms).await;
         } else {
-            if self.hears(&text).await {
-                self.on_said(text, lang, spoken).await;
-            } else if self.stops_outside_window(&text).await {
-                tracing::debug!("stop outside a listening window");
-                self.interrupt_said(spoken.end_ms).await;
-            } else {
-                // Never the transcript: it is what the user said (ENF-10).
-                tracing::info!(state = ?self.listen.state(), "not a request, voice ignored");
-            }
+            // Never the transcript: it is what the user said (ENF-10).
+            tracing::info!(state = ?self.listen.state(), "not a request, voice ignored");
         }
         // The final request replaces the partial text shown.
         self.bus.publish(

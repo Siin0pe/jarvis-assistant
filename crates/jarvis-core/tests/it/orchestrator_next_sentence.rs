@@ -13,7 +13,9 @@ use std::sync::Arc;
 use jarvis_core::{Orchestrator, SessionManager};
 use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
 use jarvis_protocol::{Event, EventEnvelope, Lang, TurnId, TurnStatus};
-use support::{DrivenEngine, FakeCards, ManualClock, done, said, setup_engine_clocked, until, wake};
+use support::{
+    DrivenEngine, FakeCards, ManualClock, done, said, setup_engine_clocked, until, wake,
+};
 use tokio::sync::broadcast;
 
 const FIRST: &str = "Mets un minuteur de dix minutes";
