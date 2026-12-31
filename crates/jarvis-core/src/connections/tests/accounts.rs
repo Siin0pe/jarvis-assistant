@@ -20,13 +20,20 @@ use super::setup;
 
 const SHORT: &str = "short-access-token";
 
+#[derive(Clone, Copy, Default)]
+enum OnCancel {
+    #[default]
+    Refuse,
+    Ignore,
+}
+
 #[derive(Default)]
 struct Script2 {
     grant: Option<Vec<String>>,
     narrow: bool,
     refuse: bool,
     hold: Option<Arc<Notify>>,
-    ignore_cancel: bool,
+    on_cancel: OnCancel,
     linked_entered: Option<Arc<Notify>>,
     linked_hold: Option<Arc<Notify>>,
     fail_forget: bool,
@@ -72,23 +79,24 @@ impl AccountConnector for FakeAccounts {
         _lang: Lang,
         cancel: &CancellationToken,
     ) -> Result<(), ConnectError> {
-        let (hold, ignore_cancel) = {
+        let (hold, on_cancel) = {
             let script = self.0.lock();
-            (script.hold.clone(), script.ignore_cancel)
+            (script.hold.clone(), script.on_cancel)
         };
         if let Some(hold) = hold {
-            if ignore_cancel {
-                hold.notified().await;
-            } else {
-                tokio::select! {
-                    biased;
-                    () = cancel.cancelled() => {
-                        return Err(ConnectError::Failed {
-                            failure: ConnectionFailure::AuthorizationRefused,
-                            detail: "cancelled".to_owned(),
-                        });
+            match on_cancel {
+                OnCancel::Ignore => hold.notified().await,
+                OnCancel::Refuse => {
+                    tokio::select! {
+                        biased;
+                        () = cancel.cancelled() => {
+                            return Err(ConnectError::Failed {
+                                failure: ConnectionFailure::AuthorizationRefused,
+                                detail: "cancelled".to_owned(),
+                            });
+                        }
+                        () = hold.notified() => {}
                     }
-                    () = hold.notified() => {}
                 }
             }
         }
@@ -356,7 +364,7 @@ async fn a_sign_in_finishing_during_a_failed_unlink_keeps_the_token_blocked() {
     let hold = Arc::new(Notify::new());
     let accounts = Arc::new(FakeAccounts(Mutex::new(Script2 {
         hold: Some(Arc::clone(&hold)),
-        ignore_cancel: true,
+        on_cancel: OnCancel::Ignore,
         fail_forget: true,
         ..Script2::default()
     })));

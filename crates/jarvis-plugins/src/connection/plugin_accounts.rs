@@ -695,7 +695,7 @@ mod tests {
         );
         let cached = connector.account_tokens.lock();
         let entry = cached.get(&key).unwrap();
-        assert!(!(entry.until > Instant::now()));
+        assert!(entry.until <= Instant::now());
     }
 
     #[derive(Default)]
@@ -761,13 +761,14 @@ mod tests {
         go_tx.send(()).unwrap();
         let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
         loop {
-            match Arc::clone(&gate).try_lock_owned() {
-                Ok(_) => break,
-                Err(_) if tokio::time::Instant::now() < deadline => {
-                    tokio::time::sleep(Duration::from_millis(5)).await;
-                }
-                Err(_) => panic!("the lock was never released"),
+            if Arc::clone(&gate).try_lock_owned().is_ok() {
+                break;
             }
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "the lock was never released"
+            );
+            tokio::time::sleep(Duration::from_millis(5)).await;
         }
     }
 
