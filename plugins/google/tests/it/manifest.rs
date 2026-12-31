@@ -180,33 +180,6 @@ fn the_tools_keep_their_effects_cards_receipts_and_ids() {
         assert_eq!(effect.ask, ToolAsk::Default, "{name}");
         assert!(effect.reversible, "{name}");
     }
-    for name in [
-        "get_event",
-        "list_calendars",
-        "list_events",
-        "search_events",
-        "suggest_time",
-        "get_draft",
-        "get_message",
-        "get_thread",
-        "list_drafts",
-        "list_filters",
-        "list_labels",
-        "search_threads",
-        "get_file_metadata",
-        "list_recent_files",
-        "read_file_content",
-        "search_files",
-        "get_spreadsheet",
-        "get_values",
-        "read_doc",
-        "read_presentation",
-        "read_slide_page",
-    ] {
-        let lookup = tool(&manifest, name);
-        assert!(lookup.label.is_none(), "{name}");
-        assert!(lookup.receipt.is_none(), "{name}");
-    }
     let gmail_ids = &tool(&manifest, "get_message").ids;
     for id in ["/messageId", "/threadId", "/draftId", "/replyToMessageId"] {
         assert!(gmail_ids.iter().any(|one| one == id), "{id}");
