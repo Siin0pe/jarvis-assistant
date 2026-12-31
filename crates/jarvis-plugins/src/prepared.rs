@@ -222,7 +222,7 @@ mod tests {
         assert_eq!(
             home_line(line),
             Ok(Some(jarvis_protocol::HomeLine {
-                lead: Some(Localized::new("14:00")),
+                lead: Some(Localized::en_fr("14:00", "14:00")),
                 text: Localized::en_fr("Dentist", "Dentiste"),
                 until_ms: Some(jarvis_protocol::Timestamp::new(42)),
                 open: None,
