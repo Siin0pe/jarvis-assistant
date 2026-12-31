@@ -31,7 +31,7 @@ pub(crate) struct Setup<V = MockVoiceLink> {
     pub(crate) settings: Arc<MockSettingsStore>,
     pub(crate) history: Arc<MockSessionStore>,
     pub(crate) sessions: Arc<SessionManager>,
-    /// What the memory kept, and the queries it recalled.
+    /// What the memory kept, and how many times it recalled.
     pub(crate) memory: Arc<MockMemoryStore>,
     /// The memory service, to wait for its keeps.
     pub(crate) memory_service: Arc<Memory>,

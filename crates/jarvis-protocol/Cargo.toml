@@ -30,8 +30,6 @@ tokio-util.workspace = true
 toml.workspace = true
 ts-rs.workspace = true
 unic-langid.workspace = true
-# Folds a task's words as a recall compares them.
-unicode-normalization.workspace = true
 url.workspace = true
 
 [build-dependencies]

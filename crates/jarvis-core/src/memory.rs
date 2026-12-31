@@ -1,9 +1,9 @@
 //! [`Memory`]: Jarvis's long-term local memory (EF-29, spec §6.2's
 //! `MemoryStore`). It keeps the requests of a conversation when the
 //! conversation closes (`SessionManager --> MemoryStore : extraction à la
-//! clôture`, ADR-0039), recalls the most relevant ones for each turn
-//! (`AgentLoop --> MemoryStore : rappel du contexte`), and lists, corrects
-//! and erases them for the settings (`memory.list`, `memory.update`,
+//! clôture`, ADR-0039), recalls the newest preferences and procedures for
+//! each turn (`AgentLoop --> MemoryStore : rappel du contexte`), and lists,
+//! corrects and erases them for the settings (`memory.list`, `memory.update`,
 //! `memory.forget`, `memory.clear`).
 //!
 //! The items live behind the [`MemoryStore`] port, which `jarvis-storage`
@@ -216,17 +216,16 @@ impl Memory {
         }
     }
 
-    /// The user's preferences and the past requests most relevant to
-    /// `request`, at most four (`RECALL_K`); none when
-    /// the memory is off or cannot be read (logged): a turn never fails for
-    /// its memory, and never waits for a keep under way.
-    pub async fn recall(&self, request: &str) -> Vec<MemoryItem> {
-        if !self.is_enabled() || request.trim().is_empty() {
+    /// The user's preferences and procedures, newest first, at most four
+    /// (`RECALL_K`); none when the memory is off or cannot be read (logged):
+    /// a turn never fails for its memory, and never waits for a keep under
+    /// way.
+    pub async fn recall(&self) -> Vec<MemoryItem> {
+        if !self.is_enabled() {
             return Vec::new();
         }
         let store = Arc::clone(&self.store);
-        let request = request.to_owned();
-        read(move || store.recall(&request, RECALL_K))
+        read(move || store.recall(RECALL_K))
             .await
             .unwrap_or_else(|err| {
                 tracing::warn!(error = %err, "cannot recall the memory: the turn goes on without it");
@@ -260,7 +259,7 @@ impl Memory {
 
     /// Keeps one procedure the user taught during a turn (`memory.remember`
     /// with `task`): `false` when the memory is off. Replaces any earlier
-    /// procedure for the same task in place.
+    /// procedure with the exact same task name in place.
     ///
     /// # Errors
     ///

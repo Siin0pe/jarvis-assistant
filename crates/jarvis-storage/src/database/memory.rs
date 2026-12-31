@@ -1,12 +1,9 @@
 //! Long-term memory items (EF-29): requests and preferences kept once per
-//! content, procedures kept once per task, listed newest first by key,
-//! recalled by task words for procedures and by words through SQLite's FTS5
-//! for the rest.
+//! content, procedures kept once per exact task name, listed newest first by
+//! key, recalled newest first for preferences and procedures.
 
-use jarvis_protocol::spoken_name::is_spoken_name;
 use jarvis_protocol::{
     MemoryCursor, MemoryId, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite, PageSize, SessionId,
-    same_task, task_words_match,
 };
 use rusqlite::{OptionalExtension, TransactionBehavior, params};
 
@@ -22,9 +19,10 @@ impl Database {
     /// Keeps `items` in one `Immediate` transaction (EF-29). A request or
     /// preference whose content is already kept is not added twice: the kept
     /// one takes its date and session. A procedure replaces the procedure of
-    /// the same task in place, rewriting its search entry in the same
-    /// transaction. A session that is not in the history (its record failed,
-    /// or it was erased) is left out of the item rather than refusing it.
+    /// the exact same task name in place, rewriting its search entry in the
+    /// same transaction. A session that is not in the history (its record
+    /// failed, or it was erased) is left out of the item rather than refusing
+    /// it.
     ///
     /// # Errors
     ///
@@ -81,80 +79,31 @@ impl Database {
         Ok(())
     }
 
-    /// At most `k` items: the procedures whose task words all appear in
-    /// `query` (newest first), then the preferences, then the requests
-    /// sharing a word with `query`; none when `query` has no word or `k` is
-    /// zero. A preference holds whatever is asked, so it needs no shared
-    /// word. In each non-procedure kind, the most relevant first (FTS5's
-    /// BM25), then the newest. Words are compared without case or accents
-    /// (« cafe » finds « café »).
+    /// At most `k` items: the preferences and procedures, newest first;
+    /// requests are never recalled.
     ///
     /// # Errors
     ///
     /// [`StorageError::Sqlite`](crate::StorageError::Sqlite).
-    pub fn recall(&self, query: &str, k: usize) -> Result<Vec<MemoryItem>> {
+    pub fn recall(&self, k: usize) -> Result<Vec<MemoryItem>> {
         if k == 0 {
             return Ok(Vec::new());
         }
-        let Some(words) = match_any_word(query) else {
-            return Ok(Vec::new());
-        };
-        let procedure_kind = kind_to_sql(MemoryKind::Procedure);
-        let mut items = Vec::new();
-        {
-            let mut proc_statement = self
-                .conn
-                .prepare_cached(&format!(
-                    "SELECT {ITEM_COLUMNS} FROM memory_items m
-                     WHERE m.kind = ?1
-                     ORDER BY m.created_at_ms DESC, m.id"
-                ))
-                .db()?;
-            for row in proc_statement.query_map([procedure_kind], read_item).db()? {
-                let item = row.db()?;
-                if item
-                    .task
-                    .as_deref()
-                    .is_some_and(|task| task_words_match(task, query))
-                {
-                    items.push(item);
-                    if items.len() == k {
-                        return Ok(items);
-                    }
-                }
-            }
-        }
-        let remaining = k - items.len();
         let mut statement = self
             .conn
             .prepare_cached(&format!(
-                "WITH found AS MATERIALIZED (
-                 SELECT id, bm25(memory_search) AS score
-                 FROM memory_search WHERE memory_search MATCH ?1
-             )
-             SELECT {ITEM_COLUMNS}
-             FROM memory_items m LEFT JOIN found ON found.id = m.id
-             WHERE m.kind <> ?4 AND (m.kind = ?3 OR found.id IS NOT NULL)
-             ORDER BY m.kind = ?3 DESC, found.score ASC NULLS LAST,
-                      m.created_at_ms DESC, m.id
-             LIMIT ?2"
+                "SELECT {ITEM_COLUMNS} FROM memory_items m
+                 WHERE m.kind <> ?2
+                 ORDER BY m.created_at_ms DESC, m.id
+                 LIMIT ?1"
             ))
             .db()?;
-        let limit = i64::try_from(remaining).unwrap_or(i64::MAX);
-        let others = statement
-            .query_map(
-                params![
-                    words,
-                    limit,
-                    kind_to_sql(MemoryKind::Preference),
-                    procedure_kind,
-                ],
-                read_item,
-            )
+        let limit = i64::try_from(k).unwrap_or(i64::MAX);
+        let items = statement
+            .query_map(params![limit, kind_to_sql(MemoryKind::Request)], read_item)
             .db()?
             .collect::<rusqlite::Result<Vec<_>>>()
             .db()?;
-        items.extend(others);
         Ok(items)
     }
 
@@ -308,8 +257,8 @@ impl Database {
     }
 }
 
-/// Keeps one procedure in `tx`: replaces the procedure of the same task in
-/// place (rewriting its `memory_search` entry) or inserts a new one.
+/// Keeps one procedure in `tx`: replaces the procedure of the exact same task
+/// name in place (rewriting its `memory_search` entry) or inserts a new one.
 fn remember_procedure(
     tx: &rusqlite::Transaction<'_>,
     item: &MemoryItem,
@@ -317,26 +266,19 @@ fn remember_procedure(
     session: Option<&str>,
 ) -> Result<()> {
     let procedure_kind = kind_to_sql(MemoryKind::Procedure);
-    let existing = {
-        let mut find = tx
-            .prepare_cached("SELECT id, task FROM memory_items WHERE kind = ?1")
-            .db()?;
-        let mut rows = find.query([procedure_kind]).db()?;
-        let mut matched = None;
-        while let Some(row) = rows.next().db()? {
-            let id: String = row.get(0).db()?;
-            let task: Option<String> = row.get(1).db()?;
-            if task
-                .as_deref()
-                .zip(item.task.as_deref())
-                .is_some_and(|(old, new)| same_task(old, new))
-            {
-                matched = Some(id);
-                break;
-            }
-        }
-        matched
-    };
+    let existing: Option<String> = tx
+        .prepare_cached(
+            "SELECT id FROM memory_items
+             WHERE kind = ?1 AND task = ?2
+             ORDER BY id
+             LIMIT 1",
+        )
+        .db()?
+        .query_row(params![procedure_kind, item.task.as_deref()], |row| {
+            row.get(0)
+        })
+        .optional()
+        .db()?;
     if let Some(existing_id) = existing {
         tx.prepare_cached(
             "UPDATE memory_items
@@ -379,36 +321,6 @@ fn remember_procedure(
         .db()?;
     }
     Ok(())
-}
-
-/// An FTS5 query matching any word of `query`, each quoted so that no
-/// character of the user's text is read as FTS5 syntax (`AND`, `*`, `"`,
-/// `:`); `None` when it has no word. Jarvis's name is left out: every request
-/// woken by it carries it (ADR-0197), and it would match every item that
-/// does. The name alone gives the empty phrase, which matches no item and
-/// still lets the preferences through.
-fn match_any_word(query: &str) -> Option<String> {
-    // Apostrophes stay until the name is left out: « J'arvis » is one word.
-    let apostrophe = |c: char| matches!(c, '\'' | '\u{2019}');
-    let said: Vec<&str> = query
-        .split(|c: char| !c.is_alphanumeric() && !apostrophe(c))
-        .filter(|word| word.contains(char::is_alphanumeric))
-        .collect();
-    if said.is_empty() {
-        return None;
-    }
-    let asked: Vec<String> = said
-        .into_iter()
-        .filter(|word| !is_spoken_name(&word.to_lowercase().replace('\u{2019}', "'")))
-        .flat_map(|word| word.split(apostrophe))
-        .filter(|word| !word.is_empty())
-        .map(|word| format!("\"{word}\""))
-        .collect();
-    Some(if asked.is_empty() {
-        "\"\"".to_owned()
-    } else {
-        asked.join(" OR ")
-    })
 }
 
 fn read_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<MemoryItem> {

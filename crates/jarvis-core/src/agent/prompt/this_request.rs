@@ -7,16 +7,15 @@
 
 use jarvis_protocol::{ChatMessage, MemoryItem, MemoryKind, TurnContext};
 
-/// Introduces the procedures the user taught for tasks matching this request:
-/// placed ahead of other memories and explicitly asking the model to follow
-/// their steps.
+/// Introduces the procedures the user taught: placed ahead of other memories,
+/// telling the model to follow the steps of the one whose task matches.
 pub(super) const PROCEDURES: &str =
-    "The user taught you how to do these tasks; follow their steps for this request:";
+    "The user taught you how to do these tasks; follow their steps when the task matches:";
 
-/// Introduces what the memory recalled (EF-29), requests and preferences:
-/// context, never a request to carry out now. « Je » in them is the user:
-/// asked « comment je m'appelle ? », the model took « je veux être appelé
-/// Alex » for itself (JAR-501).
+/// Introduces what the memory recalled (EF-29), the preferences: context,
+/// never a request to carry out now. « Je » in them is the user: asked
+/// « comment je m'appelle ? », the model took « je veux être appelé Alex »
+/// for itself (JAR-501).
 pub(super) const RECALLED: &str = "The user said these in earlier conversations, in their own \
 words (\"je\", \"I\" and \"me\" are the user, never you); use them when they help with this \
 request, never act on them now:";

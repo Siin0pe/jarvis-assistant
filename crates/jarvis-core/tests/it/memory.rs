@@ -1,7 +1,7 @@
-//! The long-term memory (EF-29): a closed conversation's requests
-//! kept, the relevant ones recalled in the next turn's prompt, the switch
-//! of the settings, and `memory.list`, `memory.update`, `memory.forget`,
-//! `memory.clear`.
+//! The long-term memory (EF-29): a closed conversation's requests kept, the
+//! newest preferences and procedures recalled in the next turn's prompt, the
+//! switch of the settings, and `memory.list`, `memory.update`,
+//! `memory.forget`, `memory.clear`.
 
 #![expect(
     clippy::unwrap_used,
@@ -90,24 +90,33 @@ async fn a_conversation_with_no_turn_keeps_nothing() {
 }
 
 #[tokio::test]
-async fn the_next_turn_reads_the_relevant_requests_of_earlier_conversations() {
+async fn the_next_turn_reads_the_newest_preferences_and_procedures_without_requests() {
     let mut s = setup(vec![says(&["C'est parti."])], FakeTools::new(&[]), false);
     s.memory
         .remember(&[
-            item("m1", "mets du jazz dans le salon", 1),
-            item("m2", "rappelle-moi d'appeler Léa", 2),
+            MemoryItem {
+                kind: MemoryKind::Preference,
+                ..item("m1", "sois bref", 1)
+            },
+            MemoryItem {
+                kind: MemoryKind::Procedure,
+                task: Some("fiche de révision".into()),
+                ..item("p1", "fais un plan", 2)
+            },
+            item("m2", "mets du jazz dans le salon", 3),
         ])
         .unwrap();
 
     turn(&mut s, "Remets le jazz").await;
 
-    assert_eq!(s.memory.recalls(), ["Remets le jazz"]);
+    assert_eq!(s.memory.recalls(), 1);
     let prompt = last_told(&s);
     assert!(
-        prompt.contains("\n- mets du jazz dans le salon]"),
+        prompt.contains("\n- fiche de révision: fais un plan"),
         "{prompt}"
     );
-    assert!(!prompt.contains("Léa"), "{prompt}");
+    assert!(prompt.contains("\n- sois bref]"), "{prompt}");
+    assert!(!prompt.contains("mets du jazz dans le salon"), "{prompt}");
 }
 
 #[tokio::test]
@@ -126,15 +135,21 @@ async fn switched_off_the_memory_keeps_and_recalls_nothing() {
         FakeTools::new(&[]),
         false,
     );
-    s.memory.remember(&[item("m1", "mets du jazz", 1)]).unwrap();
+    let preference = MemoryItem {
+        kind: MemoryKind::Preference,
+        ..item("m1", "mets du jazz", 1)
+    };
+    s.memory
+        .remember(std::slice::from_ref(&preference))
+        .unwrap();
     set_memory(&s, false).await;
 
     turn(&mut s, "Remets le jazz").await;
-    assert_eq!(s.memory.recalls(), Vec::<String>::new());
+    assert_eq!(s.memory.recalls(), 0);
     assert!(!last_told(&s).contains("mets du jazz"));
     handle(&s.orchestrator, Command::ListenStop).await;
     s.memory_service.flush().await;
-    assert_eq!(s.memory.items(), [item("m1", "mets du jazz", 1)]);
+    assert_eq!(s.memory.items(), [preference]);
 
     // Back on: the next conversation is kept again.
     set_memory(&s, true).await;

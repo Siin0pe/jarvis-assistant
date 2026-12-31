@@ -162,7 +162,7 @@ pub(super) async fn prepare(
     cancel: &CancellationToken,
 ) -> Result<PreparedTurn, Stop> {
     let skills = parts.skills.read().list();
-    let (registered, memories) = listed_and_recalled(parts, context, cancel).await?;
+    let (registered, memories) = listed_and_recalled(parts, cancel).await?;
     // Each is named in the prompt, for `plugins.enable` to turn it on.
     let off = parts.plugins_tool.off();
     // Named in the prompt, so the model never claims one the user lacks.
@@ -279,16 +279,15 @@ pub(super) async fn refresh_tools(
     Ok(RefreshedTools { owners, with_tools })
 }
 
-/// The tools the plugins offer and the memories the request recalls,
-/// read together: they do not depend on each other.
+/// The tools the plugins offer and the memories recalled (preferences and
+/// procedures), read together: they do not depend on each other.
 async fn listed_and_recalled(
     parts: &Parts,
-    context: &TurnContext,
     cancel: &CancellationToken,
 ) -> Result<(Vec<RegisteredTool>, Vec<MemoryItem>), Stop> {
     let recall = async {
         match &parts.memory {
-            Some(memory) => memory.recall(prompt::input_text(&context.turn.input)).await,
+            Some(memory) => memory.recall().await,
             None => Vec::new(),
         }
     };

@@ -4,25 +4,21 @@ use parking_lot::Mutex;
 
 use crate::history::PageSize;
 use crate::ids::MemoryId;
-use crate::memory::{
-    MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite, MemoryStore, same_task,
-    task_words_match,
-};
-use crate::spoken_name::is_spoken_name;
+use crate::memory::{MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite, MemoryStore};
 use crate::traits::StoreError;
 
 use super::refusal::Refusal;
 
-/// A [`MemoryStore`] in memory: the items kept, and the queries recalled.
+/// A [`MemoryStore`] in memory: the items kept and how many recalls were
+/// asked.
 ///
-/// Its recall keeps the items sharing a word with the query (ignoring
-/// case), in the order they were kept: enough for the core's tests, which
-/// check what reaches the store and the prompt, not the ranking (that is
-/// `jarvis-storage`'s).
+/// Its recall gives the newest preferences and procedures, as the real store
+/// does: enough for the core's tests, which check what reaches the store and
+/// the prompt.
 #[derive(Debug, Default)]
 pub struct MockMemoryStore {
     items: Mutex<Vec<MemoryItem>>,
-    recalls: Mutex<Vec<String>>,
+    recalls: Mutex<u32>,
     refusal: Refusal,
 }
 
@@ -39,23 +35,16 @@ impl MockMemoryStore {
         self.items.lock().clone()
     }
 
-    /// The queries recalled, in order.
+    /// How many recalls were asked.
     #[must_use]
-    pub fn recalls(&self) -> Vec<String> {
-        self.recalls.lock().clone()
+    pub fn recalls(&self) -> u32 {
+        *self.recalls.lock()
     }
 
     /// Makes every call fail (disk full, database locked).
     pub fn fail(&self, fail: bool) {
         self.refusal.set(fail);
     }
-}
-
-fn words(text: &str) -> Vec<String> {
-    text.split(|c: char| !c.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .map(str::to_lowercase)
-        .collect()
 }
 
 impl MemoryStore for MockMemoryStore {
@@ -65,12 +54,7 @@ impl MemoryStore for MockMemoryStore {
         for item in items {
             if item.kind == MemoryKind::Procedure {
                 match kept.iter_mut().find(|old| {
-                    old.kind == MemoryKind::Procedure
-                        && old
-                            .task
-                            .as_deref()
-                            .zip(item.task.as_deref())
-                            .is_some_and(|(a, b)| same_task(a, b))
+                    old.kind == MemoryKind::Procedure && old.task.is_some() && old.task == item.task
                 }) {
                     Some(old) => {
                         old.task.clone_from(&item.task);
@@ -99,41 +83,26 @@ impl MemoryStore for MockMemoryStore {
         Ok(())
     }
 
-    fn recall(&self, query: &str, k: usize) -> Result<Vec<MemoryItem>, StoreError> {
+    fn recall(&self, k: usize) -> Result<Vec<MemoryItem>, StoreError> {
         self.refusal.check(StoreError::Read)?;
-        self.recalls.lock().push(query.to_owned());
-        let items = self.items.lock().clone();
-        let mut procedures: Vec<MemoryItem> = items
+        *self.recalls.lock() += 1;
+        if k == 0 {
+            return Ok(Vec::new());
+        }
+        let mut items: Vec<MemoryItem> = self
+            .items
+            .lock()
             .iter()
-            .filter(|item| {
-                item.kind == MemoryKind::Procedure
-                    && item
-                        .task
-                        .as_deref()
-                        .is_some_and(|task| task_words_match(task, query))
-            })
+            .filter(|item| item.kind != MemoryKind::Request)
             .cloned()
             .collect();
-        procedures.sort_by(|a, b| {
+        items.sort_by(|a, b| {
             b.created_at_ms
                 .cmp(&a.created_at_ms)
                 .then_with(|| a.id.cmp(&b.id))
         });
-        let mut asked = words(query);
-        asked.retain(|word| !is_spoken_name(word));
-        let shares = |item: &MemoryItem| words(&item.content).iter().any(|w| asked.contains(w));
-        let mut others: Vec<MemoryItem> = items
-            .iter()
-            .filter(|item| {
-                item.kind != MemoryKind::Procedure
-                    && (item.kind == MemoryKind::Preference || shares(item))
-            })
-            .cloned()
-            .collect();
-        others.sort_by_key(|item| (item.kind != MemoryKind::Preference, !shares(item)));
-        procedures.extend(others);
-        procedures.truncate(k);
-        Ok(procedures)
+        items.truncate(k);
+        Ok(items)
     }
 
     fn list(
@@ -182,11 +151,8 @@ impl MemoryStore for MockMemoryStore {
         let duplicate = if target.kind == MemoryKind::Procedure {
             kept.iter().any(|item| {
                 item.kind == MemoryKind::Procedure
-                    && item
-                        .task
-                        .as_deref()
-                        .zip(target.task.as_deref())
-                        .is_some_and(|(a, b)| same_task(a, b))
+                    && item.task.is_some()
+                    && item.task == target.task
                     && &item.id != id
             })
         } else {

@@ -50,10 +50,10 @@ impl MemoryStore for MemoryBank {
             .map_err(|err| StoreError::Write(err.to_string()))
     }
 
-    fn recall(&self, query: &str, k: usize) -> std::result::Result<Vec<MemoryItem>, StoreError> {
+    fn recall(&self, k: usize) -> std::result::Result<Vec<MemoryItem>, StoreError> {
         self.db
             .lock()
-            .recall(query, k)
+            .recall(k)
             .map_err(|err| StoreError::Read(err.to_string()))
     }
 
@@ -112,7 +112,7 @@ mod tests {
         let store: &dyn MemoryStore = &MemoryBank::open(&temp.path().join("jarvis.db")).unwrap();
         let item = MemoryItem {
             id: MemoryId::new("m1"),
-            kind: MemoryKind::Request,
+            kind: MemoryKind::Preference,
             content: "mets du jazz".into(),
             task: None,
             source_session: Some(SessionId::new("never recorded")),
@@ -123,10 +123,7 @@ mod tests {
             source_session: None,
             ..item
         };
-        assert_eq!(
-            store.recall("du jazz", 4).unwrap(),
-            std::slice::from_ref(&kept)
-        );
+        assert_eq!(store.recall(4).unwrap(), std::slice::from_ref(&kept));
         let page = store.list(None, PageSize::new(10).unwrap()).unwrap();
         assert_eq!((page.items, page.total), (vec![kept], 1));
         assert!(store.forget(&MemoryId::new("m1")).unwrap());
