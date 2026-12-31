@@ -76,9 +76,6 @@ function step(name, args, result) {
 // prompt/request.rs, kept in step).
 const listed = (paths) => JSON.stringify(paths.map((path) => ({ path, type: path.split(".").pop().toLowerCase() })));
 const attached = (request, ...paths) => `${request}\n\n[Jarvis: the user attached these files: ${listed(paths)}]`;
-// A request after an attached file was opened (`AGAIN` of the core's
-// prompt/request.rs, kept in step).
-const afterFile = (request, ...paths) => `${request}\n\n[Jarvis: files opened earlier: ${JSON.stringify(paths)}. Their content is not kept. If this request asks anything about one, even a detail, call the tool that reads it, then answer. Never say that you cannot see it: open it.]`;
 // An earlier turn as the app gives it.
 // The tool that ran is given again without its result (`past_turn.rs`), except
 // built-in plugins' trusted `{id: name}` pairs (ADR-0184).
@@ -262,9 +259,9 @@ const BENCH = [
   S("files.read (attached)", "files.read", attached("", "C:\\Users\\me\\Documents\\liste.txt")),
   S("files.read (attached)", "files.read", attached("Qu'est-ce qu'on voit sur cette photo ?", "C:\\Users\\me\\Pictures\\plage.jpg")),
   // Opened for another question: it is read again.
-  S("files.read (again)", "files.read", afterFile("Et dans ce fichier, ça parle de budget quelque part ?", "C:\\Users\\me\\Documents\\idees.txt"), readBefore()),
+  S("files.read (again)", "files.read", "Et dans ce fichier, ça parle de budget quelque part ?", readBefore()),
   // A long text read for another question: it is read again.
-  S("files.read (long, again)", "files.read", afterFile("Et dans ce fichier, ça parle de budget quelque part ?", "C:\\Users\\me\\Documents\\idees.txt"), longText()),
+  S("files.read (long, again)", "files.read", "Et dans ce fichier, ça parle de budget quelque part ?", longText()),
   S("docx.read_file (attached)", "docx.read_file", attached("Résume ce fichier.", "C:\\Users\\me\\Documents\\contrat.docx")),
   S("xlsx.read_file (attached)", "xlsx.read_file", attached("Que contient ce fichier ?", "C:\\Users\\me\\Documents\\depenses.xlsx")),
   // office

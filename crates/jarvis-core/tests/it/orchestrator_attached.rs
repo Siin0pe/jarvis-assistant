@@ -10,7 +10,7 @@ use crate::support::{attached, fakes, orchestrator as support};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use attached::{NOTES, opening, opens, user};
+use attached::{NOTES, opening, opens};
 use fakes::{Behavior, FakeTools, agent, says};
 use jarvis_protocol::{
     AttachedFiles, Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang, TurnStatus,
@@ -94,10 +94,9 @@ async fn more_images_than_the_model_sees_together_are_refused() {
 }
 
 /// « Non, dis-moi juste la date » while the files are read: the new request
-/// starts at once, nothing of the reading comes after, and the model is told to
-/// open the files, which it never saw.
+/// starts at once, and nothing of the reading comes after.
 #[tokio::test]
-async fn a_new_request_cuts_the_reading_of_the_files_and_opens_them_again() {
+async fn a_new_request_cuts_the_reading_of_the_files() {
     let paths = [
         NOTES.to_owned(),
         NOTES.replace("notes", "suite"),
@@ -145,12 +144,4 @@ async fn a_new_request_cuts_the_reading_of_the_files_and_opens_them_again() {
     assert_eq!(session.turns[0].tool_calls.len(), 3);
     assert_eq!(session.turns[0].tool_results, []);
     assert_eq!(session.turns[1].output, "Le 14 janvier.");
-    let request = model.requests().pop().unwrap();
-    let (text, _) = user(request.messages.last().unwrap());
-    assert!(text.contains("files opened earlier"), "{text}");
-    assert!(text.contains("notes.txt"), "{text}");
-    assert!(text.contains("suite.txt"), "{text}");
-    assert!(text.contains("Bureau"), "{text}");
-    // The model did not open this one.
-    assert!(!text.contains("photos.zip"), "{text}");
 }

@@ -22,7 +22,6 @@ mod ending;
 mod exact;
 mod execute;
 mod long_file;
-mod opened_earlier;
 mod parts;
 mod plan;
 mod repeat;
