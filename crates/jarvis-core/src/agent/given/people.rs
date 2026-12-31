@@ -1,7 +1,8 @@
 //! The e-mail address of a person in a call to a connection, or in a mail a
 //! plugin's tool sends: a recipient, a guest. It comes from the user, typed or
-//! said aloud, from what Jarvis
-//! remembers of them, or from a tool (the mail to answer). What the model
+//! said aloud, or from a tool (the mail to answer). The context of a request,
+//! what Jarvis remembers included, does not give one: it is no word the user
+//! says now (ADR-0221). What the model
 //! writes while it answers does not count: it filled in `test@example.com`
 //! (JAR-489). An earlier answer does: the user read the address there and
 //! went on (« celle avec un u »), and the results of that turn's tools are
@@ -185,10 +186,8 @@ fn gives(message: &ChatMessage, address: &str) -> bool {
             }
             ToolContent::Image { .. } | ToolContent::ResourceLink { .. } => false,
         }),
-        ChatMessage::System(text) | ChatMessage::Context(text) | ChatMessage::Tool { text, .. } => {
-            names_whole(text, address)
-        }
-        ChatMessage::Assistant { .. } => false,
+        ChatMessage::System(text) | ChatMessage::Tool { text, .. } => names_whole(text, address),
+        ChatMessage::Context(_) | ChatMessage::Assistant { .. } => false,
     }
 }
 

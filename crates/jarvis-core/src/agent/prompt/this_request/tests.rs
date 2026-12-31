@@ -1,7 +1,7 @@
 use jarvis_protocol::{ChatMessage, MemoryItem, TurnContext};
 
 use super::super::tests::{PARIS, context};
-use super::{PROCEDURES, RECALLED, local_datetime, message};
+use super::{ORIGIN, PROCEDURES, RECALLED, local_datetime, message};
 
 /// What the model is told beside the request.
 fn told(context: &TurnContext, memories: &[MemoryItem]) -> String {
@@ -9,6 +9,12 @@ fn told(context: &TurnContext, memories: &[MemoryItem]) -> String {
         ChatMessage::Context(text) => text,
         other => panic!("not a context: {other:?}"),
     }
+}
+
+#[test]
+fn the_block_says_where_it_comes_from() {
+    let prompt = told(&context(), &[]);
+    assert!(prompt.starts_with(&format!("[{ORIGIN}\n")), "{prompt}");
 }
 
 #[test]

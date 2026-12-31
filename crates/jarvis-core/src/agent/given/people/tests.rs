@@ -45,7 +45,7 @@ fn a_recipient_nobody_gave_is_made_up() {
 }
 
 #[test]
-fn a_recipient_the_user_a_memory_or_a_tool_gave_is_not() {
+fn a_recipient_the_user_the_system_prompt_or_a_tool_gave_is_not() {
     let paul = to("Paul.Martin@example.com");
     for message in [
         user("Écris à paul.martin@example.com."),
@@ -65,6 +65,15 @@ fn a_recipient_the_user_a_memory_or_a_tool_gave_is_not() {
         false,
         &[user("à jean-paul.martin@example.com")]
     ));
+}
+
+#[test]
+fn a_recipient_read_in_the_context_of_the_request_was_not_given() {
+    let messages = [
+        ChatMessage::Context("[\n- mon adresse est paul@example.com]".to_owned()),
+        user("Envoie-le à Paul"),
+    ];
+    assert!(made_up(&to("paul@example.com"), false, &messages));
 }
 
 #[test]
