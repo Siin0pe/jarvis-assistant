@@ -220,6 +220,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0216](ADR-0216-phrases-about-the-answer-go-to-the-model.md) | « répète », « plus court » and « es-tu là » are requests for the model, which reads its last answer in the history; their direct commands and lists are removed | Proposed; supersedes point 5 of [0101](ADR-0101-model-pauses-and-stops-itself.md) |
 | [0217](ADR-0217-no-window-opens-by-itself.md) | No window opens by itself: a display setting gives the new state, a refused folder deletion names the switch that blocks it, and the model or the user opens the view | Proposed, amends [0130](ADR-0130-filled-folder-deletion.md) and [0136](ADR-0136-display-settings.md) |
 | [0220](ADR-0220-part-notes-kept-as-written.md) | What the model writes about a part of a long file is kept as written, within the room of the part; no sentence is judged by its likeness to the part; a line with an address the part does not name is left out | Proposed; supersedes point 4 of [0179](ADR-0179-long-file-read-in-parts.md) |
+| [0219](ADR-0219-only-stop-yes-and-no-act-without-the-model.md) | Only « stop », « oui » and « non » act without the model; every other phrase and any typed text is a request | Proposed; supersedes parts of 0061, 0083, 0155, 0156, 0157 and 0213 |
 | [0221](ADR-0221-context-sent-in-the-users-message.md) | The context of a request (time, recalled memories, the core's own context) is sent at the head of the user's message, in a block that says it is Jarvis's note, never as a message of the assistant; an address read in it was given by nobody | Proposed; amends [0190](ADR-0190-a-request-over-a-card-reads-it.md) |
 ## Template
 
@@ -242,4 +243,3 @@ What it makes easier or harder.
 ## Sources
 Primary sources only.
 ```
-| [0219](ADR-0219-only-stop-yes-and-no-act-without-the-model.md) | Only « stop », « oui » and « non » act without the model; every other phrase and any typed text is a request | Proposed; supersedes parts of 0061, 0083, 0155, 0156, 0157 and 0213 |
