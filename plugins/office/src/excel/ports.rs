@@ -83,7 +83,7 @@ impl CellValue {
                 "Excel keeps {MAX_NUMBER_DIGITS} digits of a number, {text:?} has {count}"
             )));
         }
-        let number = text.replace(',', ".").parse().map_err(|_| not_a_number())?;
+        let number = text.replace(',', ".").parse().map_err(|_unreadable| not_a_number())?;
         Ok(Self::Number(number))
     }
 }
