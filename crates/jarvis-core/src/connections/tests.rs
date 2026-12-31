@@ -602,7 +602,6 @@ fn connection_tool(name: &str) -> ToolPolicy {
         always_allow_by: None,
         content_by: None,
         untrusted_output: true,
-        hears_request: false,
         mail: None,
         slow: None,
         receipt: None,

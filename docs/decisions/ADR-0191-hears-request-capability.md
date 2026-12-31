@@ -1,6 +1,6 @@
 # ADR-0191: Tools declare `hearsRequest` instead of the core naming reminders
 
-- Status: Proposed
+- Status: Superseded by [ADR-0229](ADR-0229-no-plugin-receives-the-users-words.md)
 - Date: 2026-12-29
 - Ticket: JAR-721
 - Amends: decision 1 of [ADR-0182](ADR-0182-reminders-check-what-the-user-said.md) (the core reads a tool capability from the gate instead of hardcoding `jarvis.reminders` and its changing tool names)

@@ -4,10 +4,9 @@
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 
-use crate::day_code::day;
+use crate::day_code::{day, weekday};
 use crate::error::RemindersError;
 use crate::model::millis;
-use crate::said::weekday;
 
 /// From a first to a last day, both included.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,9 +24,7 @@ impl Period {
     pub(crate) fn said(from: Option<&str>, to: Option<&str>, today: Date) -> Option<Self> {
         from.or(to)?;
         let first = from.map_or(Some(today), |from| day(from, today, today))?;
-        let weekdays = from
-            .and_then(weekday::alone)
-            .and(to.and_then(weekday::alone));
+        let weekdays = from.and_then(weekday).and(to.and_then(weekday));
         if let (Some(_), Some(to)) = (weekdays, to) {
             let last = day(to, today, today)?;
             if last < first {
@@ -85,7 +82,7 @@ mod tests {
             ("+3", date(2026, 12, 30)),
             ("sunday", date(2026, 12, 27)),
             ("saturday", date(2027, 1, 2)),
-            ("jeudi", date(2026, 12, 31)),
+            ("Thursday", date(2026, 12, 31)),
             ("2026-12-31", date(2026, 12, 31)),
             ("2026-01-04", date(2027, 1, 4)),
         ] {
@@ -152,7 +149,7 @@ mod tests {
                 let found = day(name, today, today).expect("a day");
                 let ahead = (found - today).get_days();
                 assert!((0..7).contains(&ahead), "{today} {name}: {found}");
-                assert_eq!(Some(found.weekday()), weekday::alone(name));
+                assert_eq!(Some(found.weekday()), weekday(name));
             }
             today = today.tomorrow().expect("a day");
         }

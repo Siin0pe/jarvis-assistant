@@ -8,7 +8,6 @@ use jiff::{SignedDuration, ToSpan as _, ZonedDateTime};
 
 use crate::error::RemindersError;
 use crate::model::{DayName, Repeat};
-use crate::said::{delay_after, weekday};
 
 /// When the codes of a call ring.
 #[derive(Debug, Clone)]
@@ -19,14 +18,54 @@ pub(crate) enum Moment {
     After(ZonedDateTime),
 }
 
-impl Moment {
-    /// Its local date and time.
-    pub(crate) fn datetime(&self) -> DateTime {
-        match self {
-            Self::At(at) => *at,
-            Self::After(ends) => ends.datetime(),
-        }
+/// Time added to the end a reminder has, or taken off it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Shift {
+    /// Whether it is taken off.
+    pub(crate) less: bool,
+    /// How much.
+    pub(crate) length: Duration,
+}
+
+/// The time `code` adds (`+PT5M`) or takes off (`-PT5M`), `None` when it
+/// starts with no sign.
+///
+/// # Errors
+///
+/// [`RemindersError::Invalid`] when a signed code is no duration.
+pub(crate) fn shift(code: &str) -> Result<Option<Shift>, RemindersError> {
+    let code = code.trim();
+    let signed = code.strip_prefix('+').map(|rest| (false, rest));
+    let Some((less, rest)) = signed.or_else(|| code.strip_prefix('-').map(|rest| (true, rest)))
+    else {
+        return Ok(None);
+    };
+    let length = duration(rest)
+        .ok_or_else(|| invalid("\"time\" adds no duration: write it as \"+PT5M\" or \"-PT5M\""))?;
+    Ok(Some(Shift { less, length }))
+}
+
+/// The positive ISO 8601 duration `code` writes, without a sign.
+fn duration(code: &str) -> Option<Duration> {
+    if !code.starts_with(['P', 'p']) {
+        return None;
     }
+    let length = code.parse::<SignedDuration>().ok()?;
+    Duration::try_from(length)
+        .ok()
+        .filter(|length| !length.is_zero())
+}
+
+/// The moment `length` after `now`, to the second.
+fn after(now: &ZonedDateTime, length: Duration) -> Option<ZonedDateTime> {
+    let at = now.checked_add(length).ok()?;
+    at.checked_sub(i64::from(at.subsec_nanosecond()).nanoseconds())
+        .ok()
+}
+
+/// The weekday `code` names.
+pub(crate) fn weekday(code: &str) -> Option<Weekday> {
+    DayName::from_code(&code.trim().to_lowercase()).map(Weekday::from)
 }
 
 /// The day `code` names on `today`: `today`, `tomorrow`, `+3`, a weekday or a
@@ -43,7 +82,7 @@ pub(crate) fn day(code: &str, today: Date, start: Date) -> Option<Date> {
         let ahead: u16 = ahead.parse().ok()?;
         return today.checked_add(i64::from(ahead).days()).ok();
     }
-    if let Some(weekday) = weekday::alone(&code) {
+    if let Some(weekday) = weekday(&code) {
         return start.yesterday().ok()?.nth_weekday(1, weekday).ok();
     }
     let date: Date = code.parse().ok()?;
@@ -64,7 +103,7 @@ pub(crate) fn picks_weekdays(repeat: Repeat, days: &[DayName]) -> bool {
 /// `code` for the first ring of `repeat` on `days`: a weekday among several is
 /// left out, so the repeat's next day comes first.
 pub(crate) fn first_day<'a>(code: &'a str, repeat: Repeat, days: &[DayName]) -> &'a str {
-    if picks_weekdays(repeat, days) && weekday::alone(&code.trim().to_lowercase()).is_some() {
+    if picks_weekdays(repeat, days) && weekday(code).is_some() {
         ""
     } else {
         code
@@ -87,18 +126,11 @@ pub(crate) fn on_repeat(at: DateTime, repeat: Repeat, days: &[DayName]) -> DateT
         .unwrap_or(at)
 }
 
-/// A duration written for words that give a day or an hour.
-pub(crate) fn duration_beside_words() -> RemindersError {
-    invalid(
-        "the user gave a day or an hour, and \"time\" is a duration: write the hour as \"15:00\" and the day in \"day\"",
-    )
-}
-
 /// When the codes `day_code` and `time_code` of a call made at `now` ring,
 /// `None` when both are empty. `kept` is the date of the reminder being
-/// changed, whose day stands for an empty `day_code`, and `keeps_time` its
-/// hour for an empty `time_code`. With no day, an hour is the next time it
-/// comes; a weekday whose hour has passed today is next week's.
+/// changed, whose day stands for an empty `day_code` and its hour for an empty
+/// `time_code`. With no day, an hour is the next time it comes; a weekday
+/// whose hour has passed today is next week's.
 ///
 /// # Errors
 ///
@@ -109,7 +141,6 @@ pub(crate) fn moment(
     time_code: &str,
     now: &ZonedDateTime,
     kept: Option<DateTime>,
-    keeps_time: bool,
 ) -> Result<Option<Moment>, RemindersError> {
     let (day_code, time_code) = (day_code.trim(), time_code.trim());
     if day_code.is_empty() && time_code.is_empty() {
@@ -133,19 +164,18 @@ pub(crate) fn moment(
                 "a duration in \"time\" counts from now: write an hour as \"15:00\" for another day",
             ));
         }
-        let length = time_code
-            .parse::<SignedDuration>()
-            .ok()
-            .filter(SignedDuration::is_positive)
-            .and_then(|length| Duration::try_from(length).ok())
-            .and_then(|length| delay_after(now, length));
-        return length
+        return duration(time_code)
+            .and_then(|length| after(now, length))
             .map(|ends| Some(Moment::After(ends)))
             .ok_or_else(|| invalid("\"time\" is no duration like \"PT10M\" or \"PT1H30M\""));
     }
+    if time_code.starts_with(['+', '-']) {
+        return Err(invalid(
+            "only reminders.update adds or takes off time, with \"day\" empty",
+        ));
+    }
     let time = if time_code.is_empty() {
-        kept.filter(|_| keeps_time)
-            .map(DateTime::time)
+        kept.map(DateTime::time)
             .ok_or_else(|| invalid("\"time\" is missing: write it as \"15:00\" or \"PT10M\""))?
     } else {
         time_code
@@ -174,7 +204,7 @@ pub(crate) fn moment(
     } else {
         let mut at = read(today)?.to_datetime(time);
         if is_past(at)
-            && weekday::alone(day_code).is_some()
+            && weekday(day_code).is_some()
             && let Ok(tomorrow) = today.tomorrow()
         {
             at = read(tomorrow)?.to_datetime(time);

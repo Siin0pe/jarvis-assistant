@@ -1,6 +1,6 @@
 # ADR-0182: The reminders check what the user said
 
-- Status: Proposed, decision 1 amended by [ADR-0191](ADR-0191-hears-request-capability.md); « backs no claim of an action » superseded by [ADR-0223](ADR-0223-an-answer-is-never-judged-by-its-words.md)
+- Status: Superseded by [ADR-0229](ADR-0229-no-plugin-receives-the-users-words.md)
 - Date: 2026-12-29
 - Ticket: JAR-715
 - Amends: [ADR-0046](ADR-0046-plugin-servers-client.md) (a tool call's `_meta` to `jarvis.reminders` also carries `jarvis/said`), on the model of [ADR-0169](ADR-0169-turn-language-in-tool-call-meta.md)

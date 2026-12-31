@@ -161,38 +161,6 @@ impl Store {
         Ok(false)
     }
 
-    /// What the model reads after a new timer when others still run, so the
-    /// user is told: « mets plutôt vingt minutes » may add one where they
-    /// wanted another length (JAR-526). Empty when none runs.
-    ///
-    /// # Errors
-    ///
-    /// When a stored reminder's date or time zone cannot be used.
-    pub(crate) fn timers_running(&self, now_ms: u64) -> Result<String, RemindersError> {
-        let mut count = 0_usize;
-        let mut nearest = None;
-        for reminder in &self.reminders {
-            if !reminder.is_a_timer() {
-                continue;
-            }
-            let Some(next) = next_ms(reminder)?.filter(|next| *next > now_ms) else {
-                continue;
-            };
-            count += 1;
-            if nearest.is_none_or(|(first, _)| next < first) {
-                nearest = Some((next, reminder));
-            }
-        }
-        let Some((_, first)) = nearest else {
-            return Ok(String::new());
-        };
-        Ok(format!(
-            " This is one more timer: {count} already running, the next one {}. Nothing replaced \
-             it. Tell the user it still runs, and ask whether to cancel it.",
-            describe(first, now_ms)?
-        ))
-    }
-
     /// Changes a reminder; a changed schedule starts it anew, and the result
     /// gives the reminder before and after the change.
     ///

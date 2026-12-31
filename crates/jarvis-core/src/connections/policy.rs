@@ -86,7 +86,6 @@ pub(super) fn for_tool(server: Option<&KnownServer>, spec: &ToolSpec) -> ToolPol
         always_allow_by: None,
         content_by: None,
         untrusted_output: true,
-        hears_request: false,
         mail: mail_use(&spec.name),
         opens: Vec::new(),
         slow: None,
@@ -113,7 +112,6 @@ pub(super) fn for_local_tool(spec: &ToolSpec) -> ToolPolicy {
         always_allow_by: None,
         content_by: None,
         untrusted_output: true,
-        hears_request: false,
         mail: mail_use(&spec.name),
         opens: Vec::new(),
         slow: None,
@@ -160,7 +158,6 @@ mod tests {
         );
         assert!(policy.effect.changes);
         assert!(policy.untrusted_output);
-        assert!(!policy.hears_request);
     }
 
     #[test]
@@ -171,7 +168,6 @@ mod tests {
             assert_eq!(policy.effect.ask, ToolAsk::EachTime, "{name}");
             assert!(policy.effect.changes, "{name}");
             assert!(policy.untrusted_output, "{name}");
-            assert!(!policy.hears_request, "{name}");
         }
         let receipt = for_local_tool(&spec("delete_everything"))
             .receipt

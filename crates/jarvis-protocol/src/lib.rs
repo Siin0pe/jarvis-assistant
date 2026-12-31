@@ -58,7 +58,6 @@ pub mod pipe;
 pub mod plugin;
 pub mod process;
 mod required;
-pub mod said;
 pub mod screen_reading;
 pub mod settings;
 pub mod shortcut;
@@ -166,15 +165,14 @@ pub use plugin::{
     ToolRules,
 };
 pub use process::ProcessExit;
-pub use said::{SaidResult, SaidTurn};
 pub use screen_reading::{PROJECTOR_PLACE, ProjectorPlace, ScreenReading};
 pub use settings::{AudioDevice, CoreSettings, FunctionBar, QuietHours, SettingsError};
 pub use shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 pub use theme::{Appearance, Theme};
 pub use tool::{
     Awaits, Localized, MCP_META_ACCOUNTS, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_LANG,
-    MCP_META_NAMES, MCP_META_SAID, MCP_META_TURN_ID, MCP_META_UNRUN, ToolCall, ToolContent,
-    ToolLabel, ToolOutcome, ToolResult, ToolSpec, Undo, link_line, link_line_len,
+    MCP_META_NAMES, MCP_META_TURN_ID, ToolCall, ToolContent, ToolLabel, ToolOutcome, ToolResult,
+    ToolSpec, Undo, link_line, link_line_len,
 };
 pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, LaunchSettings, McpServerSpec,

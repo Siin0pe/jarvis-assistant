@@ -3,28 +3,20 @@
 use std::io;
 use std::path::PathBuf;
 
-use crate::said::{MissingWhen, WrongDay};
-
 /// A refused or failed operation, as the model reads it.
 #[derive(Debug, thiserror::Error)]
 pub enum RemindersError {
-    /// The model called `reminders.create` without a day or time the user
-    /// actually gave (`daySaid`, `timeSaid`).
-    #[error(transparent)]
-    Missing(#[from] MissingWhen),
-    /// The words of a change give no delay to count: the reminder stays as it
-    /// was.
-    #[error("nothing was changed: {}", .0.reason())]
-    Unchanged(MissingWhen),
-    /// The words of a change add time to a timer or take some off, and do not
-    /// say how much: counted from now, they would replace its whole duration.
+    /// `reminders.create` gives no `time`.
+    #[error("Not created: the user gave no time. Ask the user for it, and propose none.")]
+    NoTime,
+    /// A monthly or yearly reminder gives no `day`.
+    #[error("Not created: the user gave no day. Ask the user for it, and propose none.")]
+    NoDay,
+    /// A monthly or yearly reminder gives neither.
     #[error(
-        "nothing was changed: timeSaid adds or removes time, and does not say clearly how much. \
-         If the user gave a number, call the tool again now with timeSaid \"rajoute 5 minutes\" or \
-         \"enlève 5 minutes\", with their number and no daySaid. If they gave a new day or a new hour, write them in \
-         \"day\" and \"time\" and leave timeSaid empty. If they gave no number, ask them how much."
+        "Not created: the user gave no day and no time. Ask the user for it, and propose none."
     )]
-    Relative,
+    NoDayNorTime,
     /// The same time added or taken off the same reminder twice for one
     /// request: it would count twice.
     #[error(
@@ -45,44 +37,22 @@ pub enum RemindersError {
          so, and ask what they want."
     )]
     NothingLeft,
-    /// A timer that has rung is changed: the model took it for the one that
-    /// runs (JAR-526).
+    /// Time added to a reminder that has rung: the model took it for the one
+    /// that runs (JAR-526).
     #[error(
-        "nothing was changed: this timer has already rung. Call reminders.list: if another timer \
-         is still to come, change that one instead. If none is, and the user wants this one to \
-         ring again, call reminders.snooze with the minutes they gave."
+        "nothing was changed: this has already rung. Call reminders.list: if another one is still \
+         to come, change that one instead. If none is, and the user wants this one to ring \
+         again, call reminders.snooze with the minutes they gave."
     )]
     Rung,
     /// A timer or a one-time reminder still to come is postponed: counted from
     /// now, it would ring earlier (JAR-526, JAR-660).
     #[error(
         "nothing was changed: this has not rung yet. To add time, call reminders.update with \
-         the same id and timeSaid \"rajoute 5 minutes\", with the number the user gave. If they \
-         gave none, ask them how many minutes."
+         the same id and time \"+PT5M\", with the number the user gave. If they gave none, ask \
+         them how many minutes."
     )]
     NotRung,
-    /// A change brings a reminder to an earlier day, and no day was said: the
-    /// model wrote today's date for « décale-le à 10 heures » (JAR-660).
-    #[error(
-        "nothing was changed: this reminder is on {0} and daySaid names no other day. Call the \
-         tool again now, without asking: with \"day\" empty if the user gave only an hour, or with \
-         the day they said in daySaid and \"day\"."
-    )]
-    EarlierDay(jiff::civil::Date),
-    /// The user's words ask for a repeat, and the call gives none.
-    #[error(
-        "nothing was changed: the user asked for a reminder that comes back, and \"repeat\" is \
-         missing. Call the tool again now, without asking, with repeat, and days for chosen \
-         weekdays."
-    )]
-    NoRepeat,
-    /// A change gives the user's words and no date: only a timer is counted
-    /// from them.
-    #[error(
-        "nothing was changed: the new date is missing. Write \"day\" and \"time\" from the \
-         user's words and call the tool again now, without asking."
-    )]
-    NoNewDate,
     /// An argument that names no usable date or time zone.
     #[error("{0}")]
     Invalid(String),
@@ -101,9 +71,6 @@ pub enum RemindersError {
         /// The present, in the same time zone.
         now: String,
     },
-    /// The date of a one-time reminder is not the day the user's words give.
-    #[error(transparent)]
-    WrongDay(#[from] WrongDay),
     /// The text is empty or longer than the notice can carry.
     #[error("the reminder's text must hold 1 to {max} characters")]
     BadText {

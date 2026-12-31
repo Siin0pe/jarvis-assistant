@@ -5,8 +5,8 @@ use async_trait::async_trait;
 use jarvis_process::Child;
 use jarvis_protocol::{
     AccountAddress, CallCard, CallObject, CallRefusal, HomeLine, HomeLineRequest, HomeLineSource,
-    Lang, McpSession, ObjectTool, PluginId, PluginTokens, ProcessExit, SaidResult, SaidTurn,
-    Timestamp, ToolCall, ToolResult, ToolSpec, TurnId,
+    Lang, McpSession, ObjectTool, PluginId, PluginTokens, ProcessExit, Timestamp, ToolCall,
+    ToolResult, ToolSpec, TurnId,
 };
 use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult};
 use rmcp::service::{RoleClient, RunningService, ServiceError};
@@ -356,49 +356,35 @@ impl McpSession for RmcpSession {
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult {
-        self.call_with_said(turn_id, lang, &[], call, cancel)
-            .await
-            .result
-    }
-
-    async fn call_with_said(
-        &self,
-        turn_id: &TurnId,
-        lang: Lang,
-        said: &[SaidTurn],
-        call: &ToolCall,
-        cancel: CancellationToken,
-    ) -> SaidResult {
         if self.offered.is_target(&call.tool) {
             let reason = format!("Nothing was done: `{}` is not offered here.", call.tool);
-            return convert::error_result(&call.id, reason).into();
+            return convert::error_result(&call.id, reason);
         }
         let mut params = match self.offered.translate(&call.tool, &call.arguments) {
             Some(Ok(translated)) => {
                 convert::translated_params(turn_id, lang, translated.tool, translated.arguments)
             }
-            Some(Err(reason)) => return convert::error_result(&call.id, reason).into(),
+            Some(Err(reason)) => return convert::error_result(&call.id, reason),
             None => {
                 let params = match convert::call_params(turn_id, lang, call) {
                     Ok(params) => params,
-                    Err(reason) => return convert::error_result(&call.id, reason).into(),
+                    Err(reason) => return convert::error_result(&call.id, reason),
                 };
                 if let Some(unshown) = self.offered.unshown(&call.tool, &call.arguments) {
                     let reason = format!(
                         "Nothing was done: `{unshown}` is not an argument of this tool here. Call \
                          it again with its other arguments."
                     );
-                    return convert::error_result(&call.id, reason).into();
+                    return convert::error_result(&call.id, reason);
                 }
                 params
             }
         };
-        convert::add_said(&mut params, said);
         let tokens = match &self.accounts {
             Some(accounts) => tokio::select! {
                 biased;
                 () = cancel.cancelled() => {
-                    return convert::error_result(&call.id, "the call was cancelled").into();
+                    return convert::error_result(&call.id, "the call was cancelled");
                 }
                 tokens = accounts.tokens(&self.plugin_id) => tokens,
             },
@@ -407,19 +393,19 @@ impl McpSession for RmcpSession {
         convert::add_accounts(&mut params, &tokens);
         tokio::select! {
             // Dropping the request tells the server (`notifications/cancelled`).
-            () = cancel.cancelled() => convert::error_result(&call.id, "the call was cancelled").into(),
+            () = cancel.cancelled() => convert::error_result(&call.id, "the call was cancelled"),
             result = self.run_call(call, params) => match result {
-                Ok(result) => convert::said_result(&call.id, result),
+                Ok(result) => convert::tool_result(&call.id, result),
                 Err(CallFailure::NotConfirmed) => {
                     tracing::warn!(plugin_id = %self.plugin_id, tool = %call.tool, "the server wants an approval the user did not give");
-                    convert::error_result(&call.id, approval::NOT_CONFIRMED).into()
+                    convert::error_result(&call.id, approval::NOT_CONFIRMED)
                 }
                 Err(CallFailure::Service(err)) => {
                     // The log names the failure; the model, which reads the
                     // plugin's output anyway, gets its words.
                     let failure = describe::request(&err);
                     tracing::warn!(plugin_id = %self.plugin_id, server = %self.server, tool = %call.tool, failure, "plugin tool call failed");
-                    convert::error_result(&call.id, describe::for_the_model(&err)).into()
+                    convert::error_result(&call.id, describe::for_the_model(&err))
                 }
             },
         }
