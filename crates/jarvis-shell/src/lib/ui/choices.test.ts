@@ -3,11 +3,11 @@
 // told, and what the keyboard does.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
-import functionRow from "../settings/FunctionRow.svelte?raw";
 import Button from "./Button.svelte";
 import ListItem from "./ListItem.svelte";
 import listItem from "./ListItem.svelte?raw";
 import Segmented from "./Segmented.svelte";
+import row from "./Row.svelte?raw";
 import segmented from "./Segmented.svelte?raw";
 import Tabs from "./Tabs.svelte";
 import { find, render, text } from "./test/mount";
@@ -108,6 +108,6 @@ describe("their style", () => {
   });
 
   it("keeps the second line of the chosen function at the regular weight", () => {
-    expect(functionRow).toMatch(/\.detail \{[^}]*font-weight: var\(--weight-regular\);/);
+    expect(row).toMatch(/\.help \{[^}]*font-weight: var\(--weight-regular\);/);
   });
 });

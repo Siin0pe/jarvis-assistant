@@ -12,10 +12,11 @@
   import type { PluginInfo } from "../protocol/PluginInfo";
   import type { HudState } from "../stores/hud";
   import { texts } from "../texts";
+  import CoreSwitch from "../ui/CoreSwitch.svelte";
+  import Row from "../ui/Row.svelte";
   import type { SelectOption } from "../ui/Select.svelte";
   import DisplayRow from "./DisplayRow.svelte";
   import { homeLineSources, withLineShown } from "./home-lines";
-  import SwitchRow from "./SwitchRow.svelte";
   import {
     DisplayChoice,
     FOLLOWS,
@@ -140,29 +141,43 @@
     {/if}
   {/if}
   {#if shown !== null}
-    <SwitchRow
+    <Row
       title={words.minimalView.title}
-      description={words.minimalView.help}
+      help={words.minimalView.help}
       status={choice.problem?.field === "minimalView" ? choice.problem.text : null}
       problem
-      checked={shown.minimalView}
-      onchange={(on) => void choice.choose("minimalView", { minimalView: on })}
-    />
+    >
+      {#snippet control(id, helpId)}
+        <CoreSwitch
+          {id}
+          aria-describedby={helpId}
+          checked={shown.minimalView}
+          onchange={(on) => void choice.choose("minimalView", { minimalView: on })}
+        />
+      {/snippet}
+    </Row>
     <section class="home-lines" aria-labelledby="{titleId}">
       <h2 id={titleId}>{words.homeLines.title}</h2>
       <p class="help">{words.homeLines.help}</p>
       {#each sources as source (source.id)}
-        <SwitchRow
+        <Row
           title={source.name}
-          description={source.disabled ? words.homeLines.disabled : null}
+          help={source.disabled ? words.homeLines.disabled : null}
           status={choice.problem?.field === `home:${source.id}` ? choice.problem.text : null}
           problem
-          checked={!shown.hiddenHomeLines.includes(source.id)}
-          onchange={(on) =>
-            void choice.choose(`home:${source.id}`, {
-              hiddenHomeLines: withLineShown(shown.hiddenHomeLines, source.id, on),
-            })}
-        />
+        >
+          {#snippet control(id, helpId)}
+            <CoreSwitch
+              {id}
+              aria-describedby={helpId}
+              checked={!shown.hiddenHomeLines.includes(source.id)}
+              onchange={(on) =>
+                void choice.choose(`home:${source.id}`, {
+                  hiddenHomeLines: withLineShown(shown.hiddenHomeLines, source.id, on),
+                })}
+            />
+          {/snippet}
+        </Row>
       {/each}
     </section>
   {/if}

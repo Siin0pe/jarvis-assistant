@@ -143,15 +143,15 @@ function levels(root: HTMLElement, title: string): string[] {
 }
 
 function row(root: HTMLElement, name: string): HTMLButtonElement {
-  const found = [...root.querySelectorAll<HTMLButtonElement>("button.row")].find(
-    (one) => one.querySelector(".name")?.textContent === name,
+  const found = [...root.querySelectorAll<HTMLButtonElement>("button.choose")].find(
+    (one) => one.querySelector(".title")?.textContent === name,
   );
   if (found === undefined) throw new Error(`no row ${name}`);
   return found;
 }
 
 function rowNames(root: HTMLElement): string[] {
-  return [...root.querySelectorAll(".row .name")].map((name) => name.textContent ?? "");
+  return [...root.querySelectorAll(".item .title")].map((name) => name.textContent ?? "");
 }
 
 describe("FunctionsSection", () => {
@@ -184,7 +184,7 @@ describe("FunctionsSection", () => {
     expect(find(root, ".card").classList.contains("off")).toBe(true);
 
     publish(store, { type: "plugin.state", pluginId: "jarvis.websearch", state: { status: "failed", reason: "crashed" } });
-    expect(find(root, ".item .detail").classList.contains("problem")).toBe(true);
+    expect(find(root, ".item .help").classList.contains("problem")).toBe(true);
   });
 
   it("switches a function from its line in the list, and shows its page", async () => {

@@ -50,6 +50,7 @@ functions-functions-settings-secretSet = Enregistré
 functions-functions-settings-refused-unavailable = Cette fonction ne peut pas être réglée pour l'instant.
 functions-functions-settings-refused-invalid = Jarvis refuse ces valeurs.
 functions-functions-settings-refused-other = Le changement n'a pas pu se faire. Réessaie dans un instant.
+functions-general-restart-title = Premier lancement
 functions-general-restart-action = Relancer l'accueil
 functions-general-restart-opening = Ouverture de l'accueil…
 functions-general-restart-refused = Jarvis n'a pas pu rouvrir l'accueil.

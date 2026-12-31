@@ -72,7 +72,7 @@ function publisher(store: HudStore): (event: Event) => void {
 
 /** The card of a command, by the words said. */
 function card(root: HTMLElement, say: string): HTMLElement {
-  const found = [...root.querySelectorAll<HTMLElement>(".command")].find((c) => c.querySelector(".say")?.textContent === say);
+  const found = [...root.querySelectorAll<HTMLElement>(".command")].find((c) => c.querySelector(".title")?.textContent === say);
   if (!found) throw new Error(`no card ${say}`);
   return found;
 }

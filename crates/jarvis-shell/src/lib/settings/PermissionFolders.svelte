@@ -8,8 +8,9 @@
   import type { PermissionSettings } from "../protocol/PermissionSettings";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
+  import CoreSwitch from "../ui/CoreSwitch.svelte";
+  import Row from "../ui/Row.svelte";
   import TextField from "../ui/TextField.svelte";
-  import SwitchRow from "./SwitchRow.svelte";
   import { focusAfterRemoval } from "./focus";
   import { folderProblem } from "./permissions";
 
@@ -51,12 +52,11 @@
   <h2 id="folders-title" class="text-heading">{texts.permissions.foldersTitle}</h2>
 
   <div class="group">
-    <SwitchRow
-      title={texts.permissions.folderDeletion}
-      description={texts.permissions.folderDeletionHelp}
-      checked={settings.folderDeletion}
-      onchange={ondeletion}
-    />
+    <Row title={texts.permissions.folderDeletion} help={texts.permissions.folderDeletionHelp}>
+      {#snippet control(id, helpId)}
+        <CoreSwitch {id} aria-describedby={helpId} checked={settings.folderDeletion} onchange={ondeletion} />
+      {/snippet}
+    </Row>
   </div>
 
   <div class="group" bind:this={forbiddenList}>
@@ -67,12 +67,13 @@
     {:else}
       <ul>
         {#each settings.forbiddenFolders as folder, index (`${index}:${folder}`)}
-          <li class="row">
-            <span class="path">{folder}</span>
-            <Button size="compact" aria-disabled={busy} aria-label={texts.permissions.removeFolder(folder)} onclick={() => void allow(index, folder)}>
-              {texts.permissions.remove}
-            </Button>
-          </li>
+          <Row as="li" class="path" title={folder}>
+            {#snippet actions()}
+              <Button size="compact" aria-disabled={busy} aria-label={texts.permissions.removeFolder(folder)} onclick={() => void allow(index, folder)}>
+                {texts.permissions.remove}
+              </Button>
+            {/snippet}
+          </Row>
         {/each}
       </ul>
     {/if}
@@ -93,7 +94,7 @@
     <h3>{texts.permissions.dataTitle}</h3>
     <p class="help">{texts.permissions.dataHelp}</p>
     <ul>
-      <li class="row fixed"><span class="path">{dataFolder}</span></li>
+      <Row as="li" class="path" title={dataFolder} />
     </ul>
   </div>
   <div class="group">
@@ -104,7 +105,7 @@
     {:else}
       <ul>
         {#each settings.protectedFolders as folder, index (`${index}:${folder}`)}
-          <li class="row fixed"><span class="path">{folder}</span></li>
+          <Row as="li" class="path" title={folder} />
         {/each}
       </ul>
     {/if}
@@ -143,31 +144,6 @@
     list-style: none;
     margin: 0;
     padding: 0;
-  }
-
-  .row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-16);
-    align-items: center;
-    min-height: var(--target-compact);
-    padding: var(--space-4) 0;
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  /* A folder with no button: no target to size the row on. */
-  .fixed {
-    min-height: 0;
-    padding: var(--space-8) 0;
-  }
-
-  .row:last-child {
-    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .path {
-    font-size: var(--text-small);
-    overflow-wrap: anywhere;
   }
 
   .add {

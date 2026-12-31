@@ -18,6 +18,7 @@
   import type { PluginInfo } from "../protocol/PluginInfo";
   import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
+  import Row from "../ui/Row.svelte";
   import PermissionFolders from "./PermissionFolders.svelte";
   import { accepted, refusalText, withFolderDeletion, withForbidden, withoutForbidden } from "./permissions";
 
@@ -169,32 +170,32 @@
   <section aria-labelledby="{id}-erase">
     <h2 id="{id}-erase" class="text-heading">{texts.privacy.eraseTitle}</h2>
     <ul>
-      <li class="row">
-        <span id="{id}-memories">{texts.privacy.memories}</span>
-        <Button size="compact" aria-describedby="{id}-memories" onclick={() => nav.open({ name: "settings", section: "listening" })}>
-          {texts.privacy.open}
-        </Button>
-      </li>
-      <li class="row">
-        <span id="{id}-conversations">{texts.privacy.conversations}</span>
-        <Button size="compact" aria-describedby="{id}-conversations" onclick={() => nav.open({ name: "history" })}>
-          {texts.privacy.open}
-        </Button>
-      </li>
+      <Row as="li" title={texts.privacy.memories}>
+        {#snippet actions(titleId)}
+          <Button size="compact" aria-describedby={titleId} onclick={() => nav.open({ name: "settings", section: "listening" })}>{texts.privacy.open}</Button>
+        {/snippet}
+      </Row>
+      <Row as="li" title={texts.privacy.conversations}>
+        {#snippet actions(titleId)}
+          <Button size="compact" aria-describedby={titleId} onclick={() => nav.open({ name: "history" })}>{texts.privacy.open}</Button>
+        {/snippet}
+      </Row>
     </ul>
   </section>
 
   <section aria-labelledby="{id}-folders">
     <h2 id="{id}-folders" class="text-heading">{texts.privacy.foldersTitle}</h2>
     <ul>
-      <li class="row">
-        <span id="{id}-data">{texts.privacy.dataFolder}</span>
-        <Button size="compact" aria-describedby="{id}-data" onclick={() => void open("data")}>{texts.privacy.open}</Button>
-      </li>
-      <li class="row">
-        <span id="{id}-logs">{texts.privacy.logs}</span>
-        <Button size="compact" aria-describedby="{id}-logs" onclick={() => void open("logs")}>{texts.privacy.open}</Button>
-      </li>
+      <Row as="li" title={texts.privacy.dataFolder}>
+        {#snippet actions(titleId)}
+          <Button size="compact" aria-describedby={titleId} onclick={() => void open("data")}>{texts.privacy.open}</Button>
+        {/snippet}
+      </Row>
+      <Row as="li" title={texts.privacy.logs}>
+        {#snippet actions(titleId)}
+          <Button size="compact" aria-describedby={titleId} onclick={() => void open("logs")}>{texts.privacy.open}</Button>
+        {/snippet}
+      </Row>
     </ul>
     {#if folderFailed}
       <p class="problem" role="alert">{texts.privacy.openFailed}</p>
@@ -229,16 +230,18 @@
       <h2 id="{id}-data-used" class="text-heading">{texts.privacy.dataUsedTitle}</h2>
       <ul>
         {#each credits as credit (credit.id)}
-          <li class="row">
-            <span>{localized(credit.name, language())}</span>
-            <a
-              href={credit.url}
-              target="_blank"
-              rel="noreferrer"
-              onclick={externalClick(credit.url)}
-              onauxclick={externalClick(credit.url)}>{localized(credit.text, language())}</a
-            >
-          </li>
+          <Row as="li" title={localized(credit.name, language())}>
+            {#snippet actions(titleId)}
+              <a
+                href={credit.url}
+                target="_blank"
+                rel="noreferrer"
+                aria-describedby={titleId}
+                onclick={externalClick(credit.url)}
+                onauxclick={externalClick(credit.url)}>{localized(credit.text, language())}</a
+              >
+            {/snippet}
+          </Row>
         {/each}
       </ul>
     </section>
@@ -250,7 +253,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-32);
-    max-width: 560px;
   }
 
   h2 {
@@ -261,20 +263,6 @@
     list-style: none;
     margin: var(--space-12) 0 0;
     padding: 0;
-  }
-
-  .row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-16);
-    align-items: center;
-    padding: var(--space-8) 0;
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
-    font-size: var(--text-body);
-  }
-
-  .row:last-child {
-    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
   .problem {

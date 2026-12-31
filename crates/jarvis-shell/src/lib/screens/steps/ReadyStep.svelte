@@ -11,6 +11,7 @@
   import type { ShortcutStatus } from "../../protocol/ShortcutStatus";
   import { texts } from "../../texts";
   import Kbd from "../../ui/Kbd.svelte";
+  import Row from "../../ui/Row.svelte";
 
   let {
     shortcuts = null,
@@ -46,9 +47,11 @@
   {:else}
     <ul class="shortcuts">
       {#each rows as row (row.action)}
-        <li class="row">
-          <div class="head">
-            <span class="action">{texts.keys.actions[row.action]}</span>
+        <Row as="li" title={texts.keys.actions[row.action]}>
+          {#if row.state !== "active"}
+            <p class="note problem">{texts.listening.state[row.state]}</p>
+          {/if}
+          {#snippet actions()}
             <span class="keys">
               <!-- One readable line for a screen reader; the drawn keys, read
                    apart, would run together as « CtrlShiftQ ». -->
@@ -61,11 +64,8 @@
                   >{/each}</span
               >
             </span>
-          </div>
-          {#if row.state !== "active"}
-            <p class="note problem">{texts.listening.state[row.state]}</p>
-          {/if}
-        </li>
+          {/snippet}
+        </Row>
       {/each}
     </ul>
   {/if}
@@ -104,28 +104,6 @@
     margin: var(--space-8) 0 0;
     padding: 0;
     list-style: none;
-  }
-
-  .row {
-    padding: var(--space-8) 0;
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .row:last-child {
-    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-16);
-  }
-
-  .action {
-    font-size: var(--text-body);
-    line-height: var(--leading-body);
-    color: var(--color-text-soft);
   }
 
   .kbds {

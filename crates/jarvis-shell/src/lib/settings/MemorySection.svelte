@@ -21,7 +21,7 @@
   import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Checkbox from "../ui/Checkbox.svelte";
-  import SettingRow from "../ui/SettingRow.svelte";
+  import Row from "../ui/Row.svelte";
   import TextField from "../ui/TextField.svelte";
   import { focusAfterRemoval } from "./focus";
   import { newest } from "./revision";
@@ -306,11 +306,11 @@
   {:else}
     {#key resets}
       <div class="rows">
-        <SettingRow label={texts.memory.remember}>
+        <Row title={texts.memory.remember}>
           {#snippet control(id)}
             <Checkbox {id} checked={shown.memory} onchange={(event) => void setMemory((event.currentTarget as HTMLInputElement).checked)} />
           {/snippet}
-        </SettingRow>
+        </Row>
       </div>
     {/key}
   {/if}
@@ -326,47 +326,44 @@
     <ul class="items">
       {#each items as item (item.id)}
         {@const task = procedureTask(item)}
-        <li class="item" data-item={item.id}>
-          {#if editing === item.id}
-            <div class="text">
-              {#if task !== null}
-                <span class="task">{task}</span>
-              {/if}
-              <TextField
-                label={texts.memory.editField}
-                bind:value={draft}
-                error={refusal?.()}
-                readonly={saving}
-                onkeydown={(event) => onFieldKey(event, item.id)}
-              />
-              <span class="visually-hidden" role="alert">{refusal?.() ?? ""}</span>
-            </div>
-            <span class="actions">
+        {#if editing === item.id}
+          <Row as="li" class="item" data-item={item.id} eyebrow={task}>
+            <TextField
+              label={texts.memory.editField}
+              bind:value={draft}
+              error={refusal?.()}
+              readonly={saving}
+              onkeydown={(event) => onFieldKey(event, item.id)}
+            />
+            <span class="visually-hidden" role="alert">{refusal?.() ?? ""}</span>
+            {#snippet actions()}
               <Button size="compact" aria-disabled={saving} onclick={() => void save()} onkeydown={(event) => onEscape(event, item.id)}>
                 {texts.memory.save}
               </Button>
               <Button size="compact" aria-disabled={saving} onclick={() => cancelEdit(item.id)} onkeydown={(event) => onEscape(event, item.id)}>
                 {texts.memory.cancel}
               </Button>
-            </span>
-          {:else}
-            <span class="text">
-              {#if task !== null}
-                <span class="task">{task}</span>
-              {/if}
-              <span class="content">{item.content}</span>
-              <span class="date">{rememberedLabel(item.createdAtMs, nowMs)}</span>
-            </span>
-            <span class="actions">
+            {/snippet}
+          </Row>
+        {:else}
+          <Row
+            as="li"
+            class="item"
+            data-item={item.id}
+            eyebrow={task}
+            title={item.content}
+            help={rememberedLabel(item.createdAtMs, nowMs)}
+          >
+            {#snippet actions()}
               <Button size="compact" data-edit aria-label={texts.memory.editThis(itemLabel(item))} onclick={() => edit(item)}>
                 {texts.memory.edit}
               </Button>
               <Button size="compact" aria-label={texts.memory.forgetThis(itemLabel(item))} onclick={() => void forget(item.id)}>
                 {texts.memory.forget}
               </Button>
-            </span>
-          {/if}
-        </li>
+            {/snippet}
+          </Row>
+        {/if}
       {/each}
     </ul>
     {#if moreFailed}
@@ -405,45 +402,8 @@
 
   .items {
     list-style: none;
-    margin: var(--space-16) 0 0;
+    margin: 0;
     padding: 0;
-  }
-
-  /* The mockup's memory row: the text and its date, then its buttons. */
-  .item {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-16);
-    align-items: center;
-    padding: var(--space-12) 0;
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .item:last-child {
-    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .task {
-    display: block;
-    margin-bottom: var(--space-4);
-    font-size: var(--text-small);
-    font-weight: var(--weight-medium);
-    color: var(--color-accent);
-    overflow-wrap: anywhere;
-  }
-
-  .content {
-    display: block;
-    font-size: var(--text-body);
-    line-height: 1.4;
-    overflow-wrap: anywhere;
-  }
-
-  .date {
-    display: block;
-    margin-top: 3px;
-    font-size: var(--text-small);
-    color: var(--color-text-muted);
   }
 
   .more {

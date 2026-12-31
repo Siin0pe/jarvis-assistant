@@ -7,12 +7,13 @@
   import type { Send } from "../bridge/send";
   import type { HudState } from "../stores/hud";
   import { texts } from "../texts";
+  import CoreSwitch from "../ui/CoreSwitch.svelte";
+  import Row from "../ui/Row.svelte";
   import AutostartRow from "./AutostartRow.svelte";
   import FunctionBarRow from "./FunctionBarRow.svelte";
   import LanguageRow from "./LanguageRow.svelte";
   import ModelsFolderRow from "./ModelsFolderRow.svelte";
   import RestartJourneyRow from "./RestartJourneyRow.svelte";
-  import SwitchRow from "./SwitchRow.svelte";
   import type { ThemeChoice } from "./theme.svelte";
 
   let { hud, send, theme }: { hud: HudState; send: Send; theme: ThemeChoice } = $props();
@@ -20,15 +21,18 @@
 
 <div class="rows">
   <LanguageRow {hud} {send} />
-  <SwitchRow
-    title={texts.theme.title}
-    status={theme.problem}
-    problem={theme.problem !== null}
-    checked={theme.appearance === "light"}
-    disabled={theme.current === null}
-    pending={theme.busy}
-    onchange={(on) => void theme.select(on ? "light" : "dark")}
-  />
+  <Row title={texts.theme.title} status={theme.problem} problem={theme.problem !== null}>
+    {#snippet control(id, helpId)}
+      <CoreSwitch
+        {id}
+        aria-describedby={helpId}
+        checked={theme.appearance === "light"}
+        disabled={theme.current === null}
+        pending={theme.busy}
+        onchange={(on) => void theme.select(on ? "light" : "dark")}
+      />
+    {/snippet}
+  </Row>
   <ModelsFolderRow {hud} {send} />
   <FunctionBarRow {hud} {send} />
   <AutostartRow {send} />

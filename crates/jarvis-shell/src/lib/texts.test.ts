@@ -168,8 +168,8 @@ describe("the HUD's texts", () => {
     expect(hardCoded("a.svelte", '<button aria-label="Close">×</button>')).toEqual(["Close"]);
     expect(hardCoded("a.ts", 'const a = "Fermé";')).toEqual(["Fermé"]);
     expect(hardCoded("a.svelte", '<p>{busy ? "Saving" : "Cancel"}</p>')).toEqual(["Saving", "Cancel"]);
-    expect(hardCoded("a.svelte", '<SettingRow help="Try again" />')).toEqual(["Try again"]);
-    expect(hardCoded("a.svelte", '<SwitchRow note="Try again" status={busy ? "Saving" : null} />')).toEqual([
+    expect(hardCoded("a.svelte", '<Row help="Try again" />')).toEqual(["Try again"]);
+    expect(hardCoded("a.svelte", '<Row help="Try again" status={busy ? "Saving" : null} />')).toEqual([
       "Try again",
       "Saving",
     ]);

@@ -17,7 +17,7 @@
   import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Select from "../ui/Select.svelte";
-  import SettingRow from "../ui/SettingRow.svelte";
+  import Row from "../ui/Row.svelte";
   import RecognitionRow from "./RecognitionRow.svelte";
   import ShortcutCard from "./ShortcutCard.svelte";
   import { ACTIONS, autoPauseOptions, settingsRefusal, shortcutOf, shortcutRefusal } from "./listening";
@@ -138,8 +138,8 @@
   </div>
   <p class="visually-hidden" role="status">{announced}</p>
 
-  <div class="rows">
-    <SettingRow label={texts.listening.autoPause.label}>
+  <div>
+    <Row title={texts.listening.autoPause.label}>
       {#snippet control(id)}
         {#if autoPause !== null}
           {#key resets}
@@ -154,7 +154,7 @@
           <Button size="compact" onclick={() => void loadSettings()}>{texts.listening.retry}</Button>
         {/if}
       {/snippet}
-    </SettingRow>
+    </Row>
     <RecognitionRow
       settings={hud.settings}
       models={hud.models}
@@ -174,16 +174,6 @@
 <style>
   h2 {
     margin: 0 0 var(--space-24);
-  }
-
-  .commands {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-8);
-  }
-
-  .rows {
-    margin-top: var(--space-16);
   }
 
   .note {
