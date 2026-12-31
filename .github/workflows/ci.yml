@@ -68,7 +68,7 @@ jobs:
           # rust-cache does not hash CARGO_HOME's config.toml: without this,
           # the entry saved with debug information stays.
           key: deps-without-debug
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: true
 
       - name: Prepare sherpa-onnx
         if: steps.changes.outputs.code == 'true'
