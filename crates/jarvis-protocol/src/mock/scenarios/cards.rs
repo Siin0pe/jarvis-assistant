@@ -148,26 +148,9 @@ pub fn permission_command() -> Vec<EventEnvelope> {
         .done()
 }
 
-/// A reply to Paul asked after reading a mail: the card names the reading,
-/// text from outside the step may come from (ADR-0030), and offers no
-/// « always »: a mail is asked each time; the user answers « Non ».
-#[must_use]
-pub fn permission_untrusted() -> Vec<EventEnvelope> {
-    let read = call(
-        "call-7",
-        "jarvis.mail",
-        "mail.read",
-        json!({ "id": "msg-12" }),
-        "Lire le mail de Paul",
-    );
-    let send = call(
-        "call-8",
-        "jarvis.mail",
-        "mail.send",
-        json!({ "to": "paul@example.org", "subject": "Re: Devis" }),
-        "Envoyer « Re: Devis » à paul@example.org",
-    );
-    let plan = ToolPlan {
+/// The plan of the mail sent after reading another one.
+fn untrusted_send_plan(send: ToolCall) -> ToolPlan {
+    ToolPlan {
         id: PlanId::new("plan-8"),
         calls: vec![PlannedCall {
             call: send,
@@ -188,7 +171,29 @@ pub fn permission_untrusted() -> Vec<EventEnvelope> {
         }],
         announcement: "Je vais envoyer « Re: Devis » à paul@example.org, je le fais ?".into(),
         untrusted_sources: vec!["Lire un mail".into()],
-    };
+    }
+}
+
+/// A reply to Paul asked after reading a mail: the card names the reading,
+/// text from outside the step may come from (ADR-0030), and offers no
+/// « always »: a mail is asked each time; the user answers « Non ».
+#[must_use]
+pub fn permission_untrusted() -> Vec<EventEnvelope> {
+    let read = call(
+        "call-7",
+        "jarvis.mail",
+        "mail.read",
+        json!({ "id": "msg-12" }),
+        "Lire le mail de Paul",
+    );
+    let send = call(
+        "call-8",
+        "jarvis.mail",
+        "mail.send",
+        json!({ "to": "paul@example.org", "subject": "Re: Devis" }),
+        "Envoyer « Re: Devis » à paul@example.org",
+    );
+    let plan = untrusted_send_plan(send);
     let asked = plan.calls[0].summary.clone();
     let request = PermissionRequest::new(plan.clone());
     Script::new(Some("turn-7"))
