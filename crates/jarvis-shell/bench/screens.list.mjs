@@ -792,6 +792,21 @@ export default [
     t: 500,
     tickets: ["JAR-624"],
   },
+  {
+    name: "settings-notice",
+    title: "Réglages : message en attente, sur une ligne en bas à droite (?demo=settings_notice)",
+    demo: "settings_notice",
+    t: 500,
+    tickets: ["JAR-868"],
+  },
+  {
+    name: "settings-notice-light",
+    title: "Réglages en thème clair : message en attente (?demo=settings_notice&theme=light)",
+    demo: "settings_notice",
+    query: { theme: "light" },
+    t: 500,
+    tickets: ["JAR-868"],
+  },
   ...[
     ["", "plein écran sur l'écran principal"],
     ["_borderless", "plein écran fenêtré, second écran, 1920 × 1080"],
