@@ -22,7 +22,7 @@ The closed lists sit inside an object of the schema, and `content` and `change` 
 
 - « 12,5 » is written as a number; « 1,000 » said to be a number is one.
 - The schema lists only `kind` or `type` and `value` as required: the plugin refuses the rest.
-- In a closed file, « first » is the first occurrence the plugin can change: it passes over a text in a tracked insertion, an inline content control, a field, or a Word run holding a tab or a line break, as « all » does.
+- In a closed file, « first » is the first occurrence the plugin can change: it passes over a text in a tracked insertion, an inline content control, a PowerPoint field, or a Word run holding a tab or a line break, as « all » does.
 - Not measured: calls refused with a real model.
 
 ## Rejected
