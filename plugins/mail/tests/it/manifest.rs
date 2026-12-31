@@ -15,7 +15,7 @@ fn the_readers_read_the_mails_are_untrusted_and_a_send_asks_each_time() {
     // Before, the manifest declared `mail` and `network`; `mail` is retired
     // and the user-chosen server leaves no host to name.
     assert_eq!(manifest.plugin.permissions, [PluginPermission::Network]);
-    assert!(manifest.plugin.hosts.is_empty());
+    assert_eq!(manifest.plugin.hosts, Vec::<String>::new());
     let engine = manifest.engine.expect("an engine surface");
     let tools: Vec<_> = engine
         .tools
