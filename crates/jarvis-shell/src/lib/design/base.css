@@ -232,14 +232,9 @@ a:hover {
 }
 
 /* A forced-colors mode paints every ground alike and drops shadows: each frame
-   keeps an edge in the text's color, and no veil of the theme over the
-   system's ground. A line frame's border takes that color by itself. */
+   keeps an edge in the text's color. A line frame's border takes that color by
+   itself. */
 @media (forced-colors: active) {
-  .frame-window,
-  .frame-line {
-    background-image: none;
-  }
-
   .frame-glass::before,
   .frame-window::before {
     content: "";

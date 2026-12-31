@@ -1,8 +1,7 @@
 <script lang="ts">
-  // A function's window over the full screen: the cards' frame (an accent
-  // hairline on the scrim, two corners cut), the function's name in the
-  // panels' title, and its page built by its plugin (`PluginFrame`). Its
-  // title bar moves it with the mouse, its handle with the arrows; the
+  // A function's window over the full screen: the window frame and its
+  // brackets, the function's name in the panels' title, and its page built by
+  // its plugin (`PluginFrame`). Its title bar moves it with the mouse, its handle with the arrows; the
   // parent keeps it inside the full screen and keeps where it was left.
   // Escape or the cross closes it. A click in it brings it to the front.
   import { localized } from "../localized";

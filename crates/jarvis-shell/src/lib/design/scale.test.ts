@@ -205,6 +205,8 @@ describe("the design scale", () => {
     expect(forced).toMatch(/\.frame-glass::before,\s*\.frame-window::before \{[^}]*solid CanvasText;/);
     expect(forced).toMatch(/\.frame-cut::before \{\s*background: CanvasText;/);
     expect(forced).toMatch(/\.frame-cut::after \{\s*background: Canvas;/);
+    // The opaque ground is a gradient, which forced colors keep.
+    expect(tokens).toMatch(/@media \(forced-colors: active\) \{[^}]*--panel-solid: Canvas;/);
   });
 
   // A component takes a frame's class instead of drawing its own.

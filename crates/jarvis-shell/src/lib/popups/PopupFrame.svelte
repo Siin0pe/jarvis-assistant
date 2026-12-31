@@ -203,8 +203,9 @@
 {/snippet}
 
 <dialog
-  class="popup frame-window {placement}"
+  class="popup {placement}"
   class:split
+  class:frame-window={!split}
   class:bracketed={placement !== "center"}
   aria-labelledby="{id}-title"
   aria-describedby={privacy ? `${id}-privacy` : undefined}
@@ -218,13 +219,13 @@
   {oncancel}
 >
   {#if split && aside}
-    <section class="main">
+    <section class="main frame-window">
       <header>{@render heading()}</header>
       <div class="body">
         {@render children()}
       </div>
     </section>
-    <section class="aside" aria-labelledby="{id}-aside">
+    <section class="aside frame-window" aria-labelledby="{id}-aside">
       <header class="aside-head">
         <h3 id="{id}-aside" class="text-heading">{aside.title}</h3>
         {@render close()}
@@ -331,6 +332,7 @@
 
   .main,
   .aside {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-height: 0;
