@@ -385,3 +385,55 @@ async fn a_change_counts_its_codes_and_keeps_what_they_leave_empty() {
         assert_eq!(stored(&server).await, [expected], "{day} {time}");
     }
 }
+
+/// Said at 13:07 on Thursday 24 December 2026.
+#[tokio::test]
+async fn a_repeat_starts_on_one_of_its_days() {
+    for (day, repeat, days, expected) in [
+        (
+            "",
+            "weekly",
+            json!(["tuesday", "friday"]),
+            "2026-12-25T19:00:00",
+        ),
+        (
+            "monday",
+            "weekly",
+            json!(["monday", "thursday"]),
+            "2026-12-24T19:00:00",
+        ),
+        ("+2", "weekdays", json!([]), "2026-12-28T19:00:00"),
+    ] {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let server = afternoon(&dir);
+        let cancel = CancellationToken::new();
+        let codes = json!({
+            "daySaid": "", "day": day, "timeSaid": "a las 19", "time": "19:00",
+            "text": "x", "repeat": repeat, "days": days, "timeZone": "Europe/Paris"
+        });
+        let done = server.create(arguments(&codes), &cancel).await;
+        let (is_error, text) = response_text(&done.expect("answered"));
+        assert!(!is_error, "{day} {repeat}: {text}");
+        assert_eq!(stored(&server).await, [expected], "{day} {repeat}");
+    }
+}
+
+#[tokio::test]
+async fn codes_that_pass_over_the_words_or_the_past_are_refused() {
+    for (day_said, time_said, day, time) in [
+        ("demain", "à 15 h", "", "PT2H"),
+        ("", "à 15 h", "2026-12-23", "15:00"),
+    ] {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let server = afternoon(&dir);
+        let cancel = CancellationToken::new();
+        let codes = json!({
+            "daySaid": day_said, "day": day, "timeSaid": time_said, "time": time,
+            "text": "x", "timeZone": "Europe/Paris"
+        });
+        let done = server.create(arguments(&codes), &cancel).await;
+        let (is_error, text) = response_text(&done.expect("answered"));
+        assert!(is_error, "{day} {time}: {text}");
+        assert_eq!(stored(&server).await, [""; 0], "{day} {time}");
+    }
+}

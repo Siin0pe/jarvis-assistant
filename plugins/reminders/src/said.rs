@@ -244,6 +244,17 @@ impl<'a> SaidWhen<'a> {
                 .is_none_or(|time| time.0.trim().is_empty() || time.is_hour_alone())
     }
 
+    /// Whether the words leave room for a duration: they name no day and no
+    /// hour of the clock.
+    pub(crate) fn allows_a_duration(self) -> bool {
+        self.day
+            .is_none_or(|day| day.0.trim().is_empty() || day.is_a_length())
+            && self.time.is_none_or(|time| {
+                let text = normalize(&time.0);
+                !names_a_day(&split(&text)) && !next_time::is_clock_hour(&text)
+            })
+    }
+
     /// Whether the user asked for a day that comes back.
     pub(crate) fn comes_back(self) -> bool {
         self.day

@@ -3,10 +3,11 @@
 
 use std::time::Duration;
 
-use jiff::civil::{Date, DateTime, Time};
+use jiff::civil::{Date, DateTime, Time, Weekday};
 use jiff::{SignedDuration, ToSpan as _, ZonedDateTime};
 
 use crate::error::RemindersError;
+use crate::model::{DayName, Repeat};
 use crate::said::{delay_after, weekday};
 
 /// When the codes of a call ring.
@@ -55,6 +56,44 @@ pub(crate) fn day(code: &str, today: Date, start: Date) -> Option<Date> {
         .filter(|date| *date >= today)
 }
 
+/// Whether `repeat`, on `days`, rings on chosen weekdays only.
+fn picks_weekdays(repeat: Repeat, days: &[DayName]) -> bool {
+    repeat == Repeat::Weekdays || repeat == Repeat::Weekly && !days.is_empty()
+}
+
+/// `code` for the first ring of `repeat` on `days`: a weekday among several is
+/// left out, so the repeat's next day comes first.
+pub(crate) fn first_day<'a>(code: &'a str, repeat: Repeat, days: &[DayName]) -> &'a str {
+    if picks_weekdays(repeat, days) && weekday::alone(&code.trim().to_lowercase()).is_some() {
+        ""
+    } else {
+        code
+    }
+}
+
+/// `at`, moved to the first day from it that `repeat` on `days` rings on: a
+/// new start rings as it stands.
+pub(crate) fn on_repeat(at: DateTime, repeat: Repeat, days: &[DayName]) -> DateTime {
+    if !picks_weekdays(repeat, days) {
+        return at;
+    }
+    let rings_on = |day: Weekday| match repeat {
+        Repeat::Weekdays => !matches!(day, Weekday::Saturday | Weekday::Sunday),
+        _ => days.iter().any(|name| Weekday::from(*name) == day),
+    };
+    std::iter::successors(Some(at), |at| at.checked_add(1.day()).ok())
+        .take(7)
+        .find(|at| rings_on(at.weekday()))
+        .unwrap_or(at)
+}
+
+/// A duration written for words that give a day or an hour.
+pub(crate) fn duration_beside_words() -> RemindersError {
+    invalid(
+        "the user gave a day or an hour, and \"time\" is a duration: write the hour as \"15:00\" and the day in \"day\"",
+    )
+}
+
 /// When the codes `day_code` and `time_code` of a call made at `now` ring,
 /// `None` when both are empty. `kept` is the date of the reminder being
 /// changed, whose day stands for an empty `day_code`, and `keeps_time` its
@@ -77,14 +116,17 @@ pub(crate) fn moment(
         return Ok(None);
     }
     let today = now.date();
-    let read = |start: Date| {
-        day(day_code, today, start).ok_or_else(|| {
+    let read =
+        |start: Date| {
+            // A date stands as written, so a past one is refused, not moved.
+            let written = day_code.parse::<Date>().ok();
+            written.or_else(|| day(day_code, today, start)).ok_or_else(|| {
             invalid(
                 "\"day\" must be \"today\", \"tomorrow\", \"+3\", a weekday as \"thursday\" or \
                  a date as \"2026-12-31\"",
             )
         })
-    };
+        };
     if time_code.starts_with(['P', 'p']) {
         if !day_code.is_empty() && read(today)? != today {
             return Err(invalid(

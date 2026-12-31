@@ -227,15 +227,18 @@ impl RemindersServer {
             if added.is_some_and(|(turn, by)| self.added.lock().holds(turn, &arguments.id, by)) {
                 return Ok(failure(&RemindersError::AlreadyAdded));
             }
-            let ends = match retime::write_at(reminder, &mut arguments, now) {
-                Ok(ends) => ends,
-                Err(error) => return Ok(failure(&error)),
-            };
-            let date = match retime::new_date(reminder, &arguments, now) {
+            let codes = retime::write_at(reminder, &mut arguments, now);
+            let words = retime::new_date(reminder, &arguments, now);
+            let date = match (codes, words) {
+                // A code read wrong counts only when the words give no date.
+                (
+                    Err(wrong),
+                    Ok(NewDate::Kept | NewDate::At(_)) | Err(RemindersError::NoNewDate),
+                )
+                | (_, Err(wrong)) => return Ok(failure(&wrong)),
                 // A duration ends at its instant, not at a local time.
-                Ok(NewDate::At(at)) => ends.map_or(NewDate::At(at), NewDate::Counted),
-                Ok(date) => date,
-                Err(error) => return Ok(failure(&error)),
+                (Ok(Some(ends)), Ok(NewDate::At(_))) => NewDate::Counted(ends),
+                (_, Ok(date)) => date,
             };
             let (at, ends) = match date {
                 NewDate::Kept => (None, None),

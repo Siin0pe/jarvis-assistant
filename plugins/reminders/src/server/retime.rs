@@ -45,28 +45,41 @@ pub(super) fn write_at(
     }
     let zone = arguments.time_zone.as_ref().unwrap_or(&reminder.time_zone);
     let now = model::local(now_ms, zone)?;
-    let kept = match store::next_ms(reminder)? {
-        Some(next) => model::local(next, zone)?.datetime(),
-        None => reminder.start()?,
+    let kept = if reminder.repeat == Repeat::Once {
+        match store::next_ms(reminder)? {
+            Some(next) => model::local(next, zone)?.datetime(),
+            None => reminder.start()?,
+        }
+    } else {
+        // The rule's day and hour: a postponed ring is not a new start.
+        let start = reminder.start()?;
+        match reminder.next_after(reminder.last_rung_ms)? {
+            Some(next) => model::local(next, zone)?.date().to_datetime(start.time()),
+            None => start,
+        }
     };
     // Words for an hour with no code for it: the old hour would be wrong.
     let keeps_time = !arguments.said().has_time();
-    let moment = day_code::moment(
-        &arguments.day,
-        &arguments.time,
-        &now,
-        Some(kept),
-        keeps_time,
-    )?;
+    let repeat = arguments.repeat.unwrap_or(reminder.repeat);
+    let days = arguments.days.as_deref().unwrap_or(&reminder.days);
+    let day = if arguments.repeat.is_some() || arguments.days.is_some() {
+        day_code::first_day(&arguments.day, repeat, days)
+    } else {
+        &arguments.day
+    };
+    let moment = day_code::moment(day, &arguments.time, &now, Some(kept), keeps_time)?;
     let Some(moment) = moment else {
         return Ok(None);
     };
-    arguments.at = Some(moment.datetime().to_string());
-    let once = arguments.repeat.unwrap_or(reminder.repeat) == Repeat::Once;
-    Ok(match moment {
-        Moment::After(ends) if once => Some(ends),
-        Moment::After(_) | Moment::At(_) => None,
-    })
+    let (at, ends) = match moment {
+        Moment::After(_) if !arguments.said().allows_a_duration() => {
+            return Err(day_code::duration_beside_words());
+        }
+        Moment::After(ends) => (ends.datetime(), (repeat == Repeat::Once).then_some(ends)),
+        Moment::At(at) => (day_code::on_repeat(at, repeat, days), None),
+    };
+    arguments.at = Some(at.to_string());
+    Ok(ends)
 }
 
 /// The date `arguments` give `reminder`, at `now_ms`.

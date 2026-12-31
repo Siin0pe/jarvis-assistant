@@ -19,7 +19,7 @@ A model writes a day the user never said, another number or unit for a delay, or
 
 ## Amendment: the model gives codes, the plugin counts the date (JAR-708)
 
-`reminders.create` and `reminders.update` no longer ask the model for `at`. They take `day` under the code `reminders.list` already reads (`today`, `tomorrow`, `+3`, `thursday`, `2026-12-31`) and `time` as `15:00` or an ISO 8601 duration (`PT10M`); one function reads the code for the three tools (`day_code.rs`), and `at` stays for the window. A code holds in any language, so no word list is added. The word checks of decisions 2 to 4 still stand over the codes: a list goes only once a measure shows it is not needed. The trade-off: a request the model translates wrong cannot be told apart, and Jarvis says the date kept.
+`reminders.create` and `reminders.update` no longer ask the model for `at`. They take `day` under the code `reminders.list` already reads (`today`, `tomorrow`, `+3`, `thursday`, `2026-12-31`) and `time` as `15:00` or an ISO 8601 duration (`PT10M`); one function reads the code for the three tools (`day_code.rs`), and `at` stays for the window. A code holds in any language, so no word list is added. A repeat on chosen weekdays starts on one of them. A date stands as written, so a past one is refused, and a duration is refused beside words that give a day or an hour. The word checks of decisions 2 to 4 still stand over the codes: a list goes only once a measure shows it is not needed. The trade-off: a request the model translates wrong cannot be told apart, and Jarvis says the date kept.
 
 ## Consequences
 

@@ -30,7 +30,9 @@ pub(super) fn date(
     arguments: &CreateArgs,
     now: &ZonedDateTime,
 ) -> Result<Result<First, RemindersError>, ErrorData> {
-    let code = day_code::moment(&arguments.day, &arguments.time, now, None, false);
+    let days = arguments.days.as_slice();
+    let day = day_code::first_day(&arguments.day, arguments.repeat, days);
+    let code = day_code::moment(day, &arguments.time, now, None, false);
     let written = arguments.at.as_deref().map(model::parse_at);
     let once = arguments.repeat == Repeat::Once;
     if once {
@@ -53,12 +55,15 @@ pub(super) fn date(
     let at = match code {
         Err(wrong) => return Ok(Err(wrong)),
         Ok(Some(Moment::After(ends))) => {
+            if !arguments.said().allows_a_duration() {
+                return Ok(Err(day_code::duration_beside_words()));
+            }
             return Ok(Ok(First {
                 at: ends.datetime(),
                 delayed: once.then_some(ends),
             }));
         }
-        Ok(Some(Moment::At(at))) => at,
+        Ok(Some(Moment::At(at))) => day_code::on_repeat(at, arguments.repeat, days),
         Ok(None) => match written {
             Some(at) => at.map_err(|error| invalid(&error))?,
             None => return Ok(Err(RemindersError::NoNewDate)),
