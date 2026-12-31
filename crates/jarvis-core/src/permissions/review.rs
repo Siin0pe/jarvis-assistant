@@ -509,6 +509,7 @@ impl PermissionGate {
                 reason,
             };
         }
+        let kind = lookup.kind;
         match lookup_object(session, turn_id, &item.call, lookup, cancel).await {
             Ok(CallObject::Named(name)) => {
                 let late = if prepared.is_some() {
@@ -543,7 +544,7 @@ impl PermissionGate {
             // The session already asked for a name: `Unneeded` fails closed.
             Ok(CallObject::Unknown | CallObject::Unneeded) => SessionStep::Refused {
                 call: item.call,
-                reason: unnamed(lookup.kind),
+                reason: unnamed(kind),
             },
             Err(reason) => SessionStep::Refused {
                 call: item.call,

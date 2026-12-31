@@ -1,6 +1,6 @@
 //! What a session worded of its own calls (ADR-0145), put on their cards over
-//! the gate's words. The gate keeps a session's card only for a connection:
-//! it trusts that text.
+//! the gate's words. The gate keeps a connection's card or a prepared plugin's
+//! card (JAR-728), never another plugin's card callback.
 
 use jarvis_protocol::{CallCard, CardDetail, Lang, PlannedCall};
 
