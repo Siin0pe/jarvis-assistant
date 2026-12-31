@@ -24,7 +24,7 @@
   const actions = untrack(
     () =>
       new SessionActions(send, {
-        // The conversation continues where its turns are shown.
+        // The conversation continues on the full screen.
         resumed: () => nav.open(FULLSCREEN),
         deleted: (id) => {
           const next = list.remove(id) ?? list.sessions[0] ?? null;

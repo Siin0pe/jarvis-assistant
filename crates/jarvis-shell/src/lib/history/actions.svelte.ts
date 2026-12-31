@@ -19,7 +19,7 @@ export class SessionActions {
   constructor(
     private readonly send: Send,
     private readonly done: {
-      /** The core continues `id`: the full screen shows it. */
+      /** The core continues `id`: the user goes back to the full screen. */
       resumed: (id: SessionId) => void;
       /** The core deleted `id`: it leaves the list. */
       deleted: (id: SessionId) => void;
