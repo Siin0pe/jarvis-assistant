@@ -249,6 +249,11 @@
     margin-top: var(--space-12);
   }
 
+  /* Directly above the orb, the mockup gives the messages one gap more. */
+  .content > :global(.notices:has(*) + .orb) {
+    margin-top: calc(var(--space-12) + var(--space-8));
+  }
+
   .menu-root {
     align-self: flex-end;
   }

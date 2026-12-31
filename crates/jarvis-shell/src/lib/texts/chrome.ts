@@ -118,8 +118,6 @@ export const chrome = {
     get refused() { return msg("chrome-notices-refused"); },
     /** Shown on a notice whose command never reached the core. */
     get unreachable() { return msg("shared-unreachable"); },
-    /** The folded oldest notice's button, to read it whole. */
-    get unfold() { return msg("chrome-notices-unfold"); },
     /** Notices past the ones shown: « 2 autres messages ». */
     more: (count: number) => msg("chrome-notices-more", { count }),
   },

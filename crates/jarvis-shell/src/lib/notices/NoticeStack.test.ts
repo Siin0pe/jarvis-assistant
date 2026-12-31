@@ -38,28 +38,19 @@ describe("NoticeStack", () => {
   it("names a warning and an error in words, not by color alone, and no other level", () => {
     const root = render(NoticeStack, {
       notices: [
-        notice("i", { level: "info" }),
         notice("s", { level: "success" }),
         notice("w", { level: "warning" }),
         notice("e", { level: "error" }),
       ],
     });
-    expect([...root.querySelectorAll(".level")].map((p) => p.textContent)).toEqual(["Attention", "Erreur"]);
+    expect([...root.querySelectorAll(".level")].map((p) => p.textContent)).toEqual(["Erreur", "Attention"]);
+    expect(render(NoticeStack, { notices: [notice("i")] }).querySelector(".level")).toBeNull();
   });
 
-  it("folds the oldest shown and counts the ones past three", () => {
+  it("shows three whole, the newest first, then counts the older ones", () => {
     const root = render(NoticeStack, { notices: ["a", "b", "c", "d"].map((id) => notice(id)) });
-    expect(find(root, ".more").textContent).toBe("1 autre message");
-    expect(find(root, ".folded .unfold").textContent?.trim()).toBe("texte b");
-    expect([...root.querySelectorAll(".text")].map((p) => p.textContent)).toEqual(["texte c", "texte d"]);
-  });
-
-  it("unfolds the oldest on a click", () => {
-    const root = render(NoticeStack, { notices: [notice("a"), notice("b")] });
-    find(root, ".unfold").click();
-    flushSync();
-    expect(root.querySelector(".folded")).toBeNull();
-    expect(root.querySelectorAll(".text")).toHaveLength(2);
+    expect([...root.querySelectorAll(".text")].map((p) => p.textContent)).toEqual(["texte d", "texte c", "texte b"]);
+    expect(find(root, "section > :last-child").textContent).toBe("1 autre message");
   });
 
   it("asks the core to close a notice, and leaves it until the core does", () => {
@@ -187,16 +178,21 @@ describe("the update's notice", () => {
     expect(sent).toEqual([{ type: "update.install" }]);
   });
 
-  it("comes after the core's notices, by the orb", () => {
+  it("comes first and takes one of the three places", () => {
     const { send } = fakeSend();
     const root = render(NoticeStack, {
-      notices: [notice("a")],
+      notices: ["a", "b", "c"].map((id) => notice(id)),
       send,
       actions: true,
       update: ready,
       closedUpdate: closedAt(null),
     });
-    expect(root.querySelector(".notice:last-child")?.classList.contains("update")).toBe(true);
+    expect([...root.querySelectorAll(".notice .text")].map((p) => p.textContent)).toEqual([
+      "Version 0.2.0 prête",
+      "texte c",
+      "texte b",
+    ]);
+    expect(find(root, ".more").textContent).toBe("1 autre message");
   });
 
   it("closes once for its version, without a command, and comes back for the next", () => {

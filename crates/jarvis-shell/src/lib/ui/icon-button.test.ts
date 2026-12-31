@@ -3,7 +3,6 @@
 // told, and what Escape closes.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
-import FoldedMessage from "./FoldedMessage.svelte";
 import IconButton from "./IconButton.svelte";
 import { ICONS } from "./icons";
 import { find, render } from "./test/mount";
@@ -74,19 +73,5 @@ describe("IconButton", () => {
   it("lets Escape through while no tooltip is open", () => {
     const root = render(IconButton, { label: "Aide", icon: "help", tip: "below-end" });
     expect(escape(find(root, "button")).defaultPrevented).toBe(false);
-  });
-});
-
-describe("FoldedMessage", () => {
-  it("is a button holding the message's line, that unfolds it", () => {
-    const onclick = vi.fn();
-    const button = find<HTMLButtonElement>(
-      render(FoldedMessage, { message: "Le disque est presque plein.", hint: "Afficher", onclick }),
-      "button",
-    );
-    expect(button.textContent?.trim()).toBe("Le disque est presque plein.");
-    expect(button.title).toBe("Afficher");
-    button.click();
-    expect(onclick).toHaveBeenCalledTimes(1);
   });
 });
