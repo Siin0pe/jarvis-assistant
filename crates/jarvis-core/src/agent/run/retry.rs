@@ -92,14 +92,6 @@ impl Retry {
         Some(self.step())
     }
 
-    /// The awaited answer the turn still owes a reminder of, its wait not
-    /// ended.
-    pub(super) fn unanswered(&self) -> Option<&Pending> {
-        self.pending.as_ref().filter(|pending| {
-            !pending.reminded() && matches!(self.state, State::Awaiting | State::SecondAwaiting)
-        })
-    }
-
     /// A plan ended as `end`. `proposed`: the tools of the calls the gate
     /// reviewed. The turn goes on, as after a refusal by a rule; an awaited
     /// tool proposed ends the wait.
