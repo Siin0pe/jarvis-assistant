@@ -246,7 +246,7 @@ impl PluginManifest {
                     .ok()
                     .and_then(|url| url.host_str().map(str::to_owned))
                     .unwrap_or_default();
-                if !meta.hosts.is_empty() && !meta.hosts.iter().any(|one| *one == host) {
+                if !meta.hosts.is_empty() && !meta.hosts.contains(&host) {
                     return Err(ManifestError::AccountHostNotDeclared {
                         account: account.id.to_string(),
                         host,
