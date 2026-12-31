@@ -1,17 +1,8 @@
-use std::sync::Arc;
-
-use jarvis_protocol::{Lang, ToolLabel};
 use proptest::prelude::{Strategy, any, prop, prop_assert, prop_assert_eq, proptest};
 use proptest::sample::select;
 
-use super::{SpeechFilter, ToolNames};
-use crate::plugins_tool::SpokenTool;
+use super::SpeechFilter;
 use crate::sentence::SentenceSplitter;
-
-/// A filter that knows `tools` beside the core's, said in `lang`.
-fn knowing(tools: &[SpokenTool], lang: Lang) -> SpeechFilter {
-    SpeechFilter::new(Arc::new(ToolNames::new(tools, lang)))
-}
 
 fn spoken(sentences: &[&str]) -> Vec<String> {
     let mut filter = SpeechFilter::default();
@@ -42,15 +33,46 @@ fn removes_markdown_marks() {
 }
 
 #[test]
-fn says_nothing_of_images_addresses_and_html() {
+fn says_nothing_of_images_and_html() {
     assert_eq!(
-        spoken(&[
-            "![logo](logo.png) Le logo.",
-            "Écris à <support@jarvis.fr> ou va sur <https://jarvis.fr>.",
-            "Une <b>vraie</b> phrase.",
-        ]),
-        ["Le logo.", "Écris à ou va sur .", "Une vraie phrase."]
+        spoken(&["![logo](logo.png) Le logo.", "Une <b>vraie</b> phrase."]),
+        ["Le logo.", "Une vraie phrase."]
     );
+}
+
+#[test]
+fn says_every_sentence_of_the_answer_as_written() {
+    let sentences = [
+        "Je lance mail.sort sur ta boîte.",
+        "L'identifiant du brouillon est r382028250040053540.",
+        "Le rappel (0190a5d2-ac96-774b-bcce-b302099a8057) est posé.",
+        "Voir https://mail.google.com/mail/?authuser=me@example.com#drafts/19b4 et l'envoyer.",
+        "{\"name\": \"weather\", \"arguments\": {\"city\": \"Lyon\"}}",
+        "Appelle le 0612345678 ou le +33612345678.",
+        "Le 22/12/2026 à 14:00, 1 250,50 € et 20 °C.",
+    ];
+    assert_eq!(spoken(&sentences), sentences);
+}
+
+#[test]
+fn says_an_address_written_between_angle_brackets() {
+    assert_eq!(
+        spoken(&["Écris à <support@jarvis.fr> ou va sur <https://jarvis.fr>."]),
+        ["Écris à support@jarvis.fr ou va sur https://jarvis.fr."]
+    );
+}
+
+#[test]
+fn pictograms_are_not_read() {
+    assert_eq!(
+        spoken(&["✅ C'est fait → regarde • l'écran 🎉"]),
+        ["C'est fait regarde l'écran"]
+    );
+}
+
+#[test]
+fn an_accent_after_its_letter_stays() {
+    assert_eq!(spoken(&["pre\u{302}t"]), ["pre\u{302}t"]);
 }
 
 #[test]
@@ -136,224 +158,6 @@ fn a_line_break_in_a_whole_line_opens_no_block() {
 }
 
 #[test]
-fn a_core_tool_is_said_by_its_label() {
-    assert_eq!(
-        knowing(&[], Lang::Fr)
-            .speakable("Je passe par `ui.show`.")
-            .as_deref(),
-        Some("Je passe par « Afficher une vue ».")
-    );
-}
-
-#[test]
-fn a_sentence_that_names_a_tool_without_a_label_is_not_said() {
-    assert_eq!(
-        spoken(&[
-            "Vérifier les paramètres du modèle via ui.show avec la vue réglages.",
-            "Appelle `settings.get` pour voir.",
-            "Je peux lire une compétence avec load_skill.",
-            "Les réglages sont prêts.",
-        ]),
-        ["Les réglages sont prêts."]
-    );
-}
-
-/// A plugin's tool, with its label when `labelled`.
-fn tool(name: &str, labelled: bool) -> SpokenTool {
-    SpokenTool {
-        name: name.to_owned(),
-        label: labelled.then(|| {
-            ToolLabel::en_fr(
-                "Replace the selected text",
-                "Remplacer le texte sélectionné",
-            )
-        }),
-    }
-}
-
-#[test]
-fn a_sentence_that_names_a_plugins_tool_without_a_label_is_not_said() {
-    let mut filter = knowing(&[tool("mail.sort", false)], Lang::Fr);
-    assert_eq!(filter.speakable("Je lance mail.sort sur ta boîte."), None);
-    assert_eq!(
-        filter.speakable("Ta boîte est triée."),
-        Some("Ta boîte est triée.".to_owned())
-    );
-    // Without the plugin, the name is unknown and said as written.
-    assert_eq!(
-        SpeechFilter::default().speakable("Je lance mail.sort."),
-        Some("Je lance mail.sort.".to_owned())
-    );
-}
-
-#[test]
-fn a_plugins_tool_is_said_by_its_label_never_by_its_name() {
-    let tools = [tool("writing.replace_selection", true)];
-    let mut french = knowing(&tools, Lang::Fr);
-    assert_eq!(
-        french
-            .speakable(
-                "Je ne peux pas le faire avec la fonction `writing.replace_selection` \
-                 sans le texte exact."
-            )
-            .as_deref(),
-        Some(
-            "Je ne peux pas le faire avec la fonction « Remplacer le texte sélectionné » \
-             sans le texte exact."
-        )
-    );
-    let mut english = knowing(&tools, Lang::En);
-    assert_eq!(
-        english
-            .speakable("writing.replace_selection needs your answer.")
-            .as_deref(),
-        Some("“Replace the selected text” needs your answer.")
-    );
-}
-
-/// What a French voice that knows `writing.replace_selection` says of
-/// `sentence`.
-fn said_with_the_label(sentence: &str) -> Option<String> {
-    knowing(&[tool("writing.replace_selection", true)], Lang::Fr).speakable(sentence)
-}
-
-#[test]
-fn a_tool_behind_a_marker_with_no_space_is_said_by_its_label() {
-    assert_eq!(
-        said_with_the_label("*``` writing.replace_selection ").as_deref(),
-        Some("« Remplacer le texte sélectionné »")
-    );
-}
-
-#[test]
-fn a_tool_in_a_code_span_glued_to_a_word_is_said_by_its_label() {
-    assert_eq!(
-        said_with_the_label("* ``` writing.replace_selection ```x").as_deref(),
-        Some("« Remplacer le texte sélectionné »x")
-    );
-}
-
-#[test]
-fn a_tool_left_in_the_plain_text_is_never_said() {
-    assert_eq!(
-        said_with_the_label("_writing.replace_selection_").as_deref(),
-        Some("« Remplacer le texte sélectionné »")
-    );
-    let mut unlabelled = knowing(&[tool("mail.sort", false)], Lang::Fr);
-    assert_eq!(unlabelled.speakable("Je lance _mail.sort_."), None);
-}
-
-#[test]
-fn a_tools_name_glued_to_a_word_by_a_code_span_is_never_said() {
-    let mut unlabelled = knowing(&[tool("writing.replace_selection", false)], Lang::Fr);
-    // The code span loses its edge spaces, which glues « a » to the name.
-    for line in [
-        "a` writing.replace_selection_ `",
-        "a`writing.replace_selection_`",
-        r"a` writing.replace_selection\* `",
-        // An escape inside the name, which the voice's text loses.
-        r"a**writing.replace\_selection**",
-        r"a**writing\.replace_selection**",
-    ] {
-        assert_eq!(said_with_the_label(line), None, "{line}");
-        assert_eq!(unlabelled.speakable(line), None, "{line}");
-    }
-}
-
-#[test]
-fn a_path_that_holds_a_tools_name_is_still_said() {
-    let mut unlabelled = knowing(&[tool("writing.replace_selection", false)], Lang::Fr);
-    let line = r"Ouvre C:\writing.replace_selection\a.";
-    assert_eq!(said_with_the_label(line).as_deref(), Some(line));
-    assert_eq!(unlabelled.speakable(line).as_deref(), Some(line));
-}
-
-#[test]
-fn a_tool_name_inside_another_word_is_still_said() {
-    assert_eq!(
-        spoken(&[
-            "Le fichier menu.show est là.",
-            "Il y a ui.shows et xui.show.",
-            "Ouvre jarvis.fr ou rapport.docx.",
-        ]),
-        [
-            "Le fichier menu.show est là.",
-            "Il y a ui.shows et xui.show.",
-            "Ouvre jarvis.fr ou rapport.docx.",
-        ]
-    );
-}
-
-#[test]
-fn a_call_written_as_text_is_not_said() {
-    assert_eq!(
-        spoken(&[
-            "<tool_call>",
-            "{\"name\": \"plugins.list\", \"arguments\": {}}",
-            "</tool_call>",
-            "<function=files.read> <parameter=path>a.txt</parameter> </function>",
-            "{\"name\": \"weather\", \"arguments\": {\"city\": \"Lyon\"}}",
-            "Voilà.",
-        ]),
-        ["Voilà."]
-    );
-    assert_eq!(
-        spoken(&["<tool_call>{\"name\": \"x\"}</tool_call>", "Fini."]),
-        ["Fini."]
-    );
-    assert_eq!(
-        spoken(&[
-            "<atem:function_calls>",
-            "<atem:invoke name=\"files.read\">",
-            "<atem:parameter name=\"path\">a.txt</atem:parameter>",
-            "</atem:invoke>",
-            "</atem:function_calls>",
-            "<atem:invoke name=\"weather\">Lyon</atem:invoke>",
-            "<atem:function_calls><atem:invoke name=\"x\"/></atem:function_calls>",
-            "Fini.",
-        ]),
-        ["Fini."]
-    );
-}
-
-#[test]
-fn a_call_block_closes_only_on_its_own_closing_tag() {
-    for (lines, expected) in [
-        (
-            &[
-                "<atem:function_calls>",
-                "</tool_call>",
-                "Toujours dans le bloc Muse.",
-                "</atem:function_calls>",
-                "Après Muse.",
-            ][..],
-            "Après Muse.",
-        ),
-        (
-            &[
-                "<tool_call>",
-                "</atem:function_calls>",
-                "Toujours dans le bloc Qwen.",
-                "</tool_call>",
-                "Après Qwen.",
-            ][..],
-            "Après Qwen.",
-        ),
-        (
-            &[
-                "<tool_call>x</tool_call> <atem:function_calls>",
-                "Encore dans Muse.",
-                "</atem:function_calls>",
-                "Suite.",
-            ][..],
-            "Suite.",
-        ),
-    ] {
-        assert_eq!(spoken(lines), [expected], "{lines:?}");
-    }
-}
-
-#[test]
 fn non_call_model_markup_cited_in_a_sentence_is_still_spoken() {
     assert_eq!(
         spoken(&[
@@ -376,31 +180,6 @@ fn emphasis_across_sentences_is_not_read() {
 }
 
 #[test]
-fn a_tool_in_an_underscore_emphasis_across_sentences_is_never_said() {
-    for mark in ["_", "__"] {
-        let opening = format!("{mark}writing.replace_selection est là.");
-        let closing = format!("Voici writing.replace_selection{mark}.");
-        assert_eq!(
-            said_with_the_label(&opening).as_deref(),
-            Some("« Remplacer le texte sélectionné » est là.")
-        );
-        assert_eq!(
-            said_with_the_label(&closing).as_deref(),
-            Some("Voici « Remplacer le texte sélectionné ».")
-        );
-        let mut unlabelled = knowing(&[tool("mail.sort", false)], Lang::Fr);
-        assert_eq!(
-            unlabelled.speakable(&format!("{mark}mail.sort trie.")),
-            None
-        );
-        assert_eq!(
-            unlabelled.speakable(&format!("Voici mail.sort{mark}.")),
-            None
-        );
-    }
-}
-
-#[test]
 fn underscores_inside_a_word_are_kept() {
     // The last one writes its accent after its letter.
     let sentence = "Ouvre mon_fichier.txt, a__b, load_skillet et cafe\u{301}_menu.pdf.";
@@ -420,8 +199,8 @@ fn word() -> impl Strategy<Value = String> {
     "[a-zA-Zéèàç0-9]{1,8}"
 }
 
-/// One part of a line: its Markdown, and the word the voice says, if
-/// any.
+/// One part of a line: its Markdown, and what the voice says of it, if
+/// anything.
 fn part() -> impl Strategy<Value = (String, Option<String>)> {
     let kind = select(vec![
         "plain",
@@ -442,26 +221,32 @@ fn part() -> impl Strategy<Value = (String, Option<String>)> {
         "email",
     ]);
     (kind, word(), "[a-z0-9]{1,8}").prop_map(|(kind, word, ascii)| {
-        let (markdown, spoken) = match kind {
-            "plain" => (word.clone(), true),
-            "strong" => (format!("**{word}**"), true),
-            "em" => (format!("*{word}*"), true),
-            "underscore" => (format!("_{word}_"), true),
-            "both" => (format!("***{word}***"), true),
-            "nested" => (format!("**_{word}_**"), true),
-            "tilde" => (format!("~{word}~"), true),
-            "escaped" => (format!(r"\*{word}\*"), true),
-            "titled" => (format!("[{word}](https://jarvis.fr \"{word}\")"), true),
-            "code" => (format!("`{word}`"), true),
-            "strike" => (format!("~~{word}~~"), true),
-            "link" => (format!("[{word}](https://jarvis.fr/{word})"), true),
-            "html" => (format!("<b>{word}</b>"), true),
-            "image" => (format!("![{word}](https://jarvis.fr/{word}.png)"), false),
-            "autolink" => (format!("<https://jarvis.fr/{word}>"), false),
+        let same = |markdown: String| (markdown, Some(word.clone()));
+        match kind {
+            "plain" => same(word.clone()),
+            "strong" => same(format!("**{word}**")),
+            "em" => same(format!("*{word}*")),
+            "underscore" => same(format!("_{word}_")),
+            "both" => same(format!("***{word}***")),
+            "nested" => same(format!("**_{word}_**")),
+            "tilde" => same(format!("~{word}~")),
+            "escaped" => same(format!(r"\*{word}\*")),
+            "titled" => same(format!("[{word}](https://jarvis.fr \"{word}\")")),
+            "code" => same(format!("`{word}`")),
+            "strike" => same(format!("~~{word}~~")),
+            "link" => same(format!("[{word}](https://jarvis.fr/{word})")),
+            "html" => same(format!("<b>{word}</b>")),
+            "image" => (format!("![{word}](https://jarvis.fr/{word}.png)"), None),
+            "autolink" => {
+                let address = format!("https://jarvis.fr/{word}");
+                (format!("<{address}>"), Some(address))
+            }
             // CommonMark sees an address only in ASCII.
-            _ => (format!("<{ascii}@jarvis.fr>"), false),
-        };
-        (markdown, spoken.then_some(word))
+            _ => {
+                let address = format!("{ascii}@jarvis.fr");
+                (format!("<{address}>"), Some(address))
+            }
+        }
     })
 }
 
@@ -509,38 +294,6 @@ proptest! {
         let expected: Vec<String> =
             before.into_iter().chain(after).filter_map(|(_, spoken)| spoken).collect();
         prop_assert_eq!(spoken(&lines), expected);
-    }
-
-    #[test]
-    fn a_tools_name_is_never_said(
-        before in "[a-zA-Zé ,`*]{0,20}",
-        after in "[a-zA-Zé ,`*.]{0,20}",
-        labelled in any::<bool>(),
-        lang in select(vec![Lang::Fr, Lang::En]),
-    ) {
-        let name = "writing.replace_selection";
-        let mut filter = knowing(&[tool(name, labelled)], lang);
-        let line = format!("{before} {name} {after}");
-        if let Some(said) = filter.speakable(&line) {
-            prop_assert!(!said.contains("replace_selection"), "{:?}", said);
-        }
-    }
-
-    #[test]
-    fn a_tools_name_between_underscores_is_never_said(
-        before in "[a-zA-Zé ,`*]{0,20}",
-        opening in "_{0,3}",
-        closing in "_{0,3}",
-        after in "[a-zA-Zé ,`*.]{0,20}",
-        labelled in any::<bool>(),
-        lang in select(vec![Lang::Fr, Lang::En]),
-    ) {
-        let name = "writing.replace_selection";
-        let mut filter = knowing(&[tool(name, labelled)], lang);
-        let line = format!("{before} {opening}{name}{closing} {after}");
-        if let Some(said) = filter.speakable(&line) {
-            prop_assert!(!said.contains("replace_selection"), "{:?}", said);
-        }
     }
 
     #[test]

@@ -24,7 +24,6 @@ use tokio::task::JoinHandle;
 
 use crate::events::{Delivery, EventBus};
 use crate::home::HomeBoard;
-use crate::plugins_tool::SpokenTool;
 
 mod builtin;
 mod down_notice;
@@ -71,15 +70,6 @@ impl PluginHost {
         voice_output: VoiceOutput,
         plugins: Vec<BuiltinPlugin>,
     ) -> Self {
-        let spoken_tools = plugins
-            .iter()
-            .flat_map(|plugin| &plugin.manifest.engine)
-            .flat_map(|engine| &engine.tools)
-            .map(|tool| SpokenTool {
-                name: tool.name.clone(),
-                label: tool.label.clone(),
-            })
-            .collect();
         let requirements = Requirements::new(plugins.iter().map(|plugin| &plugin.manifest));
         let plugins = plugins
             .into_iter()
@@ -98,7 +88,6 @@ impl PluginHost {
                 voice_output,
                 down_notices: DownNotices::default(),
                 plugins: Mutex::new(plugins),
-                spoken_tools,
                 requirements,
                 relay: Mutex::new(None),
                 changes: tokio::sync::Mutex::new(()),

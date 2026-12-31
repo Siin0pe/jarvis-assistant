@@ -22,12 +22,10 @@ use tracing::Instrument;
 
 use super::answer::{AnswerText, utf16_len};
 use super::pending_wait::PendingWait;
-use super::tool_names::{ShownNames, ToolNames};
 use super::turn_log::TurnLog;
 use super::turn_speech::TurnSpeech;
 use super::wait::{self, WaitAnnouncer};
 use crate::events::Delivery;
-use crate::plugins_tool::SpokenTool;
 use crate::quiet_tool::{self, Quiet};
 use crate::sentence::SentenceSplitter;
 use crate::ui_show;
@@ -43,8 +41,6 @@ pub(super) struct Relay {
     pub(super) hush: CancellationToken,
     /// When the turn started, on tokio's clock: the wait counts from there.
     pub(super) started: tokio::time::Instant,
-    /// The plugins' tools: the answer names each by its label.
-    pub(super) tools: Arc<[SpokenTool]>,
 }
 
 /// The bus, subscribed before the engine started: the relay learns there of
@@ -67,29 +63,8 @@ enum Wake {
 
 /// What a turn has written so far.
 struct TurnText {
-    /// Writes the tools' labels in place of their names, ahead of
-    /// everything that reads the answer.
-    names: ShownNames,
     answer: AnswerText,
     sentences: SentenceSplitter,
-}
-
-impl TurnText {
-    /// The text to write ahead of `event`: what a delta lets out, and what
-    /// still waits when a call or the end of the turn comes.
-    fn lets_out(&mut self, event: &EngineEvent) -> String {
-        match event {
-            EngineEvent::TextDelta(delta) => self.names.feed(delta),
-            EngineEvent::ToolUse(_) | EngineEvent::ToolRefused(_) | EngineEvent::Done { .. } => {
-                self.names.flush()
-            }
-            EngineEvent::Speed(_)
-            | EngineEvent::ToolSlow { .. }
-            | EngineEvent::ToolAwaitsUser(_)
-            | EngineEvent::ToolProgress { .. }
-            | EngineEvent::ToolResult { .. } => String::new(),
-        }
-    }
 }
 
 impl Relay {
@@ -137,10 +112,8 @@ impl Relay {
     /// Relays the engine's stream until its `Done`, then publishes
     /// `turn.ended`.
     async fn run(self, mut stream: BoxStream<'static, EngineEvent>, mut seen: Seen) {
-        let names = Arc::new(ToolNames::new(&self.tools, self.lang));
-        let mut speech = TurnSpeech::new(Arc::clone(&self.voice), self.lang, Arc::clone(&names));
+        let mut speech = TurnSpeech::new(Arc::clone(&self.voice), self.lang);
         let mut text = TurnText {
-            names: ShownNames::new(names),
             answer: AnswerText::default(),
             sentences: SentenceSplitter::new(),
         };
@@ -186,9 +159,6 @@ impl Relay {
                     continue;
                 }
             };
-            let piece = text.lets_out(&event);
-            self.write(&mut text, piece, &mut speech, &mut wait, &mut wait_notice)
-                .await;
             if self
                 .on_engine(
                     event,
@@ -204,13 +174,8 @@ impl Relay {
             }
         }
         // The engine broke its contract: the stream ended without `Done`.
-        if self.cancel.is_cancelled() {
-            self.dismiss_wait(&mut wait_notice);
-        } else {
-            let piece = text.names.flush();
-            self.write(&mut text, piece, &mut speech, &mut wait, &mut wait_notice)
-                .await;
-            self.dismiss_wait(&mut wait_notice);
+        self.dismiss_wait(&mut wait_notice);
+        if !self.cancel.is_cancelled() {
             speech.end(&self.log).await;
         }
         self.log
@@ -222,8 +187,7 @@ impl Relay {
             .await;
     }
 
-    /// Handles one engine event after its text has been written; returns
-    /// whether the turn ended.
+    /// Handles one engine event; returns whether the turn ended.
     async fn on_engine(
         &self,
         event: EngineEvent,
@@ -235,7 +199,9 @@ impl Relay {
     ) -> bool {
         let log = &self.log;
         match event {
-            EngineEvent::TextDelta(_) => {}
+            EngineEvent::TextDelta(delta) => {
+                self.write(text, delta, speech, wait, wait_notice).await;
+            }
             EngineEvent::Speed(speed) => log.shared.lock().timed(&log.turn_id, speed),
             EngineEvent::ToolSlow { call_id, text } => {
                 if wait_notice.is_none() {
@@ -325,8 +291,8 @@ impl Relay {
     }
 
     /// Writes `piece` in the answer, shown and recorded, and speaks the
-    /// sentences it completes. An empty one (a word still held) is no text
-    /// yet: nothing is published, and the first token is still to come.
+    /// sentences it completes. An empty one is no text yet: nothing is
+    /// published, and the first token is still to come.
     async fn write(
         &self,
         text: &mut TurnText,
@@ -335,12 +301,7 @@ impl Relay {
         wait: &mut WaitAnnouncer,
         wait_notice: &mut Option<PendingWait>,
     ) {
-        if self.cancel.is_cancelled() {
-            return;
-        }
-        if piece.is_empty() {
-            self.log
-                .hold(text.answer.clone().text(text.names.waiting()));
+        if self.cancel.is_cancelled() || piece.is_empty() {
             return;
         }
         let piece = text.answer.text(piece);
@@ -352,8 +313,7 @@ impl Relay {
             .answer
             .length()
             .saturating_sub(utf16_len(text.sentences.pending()));
-        let held = text.answer.clone().text(text.names.waiting());
-        if !self.log.delta(piece, held) {
+        if !self.log.delta(piece) {
             return;
         }
         for sentence in ready {
@@ -495,8 +455,6 @@ impl Relay {
                         let mut shared = self.log.shared.lock();
                         shared.opens_card(&self.log.turn_id, &plan.id);
                     }
-                    let piece = text.names.flush();
-                    self.write(text, piece, speech, wait, wait_notice).await;
                     self.show_working(wait);
                     if plan.asks_validation() {
                         wait.hush();

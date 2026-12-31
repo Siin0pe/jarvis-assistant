@@ -1,10 +1,8 @@
 //! Internal markup of the chat-template formats the catalogue ships.
 //!
-//! Declared once here and read by both the leaked-markup refusal
-//! (`agent/given/markup.rs`) and the voice call filter
-//! (`orchestrator/speech.rs`). Refusal checks the union of every format, since
-//! a user-brought GGUF is not identified by format; the voice mutes only tool
-//! calls written as text, never reasoning or turn delimiters.
+//! Declared once here and read by the leaked-markup refusal
+//! (`agent/given/markup.rs`). It checks the union of every format, since a
+//! user-brought GGUF is not identified by format.
 //!
 //! Adding a model with a new chat-template format to the catalogue means
 //! adding one `Format` entry here and covering it in the tests below.
@@ -73,26 +71,11 @@ pub(crate) fn leaked_marks() -> impl Iterator<Item = &'static str> {
     })
 }
 
-/// Every tool-call block across all declared formats, muted by the voice.
-pub(crate) fn call_blocks() -> impl Iterator<Item = CallBlock> {
-    FORMATS
-        .iter()
-        .flat_map(|format| format.call_blocks.iter().copied())
-}
-
-/// Every single-line tool-call marker across all declared formats, muted by
-/// the voice.
-pub(crate) fn call_lines() -> impl Iterator<Item = &'static str> {
-    FORMATS
-        .iter()
-        .flat_map(|format| format.call_lines.iter().copied())
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
 
-    use super::{call_blocks, call_lines, leaked_marks};
+    use super::{FORMATS, leaked_marks};
 
     #[test]
     fn every_declared_mark_is_non_empty_and_unique() {
@@ -101,16 +84,8 @@ mod tests {
         let unique: HashSet<&str> = marks.iter().copied().collect();
         assert_eq!(unique.len(), marks.len());
 
-        for block in call_blocks() {
-            assert_ne!(block.open, "");
-            assert_ne!(block.close, "");
+        for block in FORMATS.iter().flat_map(|format| format.call_blocks) {
             assert_ne!(block.open, block.close);
-            assert!(unique.contains(block.open));
-            assert!(unique.contains(block.close));
-        }
-        for line in call_lines() {
-            assert_ne!(line, "");
-            assert!(unique.contains(line));
         }
     }
 
@@ -137,29 +112,6 @@ mod tests {
             "</atem:parameter>",
         ] {
             assert!(marks.contains(expected), "missing mark: {expected}");
-        }
-    }
-
-    #[test]
-    fn voice_call_marks_exclude_reasoning_and_turn_delimiters() {
-        let spoken_muted: HashSet<&str> = call_blocks()
-            .flat_map(|block| [block.open, block.close])
-            .chain(call_lines())
-            .collect();
-        for kept_for_refusal_only in [
-            "<think>",
-            "</think>",
-            "<|im_start|>",
-            "<|im_end|>",
-            "<|start|>",
-            "<|message|>",
-            "<|eom|>",
-            "<|eot|>",
-        ] {
-            assert!(
-                !spoken_muted.contains(kept_for_refusal_only),
-                "voice must not mute {kept_for_refusal_only}"
-            );
         }
     }
 }

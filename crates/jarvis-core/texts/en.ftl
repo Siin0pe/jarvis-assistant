@@ -29,7 +29,6 @@ memory-refusal-procedure-too-long = A procedure holds { $max } characters at mos
 memory-refusal-too-long = This text is too long: shorten it.
 preference-noted = Noted: { $text }. To forget it, open the memory settings.
 procedure-noted = Procedure noted for “{ $task }”. To edit or forget it, open the memory settings.
-tool-quoted = “{ $label }”
 setting-changed-notice = I changed the { $name } { $from } to { $after }. To undo it, ask me to put "{ $before }" back, or use the settings screen.
 setting-from =
     { $vowel ->

@@ -1,21 +1,15 @@
 //! What the text of an answer read so far says of the text to come: whether
-//! it stands in a fenced code block or in an address. The screen leaves a
-//! name as written there, and the voice says nothing of a block. Read one
-//! character at a time, so the cuts between deltas change nothing.
+//! it stands in a fenced code block, of which the voice says nothing. Read one
+//! character at a time, so the cuts between sentences change nothing.
 
-/// The fences and addresses of the text read so far.
+/// The fences of the text read so far.
 #[derive(Debug, Default, Clone)]
 pub(super) struct Markdown {
-    /// The last character read.
-    before: Option<char>,
     /// The open code block's fence.
     fence: Option<Fence>,
     /// The quote marks at the start of the line being read.
     quotes: usize,
     line: Line,
-    address: Address,
-    /// Only the addresses are followed.
-    ignores_blocks: bool,
 }
 
 /// What opened a code block.
@@ -55,35 +49,7 @@ enum Line {
     Text,
 }
 
-/// How far the word being read is into an address (`scheme://…`).
-#[derive(Debug, Default, Clone, Copy)]
-enum Address {
-    #[default]
-    No,
-    Colon,
-    Slash,
-    Inside,
-}
-
 impl Markdown {
-    /// For a text in which no code block is to be found.
-    pub(super) fn ignoring_blocks() -> Self {
-        Self {
-            ignores_blocks: true,
-            ..Self::default()
-        }
-    }
-
-    /// The last character read.
-    pub(super) fn before(&self) -> Option<char> {
-        self.before
-    }
-
-    /// Whether the word that comes is code or an address, left as written.
-    pub(super) fn verbatim(&self) -> bool {
-        self.in_code() || matches!(self.address, Address::Inside)
-    }
-
     /// Whether the line being read is in a code block, or is a fence's.
     pub(super) fn in_code(&self) -> bool {
         // A line that starts short of the block's quotes has left the block.
@@ -93,17 +59,6 @@ impl Markdown {
     }
 
     pub(super) fn pass(&mut self, c: char) {
-        self.before = Some(c);
-        self.address = match (self.address, c) {
-            _ if c.is_whitespace() => Address::No,
-            (Address::Inside, _) | (Address::Slash, '/') => Address::Inside,
-            (Address::Colon, '/') => Address::Slash,
-            (_, ':') => Address::Colon,
-            _ => Address::No,
-        };
-        if self.ignores_blocks {
-            return;
-        }
         if c == '\n' {
             self.end_line();
             return;
@@ -143,11 +98,9 @@ impl Markdown {
         };
     }
 
-    /// Ends the line being read, and the word: ahead of a tool call, the text
-    /// that follows starts a new one.
+    /// Ends the line being read.
     pub(super) fn break_line(&mut self) {
         self.pass('\n');
-        self.before = None;
     }
 
     /// A block ends with the quote that holds it.

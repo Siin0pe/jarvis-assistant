@@ -1,5 +1,5 @@
-//! What a turn that chains tools says (ADR-0118): what the model writes before
-//! the first call as it comes, nothing between two tools, then the answer.
+//! What a turn that chains tools says (ADR-0228): all the model writes, before
+//! and between its calls, then the answer.
 
 use crate::support::fakes;
 
@@ -40,7 +40,7 @@ fn story(events: &[EngineEvent]) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn a_turn_of_three_tools_says_nothing_between_them() {
+async fn a_turn_of_three_tools_says_what_is_written_between_them() {
     let model = fakes::model(vec![
         writes_then_calls(&["Je cherche", " sur le web."], "web.search"),
         writes_then_calls(&["Rien de clair, ", "je regarde la page."], "web.fetch"),
@@ -64,8 +64,10 @@ async fn a_turn_of_three_tools_says_nothing_between_them() {
             "text:Je cherche sur le web.",
             "use",
             "result",
+            "text:Rien de clair, je regarde la page.",
             "use",
             "result",
+            "text:Je vérifie une autre source.",
             "use",
             "result",
             "text:Le musée ouvre à 9 h. Il ferme à 18 h.",

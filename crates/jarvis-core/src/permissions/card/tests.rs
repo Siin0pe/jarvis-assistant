@@ -276,11 +276,7 @@ async fn a_spoken_yes_never_accepts_a_value_holding_an_image() {
 
 #[tokio::test]
 async fn a_spoken_yes_never_accepts_a_value_holding_an_address() {
-    for address in [
-        "<https://example.com/a>",
-        "https://example.com/a",
-        "[b](https://example.com/a)",
-    ] {
+    for address in ["<https://example.com/a>", "[b](https://example.com/a)"] {
         assert_only_a_no_by_voice(&format!(
             "Je vais remplacer « a » par « {address} », je le fais ?"
         ))
@@ -290,7 +286,7 @@ async fn a_spoken_yes_never_accepts_a_value_holding_an_address() {
 
 #[tokio::test]
 async fn a_spoken_yes_never_accepts_a_question_the_voice_would_not_say() {
-    assert_only_a_no_by_voice("Je vais remplacer « a » par « ui.show », je le fais ?").await;
+    assert_only_a_no_by_voice("Je vais remplacer « a » par « 🎉 », je le fais ?").await;
 }
 
 #[tokio::test]

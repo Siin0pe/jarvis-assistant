@@ -155,8 +155,8 @@ async fn turn(
         mut retry,
         mut reading,
     } = prepare(parts, context, cancel).await?;
-    // Whether an answer was asked again, and whether a step's tools ran.
-    let (mut retried, mut acted) = (false, false);
+    // Whether an answer was asked again.
+    let mut retried = false;
     let mut reader = CallReader::new(owners, &context.turn.id);
     let mut seen = Seen::default();
     seen.names.set_earlier(earlier_names);
@@ -164,7 +164,7 @@ async fn turn(
     for _ in 0..MAX_STEPS {
         let size = context.profile.ctx_size;
         let kept = make_room(&mut request, &mut history_turns, with_tools, &retry, size)?;
-        let step = written.step(|| retry.step(acted));
+        let step = written.step(|| retry.step());
         let answered = answer(parts, &request, step, cancel, events).await?;
         request.messages.truncate(kept);
         let Answer { text, finish, said } = answered;
@@ -207,7 +207,6 @@ async fn turn(
             let proposed: Vec<String> = calls.iter().map(|(_, call)| call.tool.clone()).collect();
             let outcome =
                 run_plan(parts, within, calls, cancel, events, messages, &mut seen).await?;
-            acted |= aside.acted && outcome.counts_as_run(!aside.loading.is_empty());
             written.note(outcome.words, outcome.calls);
             if let Some(next) = retry.after_plan(&proposed, outcome.end) {
                 let ended = finish_no_calls(next, &retry, lang, cancel, events).await;
@@ -278,8 +277,6 @@ struct SetAside {
     counted: Vec<repeat::Tried>,
     calls: Vec<(String, ToolCall)>,
     answers: Vec<ChatMessage>,
-    /// Whether a call is left to run or to load.
-    acted: bool,
     /// The calls held until their tool is loaded, to be asked again.
     loading: Vec<String>,
     /// Whether one asked to link an account linked since the turn began, or
@@ -317,7 +314,6 @@ fn set_aside(
         account_tool::split_linked(calls, &linkable, reader.serves_mail(&*parts.gate));
     let already_linked = !linked.is_empty();
     let (calls, refused) = declined::split(calls, context, messages);
-    let acted = !calls.is_empty();
     // A deferred tool called without loading it is loaded, not run.
     let (calls, mut held, loading) = deferred.hold(calls);
     held.extend(not_given.into_iter().chain(linked).chain(refused));
@@ -325,7 +321,6 @@ fn set_aside(
         counted,
         calls,
         answers: held,
-        acted,
         loading,
         already_linked,
     }

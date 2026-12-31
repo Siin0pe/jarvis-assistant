@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use jarvis_protocol::{ChatMessage, EngineEvent, Localized};
+use jarvis_protocol::{ChatMessage, EngineEvent, FinishReason, Localized, RequestedToolCall};
 
 use crate::support::fakes::{
     self, Answer, Behavior, FakeGate, FakeTools, agent, calls, context, returns, run, says,
@@ -103,6 +103,30 @@ async fn a_list_read_to_act_gives_way_to_the_change() {
     let (said, _) = turn(answers, &tools).await;
     assert_eq!(tools.called(), [LIST, UPDATE]);
     assert_eq!(said.concat(), MOVED);
+}
+
+#[tokio::test]
+async fn what_the_model_writes_before_a_call_is_said() {
+    let writes_then_updates = {
+        let mut events = fakes::text(&["Je décale."]);
+        events.push(fakes::finished(
+            FinishReason::ToolCalls,
+            vec![RequestedToolCall {
+                id: "m0".to_owned(),
+                name: UPDATE.to_owned(),
+                arguments: "{}".to_owned(),
+            }],
+        ));
+        Answer::Events(events)
+    };
+    let answers = vec![
+        calls(&[(LIST, "{}")]),
+        writes_then_updates,
+        says(&["C'est décalé à demain."]),
+        says(&[]),
+    ];
+    let (said, _) = turn(answers, &plugins()).await;
+    assert_eq!(said, ["Je décale.", MOVED]);
 }
 
 #[tokio::test]

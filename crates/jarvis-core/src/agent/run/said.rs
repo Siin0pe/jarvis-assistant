@@ -1,34 +1,18 @@
-//! What of a step's text is shown and spoken: nothing before or between tools,
-//! then the answer (ADR-0118).
-//!
-//! The loop knows whether a step ends with tool calls only at its finish,
-//! while the text streams first. Once a tool has run in the turn, a step's
-//! text waits until its first sentence closes, then goes out as it comes: the
-//! first word after a tool waits one sentence, never the whole answer
-//! (ENF-01). A step that ends with calls drops what still waited; a full
-//! sentence written between two tools has gone out by then.
-//!
-//! The turn's first step, before any tool ran, streams as it comes (ENF-01).
-//! No word of a text has it cut.
-//!
-//! The model still reads its whole text in the conversation: only what the
-//! user sees and hears is cut.
-
-use crate::SentenceSplitter;
+//! What of a step's text is shown and spoken: all of it, as it comes, unless
+//! the step waits for a plugin's words (`written.rs`) or for an awaited tool
+//! (`retry.rs`). Text written before a call goes out in every case.
 
 /// What a step lets out of its text, one state at a time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Release {
     /// Everything goes out as it comes.
     Open,
-    /// Nothing until the step ends as an answer: a step after a tool that
-    /// calls another tool drops all its text (ADR-0118).
-    UntilSentence,
-    /// Nothing goes out: the step is not to be shown.
-    Held,
     /// The plugins' words are said in place of the step's
     /// (`StepText::replaced_by`).
     Replaced,
+    /// The first try of an awaited tool: nothing goes out until the step
+    /// calls a tool or reaches the length limit, and an answer never does.
+    Held,
     /// Nothing goes out until the step ends: the second try of an awaited
     /// tool.
     UntilEnded,
@@ -61,7 +45,6 @@ pub(super) struct StepText {
     /// Bytes of `text` already sent.
     sent: usize,
     release: Release,
-    splitter: SentenceSplitter,
     /// The plugins' words, until they go out (`written.rs`).
     instead: Option<String>,
     /// Whether the step goes on from words already said: what it adds starts
@@ -75,23 +58,12 @@ impl StepText {
             text: String::new(),
             sent: 0,
             release,
-            splitter: SentenceSplitter::new(),
             instead: None,
             adds: false,
         }
     }
 
-    /// A step of a turn where a tool ran (`acted`) waits until it proves to
-    /// be an answer; before any tool, a step streams.
-    pub(super) fn new(acted: bool) -> Self {
-        Self::with(if acted {
-            Release::UntilSentence
-        } else {
-            Release::Open
-        })
-    }
-
-    /// A step that cannot call a tool: everything streams.
+    /// A step whose text goes out as it comes.
     pub(super) fn open() -> Self {
         Self::with(Release::Open)
     }
@@ -114,7 +86,7 @@ impl StepText {
         }
     }
 
-    /// A step of which nothing goes out.
+    /// The first try of an awaited tool (`Release::Held`).
     pub(super) fn held() -> Self {
         Self::with(Release::Held)
     }
@@ -127,16 +99,9 @@ impl StepText {
     /// Adds a delta; returns the text to send now, if any.
     pub(super) fn feed(&mut self, delta: &str) -> Option<String> {
         self.text.push_str(delta);
-        let closed = self.splitter.feed(delta);
-        // An answer after a tool goes out from its first sentence: held until
-        // the step's end, the first word after a tool would wait for the
-        // whole answer (ENF-01).
-        if self.release == Release::UntilSentence && !closed.is_empty() {
-            self.release = Release::Open;
-        }
         match self.release {
             Release::Open => self.take(),
-            Release::UntilSentence | Release::Held | Release::UntilEnded => None,
+            Release::Held | Release::UntilEnded => None,
             Release::Replaced => {
                 let lists = self.text.trim().contains('\n');
                 lists.then(|| self.instead.take()).flatten()
@@ -144,12 +109,11 @@ impl StepText {
         }
     }
 
-    /// Ends the step (`end`): its text and what is left to send. Any text
-    /// still held when tool calls follow is dropped so Jarvis speaks neither
-    /// before nor between tools (ADR-0118). An answer cut by the length limit
-    /// keeps its text.
+    /// Ends the step (`end`): its text and what is left to send. A step that
+    /// calls tools sends what it wrote before them.
     pub(super) fn finish(mut self, end: StepEnd) -> Ended {
-        if self.release == Release::Replaced {
+        // The plugins' words went out, or wait for the step that answers.
+        if self.release == Release::Replaced && (end != StepEnd::Calls || self.instead.is_none()) {
             // Only what the user heard stays before a call.
             if end == StepEnd::Calls {
                 self.text.clear();
@@ -159,16 +123,8 @@ impl StepText {
                 rest: None,
             };
         }
-        if self.release == Release::UntilEnded && end == StepEnd::Calls {
-            self.text.clear();
-        }
-        let dropped_on_calls = end == StepEnd::Calls && self.release != Release::Open;
-        let rest = if self.release == Release::Held || dropped_on_calls {
-            let dropped = self.text.len() - self.sent;
-            if dropped > 0 {
-                // Its size only: the text is the user's conversation.
-                tracing::debug!(bytes = dropped, "a step's text is not said");
-            }
+        // An answer without the awaited tool is asked again, unsaid.
+        let rest = if self.release == Release::Held && end == StepEnd::Answer {
             None
         } else {
             self.take()

@@ -119,7 +119,6 @@ getrandom = "0.4"
 pulldown-cmark = { version = "0.13", default-features = false }
 # Finds the web addresses written in a sentence, so the voice skips them
 # (JAR-491).
-linkify = "0.12"
 # Local date and time in the user's time zone, for the system prompt
 # (JAR-59). Bundles the time zone database on Windows.
 jiff = "1"
