@@ -1,6 +1,6 @@
 # ADR-0197: The name heard is enough to call Jarvis
 
-- Status: Accepted
+- Status: Accepted; the second pass's rule of point 2 superseded by [ADR-0211](ADR-0211-second-pass-text-replaces-the-stream-s.md)
 - Date: 2026-12-30
 - Ticket: JAR-795
 - Supersedes: [ADR-0172](ADR-0172-call-rule-by-punctuation.md), the call rule of point 2 of [ADR-0080](ADR-0080-wake-by-transcript.md) and of point 4 of [ADR-0174](ADR-0174-remove-half-heard-name-lists.md)

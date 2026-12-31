@@ -505,9 +505,8 @@ impl Hearing {
                     if read.names && names_jarvis(said) {
                         out.push(VoiceEvent::Wake);
                     }
-                    let again = (self.whole).again(&mut self.endpointer, said, *lang, echo);
                     out.push(VoiceEvent::Final {
-                        text: again.unwrap_or_else(|| said.to_owned()),
+                        text: (self.whole).request(&mut self.endpointer, said, *lang, echo),
                         lang: *lang,
                         speech_start_ms: start,
                         speech_end_ms: *speech_end_ms,
