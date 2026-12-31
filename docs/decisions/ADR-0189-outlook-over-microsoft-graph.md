@@ -1,6 +1,6 @@
 # ADR-0189: Outlook is a connector of Jarvis over Microsoft Graph, with no MCP server
 
-- Status: Proposed, points 1, 2, 4, 5 and 7 superseded by [ADR-0225](ADR-0225-outlook-is-a-plugin.md)
+- Status: Proposed, points 1, 2, 4, 5 and 7 superseded by [ADR-0226](ADR-0226-outlook-is-a-plugin.md)
 - Date: 2026-12-29
 - Tickets: JAR-476, JAR-775 (sending), JAR-776 (calendar)
 - Replaces, in [ADR-0104](ADR-0104-connection-catalogue.md): « Outlook enters the catalogue with Softeria's server »
