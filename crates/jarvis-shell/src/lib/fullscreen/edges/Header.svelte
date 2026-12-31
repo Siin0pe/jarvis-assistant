@@ -221,6 +221,7 @@
   /* The mockup's room under digits set with no line spacing. */
   .time {
     margin-bottom: var(--space-12);
+    letter-spacing: normal;
   }
 
   .date {
