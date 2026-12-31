@@ -176,7 +176,11 @@ fn shown(value: &Value) -> String {
 /// before it when one is given, never alone in its place.
 fn shown_people(value: &Value) -> String {
     match value {
-        Value::Array(items) => items.iter().map(shown_person).collect::<Vec<_>>().join(", "),
+        Value::Array(items) => items
+            .iter()
+            .map(shown_person)
+            .collect::<Vec<_>>()
+            .join(", "),
         other => shown_person(other),
     }
 }
@@ -379,8 +383,10 @@ mod tests {
         });
         assert_eq!(
             said,
-            ["Envoyer un mail à Paul <paul@example.com>, lea@example.com, \
-              Copie <copie@example.com>"]
+            [
+                "Envoyer un mail à Paul <paul@example.com>, lea@example.com, \
+              Copie <copie@example.com>"
+            ]
         );
         assert_eq!(
             calls[0].value.as_deref(),

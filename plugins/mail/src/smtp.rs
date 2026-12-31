@@ -223,12 +223,16 @@ fn recipients(people: &[Person]) -> Result<Vec<Mailbox>, MailError> {
         let email = person.email.trim();
         let refused = || MailError::Invalid(format!("{:?} is not one mail address", person.email));
         let address = Address::from_str(email).map_err(|error| {
-            MailError::Invalid(format!("{:?} is not one mail address: {error}", person.email))
+            MailError::Invalid(format!(
+                "{:?} is not one mail address: {error}",
+                person.email
+            ))
         })?;
+        let address_text: &str = address.as_ref();
         // A quoted local part can hide a second address from the core's guard.
         if email.matches('@').count() != 1
             || address.user().contains('"')
-            || !email.contains(address.as_ref())
+            || !email.contains(address_text)
         {
             return Err(refused());
         }
