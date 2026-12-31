@@ -1,7 +1,8 @@
 <script lang="ts">
   // One choice of a group shown as a card: a radio button, a title, a line of
-  // help and an optional aside (a status badge). The model choice of the
-  // settings. Arrow keys move between the cards of one `name`, natively.
+  // help, more lines below and an optional aside (a status badge). The model
+  // choice of the settings and of the first launch. Arrow keys move between
+  // the cards of one `name`, natively.
   import type { Snippet } from "svelte";
   import type { HTMLInputAttributes } from "svelte/elements";
 
@@ -16,6 +17,8 @@
     /** A command is on its way: the card reads as disabled but keeps the focus. */
     pending?: boolean;
     aside?: Snippet;
+    /** More lines under the help, as a model's download. */
+    children?: Snippet;
     onchange?: HTMLInputAttributes["onchange"];
   }
 
@@ -28,6 +31,7 @@
     disabled = false,
     pending = false,
     aside,
+    children,
     onchange,
   }: Props = $props();
   const descriptionId = $props.id();
@@ -51,6 +55,7 @@
   <span>
     <span class="title">{title}</span>
     {#if description}<span id={descriptionId} class="description text-small">{description}</span>{/if}
+    {@render children?.()}
   </span>
   <span class="aside">{@render aside?.()}</span>
 </label>

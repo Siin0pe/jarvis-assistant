@@ -12,6 +12,7 @@
   import type { OnboardingState } from "../../protocol/OnboardingState";
   import { type Sentence, texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
+  import RadioCard from "../../ui/RadioCard.svelte";
   import {
     addRefusal,
     customProfiles,
@@ -132,37 +133,31 @@
   void load();
 </script>
 
-{#snippet modelRow(row: ModelRow)}
-  <label class="row" class:disabled={row.reason !== null}>
-    <input
-      type="radio"
-      name="journey-model"
-      value={row.profile}
-      checked={selected === row.profile}
-      disabled={row.reason !== null}
-      aria-disabled={busy || undefined}
-      onclick={(event) => {
-        if (busy) event.preventDefault();
-      }}
-      onchange={() => choose(row)}
-    />
-    <span class="text">
-      <span class="name">{row.title}</span>
-      {#if row.strength !== null}
-        <span class="strength">{row.strength}</span>
-      {/if}
-      {#if row.download !== null}
-        <span class="facts">
-          {row.memory !== null
-            ? texts.journey.modelStep.detail(row.memory, row.download)
-            : texts.journey.modelStep.download(row.download)}
-        </span>
-      {/if}
-      {#if row.reason !== null}
-        <span class="reason">{row.reason}</span>
-      {/if}
-    </span>
-  </label>
+{#snippet modelCard(row: ModelRow, proposed: boolean)}
+  <RadioCard
+    name="journey-model"
+    value={row.profile}
+    group={selected ?? undefined}
+    title={row.title}
+    description={row.strength ?? undefined}
+    disabled={row.reason !== null}
+    pending={busy}
+    onchange={() => choose(row)}
+  >
+    {#if row.download !== null}
+      <span class="facts">
+        {row.memory !== null
+          ? texts.journey.modelStep.detail(row.memory, row.download)
+          : texts.journey.modelStep.download(row.download)}
+      </span>
+    {/if}
+    {#if row.reason !== null}
+      <span class="reason">{row.reason}</span>
+    {/if}
+    {#snippet aside()}
+      {#if proposed}<span class="mark">{texts.journey.modelStep.proposed}</span>{/if}
+    {/snippet}
+  </RadioCard>
 {/snippet}
 
 {#snippet bringButton()}
@@ -186,39 +181,15 @@
   <fieldset class="list">
     <legend class="visually-hidden">{texts.journey.modelStep.list}</legend>
     {#if recommended !== null}
-      <label class="recommended" data-model-recommended="true">
-        <input
-          type="radio"
-          name="journey-model"
-          value={recommended.profile}
-          checked={selected === recommended.profile}
-          aria-disabled={busy || undefined}
-          onclick={(event) => {
-            if (busy) event.preventDefault();
-          }}
-          onchange={() => choose(recommended)}
-        />
-        <span class="text">
-          <span class="mark">{texts.journey.modelStep.proposed}</span>
-          <span class="title">{recommended.title}</span>
-          {#if recommended.strength !== null}
-            <span class="gain">{recommended.strength}</span>
-          {/if}
-          {#if recommended.download !== null}
-            <span class="facts">
-              {recommended.memory !== null
-                ? texts.journey.modelStep.detail(recommended.memory, recommended.download)
-                : texts.journey.modelStep.download(recommended.download)}
-            </span>
-          {/if}
-        </span>
-      </label>
+      <div data-model-recommended="true">
+        {@render modelCard(recommended, true)}
+      </div>
 
       <details class="others" bind:open={othersOpen}>
         <summary>{texts.journey.modelStep.others}</summary>
         <div class="rows">
           {#each others as row (row.profile)}
-            {@render modelRow(row)}
+            {@render modelCard(row, false)}
           {/each}
         </div>
         {@render bringButton()}
@@ -226,7 +197,7 @@
     {:else}
       <div class="rows">
         {#each rows as row (row.profile)}
-          {@render modelRow(row)}
+          {@render modelCard(row, false)}
         {/each}
       </div>
       {@render bringButton()}
@@ -252,9 +223,8 @@
 </div>
 
 <style>
-  /* The frame's title and lead, then the recommended model on its own: its
-     mark, its plain name, what it brings and its download. The other models
-     fold below it, as rows on one plane separated by hairlines. */
+  /* The frame's title and lead, then the recommended model on its own, marked.
+     The other models fold below it. */
   .step {
     max-width: 600px;
     margin-top: var(--space-24);
@@ -266,34 +236,9 @@
     border: 0;
   }
 
-  .recommended {
-    display: flex;
-    gap: var(--space-12);
-    padding: var(--space-16);
-    border: var(--stroke-hairline) solid var(--color-line);
-    border-radius: var(--radius);
-    cursor: pointer;
-  }
-
-  .recommended:has(input:checked) {
-    border-color: var(--color-accent);
-  }
-
   .mark {
     font-size: var(--text-small);
     color: var(--color-accent);
-  }
-
-  .title {
-    font-size: var(--text-heading);
-    line-height: var(--leading-title);
-    color: var(--color-text);
-  }
-
-  .gain {
-    font-size: var(--text-body);
-    line-height: var(--leading-body);
-    color: var(--color-text-soft);
   }
 
   .others {
@@ -333,68 +278,22 @@
   }
 
   .rows {
+    display: grid;
+    gap: var(--space-8);
     margin-top: var(--space-8);
   }
 
-  .row {
-    display: flex;
-    gap: var(--space-12);
-    padding: var(--space-8) 0;
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
-    cursor: pointer;
-  }
-
-  .row:last-child {
-    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .row.disabled {
-    cursor: not-allowed;
-  }
-
-  input {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    margin: 2px 0 0;
-    accent-color: var(--color-accent);
-  }
-
-  input[aria-disabled="true"] {
-    cursor: not-allowed;
-    opacity: var(--opacity-disabled);
-  }
-
-  .row:has(input[aria-disabled="true"]),
-  .recommended:has(input[aria-disabled="true"]) {
-    cursor: not-allowed;
-  }
-
-  .text {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    min-width: 0;
-  }
-
-  .name {
-    font-size: var(--text-body);
-    color: var(--color-text);
-  }
-
-  /* Every model reads the same, whether it fits or not: its name, then what
-     it brings and its download in one colour. A model the card cannot hold
-     adds its reason, in the warning colour; its radio is what is off. */
+  /* A model the card cannot hold adds its reason, in the warning colour. */
   .facts,
-  .strength {
+  .reason {
+    display: block;
+    margin-top: var(--space-4);
     font-size: var(--text-small);
     line-height: var(--leading-list);
     color: var(--color-text-soft);
   }
 
   .reason {
-    font-size: var(--text-small);
-    line-height: var(--leading-list);
     color: var(--color-warning);
   }
 

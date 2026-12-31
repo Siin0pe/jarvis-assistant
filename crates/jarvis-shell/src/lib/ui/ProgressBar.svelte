@@ -2,7 +2,8 @@
   // A progress bar (the first launch's download): a 6 px track and its fill,
   // with the mockups' light sweep while it runs. `value` is a share from 0 to
   // 1; without one, the bar says the end is unknown. `valueText` says the
-  // progress in words (« 8,1 Go sur 13,4 Go »).
+  // progress in words (« 8,1 Go sur 13,4 Go »). With `meter`, the bar shows a
+  // level that goes up and down (the microphone's): no sweep.
   import { texts } from "../texts";
 
   interface Props {
@@ -11,9 +12,10 @@
     valueText?: string;
     /** The core or the system asked for less motion: no sweep, no fill transition. */
     still?: boolean;
+    meter?: boolean;
   }
 
-  let { value, label, valueText, still = false }: Props = $props();
+  let { value, label, valueText, still = false, meter = false }: Props = $props();
 
   // A share outside 0..1 (a size that grew) is shown at the nearest end; one
   // that is not a number (0 of an unknown 0) is an unknown end.
@@ -24,7 +26,7 @@
 <div
   class="track"
   class:still
-  role="progressbar"
+  role={meter ? "meter" : "progressbar"}
   aria-label={label}
   aria-valuemin={0}
   aria-valuemax={100}
@@ -32,7 +34,7 @@
   aria-valuetext={valueText ?? (percent === undefined ? texts.progress.indeterminate : undefined)}
 >
   <div class="fill" class:indeterminate={share === undefined} style:width={share === undefined ? undefined : `${share * 100}%`}>
-    {#if share !== undefined && share < 1 && !still}<span class="shine"></span>{/if}
+    {#if share !== undefined && share < 1 && !still && !meter}<span class="shine"></span>{/if}
   </div>
 </div>
 

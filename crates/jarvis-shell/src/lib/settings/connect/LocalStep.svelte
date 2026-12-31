@@ -6,6 +6,7 @@
   import type { ConnectionId } from "../../protocol/ConnectionId";
   import { texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
+  import TextArea from "../../ui/TextArea.svelte";
   import TextField from "../../ui/TextField.svelte";
   import { failureText, NAME_MAX, refusalOf } from "../connections";
   import Actions from "./Actions.svelte";
@@ -84,17 +85,15 @@
   {onkeydown}
 />
 <p id="{id}-program-help" class="hint">{local.programHelp}</p>
-<div class="arguments">
-  <label for="{id}-args">{local.args}</label>
-  <textarea
-    id="{id}-args"
-    rows="3"
-    autocomplete="off"
-    spellcheck="false"
-    aria-describedby="{id}-args-help"
-    bind:value={draft.args}
-  ></textarea>
-</div>
+<TextArea
+  label={local.args}
+  showLabel
+  rows={3}
+  autocomplete="off"
+  spellcheck={false}
+  aria-describedby="{id}-args-help"
+  bind:value={draft.args}
+/>
 <p id="{id}-args-help" class="hint">{local.argsHelp}</p>
 <fieldset bind:this={rows}>
   <legend>{local.variables}</legend>
@@ -148,31 +147,9 @@
     color: var(--color-text-muted);
   }
 
-  .arguments {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
-
-  label,
   legend {
     font-size: var(--text-small);
-    color: var(--color-text-soft);
-  }
-
-  textarea {
-    box-sizing: border-box;
-    padding: var(--space-8) var(--space-16);
-    border: var(--stroke-hairline) solid var(--color-line-faint);
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    font: var(--weight-regular) var(--text-body) / var(--leading-body) var(--font-sans);
-    resize: vertical;
-  }
-
-  textarea:hover {
-    border-color: var(--color-line-strong);
+    color: var(--color-text-muted);
   }
 
   fieldset {

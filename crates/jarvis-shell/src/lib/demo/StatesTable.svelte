@@ -10,6 +10,7 @@
   import RadioCard from "../ui/RadioCard.svelte";
   import Select from "../ui/Select.svelte";
   import Switch from "../ui/Switch.svelte";
+  import TextArea from "../ui/TextArea.svelte";
   import TextField from "../ui/TextField.svelte";
   import { VOICES } from "./voices";
 
@@ -43,6 +44,7 @@
     { name: "Carte de choix", cell: radioCard },
     { name: "Liste déroulante", hasError: true, cell: select },
     { name: "Champ texte", hasError: true, cell: textField },
+    { name: "Champ de plusieurs lignes", hasError: true, cell: textArea },
   ];
 </script>
 
@@ -119,6 +121,10 @@
     value={state === "error" ? "build" : ""}
     error={state === "error" ? "La recherche n'a pas abouti." : undefined}
   />
+{/snippet}
+
+{#snippet textArea(state: DemoState)}
+  <TextArea label="Arguments, un par ligne" disabled={state === "disabled"} aria-invalid={state === "error" || undefined} />
 {/snippet}
 
 <table>

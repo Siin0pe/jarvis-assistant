@@ -10,6 +10,7 @@
   import Button from "../ui/Button.svelte";
   import Select from "../ui/Select.svelte";
   import Switch from "../ui/Switch.svelte";
+  import TextField from "../ui/TextField.svelte";
   import { type Draft, draftOf, settingsRefusal, valuesOf } from "./plugin-settings";
 
   let {
@@ -100,9 +101,8 @@
             onchange={(event) => (draft[decl.key] = (event.currentTarget as HTMLSelectElement).value)}
           />
         {:else}
-          <input
+          <TextField
             id="{id}-{decl.key}"
-            class="input"
             type={decl.kind === "secret" ? "password" : "text"}
             inputmode={decl.kind === "number" ? "decimal" : undefined}
             autocomplete="off"
@@ -148,23 +148,6 @@
 
   label {
     font-size: var(--text-body);
-  }
-
-  .input {
-    width: 100%;
-    min-height: var(--field-min);
-    padding: var(--space-8);
-    font: inherit;
-    font-size: var(--text-body);
-    color: var(--color-text);
-    background: var(--color-surface);
-    border: var(--stroke-hairline) solid var(--color-line);
-    border-radius: var(--radius);
-  }
-
-  .input:focus-visible {
-    outline: var(--focus-ring);
-    outline-offset: var(--focus-offset);
   }
 
   .actions {

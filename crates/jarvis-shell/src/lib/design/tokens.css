@@ -207,6 +207,8 @@
   --target-compact: max(28px, 32 * var(--p));
   --target-inline: 24px;
   --field-min: var(--target-compact);
+  /* The least height of a field of several lines. */
+  --area-min: calc(80 * var(--p));
   --icon: max(16px, 18 * var(--p));
   --icon-small: max(12px, 14 * var(--p));
   /* Checkbox and radio boxes, and the switch: the mockups' sizes. */
