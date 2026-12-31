@@ -9,9 +9,7 @@
 | macOS | aarch64 (Apple silicon) | Not checked by CI and not released ([ADR-0069](decisions/ADR-0069-macos-out-of-ci.md)): the code is kept but may not compile; a build needs the Xcode command line tools ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)) |
 | WebView2 (Windows) | Preinstalled on these versions | Tauri's webview |
 | Microsoft C++ Build Tools (Windows) | "Desktop development with C++" workload, **MSVC 14.50 or newer** (Visual Studio 2026 Build Tools, v145) | Required by Tauri ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)). The prebuilt sherpa-onnx libraries the build downloads are built with MSVC 14.50, and the linker must be at least as recent as the newest tools that built its inputs ([Microsoft: C++ binary compatibility](https://learn.microsoft.com/cpp/porting/binary-compat-2015-2017#restrictions-on-binary-compatibility)): an older MSVC (14.4x, Visual Studio 2022) fails the link with unresolved symbols. Update it with the Visual Studio Installer, then `cargo clean` before building again. |
-| Rust lint | Formatting, unused workspace dependencies, Clippy with warnings denied, the dependencies between the workspace's crates (`check-crate-graph.mjs`), file length (`check-file-length.mjs`), the files agents read (`check-agent-docs.mjs`), documentation and generated protocol files |
-| Rust tests | Tests (cargo-nextest), the voice model tests, doctests and generated protocol files |
-| Rust | Fails unless `Rust lint` and `Rust tests` both succeeded; the required check of the two |
+| Rust | Stable via rustup, **1.101 or newer**; on Windows the MSVC toolchain (`rustup default stable-msvc`) | The MSRV ([ADR-0008](decisions/ADR-0008-dependency-version-policy.md)), which CI does not check ([ADR-0152](decisions/ADR-0152-three-ci-checks-removed.md)): `rustup update stable` when yours is older. `rust-toolchain.toml` installs rustfmt and clippy |
 | Node.js | 20.19+ or 22.12+, LTS recommended; CI uses the exact version in `.node-version` | Required by Vite 8 ([Vite guide](https://vite.dev/guide/)). Enforced by `engines` in `package.json` |
 | npm | Comes with Node.js | npm workspaces |
 
@@ -243,7 +241,9 @@ The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `m
 
 | Job | Checks |
 |---|---|
-| Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, file length (`check-file-length.mjs`), the files agents read (`check-agent-docs.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
+| Rust lint | Formatting, unused workspace dependencies, Clippy with warnings denied, the dependencies between the workspace's crates (`check-crate-graph.mjs`), file length (`check-file-length.mjs`), the files agents read (`check-agent-docs.mjs`), documentation and generated protocol files |
+| Rust tests | Tests (cargo-nextest), the voice model tests, doctests and generated protocol files |
+| Rust | Fails unless `Rust lint` and `Rust tests` both succeeded; the required check of the two |
 | Module cycles | Module cycles in every library and binary target (cargo-modules and `check-module-cycles.mjs`), then outside crates in the module that owns them (`check-crate-responsibilities.mjs`) |
 | Frontend | `npm ci`, `npm run check`, `npm test -w jarvis-shell` (vitest, then the design tokens' contrast), the tests of the capture bench's list and of the keyboard walk's rules (`npm run test:bench`) and `npm run build` |
 | Supply chain | The files agents read (`check-agent-docs.mjs`, always run including on documentation-only pull requests), tests of the CI scripts, Tauri version alignment, pre-releases in Cargo and direct npm dependencies (ADR-0008, ADR-0042), unused dependencies (ADR-0164), and cargo-deny advisories, licenses, bans and sources, a crate locked in two series and an exception that no longer matches included |
