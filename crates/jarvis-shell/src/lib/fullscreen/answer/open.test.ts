@@ -126,6 +126,7 @@ describe("the answer opened large", () => {
     showModalOpens();
     const { turn, clock } = await turnAt("activity_turn", 20_000);
     turn.text = "Le délai est en cause [2].";
+    turn.steps[0]!.call!.pluginId = "jarvis.websearch";
     const root = render(Answer, { turn, clock, reducedMotion: true });
     find(root, ".see-sources").click();
     flushSync();

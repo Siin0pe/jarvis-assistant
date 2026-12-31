@@ -12,6 +12,8 @@ export interface Source {
   site: string;
   /** The address a link to it may carry, `null` for a page of this computer or its network. */
   url: string | null;
+  /** Whether the web search function read it: it then went over the internet. */
+  searched: boolean;
   /** When its result came, for its entrance; `null` for a page drawn in place. */
   shownAtMs: number | null;
 }
@@ -31,11 +33,18 @@ export function sourcesOf(turn: TurnView | null): Source[] {
     for (const part of step.result.content) {
       if (part.type !== "resource_link") continue;
       const url = webAddress(part.uri);
-      if (url !== null && !pages.has(url.href)) {
+      if (url === null) continue;
+      const searched = step.call?.pluginId === "jarvis.websearch";
+      const known = pages.get(url.href);
+      if (known !== undefined) {
+        known.searched ||= searched;
+      } else {
         pages.set(url.href, {
           title: part.title?.trim() || part.name,
           site: url.hostname.replace(/^www\./, ""),
-          url: linkOf(url.href),
+          // As written: a site that routes by `#` reads the section.
+          url: linkOf(part.uri),
+          searched,
           shownAtMs: step.endedAtMs ?? null,
         });
       }

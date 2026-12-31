@@ -25,18 +25,18 @@ describe("sourcesOf", () => {
     expect(
       sourcesOf(turn([{ type: "text", text: "x" }, link("https://www.postgresql.org/docs", "Pool")], null, [link("http://jestjs.io/a")])),
     ).toEqual([
-      { title: "Pool", site: "postgresql.org", url: "https://www.postgresql.org/docs", shownAtMs: null },
-      { title: "name", site: "jestjs.io", url: "http://jestjs.io/a", shownAtMs: null },
+      { title: "Pool", site: "postgresql.org", url: "https://www.postgresql.org/docs", searched: false, shownAtMs: null },
+      { title: "name", site: "jestjs.io", url: "http://jestjs.io/a", searched: false, shownAtMs: null },
     ]);
   });
 
   it("takes a blank title for no title", () => {
-    expect(sourcesOf(turn([link("https://a.example", "  ")]))).toEqual([{ title: "name", site: "a.example", url: "https://a.example/", shownAtMs: null }]);
+    expect(sourcesOf(turn([link("https://a.example", "  ")]))).toEqual([{ title: "name", site: "a.example", url: "https://a.example/", searched: false, shownAtMs: null }]);
   });
 
   it("lists an address once", () => {
     expect(sourcesOf(turn([link("https://a.example", "A")], [link("https://a.example/", "A again")]))).toEqual([
-      { title: "A", site: "a.example", url: "https://a.example/", shownAtMs: null },
+      { title: "A", site: "a.example", url: "https://a.example/", searched: false, shownAtMs: null },
     ]);
   });
 
@@ -46,14 +46,20 @@ describe("sourcesOf", () => {
 
   it("lists a page of this computer with no address to link", () => {
     expect(sourcesOf(turn([link("http://127.0.0.1:8080/x", "Local")]))).toEqual([
-      { title: "Local", site: "127.0.0.1", url: null, shownAtMs: null },
+      { title: "Local", site: "127.0.0.1", url: null, searched: false, shownAtMs: null },
     ]);
   });
 
   it("lists the sections of a page as that page", () => {
     expect(sourcesOf(turn([link("https://a.example/d#one", "A"), link("https://a.example/d#two", "B")]))).toEqual([
-      { title: "A", site: "a.example", url: "https://a.example/", shownAtMs: null },
+      { title: "A", site: "a.example", url: "https://a.example/d#one", searched: false, shownAtMs: null },
     ]);
+  });
+
+  it("marks a page the web search read", () => {
+    const read = turn([link("https://a.example", "A")]);
+    Object.assign(read.steps[0]!, { call: { pluginId: "jarvis.websearch" } });
+    expect(sourcesOf(read)[0]?.searched).toBe(true);
   });
 
   it.each(["failed", "refused"])("reads no page from a %s result", (outcome) => {
@@ -68,7 +74,7 @@ describe("sourcesOf", () => {
 });
 
 describe("listedSources", () => {
-  const pages = (n: number) => Array.from({ length: n }, (_, i) => ({ title: `p${i}`, site: "a.example", shownAtMs: null }));
+  const pages = (n: number) => Array.from({ length: n }, (_, i) => ({ title: `p${i}`, site: "a.example", url: null, searched: false, shownAtMs: null }));
 
   it("shows six pages and counts the others", () => {
     expect(listedSources(pages(6))).toEqual({ rows: pages(6), more: 0 });
