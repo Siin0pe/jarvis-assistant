@@ -165,7 +165,7 @@ impl Orchestrator {
             self.on_said(text, lang, spoken).await;
         } else if self.stops_outside_window(&text).await {
             tracing::debug!("stop outside a listening window");
-            self.interrupt_said(spoken.end_ms).await;
+            self.interrupt_said(spoken.end_ms, None).await;
         } else {
             // Never the transcript: it is what the user said (ENF-10).
             tracing::info!(state = ?self.listen.state(), "not a request, voice ignored");
@@ -290,6 +290,7 @@ impl Orchestrator {
     /// The voice first: a listening transition under way would delay it.
     /// The turn last: what is said while it ends is no longer a request.
     pub(super) async fn suspend(&self) {
+        self.drop_judged(None);
         self.cut_voice().await;
         self.listen.pause().await;
         self.interrupt_current().await;

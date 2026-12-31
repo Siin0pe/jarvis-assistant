@@ -9,7 +9,7 @@
     reason = "test support code outside #[test] functions"
 )]
 
-use crate::support::asked::{Asked, ended};
+use crate::support::asked::{Asked, ended, said_at};
 use crate::support::fakes;
 use crate::support::orchestrator as support;
 
@@ -187,7 +187,7 @@ async fn leaving_over_a_card_reaches_a_question_asked_two_turns_ago() {
     s.sounds(500).await;
     s.hears(VoiceEvent::BargeIn).await;
     assert!(s.quiz_waits().await);
-    s.hears(said("Stop.", Lang::Fr)).await;
+    s.hears(said_at("Stop.", 60_000)).await;
     assert!(!s.quiz_waits().await);
 }
 
@@ -213,7 +213,7 @@ async fn a_stop_over_a_card_leaves_the_wait_and_ends_the_turn() {
     let mut s = Asked::during_a_quiz().await;
     s.sounds(500).await;
     s.hears(VoiceEvent::BargeIn).await;
-    s.hears(said("Stop.", Lang::Fr)).await;
+    s.hears(said_at("Stop.", 60_000)).await;
     let turn_id = s.turn_id.clone();
     assert!(ended(&s.seen(), &turn_id));
     assert!(!s.quiz_waits().await);

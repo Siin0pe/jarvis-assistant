@@ -22,6 +22,7 @@ impl Orchestrator {
         if matches!(&*running, Slot::Turn(current) if &current.turn_id == turn_id)
             && let Some(current) = running.take_turn()
         {
+            self.drop_judged(None);
             self.stop(current).await;
             return Ok(());
         }
@@ -68,16 +69,20 @@ impl Orchestrator {
     /// said, and goes on: its transcript can come once that turn runs (the
     /// end of the utterance, a short word read again). The user leaves what
     /// a plugin waited for, unless the turn goes on.
-    pub(super) async fn interrupt_said(&self, said_at_ms: jarvis_protocol::Timestamp) {
+    ///
+    /// The sentences up to `upto` still with the judge are dropped, all of
+    /// them when `None`.
+    pub(super) async fn interrupt_said(
+        &self,
+        said_at_ms: jarvis_protocol::Timestamp,
+        upto: Option<u64>,
+    ) {
         let mut running = self.running.lock().await;
         if matches!(&*running, Slot::Turn(current) if current.asked_at_ms > said_at_ms) {
             tracing::debug!("stop said ahead of the running turn, the turn goes on");
             return;
         }
-        {
-            let mut shared = self.shared.lock();
-            shared.stopped_said_at_ms = shared.stopped_said_at_ms.max(Some(said_at_ms));
-        }
+        self.drop_judged(upto);
         self.end_turn_in(&mut running).await;
         // After the turn's end: what it declared is forgotten too.
         self.forget_awaited();
@@ -104,8 +109,19 @@ impl Orchestrator {
         }
         // Before the turn's end, which would take Jarvis back to rest and
         // drop the transcript still to come.
+        self.drop_judged(None);
         self.listen.on_stop_heard().await;
         self.end_turn_in(&mut running).await;
+    }
+
+    /// Jarvis was stopped: the sentences up to `upto`, or all those the
+    /// judge still has, start nothing. Ordered as they came, never by the
+    /// clock, which can step back. A barge-in does not count: a cough would
+    /// lose the sentence in silence.
+    pub(super) fn drop_judged(&self, upto: Option<u64>) {
+        let mut shared = self.shared.lock();
+        let upto = upto.unwrap_or(shared.judged);
+        shared.stopped_upto = shared.stopped_upto.max(upto);
     }
 
     /// Ends the turn in `slot`, or stops the voice when it holds none.

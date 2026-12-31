@@ -53,6 +53,7 @@ impl Orchestrator {
         if running.installing() {
             return Err(CommandError::UpdateInstalling);
         }
+        self.drop_judged(None);
         self.end_turn_in(&mut running).await;
         self.wait_draining().await;
         Ok(running)

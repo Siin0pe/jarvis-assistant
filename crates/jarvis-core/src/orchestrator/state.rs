@@ -27,9 +27,10 @@ pub(super) struct Shared {
     /// The user cut the microphone (`voice.mute`): never recorded, a
     /// start opens it.
     pub(super) muted: bool,
-    /// End of the latest speech that stopped Jarvis: a sentence said before
-    /// it and judged after it does nothing.
-    pub(super) stopped_said_at_ms: Option<jarvis_protocol::Timestamp>,
+    /// Sentences given to the judge so far, each numbered as it came.
+    pub(super) judged: u64,
+    /// The latest of them a stop covers: its answer does nothing.
+    pub(super) stopped_upto: u64,
     /// When the user stopped asking, for the first word of the turn.
     heard: Option<FirstWord>,
     /// The wait notice the running turn shows, kept here so the close of the
@@ -105,7 +106,8 @@ impl Shared {
             config,
             model: None,
             muted: false,
-            stopped_said_at_ms: None,
+            judged: 0,
+            stopped_upto: 0,
             heard: None,
             wait_notice: None,
             first_token: None,

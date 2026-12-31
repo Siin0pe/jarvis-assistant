@@ -210,6 +210,29 @@ async fn an_older_request_judged_after_a_newer_stop_starts_nothing() {
     assert_eq!(s.orchestrator.session().turns.len(), 1);
 }
 
+/// A stop by hand while a sentence is with the judge: its answer starts
+/// nothing, and no notice asks to say it again.
+#[tokio::test]
+async fn a_stop_by_hand_drops_the_sentence_still_judged() {
+    for intent in [Some(SpokenIntent::Request), None] {
+        let (mut s, turn) = thinking(vec![Answer::Hang(text(&["Bonjour."]))]).await;
+        let gate = s.judge.gate_next();
+        s.judge.queue(intent);
+        s.voice.emit(said("Ouvre le mail.", Lang::Fr));
+        gate.called().await;
+        s.orchestrator.interrupt(&turn).await.unwrap();
+        gate.release();
+        settle().await;
+        assert_eq!(s.orchestrator.session().turns.len(), 1, "{intent:?}");
+        while let Ok(envelope) = s.events.try_recv() {
+            assert!(
+                !matches!(envelope.event, Event::Notice { .. }),
+                "{intent:?}"
+            );
+        }
+    }
+}
+
 /// The first sentence's answer leaves the second one's utterance alone,
 /// still under way.
 #[tokio::test(start_paused = true)]
@@ -229,7 +252,10 @@ async fn an_answer_leaves_the_next_utterance_to_be_heard() {
     gate.release();
     settle().await;
     outlive_the_window().await;
-    s.voice.emit(said("Quelle heure est-il ?", Lang::Fr));
+    // A flow of speech is heard outside a window only if its utterance
+    // says it began in one.
+    let long = "Quelle heure est-il ? ".repeat(10);
+    s.voice.emit(said(&long, Lang::Fr));
     let started = support::until(&mut s.events, |envelope| {
         matches!(envelope.event, Event::TurnStarted { .. })
     })
@@ -336,7 +362,7 @@ async fn a_late_judge_answer_is_ignored_by_a_turn_started_since() {
     );
     let _listener = s.orchestrator.listen().unwrap();
     wake(&s.orchestrator, &mut s.events).await;
-    let first = s.orchestrator.submit(ask("résume le mail")).await.unwrap();
+    s.orchestrator.submit(ask("résume le mail")).await.unwrap();
     eventually(|| s.model.requests().len() == 1).await;
     while s.events.try_recv().is_ok() {}
 
@@ -352,8 +378,6 @@ async fn a_late_judge_answer_is_ignored_by_a_turn_started_since() {
     });
     gate.called().await;
 
-    s.orchestrator.interrupt(&first).await.unwrap();
-    while s.events.try_recv().is_ok() {}
     s.voice.emit(said("Quelle heure est-il ?", Lang::Fr));
     let started = support::until(&mut s.events, |envelope| {
         matches!(envelope.event, Event::TurnStarted { .. })

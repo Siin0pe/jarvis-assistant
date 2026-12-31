@@ -98,8 +98,6 @@ pub struct Orchestrator {
     bus: EventBus,
     shared: Arc<Mutex<Shared>>,
     running: tokio::sync::Mutex<Slot>,
-    /// Held while a judge's answer applies.
-    applying_intent: tokio::sync::Mutex<()>,
     /// Interrupted turn tasks draining after the core closed their turn:
     /// profile switches, session changes, updates and shutdown wait for them
     /// (ADR-0165).
@@ -179,7 +177,6 @@ impl Orchestrator {
             bus,
             shared: Arc::new(Mutex::new(shared)),
             running: tokio::sync::Mutex::default(),
-            applying_intent: tokio::sync::Mutex::default(),
             draining: TaskTracker::new(),
             drain_wait: tokio::sync::Mutex::default(),
             hush: Mutex::new(CancellationToken::new()),
@@ -336,7 +333,19 @@ impl Orchestrator {
     ) -> Result<TurnId, CommandError> {
         // Serializes turn starts without waiting for the previous turn's task
         // to drain (ADR-0165).
-        let mut running = self.running.lock().await;
+        let running = self.running.lock().await;
+        self.start_in(running, input, spoken, action).await
+    }
+
+    /// [`start_with`](Self::start_with), the running lock taken by the
+    /// caller.
+    async fn start_in(
+        &self,
+        mut running: tokio::sync::MutexGuard<'_, Slot>,
+        input: UserInput,
+        spoken: Option<spoken::SpokenAt>,
+        action: Option<RequestedAction>,
+    ) -> Result<TurnId, CommandError> {
         if running.installing() {
             return Err(CommandError::UpdateInstalling);
         }

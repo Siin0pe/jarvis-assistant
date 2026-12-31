@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use jarvis_protocol::{Lang, NoticeLevel, SpokenIntent, Timestamp};
+use jarvis_protocol::{CommandError, Lang, NoticeLevel, SpokenIntent, Timestamp, UserInput};
 
 use super::Orchestrator;
 use super::confirmation::Confirmation;
@@ -35,6 +35,11 @@ impl Orchestrator {
     /// first: the next one is not this answer's.
     pub(super) async fn judge_spoken(self: &Arc<Self>, text: String, lang: Lang, spoken: SpokenAt) {
         let sentence = self.listen.take_judged(Self::said(&text)).await;
+        let order = {
+            let mut shared = self.shared.lock();
+            shared.judged += 1;
+            shared.judged
+        };
         let orchestrator = Arc::clone(self);
         tokio::spawn(async move {
             let model = orchestrator.profiles.active().name.as_str().to_owned();
@@ -44,11 +49,8 @@ impl Orchestrator {
                 .await
                 .ok()
                 .flatten();
-            // One answer applies at a time: two would both find the same
-            // turn and replace it.
-            let _applying = orchestrator.applying_intent.lock().await;
             orchestrator
-                .apply_intent(intent, text, lang, spoken, sentence)
+                .apply_intent(intent, text, lang, spoken, order, sentence)
                 .await;
         });
     }
@@ -60,21 +62,24 @@ impl Orchestrator {
         text: String,
         lang: Lang,
         spoken: SpokenAt,
+        order: u64,
         sentence: Sentence,
     ) {
+        if self.superseded(&*self.running.lock().await, spoken.end_ms, order) {
+            return;
+        }
         match intent {
             // The turn goes on (ADR-0195), and the user knows the sentence
             // did nothing.
             None => self.tell_dropped(Confirmation::NotJudged, lang),
-            Some(_) if self.superseded(spoken.end_ms).await => return,
-            Some(SpokenIntent::Stop) => self.interrupt_said(spoken.end_ms).await,
+            Some(SpokenIntent::Stop) => self.interrupt_said(spoken.end_ms, Some(order)).await,
             Some(SpokenIntent::Pause) => {
-                self.interrupt_said(spoken.end_ms).await;
+                self.interrupt_said(spoken.end_ms, Some(order)).await;
                 self.pause().await;
             }
             Some(SpokenIntent::Request) => {
                 if self.listen.hears_judged(sentence).await {
-                    self.on_said(text, lang, spoken).await;
+                    self.request(text, lang, spoken, Some(order)).await;
                 } else {
                     self.tell_dropped(Confirmation::NotTaken, lang);
                 }
@@ -91,12 +96,29 @@ impl Orchestrator {
             .notify(NoticeLevel::Warning, why.text(lang), Delivery::Shown);
     }
 
-    /// Whether something said or typed after the speech that ended at
-    /// `said_at_ms` already runs, or stopped Jarvis: a late answer must not
-    /// undo it.
-    async fn superseded(&self, said_at_ms: Timestamp) -> bool {
+    /// Starts the turn of a request the judge found, unless superseded:
+    /// checked under the lock that launches it, so a stop or a request that
+    /// came while the answer applied is not undone.
+    pub(super) async fn start_judged(
+        &self,
+        input: UserInput,
+        at: SpokenAt,
+        order: u64,
+    ) -> Result<(), CommandError> {
         let running = self.running.lock().await;
-        matches!(&*running, Slot::Turn(current) if current.asked_at_ms > said_at_ms)
-            || self.shared.lock().stopped_said_at_ms > Some(said_at_ms)
+        if self.superseded(&running, at.end_ms, order) {
+            return Ok(());
+        }
+        self.start_in(running, input, Some(at), None)
+            .await
+            .map(drop)
+    }
+
+    /// Whether something said or typed after the speech that ended at
+    /// `said_at_ms` already runs, or Jarvis was stopped since sentence
+    /// `order` came: a late answer must not undo it.
+    fn superseded(&self, running: &Slot, said_at_ms: Timestamp, order: u64) -> bool {
+        matches!(running, Slot::Turn(current) if current.asked_at_ms > said_at_ms)
+            || self.shared.lock().stopped_upto >= order
     }
 }
