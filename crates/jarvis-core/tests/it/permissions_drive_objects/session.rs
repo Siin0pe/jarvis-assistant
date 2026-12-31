@@ -214,17 +214,20 @@ pub(crate) fn policy(tool: &str) -> ToolPolicy {
     let declared = service
         .and_then(|id| known.service(&CatalogueId::new(id)))
         .and_then(|server| server.tool(tool));
-    let effect = declared.map(|declared| declared.effect).unwrap_or_else(|| {
-        if matches!(
-            tool,
-            gmail::SEND_MESSAGE | gmail::FORWARD | outlook::SEND_MESSAGE
-        ) || irreversible
-        {
-            each_time
-        } else {
-            online
-        }
-    });
+    let effect = declared.map_or_else(
+        || {
+            if matches!(
+                tool,
+                gmail::SEND_MESSAGE | gmail::FORWARD | outlook::SEND_MESSAGE
+            ) || irreversible
+            {
+                each_time
+            } else {
+                online
+            }
+        },
+        |declared| declared.effect,
+    );
     ToolPolicy {
         ids: Vec::new(),
         name: tool.to_owned(),
