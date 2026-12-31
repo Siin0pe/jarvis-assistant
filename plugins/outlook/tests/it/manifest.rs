@@ -95,6 +95,7 @@ fn the_eight_tools_keep_their_effects_cards_receipts_and_ids() {
     for &name in &names {
         assert!(tool(&manifest, name).untrusted_output, "{name}");
         assert!(tool(&manifest, name).label.is_some(), "{name}");
+        assert!(tool(&manifest, name).summary.is_some(), "{name}");
     }
     for (name, mail) in [
         ("outlook_search_messages", Some(MailUse::Reads)),
