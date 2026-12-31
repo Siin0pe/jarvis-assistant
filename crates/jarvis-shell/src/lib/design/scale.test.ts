@@ -202,8 +202,20 @@ describe("the design scale", () => {
   it("keeps the frame's edge when the system forces its colors", () => {
     const base = readFileSync(join(shell, "src/lib/design/base.css"), "utf8");
     const forced = base.slice(base.indexOf("@media (forced-colors: active)"));
-    expect(forced).toMatch(/\.chamfered::before \{\s*background: CanvasText;/);
-    expect(forced).toMatch(/\.chamfered::after \{\s*background: Canvas;/);
+    expect(forced).toMatch(/\.frame-glass::before,\s*\.frame-window::before \{[^}]*solid CanvasText;/);
+    expect(forced).toMatch(/\.frame-cut::before \{\s*background: CanvasText;/);
+    expect(forced).toMatch(/\.frame-cut::after \{\s*background: Canvas;/);
+    // The opaque ground is a gradient, which forced colors keep.
+    expect(tokens).toMatch(/@media \(forced-colors: active\) \{[^}]*--panel-solid: Canvas;/);
+  });
+
+  // A component takes a frame's class instead of drawing its own.
+  it("draws the cut corners and the glass in base.css alone", () => {
+    const drawn = sources
+      .filter(({ file, name }) => file !== tokensFile && !name.endsWith("design/base.css") && !name.endsWith(".test.ts"))
+      .filter(({ css }) => /var\(--(clip-chamfer-lg|color-panel-glass)\)/.test(css))
+      .map(({ name }) => name);
+    expect(drawn).toEqual([]);
   });
 
   it("writes no text size outside the tokens", () => {

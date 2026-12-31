@@ -151,45 +151,109 @@ a:hover {
 }
 
 /*
- * A framed surface (a panel, a dialog): an opaque ground and a hairline, the
- * top left and bottom right corners cut. Drawn on `::before` and `::after`, so
- * the focus outline of what it holds is never clipped (WCAG 2.4.7).
+ * The four frames of the HUD (ADR-0163), each a class a surface takes; no
+ * component draws its own. The glass lets the backdrop through; the window and
+ * the line are opaque; the cut one has two corners cut, drawn on `::before` and
+ * `::after`, so the focus outline of what it holds is never clipped
+ * (WCAG 2.4.7). The surface places itself: each of them is positioned.
  */
-.chamfered {
-  isolation: isolate;
+.frame-glass {
+  background: var(--color-panel-glass);
 }
 
-.chamfered::before,
-.chamfered::after {
+/* The central core reaches behind this glass: its lines would cross the text. */
+.over-core .frame-glass,
+.frame-window,
+.frame-line {
+  background: var(--panel-solid);
+}
+
+.frame-window {
+  box-shadow: var(--shadow-card);
+}
+
+.frame-line {
+  border: var(--stroke-hairline) solid var(--color-line);
+}
+
+.frame-cut {
+  --frame-edge: var(--color-line-strong);
+  isolation: isolate;
+  filter: drop-shadow(var(--shadow-card));
+}
+
+.frame-cut::before,
+.frame-cut::after {
   content: "";
   position: absolute;
   z-index: var(--layer-under);
-  clip-path: var(--clip-chamfer-md);
+  clip-path: var(--clip-chamfer-lg);
 }
 
-.chamfered::before {
+.frame-cut::before {
   inset: 0;
-  background: var(--color-line);
+  background: var(--frame-edge);
 }
 
-.chamfered::after {
+.frame-cut::after {
   inset: var(--stroke-hairline);
-  background: var(--color-surface);
+  background: var(--panel-solid);
 }
 
-/* A forced-colors mode paints every ground alike: the hairline takes the
-   text's color, so the frame still has an edge. */
+/* Corner brackets, over a glass or a window: four, or the top left and the
+   bottom right with `two-corners`. */
+.bracketed::after {
+  --arm: linear-gradient(var(--color-accent) 0 0);
+  --across: var(--bracket) var(--stroke-hairline);
+  --down: var(--stroke-hairline) var(--bracket);
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    var(--arm) 0 0 / var(--across),
+    var(--arm) 0 0 / var(--down),
+    var(--arm) 100% 100% / var(--across),
+    var(--arm) 100% 100% / var(--down),
+    var(--arm) 100% 0 / var(--across),
+    var(--arm) 100% 0 / var(--down),
+    var(--arm) 0 100% / var(--across),
+    var(--arm) 0 100% / var(--down);
+  background-repeat: no-repeat;
+}
+
+.bracketed.two-corners::after {
+  background:
+    var(--arm) 0 0 / var(--across),
+    var(--arm) 0 0 / var(--down),
+    var(--arm) 100% 100% / var(--across),
+    var(--arm) 100% 100% / var(--down);
+  background-repeat: no-repeat;
+}
+
+/* A forced-colors mode paints every ground alike and drops shadows: each frame
+   keeps an edge in the text's color. A line frame's border takes that color by
+   itself. */
 @media (forced-colors: active) {
-  .chamfered::before,
-  .chamfered::after {
+  .frame-glass::before,
+  .frame-window::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: var(--stroke-hairline) solid CanvasText;
+    pointer-events: none;
+  }
+
+  .frame-cut::before,
+  .frame-cut::after {
     forced-color-adjust: none;
   }
 
-  .chamfered::before {
+  .frame-cut::before {
     background: CanvasText;
   }
 
-  .chamfered::after {
+  .frame-cut::after {
     background: Canvas;
   }
 }

@@ -86,7 +86,7 @@
     height: 520px;
     background: #eef1f3;
     border-radius: 8px;
-    box-shadow: var(--shadow-window);
+    box-shadow: var(--shadow-card);
   }
 
   /* The orb 40 px from the corner, as on the mockup; the window drawn as

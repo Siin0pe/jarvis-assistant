@@ -183,10 +183,10 @@
       </div>
     {/if}
     {#if menuError !== null}
-      <p class="menu-error" role="alert">{menuError}</p>
+      <p class="menu-error frame-line" role="alert">{menuError}</p>
     {/if}
     {#if feedFailed}
-      <p class="feed-error" role="alert">{texts.bridge.feedFailed}</p>
+      <p class="feed-error frame-line" role="alert">{texts.bridge.feedFailed}</p>
     {/if}
     <OrbButton
       bind:ref={orbButton}
@@ -246,8 +246,7 @@
     padding: var(--space-8) var(--space-16);
     font-size: var(--text-small);
     color: var(--color-danger);
-    background: var(--color-scrim);
-    border: var(--stroke-hairline) solid var(--color-danger-line);
+    border-color: var(--color-danger-line);
   }
 
   .feed-error {
@@ -256,8 +255,7 @@
     padding: var(--space-8) var(--space-16);
     font-size: var(--text-small);
     color: var(--color-danger);
-    background: var(--color-scrim);
-    border: var(--stroke-hairline) solid var(--color-danger-line);
+    border-color: var(--color-danger-line);
   }
 
   .core {

@@ -119,7 +119,7 @@
 </script>
 
 <div
-  class="card"
+  class="card frame-cut"
   data-approval-card
   role="dialog"
   aria-labelledby="{id}-title"
@@ -222,21 +222,10 @@
 </div>
 
 <style>
-  /* The mockup's card: amber hairline, opaque ground, 12 px chamfers. The shape
-     is drawn on `::before` and `::after`, so the focus ring is not cut
-     (WCAG 2.4.7, as the buttons). */
+  /* The cut frame, its edge in amber. */
   .card {
-    --chamfer-card: 12px;
-    --clip-card: polygon(
-      var(--chamfer-card) 0,
-      100% 0,
-      100% calc(100% - var(--chamfer-card)),
-      calc(100% - var(--chamfer-card)) 100%,
-      0 100%,
-      0 var(--chamfer-card)
-    );
+    --frame-edge: var(--color-warning-line);
     position: relative;
-    isolation: isolate;
     box-sizing: border-box;
     width: 400px;
     max-width: 100%;
@@ -246,24 +235,6 @@
     gap: var(--space-12);
     color: var(--color-text);
     font-family: var(--font-sans);
-  }
-
-  .card::before,
-  .card::after {
-    content: "";
-    position: absolute;
-    z-index: var(--layer-under);
-    clip-path: var(--clip-card);
-  }
-
-  .card::before {
-    inset: 0;
-    background: var(--color-warning-line);
-  }
-
-  .card::after {
-    inset: 1px;
-    background: var(--color-surface);
   }
 
   /* Focused on arrival so its keys answer and a screen reader reads it:

@@ -21,6 +21,7 @@
       {#if onremove}
         <button
           type="button"
+          class="frame-line"
           aria-label={texts.files.remove(fileName(path))}
           aria-disabled={busy}
           onclick={() => {
@@ -73,8 +74,6 @@
     min-width: 0;
     min-height: var(--target-compact);
     padding: 0 var(--space-8);
-    border: var(--stroke-hairline) solid var(--color-line-strong);
-    background: var(--color-surface-raised);
     color: var(--color-text);
     font: inherit;
     cursor: pointer;

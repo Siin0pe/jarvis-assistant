@@ -7,7 +7,7 @@
    * - `orb`: a card above the orb, at the bottom right (look at the screen,
    *   file changed: 48 px from the right, 128 px from the bottom), that
    *   leaves the rest of the screen usable.
-   * - `side`: a chamfered card at the top right (Office changes: 48 px from
+   * - `side`: a window at the top right (Office changes: 48 px from
    *   the right and from the top), beside the application it talks about;
    *   not modal either.
    */
@@ -205,7 +205,8 @@
 <dialog
   class="popup {placement}"
   class:split
-  class:chamfered={placement === "side"}
+  class:frame-window={!split}
+  class:bracketed={placement !== "center"}
   aria-labelledby="{id}-title"
   aria-describedby={privacy ? `${id}-privacy` : undefined}
   style:--popup-opacity={motion.opacity}
@@ -218,13 +219,13 @@
   {oncancel}
 >
   {#if split && aside}
-    <section class="main">
+    <section class="main frame-window">
       <header>{@render heading()}</header>
       <div class="body">
         {@render children()}
       </div>
     </section>
-    <section class="aside" aria-labelledby="{id}-aside">
+    <section class="aside frame-window" aria-labelledby="{id}-aside">
       <header class="aside-head">
         <h3 id="{id}-aside" class="text-heading">{aside.title}</h3>
         {@render close()}
@@ -294,7 +295,7 @@
   .main {
     gap: var(--space-24);
     padding: var(--space-32) var(--space-48);
-    background: var(--color-surface);
+    background: var(--panel-solid);
     box-shadow: var(--shadow-popup);
   }
 
@@ -303,8 +304,6 @@
     width: min(var(--popup-width), calc(100vw - 2 * 48px));
     max-height: calc(100vh - 128px - 48px);
     padding: var(--space-24);
-    background: var(--color-surface);
-    box-shadow: var(--shadow-card);
   }
 
   .side {
@@ -313,7 +312,6 @@
     max-height: calc(100vh - var(--popup-top) - 48px);
     padding: var(--space-24);
     border-radius: 0;
-    background: transparent;
   }
 
   /*
@@ -334,6 +332,7 @@
 
   .main,
   .aside {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-height: 0;

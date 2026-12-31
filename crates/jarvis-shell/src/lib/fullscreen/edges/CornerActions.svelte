@@ -7,8 +7,8 @@
   // Escape, or the focus leaving the corner. Each action is an `IconButton`,
   // named for a screen reader and in its tooltip.
   // The help is a panel titled « Raccourcis »: each line draws its
-  // keys as keys and names the action beside them, in a chamfered frame
-  // lined with the accent, as the cards. It fades in and out, still under
+  // keys as keys and names the action beside them, in a cut frame, as the
+  // approval card. It fades in and out, still under
   // `prefers-reduced-motion`.
   // While a downloaded update waits, the gear carries a small square in the
   // accent, the still mark of `StatusBadge`, and its name says so; the page
@@ -96,7 +96,7 @@
       {onkeydown}
       onclick={() => (helpOpen = !helpOpen)}
     />
-    <div class="help" id={helpId} role="group" aria-labelledby="{helpId}-title" hidden={!helpOpen}>
+    <div class="help frame-cut" id={helpId} role="group" aria-labelledby="{helpId}-title" hidden={!helpOpen}>
       <p class="title" id="{helpId}-title">{texts.keys.title}</p>
       <dl>
         {#each hints as hint (hint.action)}
@@ -121,22 +121,17 @@
     gap: var(--space-4);
   }
 
-  /* The cards' frame (`ApprovalCard`): an accent hairline and the scrim, the
-     top left and bottom right corners cut. The shape is drawn on `::before`
-     and `::after`, so nothing focusable is clipped (WCAG 2.4.7). */
   .help {
     position: absolute;
     top: 100%;
     right: 0;
     z-index: var(--layer-popover);
-    isolation: isolate;
     display: block;
     margin-top: var(--space-4);
     padding: var(--space-12) var(--space-16) var(--space-16);
     color: var(--color-text);
     font-family: var(--font-sans);
     white-space: nowrap;
-    filter: drop-shadow(var(--shadow-card));
     opacity: 1;
     transform: none;
     /* A short fade and slide from the button; `display` follows, so the
@@ -158,24 +153,6 @@
       opacity: 0;
       transform: translateY(calc(-1 * var(--space-4)));
     }
-  }
-
-  .help::before,
-  .help::after {
-    content: "";
-    position: absolute;
-    z-index: var(--layer-under);
-    clip-path: var(--clip-chamfer-md);
-  }
-
-  .help::before {
-    inset: 0;
-    background: var(--color-line-strong);
-  }
-
-  .help::after {
-    inset: var(--stroke-hairline);
-    background: var(--color-scrim);
   }
 
   .title {

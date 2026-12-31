@@ -16,6 +16,7 @@
   import type { HudStore } from "../stores/hud.svelte";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
+  import Card from "../ui/Card.svelte";
 
   let {
     store,
@@ -69,10 +70,10 @@
         <span class="visually-hidden">{texts.approval.waiting}</span>
       {/if}
       {#if line !== null}
-        <div class="answer" class:failed={line.failed}>
+        <Card class="answer" failed={line.failed} enter={false}>
           <p class="text">{line.text}</p>
           <Button size="compact" onclick={() => nav.open(FULLSCREEN)}>{texts.answer.show}</Button>
-        </div>
+        </Card>
       {/if}
     </div>
   </div>
@@ -103,7 +104,7 @@
 
   .top,
   .approval,
-  .answer {
+  .status :global(.answer) {
     pointer-events: auto;
   }
 
@@ -116,24 +117,15 @@
     display: none;
   }
 
-  .approval:not(:empty) + .status .answer {
+  .approval:not(:empty) + .status :global(.answer) {
     margin-top: var(--space-12);
   }
 
-  .answer {
+  .status :global(.answer) {
     display: flex;
     align-items: center;
     gap: var(--space-16);
     padding: var(--space-8) var(--space-12) var(--space-8) var(--space-16);
-    background: var(--color-scrim);
-    border: var(--stroke-hairline) solid var(--color-line);
-    border-left: var(--stroke-mark) solid var(--color-accent);
-    box-shadow: var(--shadow-card);
-  }
-
-  .answer.failed {
-    border-color: var(--color-danger-line);
-    border-left-color: var(--color-danger);
   }
 
   .text {
@@ -142,7 +134,7 @@
     color: var(--color-text);
   }
 
-  .answer.failed .text {
+  :global(.answer.failed) .text {
     color: var(--color-danger);
   }
 </style>

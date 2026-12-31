@@ -13,7 +13,7 @@
 
 They come from the design document « Jarvis — Maquettes de l'interface » in Linear (project 03 · Interface HUD), which also holds the visual system and the animated canvas. The capture bench (`npm run screens`, [setup](../setup.md#hud-captures)) compares the HUD with them side by side.
 
-**Values, not structure.** The mockups were drawn as HTML and CSS boards (`*.dc.html`). The HUD takes their values (colors, sizes, spacing, durations, easing curves), never their markup. Those values live once, as CSS variables, in [`crates/jarvis-shell/src/lib/design/tokens.css`](../../crates/jarvis-shell/src/lib/design/tokens.css); components use the variables, never a literal. Text sizes, spacing, frames and panel grounds are a shorter set than the mockups' ([ADR-0163](../decisions/ADR-0163-hud-visual-signature.md)). In development, `?demo=tokens` shows them.
+**Values, not structure.** The mockups were drawn as HTML and CSS boards (`*.dc.html`). The HUD takes their values (colors, sizes, spacing, durations, easing curves), never their markup. Those values live once, as CSS variables, in [`crates/jarvis-shell/src/lib/design/tokens.css`](../../crates/jarvis-shell/src/lib/design/tokens.css); components use the variables, never a literal. Text sizes, spacing and frames follow the validated mockup ([ADR-0163](../decisions/ADR-0163-hud-visual-signature.md)). In development, `?demo=tokens` shows them.
 
 The `.dc.html` sources are not in the repository: they load a script that is not provided, and are read as text only, never run. Anyone reading a value finds them in the folder named by `JARVIS_MOCKUPS_DIR` ([setup](../setup.md#hud-mockups)).
 

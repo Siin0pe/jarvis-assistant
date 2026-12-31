@@ -7,6 +7,7 @@
 // each in its own box, so the core moves up a little to leave it.
 import { sized } from "../design/scale";
 import { REQUEST_LINES, answerLines } from "./answer/size";
+import { RINGS_RADIUS } from "./core/paint";
 import { LAYOUT } from "./links";
 
 /**
@@ -120,4 +121,13 @@ export function narrowCore(width: number, height: number, p = 1): NarrowCore | n
   const scale = Math.min(stageScale(height, p), Math.max(0, between) / LAYOUT.coreSize);
   const spare = Math.max(0, above - NEEDED * scale);
   return { top: LAYOUT.coreTop * scale + spare / 2, scale };
+}
+
+/**
+ * Whether the core's rings reach behind the panels of a layer `width` px wide,
+ * which then take an opaque ground. A core shrunk for a narrow window fits
+ * between them.
+ */
+export function panelsOverCore(width: number, small: NarrowCore | null): boolean {
+  return small === null && width / 2 - LAYOUT.panelMargin - LAYOUT.panelWidth < RINGS_RADIUS;
 }

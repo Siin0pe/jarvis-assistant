@@ -144,9 +144,10 @@ describe("PopupFrame", () => {
     expect(style).toContain("translateY(7px)");
   });
 
-  it("frames the side card only", () => {
-    expect(frame({ placement: "side" }).querySelector("dialog.chamfered")).not.toBeNull();
-    expect(frame({ placement: "orb" }).querySelector("dialog.chamfered")).toBeNull();
+  it("brackets the side and orb windows, not the centre one", () => {
+    expect(frame({ placement: "side" }).querySelector("dialog.frame-window.bracketed")).not.toBeNull();
+    expect(frame({ placement: "orb" }).querySelector("dialog.frame-window.bracketed")).not.toBeNull();
+    expect(frame({ placement: "center" }).querySelector("dialog.bracketed")).toBeNull();
   });
 
   it("puts the close button and the privacy line in its aside panel, at the center", () => {

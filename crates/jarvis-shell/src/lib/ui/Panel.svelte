@@ -1,20 +1,26 @@
 <script lang="ts">
-  // A panel of the HUD: the chamfered frame and a title in Saira Condensed
-  // cyan. A titled panel is a landmark named by its title.
+  // A panel of the HUD: the glass frame with its corner brackets, or an opaque
+  // line frame, and a title in Saira Condensed cyan. A titled panel is a
+  // landmark named by its title.
   import type { Snippet } from "svelte";
 
   interface Props {
     title?: string;
     /** A heading level that fits the page's outline. */
     level?: 2 | 3;
+    /** `line` where the panel is not one of the glass panels of the full screen. */
+    look?: "glass" | "line";
     children: Snippet;
   }
 
-  let { title, level = 2, children }: Props = $props();
+  let { title, level = 2, look = "glass", children }: Props = $props();
   const titleId = $props.id();
 </script>
 
-<section class="panel chamfered" aria-labelledby={title ? titleId : undefined}>
+<section
+  class={["panel", look === "glass" ? "frame-glass bracketed" : "frame-line"]}
+  aria-labelledby={title ? titleId : undefined}
+>
   {#if title}
     <svelte:element this={`h${level}`} id={titleId} class="title text-section">{title}</svelte:element>
   {/if}
