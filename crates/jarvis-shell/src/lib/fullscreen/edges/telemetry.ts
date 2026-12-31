@@ -6,6 +6,7 @@
 import type { Lang } from "../../protocol/Lang";
 import { HISTORY_MS, type Reading, type Telemetry } from "../../stores/hud";
 import { texts } from "../../texts";
+import { SPARK } from "../../ui/drawing/spark";
 
 /** Shown for a value the core did not give. */
 export const UNKNOWN = "—";
@@ -49,9 +50,6 @@ export function formatTelemetry(tick: Telemetry | null, lang: Lang): TelemetryTe
     speed: withUnit(known(tick.tokensPerSecond, whole), units.tokensPerSecond),
   };
 }
-
-/** A curve's size, in CSS pixels. */
-export const SPARK = { width: 48, height: 14 } as const;
 
 /** Two ticks further apart than this are not joined: one is missing. */
 const HOLE_MS = 2_000;

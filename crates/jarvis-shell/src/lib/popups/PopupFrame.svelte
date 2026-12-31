@@ -26,6 +26,7 @@
   import type { Snippet } from "svelte";
   import { focusOnMount } from "../nav/focus";
   import { texts } from "../texts";
+  import IconButton from "../ui/IconButton.svelte";
   import { cardWaits, joinFrames } from "./card-waits";
   import type { FrameMotion } from "./motion";
 
@@ -177,9 +178,7 @@
 </script>
 
 {#snippet close()}
-  <button type="button" class="close" aria-label={texts.popups.close} onclick={onclose}>
-    <span aria-hidden="true">×</span>
-  </button>
+  <IconButton class="close" size="small" label={texts.popups.close} icon="close" onclick={onclose} />
 {/snippet}
 
 {#snippet privacyLine()}
@@ -420,24 +419,6 @@
     margin: var(--space-4) 0 0;
     font-size: var(--text-small);
     color: var(--color-text-muted);
-  }
-
-  /* `PopupWeb`'s « Fermer les sources », on the darkest ground. */
-  .close {
-    flex: none;
-    width: var(--target-min);
-    height: var(--target-min);
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius);
-    background: var(--color-bg-glow-mid);
-    color: var(--color-text);
-    font: var(--weight-medium) var(--text-heading) var(--font-sans);
-    cursor: pointer;
-  }
-
-  .close:hover {
-    background: var(--color-accent-fill);
   }
 
   .body {

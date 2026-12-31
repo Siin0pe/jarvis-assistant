@@ -3,6 +3,7 @@
   // pointer. With `onremove`, each is a button that takes it off the request.
   import { fileName } from "../file-name";
   import { texts } from "../texts";
+  import Icon from "./Icon.svelte";
 
   interface Props {
     paths: readonly string[];
@@ -26,7 +27,7 @@
             if (!busy) onremove(path);
           }}
         >
-          <span class="name">{fileName(path)}</span> <span aria-hidden="true">×</span>
+          <span class="name">{fileName(path)}</span> <span class="cross"><Icon name="close" /></span>
         </button>
       {:else}
         <span class="name">{fileName(path)}</span>
@@ -57,6 +58,12 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .cross {
+    flex: none;
+    width: var(--icon-small);
+    height: var(--icon-small);
   }
 
   button {
