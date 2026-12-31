@@ -83,6 +83,15 @@ pub enum ManifestError {
     /// `front.widgets`).
     #[error("plugin manifest declares {0}, which Jarvis no longer reads")]
     RetiredSurface(String),
+    /// A permission Jarvis no longer grants (`mail`, `agenda` or `office`),
+    /// with the access to declare instead.
+    #[error("plugin permission {permission} is retired: declare {instead} instead")]
+    RetiredPermission {
+        /// The retired permission the manifest writes.
+        permission: String,
+        /// The access to declare instead.
+        instead: &'static str,
+    },
     /// The plugin contributes nothing: no section, or only empty ones.
     #[error("plugin {0} contributes nothing")]
     NoSurface(String),

@@ -12,9 +12,10 @@ const MANIFEST: &str = include_str!("../../jarvis-plugin.toml");
 fn the_readers_read_the_mails_are_untrusted_and_a_send_asks_each_time() {
     let manifest = PluginManifest::from_toml(MANIFEST).expect("a valid manifest");
     assert!(!manifest.plugin.default_enabled);
-    for permission in [PluginPermission::Mail, PluginPermission::Network] {
-        assert!(manifest.plugin.permissions.contains(&permission));
-    }
+    // Before, the manifest declared `mail` and `network`; `mail` is retired
+    // and the user-chosen server leaves no host to name.
+    assert_eq!(manifest.plugin.permissions, [PluginPermission::Network]);
+    assert_eq!(manifest.plugin.hosts, Vec::<String>::new());
     let engine = manifest.engine.expect("an engine surface");
     let tools: Vec<_> = engine
         .tools

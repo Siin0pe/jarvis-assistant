@@ -282,7 +282,7 @@ describe("FunctionsSection", () => {
   });
 
   it("names what a plugin's switch turns on too, and turns them on with one command", async () => {
-    const office = plugin("jarvis.office", "Bureautique", [], ["office"], [], { status: "disabled" });
+    const office = plugin("jarvis.office", "Bureautique", [], ["files"], [], { status: "disabled" });
     const study = plugin("jarvis.study", "Révisions", [], ["files"], [], { status: "disabled" });
     study.manifest.plugin.requires = ["jarvis.office"];
     const { root, sent } = mount({
@@ -299,7 +299,7 @@ describe("FunctionsSection", () => {
   });
 
   it("turns off a plugin others on need straight away, without asking first", async () => {
-    const office = plugin("jarvis.office", "Bureautique", [], ["office"], []);
+    const office = plugin("jarvis.office", "Bureautique", [], ["files"], []);
     const study = plugin("jarvis.study", "Révisions", [], ["files"], []);
     study.manifest.plugin.requires = ["jarvis.office"];
     const { root, sent } = mount({

@@ -48,6 +48,33 @@ fn retired_surfaces_are_refused_with_their_name() {
 }
 
 #[test]
+fn retired_permissions_are_refused_with_the_access_to_declare() {
+    for (permission, instead) in [
+        ("mail", "network with its hosts"),
+        ("agenda", "network with its hosts"),
+        ("office", "files"),
+    ] {
+        let extra = format!("permissions = [\"{permission}\"]\n[engine]\nskills = \"skills/\"\n");
+        let error = manifest(&extra).expect_err(permission);
+        assert!(
+            matches!(
+                &error,
+                ManifestError::RetiredPermission {
+                    permission: name,
+                    instead: access,
+                } if name.as_str() == permission && *access == instead
+            ),
+            "{permission}: {error:?}"
+        );
+        assert!(
+            error.to_string().contains(permission),
+            "{permission}: {error}"
+        );
+        assert!(error.to_string().contains(instead), "{permission}: {error}");
+    }
+}
+
+#[test]
 fn a_plugin_window_is_still_a_contribution() {
     let valid = "[plugin]\nid = \"jarvis.x\"\nname = \"X\"\ndescription = \"D\"\nversion = \"0.1.0\"\napi = \"1\"\nicon = \"bell\"\n[front.window]\npage = \"window/index.html\"\n";
     assert!(PluginManifest::from_toml(valid).is_ok());

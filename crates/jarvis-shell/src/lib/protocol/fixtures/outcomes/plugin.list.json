@@ -279,7 +279,7 @@
           "api": "1",
           "defaultEnabled": true,
           "permissions": [
-            "office"
+            "files"
           ],
           "hosts": [],
           "requires": [],
