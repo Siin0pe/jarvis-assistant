@@ -12,7 +12,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::builtin::BuiltinPlugin;
 use super::notices::VoiceOutput;
-use super::offer::Offer;
+use super::down_notice::DownNotice;
 use super::registry::ToolRegistry;
 use super::restarts::Restarts;
 use crate::events::EventBus;
@@ -24,8 +24,6 @@ pub(super) struct Entry {
     pub(super) plugin: Arc<BuiltinPlugin>,
     pub(super) state: PluginState,
     pub(super) restarts: Restarts,
-    /// When the user turned it on again after it was given up.
-    pub(super) relaunched: Option<tokio::time::Instant>,
     /// Its running task, which starts and watches it, while it is enabled.
     pub(super) run: Option<(CancellationToken, JoinHandle<()>)>,
 }
@@ -38,7 +36,6 @@ impl Entry {
             plugin,
             state: PluginState::Disabled,
             restarts: Restarts::default(),
-            relaunched: None,
             run: None,
         }
     }
@@ -54,8 +51,8 @@ pub(super) struct Inner {
     pub(super) home: HomeBoard,
     pub(super) store: Arc<dyn PluginStore>,
     pub(super) voice_output: VoiceOutput,
-    /// The plugin whose notice asks whether to restart it.
-    pub(super) offer: Offer,
+    /// The notice of a plugin given up.
+    pub(super) down_notice: DownNotice,
     pub(super) plugins: Mutex<BTreeMap<PluginId, Entry>>,
     /// Every plugin's tools, from their manifests, which do not change
     /// while Jarvis runs.

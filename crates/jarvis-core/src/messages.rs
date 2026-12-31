@@ -129,7 +129,6 @@ messages! {
     profile_smaller_context(profile: &str, asked: &str) => "profile-smaller-context";
     profile_start_failed(profile: &str) => "profile-start-failed";
     plugin_given_up(name: &str) => "plugin-given-up";
-    plugin_given_up_again(name: &str) => "plugin-given-up-again";
     plugin_not_recorded(name: &str) => "plugin-not-recorded";
     plugins_also_disabled(names: &str) => "plugins-also-disabled";
     list_and(rest: &str, last: &str) => "list-and";

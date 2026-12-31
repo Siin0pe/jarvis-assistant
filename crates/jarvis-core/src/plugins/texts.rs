@@ -3,15 +3,9 @@
 use crate::messages;
 use jarvis_protocol::Lang;
 
-/// A plugin given up after its restarts, offered a relaunch.
+/// A plugin given up after its restarts.
 pub(super) fn given_up(lang: Lang, name: &str) -> String {
     messages::plugin_given_up(lang, name)
-}
-
-/// A plugin given up again right after the user turned it on: no question,
-/// so nothing loops.
-pub(super) fn given_up_again(lang: Lang, name: &str) -> String {
-    messages::plugin_given_up_again(lang, name)
 }
 
 pub(super) fn not_recorded(lang: Lang, name: &str) -> String {

@@ -27,13 +27,8 @@ const _: () = assert!(
 );
 
 impl PluginHost {
-    /// Answers the `plugins.enable` of those who hold `link`; a plugin given up is said aloud only while `in_conversation`.
-    pub(crate) fn answer(
-        &self,
-        links: &[&PluginLink],
-        in_conversation: Arc<dyn Fn() -> bool + Send + Sync>,
-    ) {
-        self.inner.offer.follow(in_conversation);
+    /// Answers the `plugins.enable` of those who hold `link`.
+    pub(crate) fn answer(&self, links: &[&PluginLink]) {
         let control: Arc<dyn PluginControl> = Arc::clone(&self.inner) as _;
         for link in links {
             link.bind(Arc::downgrade(&control));
