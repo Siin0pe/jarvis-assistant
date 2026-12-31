@@ -1,6 +1,6 @@
 //! A request with its files, as the model reads it (ADR-0126).
 
-use jarvis_protocol::{ToolContent, UserInput};
+use jarvis_protocol::{ChatMessage, ToolContent, UserInput};
 use serde_json::json;
 
 use super::super::attached::extension;
@@ -9,6 +9,10 @@ use super::messages::{input_text, text_part};
 /// What the list of the files attached to a request starts with: how
 /// [`is_attached_paths`] knows it.
 pub(super) const ATTACHED: &str = "\n\n[Jarvis: the user attached these files: ";
+
+/// What heads the images that tools returned: a tool message carries text only,
+/// so they follow in a message of the user's, which is no request of theirs.
+const TOOL_IMAGES: &str = "Images returned by the tools above:";
 
 /// What the note on the files opened by an earlier request starts with.
 const OPENED: &str = "\n\n[Jarvis: files opened earlier: ";
@@ -67,4 +71,20 @@ pub(in crate::agent) fn opened_earlier_note(paths: &[String]) -> Result<ToolCont
 /// given by the user.
 pub(in crate::agent) fn is_attached_paths(text: &str) -> bool {
     text.starts_with(ATTACHED) || text.starts_with(OPENED)
+}
+
+/// The message that gives the model `images` that tools returned, if any.
+pub(in crate::agent) fn tool_images(images: Vec<ToolContent>) -> Option<ChatMessage> {
+    (!images.is_empty()).then(|| {
+        let mut parts = vec![text_part(TOOL_IMAGES)];
+        parts.extend(images);
+        ChatMessage::User(parts)
+    })
+}
+
+/// Whether `message` is a request of the user's, or a line given as one: not
+/// the images of [`tool_images`].
+pub(in crate::agent) fn is_request(message: &ChatMessage) -> bool {
+    matches!(message, ChatMessage::User(parts)
+        if !matches!(parts.first(), Some(ToolContent::Text { text }) if text == TOOL_IMAGES))
 }

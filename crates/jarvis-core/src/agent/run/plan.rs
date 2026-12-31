@@ -19,6 +19,7 @@ use tokio_util::sync::CancellationToken;
 use super::super::calls::{USER_REFUSED, refused_result, result_text};
 use super::super::given;
 use super::super::ports::{PlanFacts, PlanGate, Reviewed, Verdict};
+use super::super::prompt::tool_images;
 use super::super::said;
 use super::super::tool_ids;
 use super::deferred::Deferred;
@@ -550,19 +551,7 @@ fn push_answers(messages: &mut Vec<ChatMessage>, answers: impl IntoIterator<Item
             text: answer.text,
         });
     }
-    messages.extend(images_message(images));
-}
-
-/// The message that gives the model `images`, if any: chat tool messages
-/// carry text only, so images follow as a user message.
-fn images_message(images: Vec<ToolContent>) -> Option<ChatMessage> {
-    (!images.is_empty()).then(|| {
-        let mut parts = vec![ToolContent::Text {
-            text: "Images returned by the tools above:".to_owned(),
-        }];
-        parts.extend(images);
-        ChatMessage::User(parts)
-    })
+    messages.extend(tool_images(images));
 }
 
 /// Runs the calls of one answer ([`run_calls`]) and gives every result to the

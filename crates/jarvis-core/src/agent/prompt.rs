@@ -25,7 +25,9 @@ pub(crate) use budget::{
 pub(crate) use messages::input_text;
 pub(crate) use past_turn::MAX_ARGUMENTS;
 pub(super) use past_turn::ran;
-pub(super) use request::{is_attached_paths, opened_earlier_note, request_parts};
+pub(super) use request::{
+    is_attached_paths, is_request, opened_earlier_note, request_parts, tool_images,
+};
 
 /// Sent after the 12th tool step, with the tools removed, so the model says
 /// what it did and what is left instead of going on (spec §6.2).

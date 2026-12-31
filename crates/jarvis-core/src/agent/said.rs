@@ -4,7 +4,7 @@
 use jarvis_protocol::{ChatMessage, RequestedToolCall, SaidTurn, ToolCall, ToolContent};
 
 use super::ports::PlanGate;
-use super::prompt::is_attached_paths;
+use super::prompt::{is_attached_paths, is_request};
 
 /// What the user said, for the `calls` of an answer: nothing unless one
 /// declares `hearsRequest`.
@@ -32,7 +32,7 @@ fn turns(gate: &dyn PlanGate, messages: &[ChatMessage]) -> Vec<SaidTurn> {
     let mut done = false;
     for message in messages.iter().rev() {
         match message {
-            ChatMessage::User(parts) => {
+            ChatMessage::User(parts) if is_request(message) => {
                 let said = parts.iter().find_map(|part| match part {
                     ToolContent::Text { text } if !is_attached_paths(text) => Some(text),
                     _ => None,
@@ -59,7 +59,10 @@ fn turns(gate: &dyn PlanGate, messages: &[ChatMessage]) -> Vec<SaidTurn> {
                     turn.questions.push(text.clone());
                 }
             }
-            ChatMessage::Tool { .. } | ChatMessage::System(_) | ChatMessage::Context(_) => {}
+            ChatMessage::User(_)
+            | ChatMessage::Tool { .. }
+            | ChatMessage::System(_)
+            | ChatMessage::Context(_) => {}
         }
     }
     turns
@@ -77,7 +80,7 @@ mod tests {
 
     use super::{for_calls, turns};
     use crate::agent::ports::{PlanFacts, PlanGate, Reviewed};
-    use crate::agent::prompt::request_parts;
+    use crate::agent::prompt::{request_parts, tool_images};
 
     struct Gate {
         hears: &'static [&'static str],
@@ -157,6 +160,29 @@ mod tests {
                 said("D'appeler Alex", "De quoi ?", &["De quoi ?"], true),
                 said("Rappelle-moi demain", "", &[], false),
             ]
+        );
+    }
+
+    #[test]
+    fn the_images_a_tool_returned_were_not_said() {
+        let gate = Gate {
+            hears: &[],
+            changes: &[],
+        };
+        let image = ToolContent::Image {
+            mime_type: "image/png".to_owned(),
+            data: "PIXELS".to_owned(),
+        };
+        let messages = [
+            user("Rappelle-moi demain ce qu'il y a sur cette affiche"),
+            jarvis("", Some("files.read")),
+            tool_images(vec![image]).unwrap(),
+        ];
+        let heard = turns(&gate, &messages);
+        assert_eq!(heard.len(), 1);
+        assert_eq!(
+            heard[0].said,
+            "Rappelle-moi demain ce qu'il y a sur cette affiche"
         );
     }
 
