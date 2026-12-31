@@ -172,7 +172,7 @@ async fn prepare_reads_the_object_and_the_home_line_with_the_account_token() {
             "phase": "home",
             "tool": "list_events",
             "arguments": { "orderBy": "startTime" },
-            "now": 1_766_660_000_000_u64,
+            "now": 1_798_192_800_000_u64,
         }),
     )
     .await
@@ -424,7 +424,7 @@ async fn the_home_line_fails_closed_when_google_asks_errors_or_cancels() {
         "phase": "home",
         "tool": "list_events",
         "arguments": { "orderBy": "startTime" },
-        "now": 1_766_660_000_000_u64,
+        "now": 1_798_192_800_000_u64,
     });
 
     let asking = Fake::start(Behaviour {
