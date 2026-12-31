@@ -33,9 +33,9 @@ describe("stageOffset", () => {
       // As far below the mockup's top margin as above the chips, with the gap.
       expect(offset).toBeCloseTo(chips - bottom - 8, 6);
     }
-    // 1920×1080: the core's top sits at 142.5 px, leaving the request and
+    // 1920×1080: the core's top sits at 164 px, leaving the request and
     // the answer their boxes.
-    expect(LAYOUT.coreTop + stageOffset(1080)).toBe(142.5);
+    expect(LAYOUT.coreTop + stageOffset(1080)).toBe(164);
   });
 
   it("does not move a core that shrinks, nor before the window has a height", () => {
