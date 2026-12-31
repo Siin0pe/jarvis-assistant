@@ -115,7 +115,6 @@ messages! {
     setting_from(value: &str, vowel: &str) => "setting-from";
     answer_cut_too_long() => "answer-cut-too-long";
     request_too_long() => "request-too-long";
-    not_done_yet() => "not-done-yet";
     declined() => "declined";
     answer_not_counted() => "answer-not-counted";
     question_still(question: &str) => "question-still";

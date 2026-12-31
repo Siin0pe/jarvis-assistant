@@ -106,10 +106,9 @@ fn cancels() -> Vec<Answer> {
 
 #[tokio::test]
 async fn an_answer_that_ran_nothing_has_no_receipt_whatever_it_claims() {
-    let claims = || says(&["J'ai annulé ton rappel."]);
     let made = receipts(
         &[("reminders.cancel", returns("ok"))],
-        vec![claims(), claims()],
+        vec![says(&["J'ai annulé ton rappel."])],
         None,
     )
     .await;

@@ -2,6 +2,7 @@
 
 - Status: Proposed
 - Date: 2026-12-25
+- The claim phrases of its consequences are superseded by [ADR-0223](ADR-0223-an-answer-is-never-judged-by-its-words.md)
 - Tickets: JAR-534, JAR-553
 - Its choice of player (point 4) is superseded by [ADR-0200](ADR-0200-player-meant-by-its-exact-name.md)
 

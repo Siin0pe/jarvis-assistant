@@ -78,7 +78,7 @@ pub enum Thinking {
     /// It thinks as long as it needs (the user's « mode réflexion »).
     Unlimited,
     /// It thinks for at most this many tokens, then answers: the second try
-    /// of an answer that said it acted and called no tool.
+    /// of an answer that did not call the tool a plugin waits for.
     Budget(u32),
 }
 

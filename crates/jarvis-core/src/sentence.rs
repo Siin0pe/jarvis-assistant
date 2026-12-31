@@ -114,11 +114,11 @@ impl SentenceSplitter {
     /// As [`flush`](Self::flush), with its place in the lines.
     pub(crate) fn flush_lines(&mut self) -> Option<Sentence> {
         let rest = std::mem::take(&mut self.pending);
-        let breaks = std::mem::take(&mut self.breaks);
         let rest = rest.trim();
+        // With nothing left, the line breaks belong to the next sentence.
         (!rest.is_empty()).then(|| Sentence {
             text: rest.to_owned(),
-            breaks,
+            breaks: std::mem::take(&mut self.breaks),
         })
     }
 }

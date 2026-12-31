@@ -1,6 +1,6 @@
 # ADR-0147: Jarvis knows the windows the user has open, and looks past its own
 
-- Status: Proposed; how point 3 matches a name and point 1 reads a title are superseded by [ADR-0199](ADR-0199-application-opened-by-its-exact-name.md)
+- Status: Proposed; how point 3 matches a name and point 1 reads a title are superseded by [ADR-0199](ADR-0199-application-opened-by-its-exact-name.md); point 6 superseded by [ADR-0223](ADR-0223-an-answer-is-never-judged-by-its-words.md)
 - Date: 2026-12-24
 - Ticket: JAR-527
 - Completes: [ADR-0092](ADR-0092-paths-as-a-model-writes-them-and-system-plugin.md) (the system plugin's tools), [ADR-0137](ADR-0137-one-crate-for-the-computer.md) (the crate for the computer)

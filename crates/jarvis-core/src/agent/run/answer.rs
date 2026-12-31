@@ -1,6 +1,5 @@
 //! One step's answer from the model: its text streamed as the step lets it
-//! out, and its finish, or nothing when it claimed an action and called no
-//! tool (`said.rs`).
+//! out (`said.rs`), and its finish.
 
 use jarvis_protocol::{ChatError, ChatEvent, ChatFinish, ChatRequest, EngineEvent, FinishReason};
 use tokio::sync::mpsc;
@@ -11,16 +10,12 @@ use super::said::{Ended, StepEnd, StepText};
 use super::stop::{Stop, emit, race};
 
 /// What the model answered in one step.
-pub(super) enum Answer {
-    /// Its whole text, its finish, and whether any of its text was said.
-    Given {
-        text: String,
-        finish: ChatFinish,
-        said: bool,
-    },
-    /// It claimed an action and called no tool (`StepText`): dropped unseen
-    /// and unheard, so the loop asks again (JAR-413).
-    Cut,
+pub(super) struct Answer {
+    /// Its whole text.
+    pub(super) text: String,
+    pub(super) finish: ChatFinish,
+    /// Whether any of its text was said.
+    pub(super) said: bool,
 }
 
 /// Asks the model and streams the text of the step that `step` lets out.
@@ -57,14 +52,12 @@ pub(super) async fn answer(
                 } else {
                     StepEnd::Calls
                 };
-                let Ended::Kept { text, rest } = step.finish(end) else {
-                    return Ok(Answer::Cut);
-                };
+                let Ended { text, rest } = step.finish(end);
                 if let Some(rest) = rest {
                     said |= !rest.trim().is_empty();
                     emit(events, cancel, EngineEvent::TextDelta(rest)).await?;
                 }
-                return Ok(Answer::Given { text, finish, said });
+                return Ok(Answer { text, finish, said });
             }
             Ok(None) => {
                 return Err(Stop::Failed(

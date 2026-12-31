@@ -35,23 +35,6 @@ pub(super) async fn say_too_long(
     emit(events, cancel, EngineEvent::TextDelta(text)).await
 }
 
-/// Says no action was carried out, in the turn's language: the model
-/// claimed an action twice without calling a tool (JAR-425).
-pub(super) async fn say_not_done(
-    lang: Lang,
-    after_text: bool,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-) -> Result<(), Stop> {
-    let text = messages::not_done_yet(lang);
-    let delta = if after_text {
-        format!("\n{text}")
-    } else {
-        text
-    };
-    emit(events, cancel, EngineEvent::TextDelta(delta)).await
-}
-
 /// Says the user's answer was not taken (`pending.rs`): `reminder`, on its
 /// own line when the answer said something.
 pub(super) async fn say_reminder(

@@ -160,36 +160,16 @@ async fn the_question_is_not_said_again_twice_in_a_row() {
         },
         &format!("Il est midi.\n{REMINDER}"),
     );
-    for (answer, shown) in [
-        ("Il est midi.", "Il est midi."),
-        ("C'est noté.", "Je ne l'ai pas encore fait."),
-    ] {
-        let history = vec![asked(), reminded.clone()];
-        let answers = vec![says(&[answer]), says(&[answer])];
-        let (said, requests) = heard(
-            history,
-            "Autre chose.",
-            answers,
-            &study(),
-            FakeGate::default(),
-        )
-        .await;
-        assert_eq!((said.as_str(), requests.len()), (shown, 2), "{answer}");
-    }
-}
-
-#[tokio::test]
-async fn a_claimed_action_at_the_second_try_leaves_the_question_alone() {
-    let answers = vec![says(&["C'est noté."]), says(&["C'est noté."])];
-    let (said, _) = heard(
-        vec![asked()],
-        "1789.",
+    let answers = vec![says(&["Il est midi."]), says(&["Il est midi."])];
+    let (said, requests) = heard(
+        vec![asked(), reminded],
+        "Autre chose.",
         answers,
         &study(),
         FakeGate::default(),
     )
     .await;
-    assert_eq!(said, REMINDER);
+    assert_eq!((said.as_str(), requests.len()), ("Il est midi.", 2));
 }
 
 /// « Arrête le quiz » reaches the model, and is answered at once.
@@ -347,4 +327,42 @@ async fn a_repetition_while_a_tool_is_awaited_says_the_question_again() {
 
     assert_eq!(said, format!("Il est midi.\n{REMINDER}"));
     assert_eq!(requests.len(), 4);
+}
+
+/// `jarvis/unrun` is taken only from a tool that hears the user (ADR-0191):
+/// its call then ran nothing, and the wait holds.
+#[tokio::test]
+async fn a_call_its_hearing_tool_ran_nothing_of_leaves_the_wait() {
+    let reminded = format!("Il est midi.\n{REMINDER}");
+    for (hears, shown, asked_for) in [
+        (vec!["reminders.update".to_owned()], reminded.as_str(), 3),
+        (Vec::new(), "Il est midi.", 2),
+    ] {
+        let tools = FakeTools::new(&[
+            (STUDY, ANSWER, returns("Right.")),
+            (
+                "jarvis.reminders",
+                "reminders.update",
+                Behavior::Unrun("Not run.".to_owned()),
+            ),
+        ]);
+        let answers = vec![
+            calls(&[("reminders.update", r#"{"id":"r1"}"#)]),
+            says(&["Il est midi."]),
+            says(&["Il est midi."]),
+        ];
+        let gate = FakeGate {
+            hears,
+            ..FakeGate::default()
+        };
+        let (said, requests) = heard(
+            vec![asked()],
+            "Prolonge le minuteur.",
+            answers,
+            &tools,
+            gate,
+        )
+        .await;
+        assert_eq!((said.as_str(), requests.len()), (shown, asked_for));
+    }
 }

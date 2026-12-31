@@ -250,6 +250,10 @@ impl Relay {
                 }
             }
             EngineEvent::ToolUse(call) => {
+                // Words before a stop are not handed to the voice it cuts.
+                if quiet_tool::quiet(&call) != Some(Quiet::Stop) {
+                    self.speak_held(text, speech).await;
+                }
                 // Kept to dismiss a ToolAwaitsUser notice on ToolResult; `call` moves into `on_tool_use`.
                 *last_call = Some(call.id.clone());
                 text.answer.acted();
@@ -292,12 +296,8 @@ impl Relay {
                 if !self.cancel.is_cancelled() {
                     // An interrupted answer stops where it is: its last words
                     // are not spoken.
-                    if status != TurnStatus::Interrupted
-                        && let Some(rest) = text.sentences.flush_lines()
-                    {
-                        speech
-                            .speak(&self.log, &self.cancel, &rest, text.answer.length())
-                            .await;
+                    if status != TurnStatus::Interrupted {
+                        self.speak_held(text, speech).await;
                     }
                 }
                 // Cancelled or not: a stop may lose the race to close a turn
@@ -309,6 +309,19 @@ impl Relay {
             }
         }
         false
+    }
+
+    /// Speaks what the splitter still holds, unless the turn was cancelled:
+    /// no more text joins that sentence, as at the end of the turn or at a
+    /// call. Held past a call, it would be said after the card or the result.
+    async fn speak_held(&self, text: &mut TurnText, speech: &mut TurnSpeech) {
+        if self.cancel.is_cancelled() {
+            return;
+        }
+        if let Some(rest) = text.sentences.flush_lines() {
+            let end = text.answer.length();
+            speech.speak(&self.log, &self.cancel, &rest, end).await;
+        }
     }
 
     /// Writes `piece` in the answer, shown and recorded, and speaks the
@@ -488,6 +501,8 @@ impl Relay {
                     if plan.asks_validation() {
                         wait.hush();
                         self.dismiss_wait(wait_notice);
+                        // Before the card's question, which the voice says next.
+                        self.speak_held(text, speech).await;
                         // Not said: the card alone asks, from now on. Said,
                         // the end of its speech opens the window.
                         if !speech.ask(&self.log, &self.cancel, plan).await

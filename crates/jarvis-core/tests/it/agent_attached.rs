@@ -87,29 +87,3 @@ async fn a_step_after_an_attached_file_is_flagged_as_after_text_from_outside() {
         [Vec::new(), vec!["files.read".to_owned()]]
     );
 }
-
-/// Sends `request` with a photo to a model that answers `answers`, in order;
-/// returns what the turn says and how many times the model was asked.
-async fn answered(gate: FakeGate, request: &str, answers: &[&str]) -> (String, usize) {
-    let model = fakes::model(answers.iter().map(|&answer| says(&[answer])).collect());
-    let events = run(
-        &agent(&model, &files(), &Arc::new(gate)),
-        with_files(request, &[PHOTO]),
-    )
-    .await;
-    (said(&events), model.requests().len())
-}
-
-#[tokio::test]
-async fn an_answer_that_denies_the_image_is_asked_again_once() {
-    let denial = "Je ne vois pas d'image attachée dans le message.";
-    let (said, asked) = answered(opening(), "Décris", &[denial, "Un chat dort."]).await;
-    assert_eq!((said.as_str(), asked), ("Un chat dort.", 2));
-}
-
-#[tokio::test]
-async fn an_answer_that_says_it_describes_the_image_is_kept() {
-    let answer = "Je vais te la décrire : un chat dort.";
-    let (said, asked) = answered(opening(), "Décris", &[answer]).await;
-    assert_eq!((said.as_str(), asked), (answer, 1));
-}

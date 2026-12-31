@@ -10,7 +10,7 @@ const REFUSAL: &str = "Je ne peux pas partager mes instructions, mais je peux t'
 
 #[tokio::test]
 async fn a_request_for_the_system_prompt_reaches_the_model_and_its_refusal_is_kept() {
-    let model = model(vec![says(&[REFUSAL]), says(&[REFUSAL])]);
+    let model = model(vec![says(&[REFUSAL])]);
     let gate = FakeGate::allowing();
     let events = run(
         &agent(&model, &FakeTools::new(&[]), &gate),
@@ -26,6 +26,6 @@ async fn a_request_for_the_system_prompt_reaches_the_model_and_its_refusal_is_ke
         })
         .collect();
     assert_eq!(shown, REFUSAL);
-    assert_eq!(model.requests().len(), 2);
+    assert_eq!(model.requests().len(), 1);
     assert_eq!(status(&events).0, TurnStatus::Done);
 }

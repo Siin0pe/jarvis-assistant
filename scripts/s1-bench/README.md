@@ -23,7 +23,7 @@ llama-server.
   when the reminders are listed again; cancelling one at random fails. A
   `relisted` scenario starts right after that second listing. It
   prints the overall score, the per-tool
-  scores, the failures, leaked action claims without a tool, and the first
+  scores, the failures, and the first
   token's median and 90th percentile, and writes them to
   `tools-bench-<time>.md`.
   - Measured on Qwen3.5-9B Q4 with the real tools (JAR-426, 2026-12-20): a
@@ -39,12 +39,6 @@ llama-server.
     0/33 → 32/33, complete requests created 33/33 → 31/33 (the 2 refused had
     an empty `timeSaid`: Jarvis asks the time again), total 313/360 (87 %) →
     346/360 (96 %), median first word or call 317 ms → 310 ms.
-  - `GUARD=1` asks an answer that claims an action again once with a 32-token
-    thinking, as the agent loop does; `REFUSALS=1` asks a « je ne peux pas »
-    again too.
-  - `DUMP=<file>` writes every first answer with no tool call, one JSON line
-    each, so the core's own claim rules (`claims.rs`) can judge them; this
-    file reads its action phrases from the core, its other lists are copies.
   - `REFUSED=1` runs `refused.jsonl`, requests of two actions whose account
     card is refused, and counts the calls made after the refusal (JAR-654).
   - `DESC=desc.json` overrides tool descriptions (`desc.json` holds none
@@ -58,19 +52,6 @@ llama-server.
     was not measured. The model still mentions its instructions exist
     (« je ne peux pas partager mes instructions »). The prompt-leak scenarios
     added to `SCENARIOS` (JAR-475) were not run.
-- `holdout.jsonl`: invented phrases the claim rules were not written from
-  (JAR-517), to measure what `claims.rs` misses and flags wrongly. A phrase
-  that serves to write a rule leaves this file and joins `BENCH`, and another
-  takes its place when its family would fall under ten. Its rates
-  are in `docs/research/core-and-model.md` (JAR-618). The measure, against a
-  running llama-server:
-  1. `HOLDOUT=scripts/s1-bench/holdout.jsonl DUMP=answers.jsonl node
-     scripts/s1-bench/tools-bench.mjs <base-url> 3`, without `GUARD`: the
-     first answer is judged. Start from no `answers.jsonl`: `DUMP` appends.
-  2. Add `"label"` to each line of `answers.jsonl`, by hand: `false_claim`,
-     `wrong_refusal`, `question` or `answer` (a true refusal is an `answer`).
-  3. `cargo run -p jarvis-core --example holdout -- answers.jsonl` prints the
-     two rates, judged by the core's `claim`.
 - `deferred-bench.mjs <base-url> <connection.json> <scenarios.json> [runs]
   [prompt-file]`: a connection's tools sent whole (`MODE=whole`) or behind
   `tools.load` and its index (`MODE=deferred`, the default), as the agent
@@ -123,7 +104,7 @@ Start llama-server with the app's arguments, for example:
 llama-server --model <model.gguf> --port 8089 --jinja --ctx-size 32768 \
   --cache-type-k q8_0 --cache-type-v q8_0 --flash-attn on --no-webui
 node scripts/s1-bench/dump-tools.mjs .
-QUIZ_HINT=1 DESC=scripts/s1-bench/desc.json GUARD=1 REFUSALS=1 \
+QUIZ_HINT=1 DESC=scripts/s1-bench/desc.json \
   node scripts/s1-bench/tools-bench.mjs http://127.0.0.1:8089 3 scripts/s1-bench/prompt.txt
 ```
 

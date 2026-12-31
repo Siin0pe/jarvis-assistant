@@ -129,8 +129,6 @@ pub(super) struct PlanOutcome {
     /// Whether the plugins or the connections give new tools: the loop reads
     /// them again.
     pub(super) tools_joined: bool,
-    /// Whether a call that may change something ran.
-    pub(super) changed: bool,
     /// The calls that succeeded, by the model's id, each with the digest of
     /// its result (`repeat.rs`).
     pub(super) done: Vec<(String, u64)>,
@@ -139,10 +137,10 @@ pub(super) struct PlanOutcome {
 }
 
 impl PlanOutcome {
-    /// Whether an answer with calls left to run or, `loading`, to load backs a
-    /// claim of an action: one its server ran nothing of does not, as one
+    /// Whether an answer with calls left to run or, `loading`, to load counts
+    /// as tools that ran: one its server ran nothing of does not, as one
     /// refused before the plan (ADR-0182).
-    pub(super) fn backs_claim(&self, loading: bool) -> bool {
+    pub(super) fn counts_as_run(&self, loading: bool) -> bool {
         loading || self.end != PlanEnd::Empty
     }
 
@@ -153,7 +151,6 @@ impl PlanOutcome {
             calls: Calls::NoneRan,
             quiet: None,
             tools_joined: false,
-            changed: false,
             done: Vec::new(),
             words: PlanWords::default(),
         }
@@ -274,7 +271,6 @@ struct PlanState<'a> {
     ran: Calls,
     quiet: Option<Quiet>,
     tools_joined: bool,
-    changed: bool,
     answers: Vec<CallAnswer>,
     done: Vec<(String, u64)>,
     words: PlanWords,
@@ -289,7 +285,6 @@ impl<'a> PlanState<'a> {
             ran: Calls::NoneRan,
             quiet: None,
             tools_joined: false,
-            changed: false,
             answers: Vec::new(),
             done: Vec::new(),
             words: PlanWords::default(),
@@ -421,7 +416,6 @@ impl<'a> PlanState<'a> {
             calls: self.ran,
             quiet: self.quiet,
             tools_joined: self.tools_joined,
-            changed: self.changed,
             done: self.done,
             words: self.words,
         };
@@ -656,7 +650,6 @@ async fn run_calls(
                 if connections_tool::is_find(&change.call)
                     && !state.seen.untrusted_sources.is_empty()
                 {
-                    state.changed = true;
                     state
                         .record_refused(
                             ctx,
@@ -671,7 +664,6 @@ async fn run_calls(
                 }
                 announce_start(ctx, &change.call).await?;
                 let ran = run_call(ctx, &change.call).await?;
-                state.changed |= !ran.unrun;
                 state.record_ran(ctx, change, ran).await?;
             }
             PlanStep::Refused(refused) => {

@@ -480,7 +480,7 @@ pub const MCP_META_ANSWER: &str = "jarvis/answer";
 pub const MCP_META_NAMES: &str = "jarvis/names";
 
 /// Key of the MCP `_meta` field of a failed `tools/call` result that says
-/// `true` when the server ran nothing: the call backs no claim of an action
+/// `true` when the server ran nothing: the call counts as no tool that ran
 /// ([`SaidResult`](crate::SaidResult), ADR-0182).
 pub const MCP_META_UNRUN: &str = "jarvis/unrun";
 
