@@ -6,8 +6,7 @@ use std::collections::BTreeMap;
 use jarvis_protocol::{
     AccountToken, Awaits, Decision, Lang, Localized, MCP_META_ACCOUNTS, MCP_META_ANSWER,
     MCP_META_ASKED, MCP_META_AWAITS, MCP_META_LANG, MCP_META_NAMES, MCP_META_TURN_ID, ToolCall,
-    ToolCallId, ToolContent,
-    ToolOutcome, ToolResult, ToolSpec, TurnId,
+    ToolCallId, ToolContent, ToolOutcome, ToolResult, ToolSpec, TurnId,
 };
 use rmcp::model::{
     CallToolRequestParams, CallToolResult, ContentBlock, MetaObject, RequestMetaObject, Tool,
