@@ -20,6 +20,7 @@ use oauth2::{
 use reqwest::redirect::Policy;
 use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
+use tokio::sync::OwnedMutexGuard;
 use tokio_util::sync::CancellationToken;
 
 use super::HttpConnector;
@@ -280,13 +281,29 @@ fn pieces(token: &str) -> impl Iterator<Item = &str> {
     })
 }
 
+/// Runs `work` on the credential store with `guard` held, and gives the guard
+/// back with its result: a caller that stops waiting never lets another task
+/// touch the account while the store is being written.
+async fn on_vault<T: Send + 'static>(
+    vault: Arc<dyn ConnectionVault>,
+    guard: OwnedMutexGuard<()>,
+    work: impl FnOnce(&dyn ConnectionVault) -> Result<T, ConnectError> + Send + 'static,
+) -> Result<(OwnedMutexGuard<()>, T), ConnectError> {
+    match tokio::task::spawn_blocking(move || work(vault.as_ref()).map(|done| (guard, done))).await
+    {
+        Ok(result) => result,
+        Err(err) => Err(thread_error(&err)),
+    }
+}
+
 /// The refresh token and scopes kept for `key`, `None` when there is no
 /// grant.
 async fn load_grant(
     vault: Arc<dyn ConnectionVault>,
     key: ConnectionId,
-) -> Result<Option<(String, Vec<String>)>, ConnectError> {
-    tokio::task::spawn_blocking(move || {
+    guard: OwnedMutexGuard<()>,
+) -> Result<(OwnedMutexGuard<()>, Option<(String, Vec<String>)>), ConnectError> {
+    on_vault(vault, guard, move |vault| {
         let Some(text) = vault
             .load(&key, &ConnectionSecret::OAuth)
             .map_err(|err| vault_error(&err))?
@@ -314,7 +331,6 @@ async fn load_grant(
         Ok(Some((refresh, header.scopes)))
     })
     .await
-    .map_err(|err| thread_error(&err))?
 }
 
 /// Keeps `refresh` and `scopes` for `key` under a new generation, then
@@ -324,8 +340,9 @@ async fn save_grant(
     key: ConnectionId,
     refresh: String,
     scopes: Vec<String>,
-) -> Result<(), ConnectError> {
-    tokio::task::spawn_blocking(move || {
+    guard: OwnedMutexGuard<()>,
+) -> Result<OwnedMutexGuard<()>, ConnectError> {
+    let (guard, ()) = on_vault(vault, guard, move |vault| {
         let previous = vault
             .load(&key, &ConnectionSecret::OAuth)
             .map_err(|err| vault_error(&err))?
@@ -333,7 +350,7 @@ async fn save_grant(
         let generation = previous
             .as_ref()
             .map_or(0, |previous| u8::from(previous.generation == 0));
-        clear_generation(vault.as_ref(), &key, generation)?;
+        clear_generation(vault, &key, generation)?;
         let mut parts = 0;
         for (index, part) in (0..).zip(pieces(&refresh)) {
             vault
@@ -360,12 +377,12 @@ async fn save_grant(
         if let Some(previous) = previous
             && previous.generation != generation
         {
-            clear_generation(vault.as_ref(), &key, previous.generation)?;
+            clear_generation(vault, &key, previous.generation)?;
         }
         Ok(())
     })
-    .await
-    .map_err(|err| thread_error(&err))?
+    .await?;
+    Ok(guard)
 }
 
 /// Erases every piece of `key`'s grant: the header first, so nothing is read
@@ -373,16 +390,17 @@ async fn save_grant(
 async fn clear_grant(
     vault: Arc<dyn ConnectionVault>,
     key: ConnectionId,
-) -> Result<(), ConnectError> {
-    tokio::task::spawn_blocking(move || {
+    guard: OwnedMutexGuard<()>,
+) -> Result<OwnedMutexGuard<()>, ConnectError> {
+    let (guard, ()) = on_vault(vault, guard, move |vault| {
         vault
             .clear(&key, &ConnectionSecret::OAuth)
             .map_err(|err| vault_error(&err))?;
-        clear_generation(vault.as_ref(), &key, 0)?;
-        clear_generation(vault.as_ref(), &key, 1)
+        clear_generation(vault, &key, 0)?;
+        clear_generation(vault, &key, 1)
     })
-    .await
-    .map_err(|err| thread_error(&err))?
+    .await?;
+    Ok(guard)
 }
 
 /// Erases the pieces of `generation`, the last first, so that a stop leaves
@@ -454,7 +472,10 @@ impl AccountConnector for HttpConnector {
         account: &AccountDecl,
     ) -> Result<bool, ConnectError> {
         let key = key(plugin_id, &account.id);
-        let Some((_, scopes)) = load_grant(Arc::clone(&self.vault), key).await? else {
+        let guard = account_lock(self, &key).lock_owned().await;
+        let (guard, loaded) = load_grant(Arc::clone(&self.vault), key, guard).await?;
+        drop(guard);
+        let Some((_, scopes)) = loaded else {
             return Ok(false);
         };
         Ok(covers(&scopes, &account.scopes))
@@ -500,16 +521,16 @@ impl AccountConnector for HttpConnector {
             return Err(refused("the service gave no long token"));
         };
         let key = key(plugin_id, &account.id);
-        let gate = account_lock(self, &key);
-        let _guard = gate.lock().await;
+        let guard = account_lock(self, &key).lock_owned().await;
         if cancel.is_cancelled() {
             return Err(refused("the sign-in was cancelled"));
         }
-        save_grant(
+        let _guard = save_grant(
             Arc::clone(&self.vault),
             key.clone(),
             refresh,
             account.scopes.clone(),
+            guard,
         )
         .await?;
         remember(self, &key, &tokens, &account.scopes);
@@ -523,8 +544,7 @@ impl AccountConnector for HttpConnector {
         account: &AccountDecl,
     ) -> Result<Option<AccountToken>, ConnectError> {
         let key = key(plugin_id, &account.id);
-        let gate = account_lock(self, &key);
-        let _guard = gate.lock().await;
+        let guard = account_lock(self, &key).lock_owned().await;
         {
             let tokens = self.account_tokens.lock();
             if let Some(cached) = tokens.get(&key)
@@ -537,8 +557,8 @@ impl AccountConnector for HttpConnector {
                 }));
             }
         }
-        let Some((long_token, scopes)) = load_grant(Arc::clone(&self.vault), key.clone()).await?
-        else {
+        let (guard, loaded) = load_grant(Arc::clone(&self.vault), key.clone(), guard).await?;
+        let Some((long_token, scopes)) = loaded else {
             self.account_tokens.lock().remove(&key);
             return Ok(None);
         };
@@ -549,21 +569,24 @@ impl AccountConnector for HttpConnector {
         let tokens = match refresh_access(account, &http, long_token).await {
             Ok(tokens) => tokens,
             Err(ConnectError::AuthorizationRequired) => {
-                clear_grant(Arc::clone(&self.vault), key.clone()).await?;
+                clear_grant(Arc::clone(&self.vault), key.clone(), guard).await?;
                 self.account_tokens.lock().remove(&key);
                 return Ok(None);
             }
             Err(err) => return Err(err),
         };
         if !honoured(&tokens, &account.scopes) {
-            clear_grant(Arc::clone(&self.vault), key.clone()).await?;
+            clear_grant(Arc::clone(&self.vault), key.clone(), guard).await?;
             self.account_tokens.lock().remove(&key);
             return Ok(None);
         }
-        if let Some(refresh) = tokens.refresh.clone() {
-            save_grant(Arc::clone(&self.vault), key.clone(), refresh, scopes).await?;
-        }
+        let guard = if let Some(refresh) = tokens.refresh.clone() {
+            save_grant(Arc::clone(&self.vault), key.clone(), refresh, scopes, guard).await?
+        } else {
+            guard
+        };
         let access = remember(self, &key, &tokens, &account.scopes);
+        drop(guard);
         Ok(Some(AccountToken {
             account_id: account.id.clone(),
             token: access,
@@ -576,10 +599,10 @@ impl AccountConnector for HttpConnector {
         account_id: &AccountId,
     ) -> Result<(), ConnectError> {
         let key = key(plugin_id, account_id);
-        let gate = account_lock(self, &key);
-        let _guard = gate.lock().await;
+        let guard = account_lock(self, &key).lock_owned().await;
         self.account_tokens.lock().remove(&key);
-        clear_grant(Arc::clone(&self.vault), key).await
+        let _guard = clear_grant(Arc::clone(&self.vault), key, guard).await?;
+        Ok(())
     }
 }
 
@@ -688,6 +711,43 @@ mod tests {
         }
     }
 
+    async fn guard() -> OwnedMutexGuard<()> {
+        Arc::new(tokio::sync::Mutex::new(())).lock_owned().await
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_vault_write_holds_the_lock_until_it_ends() {
+        let entered = Arc::new(tokio::sync::Notify::new());
+        let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
+        let vault: Arc<dyn ConnectionVault> = Arc::new(Vault::default());
+        let gate = Arc::new(tokio::sync::Mutex::new(()));
+        let held = Arc::clone(&gate).lock_owned().await;
+        let notify = Arc::clone(&entered);
+        let task = tokio::spawn(on_vault(vault, held, move |_| {
+            notify.notify_one();
+            go_rx.recv().unwrap();
+            Ok::<(), ConnectError>(())
+        }));
+        entered.notified().await;
+        task.abort();
+        tokio::task::yield_now().await;
+        assert!(
+            Arc::clone(&gate).try_lock_owned().is_err(),
+            "the lock is still held while the vault work runs"
+        );
+        go_tx.send(()).unwrap();
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
+        loop {
+            match Arc::clone(&gate).try_lock_owned() {
+                Ok(_) => break,
+                Err(_) if tokio::time::Instant::now() < deadline => {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+                Err(_) => panic!("the lock was never released"),
+            }
+        }
+    }
+
     fn decl(scopes: &[&str]) -> AccountDecl {
         AccountDecl {
             id: AccountId::new("echo"),
@@ -715,6 +775,7 @@ mod tests {
             key.clone(),
             long.to_owned(),
             vec!["read".to_owned()],
+            guard().await,
         )
         .await
         .unwrap();
@@ -754,25 +815,40 @@ mod tests {
             key.clone(),
             long.clone(),
             vec!["read".to_owned()],
+            guard().await,
         )
         .await
         .unwrap();
-        let loaded = load_grant(Arc::clone(&vault) as Arc<dyn ConnectionVault>, key.clone())
-            .await
-            .unwrap()
-            .unwrap();
+        let loaded = load_grant(
+            Arc::clone(&vault) as Arc<dyn ConnectionVault>,
+            key.clone(),
+            guard().await,
+        )
+        .await
+        .unwrap()
+        .1
+        .unwrap();
         assert_eq!(loaded.0, long);
         assert_eq!(loaded.1, ["read"]);
         assert!(vault.0.lock().len() > 1, "the long token is cut in pieces");
 
-        clear_grant(Arc::clone(&vault) as Arc<dyn ConnectionVault>, key.clone())
-            .await
-            .unwrap();
+        clear_grant(
+            Arc::clone(&vault) as Arc<dyn ConnectionVault>,
+            key.clone(),
+            guard().await,
+        )
+        .await
+        .unwrap();
         assert!(
-            load_grant(Arc::clone(&vault) as Arc<dyn ConnectionVault>, key)
-                .await
-                .unwrap()
-                .is_none()
+            load_grant(
+                Arc::clone(&vault) as Arc<dyn ConnectionVault>,
+                key,
+                guard().await,
+            )
+            .await
+            .unwrap()
+            .1
+            .is_none()
         );
         assert!(vault.0.lock().is_empty());
     }
