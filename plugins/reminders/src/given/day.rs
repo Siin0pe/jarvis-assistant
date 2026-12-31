@@ -2,7 +2,7 @@
 //! it, and put back in `daySaid` when the model changed it or left it out.
 
 use jarvis_protocol::SaidTurn;
-use jiff::civil::Time;
+use jiff::civil::{DateTime, Time};
 use serde_json::{Map, Value};
 
 use super::delay::TIME_SAID;
@@ -84,7 +84,7 @@ fn write_left_out(arguments: &mut Map<String, Value>, turns: &[SaidTurn]) {
     let hour = text(arguments, "time")
         .parse::<Time>()
         .ok()
-        .or_else(|| parse_at(text(arguments, "at")).ok().map(|at| at.time()));
+        .or_else(|| parse_at(text(arguments, "at")).ok().map(DateTime::time));
     if hour != Some(said.time) {
         return;
     }
