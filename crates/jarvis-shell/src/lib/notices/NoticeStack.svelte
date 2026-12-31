@@ -284,6 +284,7 @@
 
   .notices.line {
     width: auto;
+    max-width: min(var(--width-prose), 100%);
     align-items: flex-end;
   }
 
@@ -297,5 +298,12 @@
 
   .line .actions {
     display: contents;
+  }
+
+  /* A row of its own, under « Fermer ». */
+  .line .refused {
+    order: 1;
+    flex-basis: 100%;
+    margin: 0;
   }
 </style>
