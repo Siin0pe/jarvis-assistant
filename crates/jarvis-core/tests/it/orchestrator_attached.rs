@@ -5,7 +5,7 @@
     reason = "test support code outside #[test] functions"
 )]
 
-use crate::support::{attached, fakes, orchestrator as support, sessions};
+use crate::support::{attached, fakes, orchestrator as support};
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -16,7 +16,6 @@ use jarvis_protocol::{
     AttachedFiles, Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang, TurnStatus,
     UserInput,
 };
-use sessions::handle;
 use support::{ask, next, setup, setup_engine_with_voice, until, until_ended};
 
 /// `count` files.
@@ -150,34 +149,4 @@ async fn a_new_request_cuts_the_reading_of_the_files_and_opens_them_again() {
     assert!(text.contains("Bureau"), "{text}");
     // Nothing opens this one.
     assert!(!text.contains("photos.zip"), "{text}");
-}
-
-/// The recent exchanges name what was asked, as the history does.
-#[tokio::test]
-async fn files_sent_alone_are_named_in_the_recent_exchanges() {
-    let mut s = setup(vec![says(&["ok"])], FakeTools::new(&[]), false);
-    let submit = Command::TurnSubmit {
-        text: String::new(),
-        attachments: Some(files(2)),
-    };
-    let outcome = s.orchestrator.try_handle(submit).await.unwrap();
-    let CommandOutcome::TurnStarted { turn_id } = outcome else {
-        panic!("no turn: {outcome:?}");
-    };
-    until_ended(&mut s.events, &turn_id).await;
-    let session_id = s.orchestrator.session().id;
-    handle(&s.orchestrator, Command::ListenStop).await;
-    handle(&s.orchestrator, Command::HistoryResume { session_id }).await;
-
-    let resumed = until(
-        &mut s.events,
-        |e| matches!(&e.event, Event::SessionChanged { exchanges } if !exchanges.is_empty()),
-    )
-    .await
-    .pop()
-    .unwrap();
-    let Event::SessionChanged { exchanges } = resumed.event else {
-        unreachable!("only that event ends the wait");
-    };
-    assert_eq!(exchanges[0].request.as_deref(), Some("0.pdf, 1.pdf"));
 }

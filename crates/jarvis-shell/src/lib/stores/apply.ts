@@ -10,14 +10,7 @@ import type { ToolCallId } from "../protocol/ToolCallId";
 import type { TurnId } from "../protocol/TurnId";
 import type { UserInput } from "../protocol/UserInput";
 import { addDelta, emptyAnswer, free, reach } from "./answer";
-import { exchangeRequest, recordExchange } from "./exchanges";
-import {
-  HISTORY_MS,
-  RECENT_EXCHANGES_KEPT,
-  type HudState,
-  type ToolStep,
-  type TurnView,
-} from "./state";
+import { HISTORY_MS, type HudState, type ToolStep, type TurnView } from "./state";
 
 /**
  * Applies one event to `state`. An event whose `seq` is not past the last
@@ -36,7 +29,6 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
     case "turn.started":
       state.partial = null;
       state.turn = newTurn(envelope.turnId, event.input, event.lang, at, state.voiceOutput === true);
-      state.lastActivityAtMs = at;
       return;
     case "listen.state":
       state.partial = null;
@@ -52,9 +44,6 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
       state.speechTurn = envelope.turnId;
       if (state.speaking.value !== event.speaking) {
         state.speaking = { value: event.speaking, sinceMs: at };
-      }
-      if (!event.speaking) {
-        state.lastActivityAtMs = at;
       }
       // The voice is done with the turn, or was stopped: the rest shows.
       if (!event.speaking && state.turn !== null && envelope.turnId === state.turn.id) {
@@ -87,10 +76,6 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
       return;
     case "home.changed":
       state.home = event.lines;
-      return;
-    case "session.changed":
-      state.exchanges = event.exchanges.slice(-RECENT_EXCHANGES_KEPT);
-      if (state.exchanges.length > 0) state.lastActivityAtMs = at;
       return;
     case "model.health":
       state.model = event.health;
@@ -146,26 +131,8 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
       applyToTurn(state.turn, envelope.turnId, event, at);
       if (event.type === "turn.ended") {
         freeAtEnd(state, envelope.turnId, at);
-        recordEndedTurn(state, envelope.turnId, at);
       }
   }
-}
-
-/**
- * Records a finished turn that answered something into `state.exchanges`,
- * deduplicated by `turnId`, and resets the recent exchanges' idle clock.
- */
-function recordEndedTurn(state: HudState, turnId: TurnId | null, at: number): void {
-  const turn = state.turn;
-  if (turn === null || turnId === null || turnId !== turn.id) return;
-  state.lastActivityAtMs = at;
-  if (turn.text.trim() === "") return;
-  state.exchanges = recordExchange(state.exchanges, {
-    turnId,
-    request: exchangeRequest(turn.input),
-    answer: turn.text,
-    lang: turn.lang,
-  });
 }
 
 /**

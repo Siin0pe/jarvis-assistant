@@ -6,7 +6,7 @@
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
     AlwaysOffer, Command, CommandOutcome, ConnectionId, ConnectionState, EVENT_TYPES, Event,
-    EventEnvelope, Exchange, Hello, HomeEntry, HomeOpen, InstallPhase, LatencyStats, ListenState,
+    EventEnvelope, Hello, HomeEntry, HomeOpen, InstallPhase, LatencyStats, ListenState,
     ModelHealth, ModelInstall, ModelProfile, ModelProfileId, ModelsFolderInfo, ModelsFolderMove,
     ModelsFolderState, PROTOCOL_VERSION, PermissionRequest, PipeFrame, PlanId, PlannedCall,
     PluginId, PluginState, ProfileOrigin, ToolAsk, ToolCall, ToolCallId, ToolContent, ToolEffect,
@@ -253,17 +253,6 @@ fn events_use_spec_names() {
                 }],
             },
             "home.changed",
-        ),
-        (
-            Event::SessionChanged {
-                exchanges: vec![Exchange {
-                    turn_id: TurnId::new("t1"),
-                    request: Some("Quelle heure est-il ?".into()),
-                    answer: "Il est 9 h 30.".into(),
-                    lang: Lang::Fr,
-                }],
-            },
-            "session.changed",
         ),
         (
             Event::SettingsChanged {

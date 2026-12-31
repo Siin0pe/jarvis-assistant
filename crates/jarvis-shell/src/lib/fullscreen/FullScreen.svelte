@@ -29,7 +29,6 @@
     framed = false,
     panelTop = LAYOUT.panelTop,
     panelMaxHeight = null,
-    hideActivity = false,
     hidePanels = false,
     narrowCore = null,
   }: {
@@ -46,8 +45,6 @@
     panelTop?: number;
     /** The panels' maximum height, in the layer's px; `null` when unbounded. */
     panelMaxHeight?: number | null;
-    /** Hides the Activity panel while recent exchanges are recalled in its place. */
-    hideActivity?: boolean;
     /** Hides both panels and their links, in the minimal view. */
     hidePanels?: boolean;
     /** The core's own place when the layer is not scaled (`stage.ts`). */
@@ -96,7 +93,7 @@
   const firstSource = $derived(sourcesShown.reduce<number | null>((first, s) => first ?? s.shownAtMs, null));
   const sourcesPanel = $derived(panelMotion(firstSource, heldSources?.leftAtMs ?? null, now, still));
   const showActivity = $derived(
-    !hidePanels && !hideActivity && activityShown.rows.length > 0 && activityPanel.present,
+    !hidePanels && activityShown.rows.length > 0 && activityPanel.present,
   );
   const showSources = $derived(!hidePanels && sourcesShown.length > 0 && sourcesPanel.present);
 

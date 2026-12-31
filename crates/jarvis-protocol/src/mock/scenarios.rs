@@ -8,7 +8,6 @@ mod activity;
 mod answers;
 mod cards;
 mod edges;
-mod exchanges;
 mod home;
 mod idle;
 mod microphone;
@@ -30,7 +29,6 @@ pub use answers::{
 };
 pub use cards::{permission_command, permission_untrusted};
 pub use edges::{indicators, model_down, model_starting, web_search};
-pub use exchanges::recent_exchanges;
 pub use home::{upcoming_reminder, weather_reading};
 pub use idle::{idle_events, reminder_notice};
 pub use microphone::microphone_modes;
@@ -89,7 +87,6 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("updates", updates()),
         ("upcoming_reminder", upcoming_reminder()),
         ("weather_reading", weather_reading()),
-        ("recent_exchanges", recent_exchanges()),
     ]
 }
 
@@ -138,7 +135,6 @@ mod tests {
                         | Event::ModelsState { .. }
                         | Event::UpdateState { .. }
                         | Event::HomeChanged { .. }
-                        | Event::SessionChanged { .. }
                 ) {
                     assert_eq!(envelope.turn_id, None, "{name}: seq {}", envelope.seq);
                 }

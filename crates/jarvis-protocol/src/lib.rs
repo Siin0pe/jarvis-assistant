@@ -105,8 +105,8 @@ pub use feed::Feed;
 pub use folder::JarvisFolder;
 pub use gpu::{GpuBackend, GpuProbe, GpuSample, GraphicsCard, GraphicsChoice};
 pub use history::{
-    Exchange, HISTORY_PAGE_MAX, HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery,
-    PageSize, RECENT_EXCHANGES_MAX, SessionHead, SessionSummary,
+    HISTORY_PAGE_MAX, HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery, PageSize,
+    SessionHead, SessionSummary,
 };
 pub use home::{
     HOME_LINE_TEXT_CHARS, HomeEntry, HomeLine, HomeLineRequest, HomeLineSource, HomeOpen,
@@ -196,4 +196,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 101;
+pub const PROTOCOL_VERSION: u32 = 102;

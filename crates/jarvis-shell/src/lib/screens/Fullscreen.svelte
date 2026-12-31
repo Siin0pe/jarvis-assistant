@@ -14,8 +14,8 @@
   // The minimal view (`display.minimalView`, Ctrl+E) keeps the orb, the
   // request and the answer, with what asks for the user: the card, the
   // messages, the model's state, a microphone that is cut, missing or failed.
-  // The functions' windows and the recent exchanges are hidden, never
-  // unmounted, and the answer and the draft stay as they are: nothing is lost.
+  // The functions' windows are hidden, never unmounted, and the answer and
+  // the draft stay as they are: nothing is lost.
   import { onDestroy, tick, type Snippet, untrack } from "svelte";
   import Approval from "../approval/Approval.svelte";
   import { send as coreSend, type Send } from "../bridge/send";
@@ -25,12 +25,9 @@
   import { canAnswer } from "../fullscreen/answer/entry";
   import Stage from "../fullscreen/FullScreen.svelte";
   import { coreMode } from "../fullscreen/core/mode";
-  import RecentExchanges from "../fullscreen/exchanges/RecentExchanges.svelte";
   import { linkPoints } from "../fullscreen/links";
   import { unit } from "../design/scale";
-  import { activityRows } from "../fullscreen/panels/activity";
   import {
-    NARROW_PANELS,
     PANEL_MIN_TOP,
     chipsFromBottom,
     narrowCore,
@@ -52,7 +49,7 @@
   import FunctionWindow from "../function-window/FunctionWindow.svelte";
   import { besideIcon, fit, inside, type Point, WindowPlaces } from "../function-window/place";
   import NoticeStack from "../notices/NoticeStack.svelte";
-  import { noticeVersion, readyVersion, storedClosedVersion } from "../notices/update";
+  import { readyVersion } from "../notices/update";
   import { currentKeySystem } from "../platform";
   import { keyHints, startsPushToTalk, togglesMinimalView } from "../fullscreen/keys";
   import { pushToTalk } from "../fullscreen/microphone/hold";
@@ -66,7 +63,6 @@
   import type { PluginInfo } from "../protocol/PluginInfo";
   import { current } from "../settings/connections";
   import { DisplayChoice } from "../settings/display.svelte";
-  import { isRunning } from "../stores/hud";
   import type { HudStore } from "../stores/hud.svelte";
   import { processorName } from "./journey/machine";
   import { stillMotion } from "../still";
@@ -374,10 +370,6 @@
   const panelsMaxHeight = $derived(
     smallCore === null ? panelMaxHeight(height, p) : Math.max(0, height - chipsFromBottom(height, p) - PANEL_MIN_TOP),
   );
-  // Screen-space geometry of the right-hand panel slot for recent exchanges.
-  const exchangesTop = $derived(offset + panelsTop * scale);
-  const exchangesMaxHeight = $derived(panelsMaxHeight === null ? null : panelsMaxHeight * scale);
-  const hasActivity = $derived(activityRows(hud?.turn ?? null, lang).rows.length > 0);
   // A window either shrinks the core or moves it down, never both.
   const place = $derived(offset > 0 ? `translateY(${offset}px)` : scale === 1 ? null : `scale(${scale})`);
   // Shown only when the core says so: a setting not yet known counts as off.
@@ -385,12 +377,6 @@
   // Read once by the core at start; shown as the journey's machine step does.
   const processor = $derived(processorName(hud?.onboarding?.machine?.processor?.name ?? ""));
   const updateReady = $derived(readyVersion(hud?.update ?? null) !== null);
-  let closedUpdate = $state<string | null>(storedClosedVersion.read());
-  const updateNoticeShown = $derived(send !== undefined && noticeVersion(hud?.update ?? null, closedUpdate) !== null);
-  const exchangesBlocked = $derived(
-    hud?.turn?.permission != null || (hud?.notices.length ?? 0) > 0 || updateNoticeShown,
-  );
-  let exchangesOverActivity = $state(false);
 </script>
 
 <svelte:window {onkeydown} onkeyup={onpttkeyup} onblur={hold.release} />
@@ -410,7 +396,6 @@
         framed
         panelTop={panelsTop}
         panelMaxHeight={panelsMaxHeight}
-        hideActivity={exchangesOverActivity}
         hidePanels={minimal}
         narrowCore={smallCore}
       />
@@ -437,26 +422,6 @@
 
   {#if children !== undefined}
     <div class="content">{@render children()}</div>
-  {/if}
-
-  {#if store !== null && hud !== null}
-    <RecentExchanges
-      exchanges={hud.exchanges}
-      currentTurnId={hud.turn?.id ?? null}
-      active={isRunning(hud.turn) || hud.speaking.value}
-      lastActivityAtMs={hud.lastActivityAtMs}
-      clock={store.clock}
-      {reducedMotion}
-      blocked={exchangesBlocked}
-      activityShown={hasActivity}
-      {narrow}
-      column={smallCore === null ? undefined : NARROW_PANELS}
-      hidden={minimal}
-      topPx={exchangesTop}
-      maxHeightPx={exchangesMaxHeight}
-      onhistory={() => nav.open({ name: "history" })}
-      onrecall={(recalled) => (exchangesOverActivity = recalled)}
-    />
   {/if}
 
   <div class="side {side}" aria-busy={loading} hidden={minimal}>
@@ -506,7 +471,6 @@
         {send}
         actions
         update={store.state.update}
-        onupdateclosed={(version) => (closedUpdate = version)}
       />
     </div>
   {/if}

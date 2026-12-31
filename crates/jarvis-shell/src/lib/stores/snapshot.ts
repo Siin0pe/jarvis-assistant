@@ -7,7 +7,6 @@ import type { Session } from "../protocol/Session";
 import type { Turn } from "../protocol/Turn";
 import type { TurnId } from "../protocol/TurnId";
 import { addDelta, emptyAnswer, type Answer } from "./answer";
-import { exchangesFromSession } from "./exchanges";
 import type { HudState, ToolStep, TurnView } from "./hud";
 import type { Snapshot } from "./source";
 
@@ -53,8 +52,6 @@ export function reload(state: HudState, snapshot: Snapshot): void {
   state.home = status.home;
   if (state.speaking.value !== status.speaking) state.speaking = { value: status.speaking, sinceMs: tsMs };
   state.turn = turnShown(session, status.activeTurn, status.pendingRequests, tsMs);
-  state.exchanges = exchangesFromSession(session);
-  if (state.exchanges.length > 0 || state.turn !== null) state.lastActivityAtMs = tsMs;
 }
 
 function turnShown(

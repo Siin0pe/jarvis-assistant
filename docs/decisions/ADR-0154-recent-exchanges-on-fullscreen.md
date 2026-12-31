@@ -1,6 +1,6 @@
 # ADR-0154: Recent exchanges on the right of the full screen and `session.changed`
 
-- Status: Proposed
+- Status: Superseded by [ADR-0214](ADR-0214-past-exchanges-read-in-the-history.md)
 - Date: 2026-12-25
 - Ticket: JAR-571
 - Completes: [ADR-0039](ADR-0039-session-manager.md) (sessions), [ADR-0045](ADR-0045-hud-event-feed.md) (HUD event feed)

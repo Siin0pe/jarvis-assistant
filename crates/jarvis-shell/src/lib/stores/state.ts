@@ -7,7 +7,6 @@ import type { ConnectionId } from "../protocol/ConnectionId";
 import type { ConnectionState } from "../protocol/ConnectionState";
 import type { CoreSettings } from "../protocol/CoreSettings";
 import type { Event } from "../protocol/Event";
-import type { Exchange } from "../protocol/Exchange";
 import type { HomeEntry } from "../protocol/HomeEntry";
 import type { HudView } from "../protocol/HudView";
 import type { LatencyStats } from "../protocol/LatencyStats";
@@ -133,18 +132,6 @@ export interface TurnView {
   decidedAtMs: number | null;
 }
 
-/**
- * Most recent answered exchanges shown on the right of the full screen
- * (proposed: LangChain's `ConversationBufferWindowMemory` default `k = 5`).
- */
-export const RECENT_EXCHANGES_MAX = 5;
-
-/**
- * Answered exchanges kept in the store: one past `RECENT_EXCHANGES_MAX` so
- * excluding the finished turn still shown at the bottom leaves 5 exchanges.
- */
-export const RECENT_EXCHANGES_KEPT = RECENT_EXCHANGES_MAX + 1;
-
 /** A boolean state and when it last changed, for animations. */
 export interface Since<T> {
   /** The value. */
@@ -182,18 +169,6 @@ export interface HudState {
   levels: { input: number; output: number; atMs: number };
   /** The turn shown. */
   turn: TurnView | null;
-  /**
-   * Answered exchanges of the open conversation, oldest first: loaded from a
-   * snapshot, extended on `turn.ended` (by `turnId`), and replaced whole on
-   * `session.changed`. Kept to `RECENT_EXCHANGES_KEPT` so excluding the turn
-   * shown at the bottom still leaves `RECENT_EXCHANGES_MAX`.
-   */
-  exchanges: Exchange[];
-  /**
-   * `tsMs` of the last turn start, turn end, voice end, or loaded session
-   * exchanges, for the recent exchanges' 1-minute fade timer; `null` before any.
-   */
-  lastActivityAtMs: number | null;
   /** Notices open, oldest first. */
   notices: Notice[];
   /** The lines under the clock (`home.changed`), in the order of the settings. */
@@ -271,8 +246,6 @@ export function initialState(): HudState {
     speechTurn: null,
     levels: { input: 0, output: 0, atMs: 0 },
     turn: null,
-    exchanges: [],
-    lastActivityAtMs: null,
     notices: [],
     home: [],
     telemetry: null,
