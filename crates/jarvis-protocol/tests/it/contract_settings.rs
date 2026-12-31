@@ -16,7 +16,7 @@ fn core_settings_refuse_unknown_fields() {
 
 #[test]
 fn core_settings_listening_delays() {
-    // 8 s after « Jarvis » alone (§6.1),
+    // 8 s after a wake by the shortcut or on screen (§6.1),
     // pause after 1 min without speech (EF-28), 20 s of follow-up.
     let value = serde_json::to_value(CoreSettings::default()).unwrap();
     assert_eq!(value["idleTimeoutMs"], 8_000);
