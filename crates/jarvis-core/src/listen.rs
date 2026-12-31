@@ -16,6 +16,7 @@ use parking_lot::Mutex;
 
 use crate::events::EventBus;
 
+mod count;
 mod follow_up;
 mod journal;
 mod judged;
@@ -24,6 +25,7 @@ mod partial;
 mod question;
 mod rest;
 mod schedule;
+mod sentence;
 mod timeouts;
 mod timers;
 mod transition;
@@ -32,8 +34,8 @@ mod utterance;
 pub(crate) use follow_up::FLOW_CHARS;
 pub use follow_up::{FollowUp, Said};
 use journal::{Marks, OnSpeech, OnTranscript};
-pub(crate) use judged::Sentence;
 use schedule::{Deadline, Opener, Timers, Utterance};
+pub(crate) use sentence::Sentence;
 pub use timeouts::{ListenTimeouts, SESSION_END};
 use transition::{Request, Rest, next};
 
@@ -336,7 +338,7 @@ impl ListenController {
             let elsewhere = in_window && timers.ignores(&said, cut_jarvis, follow_up);
             let heard = in_window && !elsewhere;
             let decision = if heard {
-                judged::count_heard(&mut timers, &said)
+                timers.count_heard(&said)
             } else if elsewhere {
                 OnTranscript::Ignored
             } else {
@@ -368,6 +370,7 @@ impl ListenController {
         let _order = self.order.lock().await;
         let mut timers = self.timers.lock();
         timers.running_turn = Some(turn_id);
+        timers.card_answered = false;
         self.hold(&mut timers);
     }
 
@@ -384,6 +387,7 @@ impl ListenController {
                 return;
             }
             timers.running_turn = None;
+            timers.card_answered = false;
         }
         self.answered_in_order().await;
     }

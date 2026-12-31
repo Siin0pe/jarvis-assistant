@@ -58,6 +58,7 @@ impl ListenController {
     pub async fn on_question_answered(&self) {
         let _order = self.order.lock().await;
         let mut timers = self.timers.lock();
+        timers.card_answered = true;
         if timers.opened_by == Opener::Question {
             timers.window = None;
             timers.transcript = None;

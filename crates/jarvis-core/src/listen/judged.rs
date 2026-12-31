@@ -8,17 +8,7 @@ use tokio::time::Instant;
 use super::ListenController;
 use super::follow_up::{FollowUp, Said};
 use super::journal::{self, Marks, OnTranscript};
-use super::schedule::{Key, Opener, Timers};
-
-/// What the listening knew of a judged sentence when its transcript came.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Sentence {
-    said: Said,
-    /// Said in a window, or started in one.
-    in_window: bool,
-    /// It cut Jarvis's voice (`voice.bargein`).
-    cut_jarvis: bool,
-}
+use super::sentence::Sentence;
 
 impl ListenController {
     /// The transcript that just came, read as `said`, goes to the judge:
@@ -45,7 +35,8 @@ impl ListenController {
     /// Outside one, the judge found it said to Jarvis while he was busy, so
     /// no window is needed, within the same bound of requests without
     /// « Jarvis » (ADR-0097); a flow of speech is heard only if it cut his
-    /// voice.
+    /// voice. Not once the turn's card was answered: it carries out what was
+    /// approved, and a remark to someone else must not replace it (ADR-0157).
     pub(crate) async fn hears_judged(&self, sentence: Sentence) -> bool {
         let _order = self.order.lock().await;
         let state = self.state();
@@ -61,9 +52,11 @@ impl ListenController {
         } else {
             said.follow_up == FollowUp::Empty || (said.follow_up == FollowUp::Flow && !cut_jarvis)
         };
-        let heard = state == ListenState::Active && !ignored && (in_window || timers.follows_up());
+        let heard = state == ListenState::Active
+            && !ignored
+            && (in_window || (timers.follows_up() && !timers.card_answered));
         let decision = if heard {
-            count_heard(&mut timers, &said)
+            timers.count_heard(&said)
         } else if ignored {
             OnTranscript::Ignored
         } else {
@@ -71,20 +64,5 @@ impl ListenController {
         };
         journal::transcript(state, &marks, &said, decision);
         heard
-    }
-}
-
-/// Counts the request `said` as heard: past the bound of requests without
-/// « Jarvis », the window closes at once.
-pub(super) fn count_heard(timers: &mut Timers, said: &Said) -> OnTranscript {
-    timers.heard_since_wake = timers.heard_since_wake.saturating_add(1);
-    // A command over a card leaves its window for the answer: a « oui » that
-    // decides nothing is none.
-    let to_a_card = timers.opened_by == Opener::Question && said.follow_up == FollowUp::Command;
-    if !timers.follows_up() && timers.key == Key::Up && !to_a_card {
-        timers.window = None;
-        OnTranscript::HeardLast
-    } else {
-        OnTranscript::Heard
     }
 }
