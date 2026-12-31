@@ -92,6 +92,12 @@
     right: var(--space-24);
   }
 
+  /* Over the screen's own text: the count needs a face to be read. */
+  .top :global(.notices > .more) {
+    padding: 0 var(--space-4);
+    background: var(--panel-solid);
+  }
+
   .bottom {
     position: fixed;
     right: var(--edge-x);
