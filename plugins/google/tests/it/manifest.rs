@@ -130,10 +130,6 @@ fn the_engine_prepares_its_cards_and_the_agenda_has_a_home_read() {
     );
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one table of the manifest's tools, their effects, cards, receipts and ids"
-)]
 #[test]
 fn the_tools_keep_their_effects_cards_receipts_and_ids() {
     let manifest = PluginManifest::from_toml(MANIFEST).expect("a valid manifest");
