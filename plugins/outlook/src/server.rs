@@ -92,7 +92,7 @@ impl OutlookServer {
         cancel: CancellationToken,
     ) -> Result<Done, String> {
         if cancel.is_cancelled() {
-            return Err(cut(tool, "The call was cancelled."));
+            return Err("The call was cancelled.".to_owned());
         }
         let Some(token) = token else {
             return Err(sign_in(tool));
