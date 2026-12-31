@@ -522,8 +522,10 @@ impl Runner {
         let wall_now = self.clock.now();
         let mono_now = Instant::now();
         let mut due = Vec::new();
+        let flagged: BTreeSet<PluginId> = (self.hidden_flag)().into_iter().collect();
+        let hidden = &self.hidden;
         for (owner, source) in &mut self.sources {
-            if self.is_hidden(owner) || !source.permitted {
+            if hidden.contains(owner) || flagged.contains(owner) || !source.permitted {
                 continue;
             }
             let started = source.shown_at.is_some_and(|at| at <= wall_now);
