@@ -58,17 +58,17 @@ impl From<oauth2::basic::BasicTokenResponse> for Tokens {
 }
 
 /// Whether the token endpoint honoured every scope `asked`: `offline_access`
-/// is honoured by the long token returned, since it names no right of the
-/// short one; a service that names no scope is taken at its word (RFC 6749
-/// §5.1).
-fn honoured(tokens: &Tokens, asked: &[String]) -> bool {
+/// is honoured by having a long token (`has_refresh`), since it names no right
+/// of the short one; a service that names no scope is taken at its word (RFC
+/// 6749 §5.1).
+fn honoured(tokens: &Tokens, asked: &[String], has_refresh: bool) -> bool {
     let Some(granted) = &tokens.granted else {
         return true;
     };
     if covers(granted, asked) {
         return true;
     }
-    tokens.refresh.is_some()
+    has_refresh
         && asked
             .iter()
             .filter(|scope| scope.as_str() != "offline_access")
@@ -526,7 +526,7 @@ impl AccountConnector for HttpConnector {
         }
         let http = http_client()?;
         let tokens = exchange(account, &http, redirect, answer.code, page.verifier).await?;
-        if !honoured(&tokens, &account.scopes) {
+        if !honoured(&tokens, &account.scopes, tokens.refresh.is_some()) {
             return Err(refused("the service granted fewer scopes than asked"));
         }
         let Some(refresh) = tokens.refresh.clone() else {
@@ -587,7 +587,7 @@ impl AccountConnector for HttpConnector {
             }
             Err(err) => return Err(err),
         };
-        if !honoured(&tokens, &account.scopes) {
+        if !honoured(&tokens, &account.scopes, true) {
             clear_grant(Arc::clone(&self.vault), key.clone(), guard).await?;
             self.account_tokens.lock().remove(&key);
             return Ok(None);

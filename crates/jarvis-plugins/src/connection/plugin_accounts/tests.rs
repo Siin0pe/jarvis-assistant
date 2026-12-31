@@ -26,7 +26,7 @@ fn a_token_answer_that_names_fewer_scopes_is_not_honoured() {
     .unwrap();
     let tokens = Tokens::from(named);
     assert_eq!(tokens.granted, Some(vec!["read".to_owned()]));
-    assert!(!honoured(&tokens, &asked));
+    assert!(!honoured(&tokens, &asked, true));
 
     let silent: oauth2::basic::BasicTokenResponse = serde_json::from_value(serde_json::json!({
         "access_token": "short-secret",
@@ -35,7 +35,7 @@ fn a_token_answer_that_names_fewer_scopes_is_not_honoured() {
         "refresh_token": "long-secret"
     }))
     .unwrap();
-    assert!(honoured(&Tokens::from(silent), &asked));
+    assert!(honoured(&Tokens::from(silent), &asked, true));
 }
 
 #[test]
@@ -47,9 +47,14 @@ fn a_refresh_token_honours_offline_access() {
         lasts: Some(Duration::from_secs(30)),
         granted: Some(vec!["read".to_owned()]),
     };
-    assert!(honoured(&tokens, &asked));
+    assert!(honoured(&tokens, &asked, tokens.refresh.is_some()));
     tokens.refresh = None;
-    assert!(!honoured(&tokens, &asked));
+    // Initial sign-in without a long token does not honour `offline_access`.
+    assert!(!honoured(&tokens, &asked, tokens.refresh.is_some()));
+    // A refresh that keeps the existing long token still honours it.
+    assert!(honoured(&tokens, &asked, true));
+    tokens.granted = Some(Vec::new());
+    assert!(!honoured(&tokens, &asked, true));
 }
 
 #[test]
