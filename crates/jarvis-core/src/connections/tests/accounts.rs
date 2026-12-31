@@ -20,6 +20,7 @@ use super::setup;
 
 const SHORT: &str = "short-access-token";
 
+#[derive(Default)]
 struct Script2 {
     grant: Option<Vec<String>>,
     narrow: bool,
@@ -27,19 +28,6 @@ struct Script2 {
     hold: Option<Arc<Notify>>,
     fail_forget: bool,
     forgets: usize,
-}
-
-impl Default for Script2 {
-    fn default() -> Self {
-        Self {
-            grant: None,
-            narrow: false,
-            refuse: false,
-            hold: None,
-            fail_forget: false,
-            forgets: 0,
-        }
-    }
 }
 
 struct FakeAccounts(Mutex<Script2>);
@@ -143,12 +131,11 @@ fn decl(scopes: &[&str]) -> AccountDecl {
     }
 }
 
-fn host(accounts: Arc<FakeAccounts>) -> ConnectionHost {
+fn host(accounts: &Arc<FakeAccounts>) -> ConnectionHost {
     let holder = setup(Script::default(), Vec::new());
     holder
         .host
-        .clone()
-        .with_accounts(Arc::clone(&accounts) as Arc<dyn AccountConnector>)
+        .with_accounts(Arc::clone(accounts) as Arc<dyn AccountConnector>)
 }
 
 async fn wait_linked(host: &ConnectionHost) -> AccountState {
@@ -170,7 +157,7 @@ async fn wait_linked(host: &ConnectionHost) -> AccountState {
 #[tokio::test]
 async fn a_team_plugin_account_is_listed_linked_lent_and_unlinked_at_once() {
     let accounts = Arc::new(FakeAccounts(Mutex::new(Script2::default())));
-    let host = host(Arc::clone(&accounts));
+    let host = host(&accounts);
     let plugin = PluginId::new("jarvis.echo");
     host.register_plugin_accounts(&plugin, true, vec![decl(&["read"])]);
 
@@ -208,7 +195,10 @@ async fn a_team_plugin_account_is_listed_linked_lent_and_unlinked_at_once() {
         .await
         .unwrap();
     assert_eq!(unlinked, CommandOutcome::Accepted);
-    assert!(host.tokens(&plugin).await.is_empty());
+    assert_eq!(
+        host.tokens(&plugin).await,
+        [] as [jarvis_protocol::AccountToken; 0]
+    );
     assert_eq!(accounts.0.lock().forgets, 1);
     let CommandOutcome::Accounts { accounts: listed } =
         host.try_handle(Command::AccountList).await.unwrap()
@@ -221,7 +211,7 @@ async fn a_team_plugin_account_is_listed_linked_lent_and_unlinked_at_once() {
 #[tokio::test]
 async fn a_plugin_outside_the_team_cannot_declare_an_account() {
     let accounts = Arc::new(FakeAccounts(Mutex::new(Script2::default())));
-    let host = host(Arc::clone(&accounts));
+    let host = host(&accounts);
     let plugin = PluginId::new("jarvis.echo");
     host.register_plugin_accounts(&plugin, false, vec![decl(&["read"])]);
 
@@ -230,7 +220,7 @@ async fn a_plugin_outside_the_team_cannot_declare_an_account() {
     else {
         panic!("not an account list");
     };
-    assert!(listed.is_empty());
+    assert_eq!(listed, [] as [jarvis_protocol::AccountInfo; 0]);
     let linked = host
         .try_handle(Command::AccountLink {
             plugin_id: plugin,
@@ -252,15 +242,16 @@ async fn a_grant_narrower_than_the_manifest_lends_nothing_until_linked_again() {
         narrow: true,
         ..Script2::default()
     })));
-    let host = host(Arc::clone(&accounts));
+    let host = host(&accounts);
     let plugin = PluginId::new("jarvis.echo");
     host.register_plugin_accounts(&plugin, true, vec![decl(&["read", "write"])]);
 
     host.link_account(&plugin, &AccountId::new("echo")).unwrap();
     let state = wait_linked(&host).await;
     assert_eq!(state, AccountState::Unlinked);
-    assert!(
-        host.tokens(&plugin).await.is_empty(),
+    assert_eq!(
+        host.tokens(&plugin).await,
+        [] as [jarvis_protocol::AccountToken; 0],
         "a narrower grant must lend nothing"
     );
 
@@ -278,7 +269,7 @@ async fn unlinking_cancels_a_sign_in_under_way_and_a_vault_failure_keeps_the_tok
         fail_forget: true,
         ..Script2::default()
     })));
-    let host = host(Arc::clone(&accounts));
+    let host = host(&accounts);
     let plugin = PluginId::new("jarvis.echo");
     host.register_plugin_accounts(&plugin, true, vec![decl(&["read"])]);
 
@@ -293,7 +284,10 @@ async fn unlinking_cancels_a_sign_in_under_way_and_a_vault_failure_keeps_the_tok
             failure: ConnectionFailure::VaultUnavailable
         }
     ));
-    assert!(host.tokens(&plugin).await.is_empty());
+    assert_eq!(
+        host.tokens(&plugin).await,
+        [] as [jarvis_protocol::AccountToken; 0]
+    );
 }
 
 #[tokio::test]
@@ -302,7 +296,7 @@ async fn a_failed_sign_in_after_a_failed_unlink_keeps_the_token_blocked() {
         fail_forget: true,
         ..Script2::default()
     })));
-    let host = host(Arc::clone(&accounts));
+    let host = host(&accounts);
     let plugin = PluginId::new("jarvis.echo");
     let account = AccountId::new("echo");
     host.register_plugin_accounts(&plugin, true, vec![decl(&["read"])]);
@@ -325,8 +319,9 @@ async fn a_failed_sign_in_after_a_failed_unlink_keeps_the_token_blocked() {
             failure: ConnectionFailure::AuthorizationRefused
         }
     ));
-    assert!(
-        host.tokens(&plugin).await.is_empty(),
+    assert_eq!(
+        host.tokens(&plugin).await,
+        [] as [jarvis_protocol::AccountToken; 0],
         "a sign-in that fails after a failed unlink must not lend the old token"
     );
 

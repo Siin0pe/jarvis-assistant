@@ -88,7 +88,7 @@ impl McpLauncher for FakeLauncher {
         self.starts.fetch_add(1, Ordering::SeqCst);
         *self.notices.lock() = Some(notices);
         self.env.lock().clone_from(&server.env);
-        *self.accounts.lock() = server.accounts.clone();
+        (*self.accounts.lock()).clone_from(&server.accounts);
         assert!(
             !self.panic.lock().contains(&server.command),
             "the fake launcher panics on request"
