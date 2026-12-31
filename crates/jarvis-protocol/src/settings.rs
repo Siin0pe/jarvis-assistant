@@ -66,7 +66,7 @@ pub struct CoreSettings {
     pub language: Lang,
     /// Silence after a wake by the shortcut or on screen before listening
     /// goes back to rest (§6.1), 8 000 by default. A wake by « Jarvis »
-    /// comes with its request (ADR-0080).
+    /// comes with its request (ADR-0197).
     pub idle_timeout_ms: crate::Millis,
     /// Silence before an active conversation pauses by itself (EF-28),
     /// 60 000 by default.
