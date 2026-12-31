@@ -57,13 +57,22 @@ impl From<oauth2::basic::BasicTokenResponse> for Tokens {
     }
 }
 
-/// Whether the token endpoint honoured every scope `asked`: a service that
-/// names none is taken at its word (RFC 6749 §5.1).
+/// Whether the token endpoint honoured every scope `asked`: `offline_access`
+/// is honoured by the long token returned, since it names no right of the
+/// short one; a service that names no scope is taken at its word (RFC 6749
+/// §5.1).
 fn honoured(tokens: &Tokens, asked: &[String]) -> bool {
-    match &tokens.granted {
-        Some(granted) => covers(granted, asked),
-        None => true,
+    let Some(granted) = &tokens.granted else {
+        return true;
+    };
+    if covers(granted, asked) {
+        return true;
     }
+    tokens.refresh.is_some()
+        && asked
+            .iter()
+            .filter(|scope| scope.as_str() != "offline_access")
+            .all(|scope| granted.contains(scope))
 }
 
 /// A sign-in page under way: its address and what checks and exchanges its
@@ -489,10 +498,12 @@ impl AccountConnector for HttpConnector {
         lang: Lang,
         cancel: &CancellationToken,
     ) -> Result<(), ConnectError> {
-        let callback = Callback::bind().await.map_err(|err| ConnectError::Failed {
-            failure: ConnectionFailure::AuthorizationRefused,
-            detail: format!("no local address for the sign-in: {err}"),
-        })?;
+        let callback = Callback::bind_localhost()
+            .await
+            .map_err(|err| ConnectError::Failed {
+                failure: ConnectionFailure::AuthorizationRefused,
+                detail: format!("no local address for the sign-in: {err}"),
+            })?;
         let redirect = callback.redirect_uri();
         let page = page(account, redirect.clone())?;
         browser::open(&self.browser, page.url.as_str()).await?;

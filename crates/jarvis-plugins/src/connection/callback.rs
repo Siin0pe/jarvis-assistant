@@ -84,9 +84,10 @@ impl Callback {
     }
 
     /// Opens a port on both loopbacks for a redirect to `localhost`, which a
-    /// browser may resolve to either: Entra accepts any port of that name
-    /// alone. A machine without IPv6 listens on 127.0.0.1; a port another
-    /// program holds on `::1` fails, or the code could go to it.
+    /// browser may resolve to either: Microsoft Entra, for the plugin
+    /// accounts' sign-in, accepts any port of that name alone. A machine
+    /// without IPv6 listens on 127.0.0.1; a port another program holds on
+    /// `::1` fails, or the code could go to it.
     pub(super) async fn bind_localhost() -> std::io::Result<Self> {
         let mut callback = Self::bind().await?;
         callback.host = "localhost";
