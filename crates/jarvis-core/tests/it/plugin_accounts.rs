@@ -31,6 +31,10 @@ async fn a_plugin_server_is_given_the_accounts_port() {
     host.start();
     assert_eq!(
         plugin_host::state_of(&mut receiver, "jarvis.echo").await,
+        PluginState::Starting
+    );
+    assert_eq!(
+        plugin_host::state_of(&mut receiver, "jarvis.echo").await,
         PluginState::Running
     );
     assert!(launcher.accounts().is_some());
