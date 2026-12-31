@@ -80,7 +80,7 @@ pub enum ObjectKind {
 }
 
 /// The tool that reads the name of the object a call acts on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ObjectTool {
     /// The server tool to call.
     pub name: String,

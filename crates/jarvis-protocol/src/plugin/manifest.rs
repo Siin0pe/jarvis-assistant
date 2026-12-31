@@ -133,7 +133,6 @@ pub struct EngineSurface {
     /// The servers prepare the card and refusal of each call
     /// (`jarvis.prepare`); only a signed team plugin declares it.
     #[serde(default, skip_serializing_if = "is_false")]
-    #[ts(optional)]
     pub prepare_cards: bool,
     /// Folder of Markdown skills, relative to the plugin.
     pub skills: Option<String>,
