@@ -63,6 +63,7 @@ pub mod screen_reading;
 pub mod settings;
 pub mod shortcut;
 pub mod spoken_name;
+pub mod spoken_words;
 pub mod stop_words;
 pub mod theme;
 pub mod tool;

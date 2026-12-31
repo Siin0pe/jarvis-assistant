@@ -8,8 +8,7 @@
 
 use std::time::Duration;
 
-use jarvis_protocol::spoken_name::is_spoken_name;
-use jarvis_protocol::stop_words::STOP;
+use jarvis_protocol::stop_words::{STOP, nothing_but, opens_on};
 
 use crate::stt::{Endpointer, SttEngine};
 use crate::vad::{SAMPLE_RATE, samples_in};
@@ -27,17 +26,14 @@ pub(super) const SECOND_PASS_LONGEST: Duration = Duration::from_secs(8);
 /// least: « Jarvis, stop, stop ».
 fn only_stops(text: &str) -> bool {
     let said = keys(text);
-    said.iter().any(|word| word == STOP)
-        && said.iter().all(|word| word == STOP || is_spoken_name(word))
+    said.iter().any(|word| word == STOP) && nothing_but(&said, [&vec![STOP.to_owned()]])
 }
 
 /// Whether `text` opens on « stop », Jarvis's name alone before it:
 /// « Jarvis, stop le minuteur ».
 #[must_use]
 pub fn opens_on_stop(text: &str) -> bool {
-    let said = keys(text);
-    let name = said.iter().take_while(|word| is_spoken_name(word)).count();
-    said.get(name).is_some_and(|word| word == STOP)
+    opens_on(&keys(text), [&vec![STOP.to_owned()]])
 }
 
 /// The audio fed to the recognizer since the utterance began.
