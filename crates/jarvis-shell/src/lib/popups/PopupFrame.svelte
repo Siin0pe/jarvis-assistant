@@ -26,7 +26,6 @@
   import type { Snippet } from "svelte";
   import { texts } from "../texts";
   import Dialog from "../ui/Dialog.svelte";
-  import IconButton from "../ui/IconButton.svelte";
   import WindowHeader from "../ui/WindowHeader.svelte";
   import type { FrameMotion } from "./motion";
 
