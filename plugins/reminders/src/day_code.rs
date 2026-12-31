@@ -171,7 +171,7 @@ pub(crate) fn moment(
     }
     if time_code.starts_with(['+', '-']) {
         return Err(invalid(
-            "only reminders.update adds or takes off time, with \"day\" empty",
+            "time is added or taken off a reminder that exists, never when one is created",
         ));
     }
     let time = if time_code.is_empty() {

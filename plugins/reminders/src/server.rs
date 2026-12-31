@@ -336,7 +336,10 @@ fn listed(
     if let (Some(Period { first, last }), Some(bounds)) = (days, bounds) {
         // So that days understood wrong never hide a reminder.
         let outside = state.outside(bounds)?;
-        text = format!("{text}\nDays looked at: {first} to {last}. On other days: {outside}.");
+        text = format!(
+            "{}\nDays looked at: {first} to {last}. On other days: {outside}.",
+            text.trim_end()
+        );
     }
     Ok(success(text, None, names(&rings)))
 }
