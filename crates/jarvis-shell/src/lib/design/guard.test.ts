@@ -50,14 +50,46 @@ describe("the HUD's markup", () => {
     },
   );
 
-  it("writes no hard value in a style directive", async () => {
-    expect(await markup('<p style:width="12px">a</p>')).toContain("no-restricted-syntax");
-    expect(await markup('<p style:width="{n}px">a</p>')).not.toContain("no-restricted-syntax");
+  it.each([
+    'style:width="12px"',
+    'style:width={"12px"}',
+    "style:width={`12px`}",
+    'style:z-index="3"',
+    "style:z-index={3}",
+    'style:color="red"',
+    'style:width={n ? "50%" : null}',
+    "style:top={n ? `${n}px` : '3px'}",
+    'style={"color: rgb(1 2 3)"}',
+    'style="top: 3px; left: {n}px"',
+  ])("writes no hard value in %s", async (attribute) => {
+    expect(await markup(`<p ${attribute}>a</p>`)).toContain("no-restricted-syntax");
+    expect(await markup(`<p ${attribute}>a</p>`, "src/lib/ui/Foo.svelte")).toContain("no-restricted-syntax");
+  });
+
+  it.each([
+    'style:width="{n}px"',
+    'style:margin="0"',
+    "style:opacity={n === 1 ? 0 : null}",
+    "style:transform={n ? `translateY(${n}px)` : null}",
+  ])("accepts %s", async (attribute) => {
+    expect(await markup(`<p ${attribute}>a</p>`)).toEqual([]);
+  });
+
+  it('writes no control as a <svelte:element> outside the components', async () => {
+    for (const code of ['<svelte:element this="button"></svelte:element>', '<svelte:element this={"input"}></svelte:element>']) {
+      expect(await markup(code)).toContain("no-restricted-syntax");
+      expect(await markup(code, "src/lib/ui/Foo.svelte")).toEqual([]);
+    }
+    expect(await markup('<svelte:element this="div"></svelte:element>')).toEqual([]);
   });
 
   it("keeps no disabled rule that no longer serves", async () => {
-    expect(await markup("<script>\n  // eslint-disable-next-line no-debugger -- old\n  let a;\n</script>")).not.toEqual([]);
-    expect(await markup("<!-- eslint-disable-next-line svelte/no-at-html-tags -- old -->\n<p>a</p>")).not.toEqual([]);
+    expect(await markup("<script>\n  // eslint-disable-next-line no-debugger -- old\n  let a;\n</script>")).toContainEqual(
+      expect.stringContaining("Unused eslint-disable"),
+    );
+    expect(await markup("<!-- eslint-disable-next-line svelte/no-at-html-tags -- old -->\n<p>a</p>")).toContain(
+      "svelte/comment-directive",
+    );
     expect(await markup("<!-- svelte-ignore a11y_no_noninteractive_tabindex (old) -->\n<p>a</p>")).toContain(
       "svelte/no-unused-svelte-ignore",
     );
@@ -81,6 +113,16 @@ describe("the HUD's styles", () => {
     ["a line height", "line-height: 1.4", strict],
     ["a custom property's size", "--gap: 12px", "declaration-property-value-disallowed-list"],
     ["a custom property's number", "--layer: 3", "declaration-property-value-disallowed-list"],
+    ["a custom property's other unit", "--gap: 100dvh", "declaration-property-value-disallowed-list"],
+    ["a custom property's unit in capitals", "--gap: 3PT", "declaration-property-value-disallowed-list"],
+    ["a colour function in capitals", "--ink: RGB(1 2 3)", "function-disallowed-list"],
+    ["a colour in a space", "--ink: color(srgb 1 0 0)", "function-disallowed-list"],
+    ["a column's rule", "column-rule: 3px solid var(--a)", strict],
+    ["a grid's tracks", "grid: auto-flow 200px / 1fr", strict],
+    ["a scroll margin", "scroll-margin-top: 8px", strict],
+    ["a text's stroke", "-webkit-text-stroke: 1px var(--a)", strict],
+    ["an underline's stroke", "text-decoration: underline 3px", strict],
+    ["a word space", "word-spacing: 3px", strict],
   ])("refuses %s", async (_, declaration, rule) => {
     expect(await sheet(`a { ${declaration}; }`)).toContain(rule);
   });
@@ -88,6 +130,10 @@ describe("the HUD's styles", () => {
   it.each([
     "margin: 0 auto",
     "--shift: 0",
+    "--turn: 45deg",
+    "transition: visibility 0s var(--a)",
+    'grid-template-areas: "nav main"',
+    "text-decoration: underline",
     "width: 100%",
     "grid-template-columns: minmax(0, 1fr) auto",
     "width: min(var(--a), calc(100vw - 2 * var(--b)))",
@@ -97,6 +143,12 @@ describe("the HUD's styles", () => {
     "--line: calc(var(--leading-body) * var(--text-body))",
   ])("accepts %s", async (declaration) => {
     expect(await sheet(`a { ${declaration}; }`)).toEqual([]);
+  });
+
+  it("reads the plugin windows' sheets", async () => {
+    const { scripts } = JSON.parse(readFileSync(join(shell, "package.json"), "utf8"));
+    expect(scripts.lint).toContain('"../../plugins/*/window/*.css"');
+    expect(await sheet("a { width: 3px; }", "../../plugins/foo/window/foo.css")).toContain(strict);
   });
 
   it("reads a component's style and its style attribute", async () => {
@@ -119,20 +171,24 @@ describe("a disabled rule", () => {
   const reason: Record<string, RegExp> = {
     "eslint-disable": /\s--\s+\S/,
     "stylelint-disable": /\s--\s+\S/,
-    "svelte-ignore": /\(\S[^)]*\)/,
+    "svelte-ignore": /^svelte-ignore[\w-]*\s+[\w-]+(\s*,\s*[\w-]+)*\s*\([^)]*\S/,
   };
+  const closers: Record<string, string> = { "//": "\n", "/*": "*/", "<!--": "-->" };
+  // Each comment that starts with a directive, read up to its end.
   const unexplained = (source: string) =>
-    source
-      .split("\n")
-      .filter((line) => {
-        const directive = /(?:\/\/|\/\*|<!--)\s*(eslint-disable|stylelint-disable|svelte-ignore)/.exec(line)?.[1];
-        return directive !== undefined && !reason[directive].test(line);
-      })
-      .map((line) => line.trim());
+    [...source.matchAll(/(\/\/|\/\*|<!--)\s*(eslint-disable|stylelint-disable|svelte-ignore)/g)].flatMap((found) => {
+      const [opening, opener, directive] = found;
+      const start = found.index + opening.length - directive.length;
+      const end = source.indexOf(closers[opener], start);
+      const comment = source.slice(start, end === -1 ? source.length : end);
+      return reason[directive].test(comment) ? [] : [comment.trim()];
+    });
 
-  it("says why, on its line", () => {
+  it("says why, in its comment", () => {
     expect(unexplained(`// ${"eslint-disable"}-next-line no-debugger`)).toHaveLength(1);
     expect(unexplained(`<!-- ${"svelte-ignore"} a11y_autofocus -->`)).toHaveLength(1);
+    expect(unexplained(`/*\n ${"eslint-disable"} no-debugger\n*/`)).toHaveLength(1);
+    expect(unexplained(`<!--\n ${"svelte-ignore"} a11y_autofocus\n--> <p>(a)</p>`)).toHaveLength(1);
     expect(unexplained(`// ${"svelte-ignore"} state_referenced_locally (a copy)`)).toEqual([]);
 
     const src = join(shell, "src");

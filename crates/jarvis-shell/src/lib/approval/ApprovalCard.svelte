@@ -127,7 +127,7 @@
   aria-describedby="{id}-body"
   tabindex="-1"
   style:opacity={shown}
-  style:transform={shown < 1 ? `translateY(${(1 - shown) * 14}px)` : undefined}
+  style:transform={shown < 1 ? `translateY(calc(var(--size-card-rise) * ${1 - shown}))` : undefined}
   use:present
   onkeydowncapture={stopHeldEnter}
   {onkeydown}
