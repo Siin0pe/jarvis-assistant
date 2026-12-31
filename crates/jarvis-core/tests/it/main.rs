@@ -67,7 +67,6 @@ mod orchestrator_between;
 mod orchestrator_card_by_voice;
 mod orchestrator_card_refused_by_voice;
 mod orchestrator_commands;
-mod orchestrator_confirm_deletion;
 mod orchestrator_continuation;
 mod orchestrator_direct;
 mod orchestrator_direct_switches;

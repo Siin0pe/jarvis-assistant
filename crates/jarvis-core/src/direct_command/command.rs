@@ -1,8 +1,6 @@
 //! The direct commands the core handles itself, in French and English, on
 //! fixed word families.
 
-use super::step::StepVerb;
-
 /// A command recognized in an utterance by [`DirectCommand::recognize`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DirectCommand {
@@ -20,12 +18,9 @@ pub enum DirectCommand {
     Repeat,
     /// « plus court »: ask for a shorter answer.
     Shorter,
-    /// « oui », « ouais », « vas-y », « je confirme »: accept the pending card.
+    /// « oui », « yes »: accept the pending card.
     Yes,
-    /// « oui, supprime-le », « oui, annule »: accept the pending card when all it
-    /// asks is that step (ADR-0157); any other card is not answered.
-    ConfirmStep(StepVerb),
-    /// « non »: refuse the pending card.
+    /// « non », « no »: refuse the pending card.
     No,
     /// « nouvelle conversation », « on recommence »: close the session, which
     /// stays in the history, and go on listening.

@@ -175,8 +175,14 @@ async fn a_request_begun_again_replaces_its_start() {
 }
 
 #[tokio::test]
-async fn words_that_only_accept_a_card_go_on_with_the_request_without_one() {
-    for rest in ["d'accord", "ok", "supprime-le"] {
+async fn words_that_only_answered_a_card_go_on_with_the_request_without_one() {
+    for rest in [
+        "d'accord",
+        "ok",
+        "supprime-le",
+        "ne le supprime pas",
+        "tu peux annuler",
+    ] {
         let (mut rig, _) = Rig::started().await;
         assert_eq!(rig.says(rest).await.1, format!("{START} {rest}"));
     }
@@ -390,8 +396,6 @@ async fn a_correction_replaces_the_request_it_takes_back() {
         "Hum, non, annule.",
         "Stop, annule.",
         "Arrêtez, plutôt dans vingt minutes",
-        "Ne le supprime pas.",
-        "Tu peux annuler.",
     ] {
         let (mut rig, first) = Rig::started().await;
         assert_eq!(rig.says(correction).await.1, correction);

@@ -64,7 +64,7 @@ pub use agent::{
 pub use clock::Clock;
 pub use connections::{CONNECT_TIMEOUT, ConnectionHost, ServerSearch};
 pub use connections_tool::ConnectionLink;
-pub use direct_command::{DirectCommand, StepVerb};
+pub use direct_command::DirectCommand;
 pub use events::{Delivery, EVENTS_KEPT, EventBus};
 pub use home::{
     HiddenLines, HomeBoard, HomeDecl, HomeReader, HomeWatch, REFRESH_EVERY as HOME_REFRESH_EVERY,

@@ -9,11 +9,10 @@
 //! goes on listening; « coupe ta voix » and « reparle » are `voice.output`;
 //! « oui, relance-le » turns on again the plugin given up after
 //! its crashes; « tu es là ? » is answered « Oui, je suis là. »; « oui » and « non » answer the card the running
-//! turn waits on (ADR-0010), for the calls exactly as the card shows them, and
-//! « oui, supprime-le », « supprime-le » or « oui, annule » a card whose every
-//! step does just that; « d'accord » is a « oui » to a card (ADR-0157);
+//! turn waits on (ADR-0010), for the calls exactly as the card shows them;
 //! a « oui » the card does not take by voice is asked on screen (ADR-0030,
-//! ADR-0106, ADR-0156).
+//! ADR-0106, ADR-0156). Any other phrase over a card is a request for the
+//! model (ADR-0190).
 //! A short ready-made phrase confirms what the user cannot see happen, in
 //! the language they spoke.
 
@@ -51,14 +50,7 @@ impl Orchestrator {
     /// A request said in `lang`: a direct command runs at once, anything
     /// else goes to the model.
     pub(super) async fn on_said(&self, text: String, lang: Lang, at: SpokenAt) {
-        let agreement = self.agreement(&text).await;
-        if agreement.is_none()
-            && let Some(refusal) = self.refusal(&text).await
-        {
-            self.refuse_card(refusal, lang).await;
-            return;
-        }
-        let handled = match agreement.or_else(|| DirectCommand::recognize(&text)) {
+        let handled = match DirectCommand::recognize(&text) {
             None => Handled::ByTheModel(None),
             Some(command) => {
                 // Never the transcript: it is what the user said (ENF-10).
@@ -114,10 +106,10 @@ impl Orchestrator {
                 }
                 self.confirm(Confirmation::NothingSaid, lang);
             }
-            DirectCommand::Yes | DirectCommand::No | DirectCommand::ConfirmStep(_) => {
-                if command != DirectCommand::No
+            DirectCommand::Yes | DirectCommand::No => {
+                if command == DirectCommand::Yes
                     && (self.may_be_his_voice(&spoken).await
-                        || self.began_before_the_card(command, &spoken).await)
+                        || self.began_before_the_card(&spoken).await)
                 {
                     // The card stays open; the user may say it again.
                     self.confirm(self.not_taken(), lang);
@@ -125,9 +117,8 @@ impl Orchestrator {
                 }
                 match self.decide_card(command, Some(&spoken)).await {
                     // No turn runs: « oui » answers what Jarvis asked, the
-                    // model reads it. So does « supprime-le » with no card
-                    // that asks it: it is a request.
-                    None | Some(SpokenAnswer::AnotherStep) => {
+                    // model reads it.
+                    None => {
                         return Handled::ByTheModel(None);
                     }
                     Some(SpokenAnswer::Decided) => {}
@@ -218,8 +209,7 @@ impl Orchestrator {
 
     /// What a typed text (`turn.submit`) does without a turn of its own.
     ///
-    /// A « oui » or « non » (or « d'accord », « annule », « laisse tomber »
-    /// with a card open) while a turn runs answers the card the turn
+    /// A « oui » or « non » while a turn runs answers the card the turn
     /// waits on, as when said aloud. Without a card open (one answered by
     /// its buttons already), or for a « oui » the card takes on screen only
     /// ([`SpokenAnswer::OnScreenOnly`]), it is
@@ -227,19 +217,10 @@ impl Orchestrator {
     /// on: a new turn would cut it. A « oui, relance-le » answers a plugin's
     /// notice.
     ///
-    /// `None` for any other text, a « oui » or « non » when no turn runs, or
-    /// « supprime-le » with no card that asks it: the text is then a
-    /// request.
+    /// `None` for any other text, or for a « oui » or « non » when no turn
+    /// runs: the text is then a request.
     pub(super) async fn typed_answer(&self, text: &str) -> Option<CommandOutcome> {
-        let agreement = self.agreement(text).await;
-        if agreement.is_none()
-            && let Some(refusal) = self.refusal(text).await
-        {
-            let lang = self.shared.lock().config.settings.language;
-            self.refuse_card(refusal, lang).await;
-            return Some(CommandOutcome::Accepted);
-        }
-        let command = agreement.or_else(|| DirectCommand::recognize(text))?;
+        let command = DirectCommand::recognize(text)?;
         // The notice may only be shown: its answer may be typed.
         if command == DirectCommand::Relaunch {
             let lang = self.shared.lock().config.settings.language;
@@ -252,7 +233,6 @@ impl Orchestrator {
             SpokenAnswer::Decided => return Some(CommandOutcome::Accepted),
             SpokenAnswer::OnScreenOnly => Confirmation::OnScreen,
             SpokenAnswer::NoCard => Confirmation::NoCardOpen,
-            SpokenAnswer::AnotherStep => return None,
         };
         let lang = self.shared.lock().config.settings.language;
         Some(CommandOutcome::Rejected {
