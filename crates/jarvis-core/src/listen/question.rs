@@ -57,21 +57,18 @@ impl ListenController {
     /// stays.
     pub async fn on_question_answered(&self) {
         let _order = self.order.lock().await;
-        let mut timers = self.timers.lock();
-        if timers.opened_by == Opener::Question {
-            timers.window = None;
-            timers.transcript = None;
-            timers.utterance = None;
-        }
+        self.timers.lock().close_question();
     }
 
     /// The card of turn `turn_id` was answered: its window closes, as
     /// [`on_question_answered`](Self::on_question_answered), and while that
     /// turn runs, no request is heard without a window.
     pub async fn on_card_answered(&self, turn_id: &TurnId) {
-        self.on_question_answered().await;
+        // One hold of `order`: a judged request waiting for it must find the
+        // window closed and the card answered together.
         let _order = self.order.lock().await;
         let mut timers = self.timers.lock();
+        timers.close_question();
         if timers.running_turn.as_ref() == Some(turn_id) {
             timers.card_answered = true;
         }
@@ -89,6 +86,16 @@ impl ListenController {
 }
 
 impl Timers {
+    /// Closes the window a card's question opened, with what was started in
+    /// it.
+    fn close_question(&mut self) {
+        if self.opened_by == Opener::Question {
+            self.window = None;
+            self.transcript = None;
+            self.utterance = None;
+        }
+    }
+
     /// Whether `said`, heard in the window, is no request: no word of one;
     /// a flow of speech in a window Jarvis opened, unless it cut his voice
     /// (`cut_jarvis`); or, in a question's window opened longer than
