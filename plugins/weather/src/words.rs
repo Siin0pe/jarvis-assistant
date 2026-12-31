@@ -59,19 +59,18 @@ pub(crate) fn sky(sky: Sky) -> Localized {
 pub(crate) fn line(temperature: i16, sky: Sky, place: &str) -> Localized {
     let temperature = temperature.to_string();
     let sky = self::sky(sky);
-    let mut texts: Option<Localized> = None;
-    for lang in Lang::ALL {
+    let text = |lang: Lang| {
         let args = MessageArgs::new()
             .text("temperature", &temperature)
             .text("sky", sky.get(lang))
             .text("place", place);
-        let text = say(lang, "line", &args);
-        texts = Some(match texts {
-            None => Localized::new(text),
-            Some(texts) => texts.with(lang, text),
-        });
+        say(lang, "line", &args)
+    };
+    let mut texts = Localized::new(text(Lang::En));
+    for lang in Lang::ALL {
+        texts = texts.with(lang, text(lang));
     }
-    texts.unwrap_or_else(|| Localized::new(""))
+    texts
 }
 
 /// That no place has the city's name.
