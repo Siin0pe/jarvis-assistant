@@ -1,0 +1,46 @@
+[package]
+name = "jarvis-google"
+description = "Jarvis's Google plugin: reads and changes the user's Google e-mails, calendar, files, spreadsheets, documents and presentations through Google's MCP servers with the accounts linked in Connexions."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+name = "jarvis_google"
+path = "src/lib.rs"
+
+[[bin]]
+name = "jarvis-google"
+path = "src/main.rs"
+
+[dependencies]
+# The stdio start.
+jarvis-plugin-kit.workspace = true
+# The account tokens in `_meta` and the protocol types.
+jarvis-protocol.workspace = true
+jiff.workspace = true
+# Google's MCP servers reached over the system's TLS.
+reqwest = { workspace = true, features = ["native-tls", "query"] }
+rmcp = { workspace = true, features = [
+    "server",
+    "transport-io",
+    "client",
+    "transport-streamable-http-client-reqwest",
+    "reqwest-native-tls",
+] }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+tokio-util.workspace = true
+tracing.workspace = true
+# Ids of the shapes a new slide's text goes into (ADR-0148).
+uuid.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

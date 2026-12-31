@@ -5,8 +5,8 @@ use async_trait::async_trait;
 use jarvis_process::Child;
 use jarvis_protocol::{
     AccountAddress, CallCard, CallObject, CallRefusal, HomeLine, HomeLineRequest, HomeLineSource,
-    Lang, McpSession, ObjectTool, PluginId, PluginTokens, ProcessExit, SaidResult, SaidTurn,
-    Timestamp, ToolCall, ToolResult, ToolSpec, TurnId,
+    HomeRead, Lang, McpSession, ObjectTool, PLUGIN_PREPARE_TOOL, PluginId, PluginTokens, Prepared,
+    ProcessExit, SaidResult, SaidTurn, Timestamp, ToolCall, ToolResult, ToolSpec, TurnId,
 };
 use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult};
 use rmcp::service::{RoleClient, RunningService, ServiceError};
@@ -16,7 +16,7 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::object_lookup::{ObjectCards, ObjectLookup};
 use crate::offered::Offered;
-use crate::{approval, convert, describe};
+use crate::{convert, describe, prepared};
 
 /// How long a plugin has to exit on its own once its connection closed,
 /// before it is killed: the MCP specification asks a client to close the
@@ -24,6 +24,15 @@ use crate::{approval, convert, describe};
 /// official Python SDK waits 2 s (`PROCESS_TERMINATION_TIMEOUT`). A plugin
 /// that exits at once waits nothing: it is a ceiling (`docs/rules/numbers.md`).
 pub const PLUGIN_EXIT_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// What the model reads when a server asked for something only the user can
+/// answer and no card answered it.
+const NOT_CONFIRMED: &str = "Nothing was done: the service wants the user's confirmation for this \
+    action, and the user was not asked. Tell the user to set this tool to « Demander » in \
+    Fonctions, then ask again.";
+
+/// Why a call is refused when the plugin's prepared answer is missing.
+const UNPREPARED: &str = "the plugin did not prepare this action's card, so it was refused";
 
 /// How a registered server builds its line under the clock without the model
 /// (ADR-0210).
@@ -59,9 +68,10 @@ pub(crate) struct RmcpSession {
     account: Option<AccountAddress>,
     /// Where a plugin server gets its linked accounts' short tokens.
     accounts: Option<PluginTokens>,
-    /// Whether a form the server requires may be answered by a « oui » on
-    /// Jarvis's card; a local server never gets an answer (ADR-0181).
-    approval: bool,
+    /// The plugin's servers prepare the cards and refusals of their calls.
+    prepare_cards: bool,
+    /// The tool the core reads the plugin's line under the clock from.
+    home_read: Option<HomeRead>,
     /// Sends the requests; usable from several calls at once.
     peer: Peer<RoleClient>,
     /// Set once by the watching task, when the server stopped.
@@ -106,7 +116,8 @@ impl RmcpSession {
             home_line: None,
             account: None,
             accounts: None,
-            approval: true,
+            prepare_cards: false,
+            home_read: None,
             peer,
             exit,
             _stop_on_drop: stop.clone().drop_guard(),
@@ -151,35 +162,166 @@ impl RmcpSession {
         self
     }
 
-    /// Refuses every form the server requires: a local MCP server asks
-    /// nothing through Jarvis's card (ADR-0181).
-    pub(crate) fn without_approval(mut self) -> Self {
-        self.approval = false;
+    /// The servers prepare the cards and refusals of their calls.
+    pub(crate) fn with_prepare_cards(mut self, prepare_cards: bool) -> Self {
+        self.prepare_cards = prepare_cards;
         self
     }
 
-    /// Runs `call`; when the server first asks an approval, answers it with
-    /// the user's « oui » on Jarvis's card and runs it again, once.
-    async fn run_call(
+    /// The tool the core reads the plugin's line under the clock from.
+    pub(crate) fn with_home_read(mut self, home_read: Option<HomeRead>) -> Self {
+        self.home_read = home_read;
+        self
+    }
+
+    /// Calls `tool` with `arguments` and the plugin's short account tokens
+    /// in `_meta`, when `tokens`; `Err(())` when the server fails or asks
+    /// something only the user can answer.
+    async fn hidden_call(
+        &self,
+        tool: &'static str,
+        arguments: serde_json::Map<String, serde_json::Value>,
+        tokens: bool,
+        cancel: CancellationToken,
+    ) -> Result<CallToolResult, ()> {
+        let mut params = CallToolRequestParams::new(tool);
+        params.arguments = Some(arguments);
+        if tokens {
+            let lent = match &self.accounts {
+                Some(accounts) => tokio::select! {
+                    biased;
+                    () = cancel.cancelled() => return Err(()),
+                    lent = accounts.tokens(&self.plugin_id) => lent,
+                },
+                None => Vec::new(),
+            };
+            convert::add_accounts(&mut params, &lent);
+        }
+        let response = tokio::select! {
+            biased;
+            () = cancel.cancelled() => return Err(()),
+            response = self.peer.call_tool_once(params) => response,
+        };
+        match response {
+            Ok(CallToolResponse::Complete(result)) if !result.is_error.unwrap_or(false) => {
+                Ok(result)
+            }
+            _ => Err(()),
+        }
+    }
+
+    /// The prepared answer of the plugin's server for `call`.
+    async fn prepared_card(
         &self,
         call: &ToolCall,
-        mut params: CallToolRequestParams,
-    ) -> Result<CallToolResult, CallFailure> {
-        // A copy: the same parameters run again once approved.
-        let asked = match self.peer.call_tool_once(params.clone()).await? {
-            CallToolResponse::Complete(result) => return Ok(result),
-            CallToolResponse::InputRequired(asked) if self.approval => asked,
-            CallToolResponse::InputRequired(_) => return Err(CallFailure::NotConfirmed),
-            _ => return Err(ServiceError::UnexpectedResponse.into()),
+        object: Option<&str>,
+        lang: Lang,
+        cancel: CancellationToken,
+    ) -> Prepared {
+        let mut arguments = serde_json::Map::new();
+        arguments.insert("phase".to_owned(), serde_json::json!("card"));
+        arguments.insert(
+            "tool".to_owned(),
+            serde_json::Value::String(call.tool.clone()),
+        );
+        arguments.insert("arguments".to_owned(), call.arguments.clone());
+        arguments.insert("lang".to_owned(), serde_json::json!(lang.code()));
+        if let Some(object) = object {
+            arguments.insert("object".to_owned(), serde_json::json!(object));
+        }
+        let done = match self
+            .hidden_call(PLUGIN_PREPARE_TOOL, arguments, false, cancel)
+            .await
+        {
+            Ok(result) => result.structured_content.and_then(prepared::card),
+            Err(()) => None,
         };
-        let Some(answers) = approval::answers(call, asked.input_requests) else {
-            return Err(CallFailure::NotConfirmed);
+        done.unwrap_or_else(|| Prepared {
+            refusal: Some(CallRefusal::Always(UNPREPARED.to_owned())),
+            card: None,
+            lookup: None,
+        })
+    }
+
+    /// Reads the name of the object a plugin's call acts on through the
+    /// plugin's own lookup.
+    async fn prepared_object(&self, call: &ToolCall, cancel: CancellationToken) -> CallObject {
+        let mut arguments = serde_json::Map::new();
+        arguments.insert("phase".to_owned(), serde_json::json!("object"));
+        arguments.insert(
+            "tool".to_owned(),
+            serde_json::Value::String(call.tool.clone()),
+        );
+        arguments.insert("arguments".to_owned(), call.arguments.clone());
+        let found = match self
+            .hidden_call(PLUGIN_PREPARE_TOOL, arguments, true, cancel)
+            .await
+        {
+            Ok(result) => result.structured_content.and_then(prepared::object_name),
+            Err(()) => None,
         };
-        params.input_responses = Some(answers);
-        params.request_state = asked.request_state;
+        if found.is_none() {
+            tracing::warn!(
+                plugin_id = %self.plugin_id,
+                server = %self.server,
+                tool = %call.tool,
+                "could not read the object name before the card"
+            );
+        }
+        found.map_or(CallObject::Unknown, CallObject::Named)
+    }
+
+    /// Reads the plugin's line under the clock through its declared tool.
+    async fn prepared_home(
+        &self,
+        call: &ToolCall,
+        now: Timestamp,
+        cancel: CancellationToken,
+    ) -> Option<HomeLine> {
+        let read = self.home_read.as_ref()?;
+        if call.tool != read.tool
+            || !self.tools.iter().any(|spec| spec.name == call.tool)
+            || cancel.is_cancelled()
+        {
+            return None;
+        }
+        let mut arguments = serde_json::Map::new();
+        arguments.insert("phase".to_owned(), serde_json::json!("home"));
+        arguments.insert(
+            "tool".to_owned(),
+            serde_json::Value::String(call.tool.clone()),
+        );
+        arguments.insert("arguments".to_owned(), call.arguments.clone());
+        arguments.insert("now".to_owned(), serde_json::json!(now.get()));
+        let answer = match self
+            .hidden_call(PLUGIN_PREPARE_TOOL, arguments, true, cancel)
+            .await
+        {
+            Ok(result) => result
+                .structured_content
+                .map_or(Err("the answer is empty"), prepared::home_line),
+            Err(()) => Err("the plugin did not answer"),
+        };
+        match answer {
+            Ok(line) => line,
+            Err(failure) => {
+                tracing::warn!(
+                    plugin_id = %self.plugin_id,
+                    server = %self.server,
+                    tool = %call.tool,
+                    failure,
+                    "could not read the home line"
+                );
+                None
+            }
+        }
+    }
+
+    /// Runs `call`: a form the server asks is never answered here; a plugin
+    /// answers a service's form itself when the core marked the call asked.
+    async fn run_call(&self, params: CallToolRequestParams) -> Result<CallToolResult, CallFailure> {
         match self.peer.call_tool_once(params).await? {
             CallToolResponse::Complete(result) => Ok(result),
-            // It asks again: something changed since the user's « oui ».
             CallToolResponse::InputRequired(_) => Err(CallFailure::NotConfirmed),
             _ => Err(ServiceError::UnexpectedResponse.into()),
         }
@@ -286,7 +428,7 @@ impl McpSession for RmcpSession {
         let lookup = self.object_lookup?;
         let name = lookup.lookup_tool_for(&call.tool)?;
         Some(ObjectTool {
-            name,
+            name: name.to_owned(),
             kind: lookup.kind,
         })
     }
@@ -299,6 +441,19 @@ impl McpSession for RmcpSession {
         (self.cards?.card)(call, object, lang)
     }
 
+    async fn prepare(
+        &self,
+        call: &ToolCall,
+        object: Option<&str>,
+        lang: Lang,
+        cancel: CancellationToken,
+    ) -> Option<Prepared> {
+        if !self.prepare_cards {
+            return None;
+        }
+        Some(self.prepared_card(call, object, lang, cancel).await)
+    }
+
     async fn object(
         &self,
         turn_id: &TurnId,
@@ -306,6 +461,9 @@ impl McpSession for RmcpSession {
         cancel: CancellationToken,
     ) -> CallObject {
         let Some(lookup) = self.object_lookup else {
+            if self.prepare_cards {
+                return self.prepared_object(call, cancel).await;
+            }
             return CallObject::Unneeded;
         };
         if lookup.lookup_tool_for(&call.tool).is_none() {
@@ -342,7 +500,7 @@ impl McpSession for RmcpSession {
     }
 
     fn home_line_source(&self) -> Option<&dyn HomeLineSource> {
-        if self.home_line.is_some() {
+        if self.home_line.is_some() || self.home_read.is_some() {
             Some(self as &dyn HomeLineSource)
         } else {
             None
@@ -408,11 +566,11 @@ impl McpSession for RmcpSession {
         tokio::select! {
             // Dropping the request tells the server (`notifications/cancelled`).
             () = cancel.cancelled() => convert::error_result(&call.id, "the call was cancelled").into(),
-            result = self.run_call(call, params) => match result {
+            result = self.run_call(params) => match result {
                 Ok(result) => convert::said_result(&call.id, result),
                 Err(CallFailure::NotConfirmed) => {
                     tracing::warn!(plugin_id = %self.plugin_id, tool = %call.tool, "the server wants an approval the user did not give");
-                    convert::error_result(&call.id, approval::NOT_CONFIRMED).into()
+                    convert::error_result(&call.id, NOT_CONFIRMED).into()
                 }
                 Err(CallFailure::Service(err)) => {
                     // The log names the failure; the model, which reads the
@@ -443,8 +601,24 @@ impl McpSession for RmcpSession {
 #[async_trait]
 impl HomeLineSource for RmcpSession {
     fn request(&self) -> Option<HomeLineRequest> {
-        let reader = self.home_line?;
-        let request = (reader.request)();
+        if let Some(reader) = self.home_line {
+            let request = (reader.request)();
+            return self
+                .tools
+                .iter()
+                .any(|spec| spec.name == request.tool)
+                .then_some(request);
+        }
+        let read = self.home_read.as_ref()?;
+        let request = HomeLineRequest {
+            tool: read.tool.clone(),
+            arguments: serde_json::Value::Object(
+                read.arguments
+                    .iter()
+                    .map(|(name, value)| (name.clone(), serde_json::Value::String(value.clone())))
+                    .collect(),
+            ),
+        };
         self.tools
             .iter()
             .any(|spec| spec.name == request.tool)
@@ -457,7 +631,9 @@ impl HomeLineSource for RmcpSession {
         now: Timestamp,
         cancel: CancellationToken,
     ) -> Option<HomeLine> {
-        let reader = self.home_line?;
+        let Some(reader) = self.home_line else {
+            return self.prepared_home(call, now, cancel).await;
+        };
         let expected = (reader.request)();
         if call.tool != expected.tool
             || !self.tools.iter().any(|spec| spec.name == call.tool)

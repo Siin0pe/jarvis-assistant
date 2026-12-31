@@ -127,17 +127,14 @@ pub(super) async fn connect(
         .map_err(|err| super::failure::request(&err))?;
     let tools = listed.into_iter().map(convert::tool_spec).collect();
     tracing::info!(connection_id = %id, "MCP server local connected");
-    Ok(Box::new(
-        RmcpSession::run(
-            id.owner(),
-            id.to_string(),
-            tools,
-            Some(child),
-            service,
-            stop,
-        )
-        .without_approval(),
-    ))
+    Ok(Box::new(RmcpSession::run(
+        id.owner(),
+        id.to_string(),
+        tools,
+        Some(child),
+        service,
+        stop,
+    )))
 }
 
 /// Why starting `path` failed, saying so when Windows refuses an argument

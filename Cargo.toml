@@ -28,6 +28,7 @@ members = [
     "plugins/system",
     "plugins/weather",
     "plugins/outlook",
+    "plugins/google",
     "crates/jarvis-models",
     "crates/jarvis-cli",
     "crates/jarvis-bench",

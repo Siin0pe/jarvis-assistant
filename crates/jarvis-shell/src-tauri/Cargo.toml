@@ -82,8 +82,6 @@ jarvis-protocol = { workspace = true, features = ["mock"] }
 # The recette of the whole voice chain on files (JAR-139): WAV clips, and
 # the word error rate as the recognizer bench counts it.
 jarvis-bench.workspace = true
-# The fake server online and its browser in `tests/connection_cards.rs`.
-reqwest.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }
 # The chain's logs in the recette, filtered by `RUST_LOG` (JAR-139).

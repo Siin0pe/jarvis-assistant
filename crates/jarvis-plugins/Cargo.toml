@@ -25,7 +25,6 @@ rmcp = { workspace = true, features = [
     "auth",
     "reqwest-native-tls",
 ] }
-jiff.workspace = true
 # Plugin accounts (JAR-875): a public client with PKCE, without rmcp's `resource`.
 oauth2.workspace = true
 open.workspace = true
@@ -38,8 +37,6 @@ tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync"
 tokio-util.workspace = true
 tracing.workspace = true
 url.workspace = true
-# Ids of the shapes a new slide's text goes into (ADR-0148).
-uuid.workspace = true
 
 [dev-dependencies]
 jarvis-protocol = { workspace = true, features = ["mock"] }

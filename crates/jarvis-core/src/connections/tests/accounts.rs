@@ -151,6 +151,7 @@ impl AccountConnector for FakeAccounts {
 fn decl(scopes: &[&str]) -> AccountDecl {
     AccountDecl {
         id: AccountId::new("echo"),
+        authorization_parameters: Default::default(),
         name: Localized::en_fr("Echo account", "Compte Écho"),
         authorization_url: ConnectionUrl::parse("https://accounts.example/authorize").unwrap(),
         token_url: ConnectionUrl::parse("https://accounts.example/token").unwrap(),

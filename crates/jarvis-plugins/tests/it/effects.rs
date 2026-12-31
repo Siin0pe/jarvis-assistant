@@ -391,71 +391,239 @@ const PLUGIN_OLD: &[(&str, OldGuard)] = &[
         "xlsx.write_formula_file",
         old(OldAccess::Change, OldAsk::EachTime, true, false),
     ),
+    (
+        "add_slide",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "append_to_doc",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "append_values",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "batch_clear_values",
+        old(OldAccess::Change, OldAsk::EachTime, true, false),
+    ),
+    (
+        "copy_file",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "create_draft",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "create_event",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "create_file",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "create_filter",
+        old(OldAccess::Change, OldAsk::EachTime, true, false),
+    ),
+    (
+        "create_label",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "forward",
+        old(OldAccess::Change, OldAsk::EachTime, true, false),
+    ),
+    (
+        "get_draft",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "get_event",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "get_file_metadata",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "get_message",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "get_spreadsheet",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "get_thread",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "get_values",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "label_message",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "label_thread",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "list_calendars",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "list_drafts",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "list_events",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "list_filters",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "list_labels",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "list_recent_files",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "mark_message_spam",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "mark_thread_spam",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "read_doc",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "read_file_content",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "read_presentation",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "read_slide_page",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "replace_in_doc",
+        old(OldAccess::Change, OldAsk::EachTime, true, false),
+    ),
+    (
+        "replace_in_slides",
+        old(OldAccess::Change, OldAsk::EachTime, true, false),
+    ),
+    (
+        "respond_to_event",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "search_events",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "search_files",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "search_threads",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "send_message",
+        old(OldAccess::Change, OldAsk::EachTime, true, false),
+    ),
+    (
+        "share_file",
+        old(OldAccess::Change, OldAsk::EachTime, true, false),
+    ),
+    (
+        "suggest_time",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "trash_file",
+        old(OldAccess::Change, OldAsk::EachTime, true, false),
+    ),
+    (
+        "trash_message",
+        old(OldAccess::Change, OldAsk::EachTime, true, false),
+    ),
+    (
+        "trash_thread",
+        old(OldAccess::Change, OldAsk::EachTime, true, false),
+    ),
+    (
+        "unlabel_message",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "unlabel_thread",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "unmark_message_spam",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "unmark_thread_spam",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "untrash_message",
+        old(OldAccess::Change, OldAsk::EachTime, true, false),
+    ),
+    (
+        "untrash_thread",
+        old(OldAccess::Change, OldAsk::EachTime, true, false),
+    ),
+    (
+        "update_draft",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "update_event",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "update_file",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "update_formulas",
+        old(OldAccess::Change, OldAsk::EachTime, true, false),
+    ),
+    (
+        "update_label",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "update_message_labels",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
+    (
+        "update_values",
+        old(OldAccess::Change, OldAsk::Default, true, false),
+    ),
 ];
 
 /// Every tool of a known service, as the connection policy judged it before
 /// the neutral effect.
-const KNOWN_OLD: &[(&str, &str, OldAsk)] = &[
-    ("gmail", "create_draft", OldAsk::Default),
-    ("gmail", "create_filter", OldAsk::EachTime),
-    ("gmail", "create_label", OldAsk::Default),
-    ("gmail", "forward", OldAsk::EachTime),
-    ("gmail", "get_draft", OldAsk::Default),
-    ("gmail", "get_message", OldAsk::Default),
-    ("gmail", "get_thread", OldAsk::Default),
-    ("gmail", "label_message", OldAsk::Default),
-    ("gmail", "label_thread", OldAsk::Default),
-    ("gmail", "list_drafts", OldAsk::Default),
-    ("gmail", "list_filters", OldAsk::Default),
-    ("gmail", "list_labels", OldAsk::Default),
-    ("gmail", "mark_message_spam", OldAsk::Default),
-    ("gmail", "mark_thread_spam", OldAsk::Default),
-    ("gmail", "reply", OldAsk::EachTime),
-    ("gmail", "search_threads", OldAsk::Default),
-    ("gmail", "send_message", OldAsk::EachTime),
-    ("gmail", "trash_message", OldAsk::EachTime),
-    ("gmail", "trash_thread", OldAsk::EachTime),
-    ("gmail", "unlabel_message", OldAsk::Default),
-    ("gmail", "unlabel_thread", OldAsk::Default),
-    ("gmail", "unmark_message_spam", OldAsk::Default),
-    ("gmail", "unmark_thread_spam", OldAsk::Default),
-    ("gmail", "untrash_message", OldAsk::EachTime),
-    ("gmail", "untrash_thread", OldAsk::EachTime),
-    ("gmail", "update_draft", OldAsk::Default),
-    ("gmail", "update_label", OldAsk::Default),
-    ("gmail", "update_message_labels", OldAsk::Default),
-    ("google_calendar", "create_event", OldAsk::Default),
-    ("google_calendar", "delete_event", OldAsk::EachTime),
-    ("google_calendar", "get_event", OldAsk::Default),
-    ("google_calendar", "list_calendars", OldAsk::Default),
-    ("google_calendar", "list_events", OldAsk::Default),
-    ("google_calendar", "respond_to_event", OldAsk::Default),
-    ("google_calendar", "search_events", OldAsk::Default),
-    ("google_calendar", "suggest_time", OldAsk::Default),
-    ("google_calendar", "update_event", OldAsk::Default),
-    ("google_docs", "append_to_doc", OldAsk::Default),
-    ("google_docs", "read_doc", OldAsk::Default),
-    ("google_docs", "replace_in_doc", OldAsk::EachTime),
-    ("google_drive", "copy_file", OldAsk::Default),
-    ("google_drive", "create_file", OldAsk::Default),
-    ("google_drive", "get_file_metadata", OldAsk::Default),
-    ("google_drive", "list_recent_files", OldAsk::Default),
-    ("google_drive", "read_file_content", OldAsk::Default),
-    ("google_drive", "search_files", OldAsk::Default),
-    ("google_drive", "share_file", OldAsk::EachTime),
-    ("google_drive", "trash_file", OldAsk::EachTime),
-    ("google_drive", "update_file", OldAsk::Default),
-    ("google_sheets", "append_values", OldAsk::Default),
-    ("google_sheets", "batch_clear_values", OldAsk::EachTime),
-    ("google_sheets", "get_spreadsheet", OldAsk::Default),
-    ("google_sheets", "get_values", OldAsk::Default),
-    ("google_sheets", "update_formulas", OldAsk::EachTime),
-    ("google_sheets", "update_values", OldAsk::Default),
-    ("google_slides", "add_slide", OldAsk::Default),
-    ("google_slides", "read_presentation", OldAsk::Default),
-    ("google_slides", "read_slide_page", OldAsk::Default),
-    ("google_slides", "replace_in_slides", OldAsk::EachTime),
-];
+const KNOWN_OLD: &[(&str, &str, OldAsk)] = &[];
 
 fn old_plugin(name: &str) -> OldGuard {
     PLUGIN_OLD

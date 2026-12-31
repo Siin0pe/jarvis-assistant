@@ -3,7 +3,7 @@
 //! (ADR-0132, ADR-0122). A lookup has no words; an unknown tool of a known
 //! service keeps the generic receipt.
 
-use crate::connection::{agenda, docs, gmail, sheets, slides};
+use super::names::{agenda, docs, gmail, sheets, slides};
 use crate::plugin::card::CardFieldKind;
 use crate::{ToolAsk, ToolEffect};
 

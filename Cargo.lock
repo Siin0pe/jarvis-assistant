@@ -3600,6 +3600,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "jarvis-google"
+version = "1.0.0-beta.2"
+dependencies = [
+ "jarvis-plugin-kit",
+ "jarvis-protocol",
+ "jiff 1.1.1",
+ "reqwest",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "jarvis-mail"
 version = "1.0.0-beta.2"
 dependencies = [
@@ -3806,7 +3823,6 @@ dependencies = [
  "async-trait",
  "jarvis-process",
  "jarvis-protocol",
- "jiff 1.1.1",
  "oauth2",
  "open",
  "parking_lot 0.13.0",
@@ -3819,7 +3835,6 @@ dependencies = [
  "tokio-util",
  "tracing",
  "url",
- "uuid",
 ]
 
 [[package]]
@@ -3940,7 +3955,6 @@ dependencies = [
  "known-folders",
  "nvml-wrapper",
  "parking_lot 0.13.0",
- "reqwest",
  "rfd",
  "serde",
  "serde_json",

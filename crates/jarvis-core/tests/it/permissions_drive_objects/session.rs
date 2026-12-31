@@ -12,7 +12,6 @@ use jarvis_core::{
     EventBus, ObjectReader, OwnFolders, PermissionGate, PlanFacts, PlanGate, Reviewed,
     ToolRegistry, Verdict,
 };
-use jarvis_protocol::connection::gmail;
 use jarvis_protocol::{
     CallCard, CallObject, CallRefusal, CardDetail, CatalogueId, Lang, MailUse, McpSession,
     ObjectKind, ObjectTool, PermissionSettings, PluginId, ProcessExit, ToolAsk, ToolCall,
@@ -81,7 +80,7 @@ impl DriveSession {
             file_content: String::new(),
             lookup_tools,
             reader: ObjectTool {
-                name: "get_file_metadata",
+                name: "get_file_metadata".to_owned(),
                 kind: ObjectKind::File,
             },
             refuses: |_| None,
@@ -90,7 +89,10 @@ impl DriveSession {
 
     /// Names its objects through `reader` rather than Drive's lookup tool.
     pub(crate) fn read_by(mut self, name: &'static str, kind: ObjectKind) -> Self {
-        self.reader = ObjectTool { name, kind };
+        self.reader = ObjectTool {
+            name: name.to_owned(),
+            kind,
+        };
         self
     }
 
@@ -207,13 +209,13 @@ pub(crate) fn policy(tool: &str) -> ToolPolicy {
     .any(|word| lower.contains(word));
     let known = jarvis_protocol::mock::known_services();
     let service = match tool {
-        gmail::SEND_MESSAGE | gmail::FORWARD | gmail::CREATE_DRAFT => Some("gmail"),
+        "send_message" | "forward" | "create_draft" => Some("gmail"),
         _ => None,
     };
     let declared = service
         .and_then(|id| known.service(&CatalogueId::new(id)))
         .and_then(|server| server.tool(tool));
-    let fallback = if matches!(tool, gmail::SEND_MESSAGE | gmail::FORWARD) || irreversible {
+    let fallback = if matches!(tool, "send_message" | "forward") || irreversible {
         each_time
     } else {
         online

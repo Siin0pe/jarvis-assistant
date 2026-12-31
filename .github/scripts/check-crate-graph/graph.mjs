@@ -52,6 +52,8 @@ export const ALLOWED = [
   { from: "jarvis-outlook", to: "jarvis-protocol", reason: "the account tokens and protocol types of its tools" },
   { from: "jarvis-outlook", to: "jarvis-protocol-derive", reason: "its tools' names written once, read by the list and the dispatch" },
   { from: "jarvis-outlook", to: "jarvis-plugin-kit", reason: "stdio start" },
+  { from: "jarvis-google", to: "jarvis-protocol", reason: "the account tokens and protocol types of its tools" },
+  { from: "jarvis-google", to: "jarvis-plugin-kit", reason: "stdio start" },
   { from: "jarvis-system", to: "jarvis-desktop", reason: "the battery, the volume and the applications, the same on every system (ADR-0137)" },
   { from: "jarvis-system", to: "jarvis-spoken", reason: "names compared as they are heard, shared with the files plugin" },
   { from: "jarvis-files", to: "jarvis-spoken", reason: "names compared as they are heard, shared with the system plugin" },

@@ -78,7 +78,7 @@ pub const PLUGIN_HOME_LINE_METHOD: &str = "notifications/jarvis/home_line";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HomeLineRequest {
     /// The server tool to call.
-    pub tool: &'static str,
+    pub tool: String,
     /// Its JSON arguments.
     pub arguments: serde_json::Value,
 }

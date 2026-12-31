@@ -21,7 +21,7 @@ pub(crate) fn stands_in(account: &LinkableAccount) -> bool {
 }
 
 /// Whether one of the turn's `tools` is a plugin's that declares `mail`. A
-/// connection's does not count: Gmail's own would hide Gmail.
+/// connection's does not count: only a plugin's mailbox stands in.
 pub(crate) fn serves<'a>(
     tools: impl IntoIterator<Item = (&'a PluginId, &'a str)>,
     mail: impl Fn(&PluginId, &str) -> Option<MailUse>,

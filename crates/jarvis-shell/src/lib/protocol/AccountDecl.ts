@@ -30,6 +30,10 @@ tokenUrl: ConnectionUrl,
  */
 clientId: string, 
 /**
+ * Extra parameters of the sign-in page, as `access_type = "offline"`.
+ */
+authorizationParameters?: { [key in string]: string }, 
+/**
  * The scopes asked; the core lends no other.
  */
 scopes: Array<string>, };

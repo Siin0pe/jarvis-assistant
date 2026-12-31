@@ -21,6 +21,8 @@ async fn a_file_written_through_the_server_is_read_back_and_journaled() {
     let data = tempfile::tempdir().expect("a data folder");
     let server = McpServerSpec {
         name: "files".to_owned(),
+        prepare_cards: false,
+        home_read: None,
         command: env!("CARGO_BIN_EXE_jarvis-files").to_owned(),
         args: Vec::new(),
         env: vec![(
@@ -118,6 +120,8 @@ async fn a_filled_folder_goes_to_the_bin_only_with_its_content_approved() {
     let own = data.path().to_string_lossy().into_owned();
     let server = McpServerSpec {
         name: "files".to_owned(),
+        prepare_cards: false,
+        home_read: None,
         command: env!("CARGO_BIN_EXE_jarvis-files").to_owned(),
         args: Vec::new(),
         env: vec![

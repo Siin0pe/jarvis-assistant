@@ -28,6 +28,7 @@ pub(crate) fn plugin(
         .contains(&PluginPermission::Notify)
         .then_some(HomeSurface {
             line: true,
+            read: None,
             credit: None,
         });
     BuiltinPlugin {
@@ -54,6 +55,8 @@ pub(crate) fn plugin(
             plugin_id,
             servers: vec![McpServerSpec {
                 name: "main".to_owned(),
+                prepare_cards: false,
+                home_read: None,
                 command: command.to_owned(),
                 args: Vec::new(),
                 env: Vec::new(),

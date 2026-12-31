@@ -175,7 +175,7 @@ impl PermissionGate {
 
     /// Sets the port to the server that answers for a call: it refuses what
     /// a card could not show, names an online object and words its card
-    /// (for example a Google Drive file's title, ADR-0145).
+    /// (for example a file's title, ADR-0145).
     #[must_use]
     pub fn with_objects(self, objects: Arc<dyn ObjectReader>) -> Self {
         if self.inner.objects.set(objects).is_err() {

@@ -26,6 +26,8 @@
 //!     args: Vec::new(),
 //!     env: Vec::new(),
 //!     accounts: None,
+//!     prepare_cards: false,
+//!     home_read: None,
 //! };
 //! let session = StdioLauncher
 //!     .start(&PluginId::new("jarvis.echo"), &server, notices)
@@ -45,13 +47,13 @@ use jarvis_protocol::{
 use rmcp::ServiceExt;
 use tokio_util::sync::CancellationToken;
 
-mod approval;
 mod connection;
 mod convert;
 mod describe;
 mod notices;
 mod object_lookup;
 mod offered;
+mod prepared;
 mod session;
 #[cfg(feature = "test-support")]
 pub mod test_support;
@@ -59,8 +61,7 @@ mod texts;
 
 pub use connection::{
     AUTHORIZATION_WAIT, AccountLookup, Browser, CLIENT_METADATA_URL, CLIENT_NAME, HttpConnector,
-    McpRegistry, RegisteredClient, RegisteredServer, SystemBrowser, google_agenda_home_line,
-    google_servers, known_services,
+    McpRegistry, RegisteredClient, RegisteredServer, SystemBrowser, known_services,
 };
 use notices::Notices;
 pub use object_lookup::{ObjectCards, ObjectLookup};
@@ -127,7 +128,9 @@ impl McpLauncher for StdioLauncher {
                 service,
                 stop,
             )
-            .with_accounts(server.accounts.clone()),
+            .with_accounts(server.accounts.clone())
+            .with_prepare_cards(server.prepare_cards)
+            .with_home_read(server.home_read.clone()),
         ))
     }
 }

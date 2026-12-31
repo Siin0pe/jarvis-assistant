@@ -26,6 +26,8 @@ async fn start(data: &Path) -> Box<dyn McpSession> {
     let (sender, _notices) = mpsc::channel(8);
     let server = McpServerSpec {
         name: "mail_templates".to_owned(),
+        prepare_cards: false,
+        home_read: None,
         command: env!("CARGO_BIN_EXE_jarvis-mail-templates").to_owned(),
         args: Vec::new(),
         env: vec![(

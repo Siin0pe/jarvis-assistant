@@ -28,11 +28,11 @@ pub enum Connection {
     Online {
         /// Its id, drawn by the core.
         id: ConnectionId,
-        /// Its name, as the user knows it (« Google Agenda »).
+        /// Its name, as the user knows it (« Agenda »).
         name: ConnectionText,
         /// The address of its MCP endpoint.
         url: ConnectionUrl,
-        /// Who publishes the server (« Google »), when known.
+        /// Who publishes the server (« Example »), when known.
         publisher: Option<ConnectionText>,
     },
     /// A local MCP server on the computer, started over stdio (ADR-0181).

@@ -21,10 +21,7 @@ use jarvis_protocol::{
 };
 use reqwest::Client;
 use reqwest::redirect::Policy;
-use rmcp::model::{
-    ClientCapabilities, ClientConfig, ElicitationCapability, FormElicitationCapability,
-    ProtocolVersion,
-};
+use rmcp::model::{ClientConfig, ProtocolVersion};
 use rmcp::service::{ClientLifecycleMode, serve_client_with_lifecycle_and_ct};
 use rmcp::transport::StreamableHttpClientTransport;
 use rmcp::transport::auth::{
@@ -41,7 +38,6 @@ mod account;
 mod browser;
 mod callback;
 mod failure;
-mod google;
 mod known;
 mod local;
 mod plugin_accounts;
@@ -51,7 +47,6 @@ mod vault;
 
 pub use account::AccountLookup;
 pub use browser::{Browser, SystemBrowser};
-pub use google::{google_agenda_home_line, google_servers};
 pub use known::known_services;
 pub use registered::{RegisteredClient, RegisteredServer};
 pub use registry::McpRegistry;
@@ -217,32 +212,10 @@ fn registered_client(server: &RegisteredServer) -> Result<&RegisteredClient, Con
 
 /// What Jarvis says of itself as it opens a session: the newest version that
 /// opens with `initialize`. rmcp's default is 2026-07-28, which has no
-/// `initialize`: a server that knows it refuses the command (Google's answer
-/// -32601, « Method not supported »).
+/// `initialize`: a server that knows it refuses the command (-32601,
+/// « Method not supported »).
 fn client_info() -> ClientConfig {
     ClientConfig::default().with_protocol_version(ProtocolVersion::LATEST_WITH_INITIALIZE)
-}
-
-/// What Jarvis says of itself to a server registered by hand: also that it
-/// answers an approval form ([`crate::approval`]). A server Jarvis does not
-/// know is never told so, and can ask nothing.
-fn client_info_with_approval() -> ClientConfig {
-    let mut capabilities = ClientCapabilities::default();
-    capabilities.elicitation =
-        Some(ElicitationCapability::new().with_form(FormElicitationCapability::default()));
-    let mut info = client_info();
-    info.capabilities = capabilities;
-    info
-}
-
-/// How the session of a server registered by hand opens: approvals exist
-/// from 2026-07-28 on, which opens with `server/discover`. A server that
-/// does not know it opens as before.
-fn newest_first() -> ClientLifecycleMode {
-    ClientLifecycleMode::Auto {
-        preferred_versions: vec![ProtocolVersion::V_2026_07_28],
-        legacy_version: Some(ProtocolVersion::LATEST_WITH_INITIALIZE),
-    }
 }
 
 #[async_trait]
@@ -327,7 +300,7 @@ impl McpConnector for HttpConnector {
         if let Some(server) = self.registered(url) {
             let client = registered_client(server)?;
             // Such a server may answer without a token, and list its tools
-            // (Google does): no 401 would ever ask for the sign-in.
+            // (a server may do so): no 401 would ever ask for the sign-in.
             if !signed_in {
                 return Err(ConnectError::AuthorizationRequired);
             }
@@ -351,15 +324,14 @@ impl McpConnector for HttpConnector {
         // A child token: rmcp cancels its own when the connection ends, and
         // `stop` must tell only a stop Jarvis asked for.
         let registered = self.registered(url);
-        let (info, lifecycle) = if registered.is_some() {
-            (client_info_with_approval(), newest_first())
-        } else {
-            (client_info(), ClientLifecycleMode::Initialize)
-        };
-        let service =
-            serve_client_with_lifecycle_and_ct(info, transport, lifecycle, stop.child_token())
-                .await
-                .map_err(|err| failure::initialization(&err))?;
+        let service = serve_client_with_lifecycle_and_ct(
+            client_info(),
+            transport,
+            ClientLifecycleMode::Initialize,
+            stop.child_token(),
+        )
+        .await
+        .map_err(|err| failure::initialization(&err))?;
         let lookup = registered.and_then(|server| server.account.as_ref());
         let account = async {
             let lookup = lookup?;

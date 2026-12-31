@@ -125,7 +125,6 @@ pub(super) fn for_local_tool(spec: &ToolSpec) -> ToolPolicy {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::connection::gmail;
     use jarvis_protocol::mock::known_services;
 
     use super::*;
@@ -257,7 +256,7 @@ mod tests {
                 );
             }
         }
-        for (id, tool) in [("gmail", gmail::SEND_MESSAGE), ("gmail", gmail::FORWARD)] {
+        for (id, tool) in [("gmail", "send_message"), ("gmail", "forward")] {
             let known = server(id);
             assert_eq!(
                 for_tool(known.as_ref(), &spec(tool)).effect.ask,

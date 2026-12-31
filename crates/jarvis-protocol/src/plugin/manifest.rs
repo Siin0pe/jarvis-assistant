@@ -96,6 +96,10 @@ fn enabled_by_default() -> bool {
     true
 }
 
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 /// What a plugin reaches outside its process (the "Accès" column, spec §6.4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -126,6 +130,11 @@ pub struct EngineSurface {
     /// MCP servers, launched as child processes by the plugin host.
     #[serde(default)]
     pub mcp: Vec<McpServerDecl>,
+    /// The servers prepare the card and refusal of each call
+    /// (`jarvis.prepare`); only a signed team plugin declares it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    #[ts(optional)]
+    pub prepare_cards: bool,
     /// Folder of Markdown skills, relative to the plugin.
     pub skills: Option<String>,
     /// What the `PermissionGate` must know about the tools.

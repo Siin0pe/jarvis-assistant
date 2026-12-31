@@ -1,7 +1,7 @@
 //! The core tool that links an account Jarvis knows (ADR-0134): « lis mes
 //! mails » with no mailbox linked. `connections.link` takes an account of the
-//! catalogue (Gmail, Google Agenda, Google Drive, Sheets, Docs, Slides),
-//! never an address. The gate asks it on a card whatever the tool's permission
+//! catalogue (for example mail, calendar, files, spreadsheets, documents,
+//! slides), never an address. The gate asks it on a card whatever the tool's permission
 //! (`permissions/connections_card.rs`);
 //! once allowed, the sign-in page opens in the browser, and the call ends
 //! when the account is linked or cannot be. Its tools then join the turn, so

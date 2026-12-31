@@ -39,6 +39,8 @@ async fn start(server: &FakeServer) -> Box<dyn McpSession> {
     let (sender, _notices) = mpsc::channel(8);
     let server = McpServerSpec {
         name: "websearch".to_owned(),
+        prepare_cards: false,
+        home_read: None,
         command: env!("CARGO_BIN_EXE_jarvis-websearch").to_owned(),
         args: vec!["--search-url".to_owned(), server.url("/html/")],
         env: Vec::new(),

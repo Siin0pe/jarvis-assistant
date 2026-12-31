@@ -192,6 +192,7 @@ async fn a_cancelled_vault_write_holds_the_lock_until_it_ends() {
 fn decl(scopes: &[&str]) -> AccountDecl {
     AccountDecl {
         id: AccountId::new("echo"),
+        authorization_parameters: Default::default(),
         name: jarvis_protocol::Localized::en_fr("Echo account", "Compte Écho"),
         authorization_url: jarvis_protocol::ConnectionUrl::parse(
             "https://accounts.example/authorize",
@@ -212,6 +213,7 @@ async fn a_plugin_account_signs_in_on_localhost() {
     );
     let account = AccountDecl {
         id: AccountId::new("outlook"),
+        authorization_parameters: Default::default(),
         name: jarvis_protocol::Localized::en_fr("Outlook", "Outlook"),
         authorization_url: jarvis_protocol::ConnectionUrl::parse(
             "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize",

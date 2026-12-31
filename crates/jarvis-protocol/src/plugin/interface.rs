@@ -5,6 +5,7 @@
 //! Jarvis's name: its window is its own page in a sandboxed frame, and no
 //! type here carries a privacy line.
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::de::value::MapAccessDeserializer;
@@ -93,6 +94,24 @@ pub struct HomeSurface {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub credit: Option<HomeCredit>,
+    /// A tool the core reads its line from with `HomeWatch`, under the
+    /// « Toujours » rule of that tool: for a plugin whose line needs a short
+    /// token it only gets at a call.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub read: Option<HomeRead>,
+}
+
+/// How a plugin's line is read in the background: the tool and its
+/// arguments.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct HomeRead {
+    /// The tool whose result gives the line.
+    pub tool: String,
+    /// Its arguments, as `{"orderBy": "startTime"}`.
+    pub arguments: BTreeMap<String, String>,
 }
 
 /// The credit a function's line links to: an https address and the text

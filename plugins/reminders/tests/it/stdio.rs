@@ -41,6 +41,8 @@ async fn a_reminder_is_created_listed_answered_and_saved_locally() {
     let (sender, mut notices) = mpsc::channel(8);
     let server = McpServerSpec {
         name: "reminders".to_owned(),
+        prepare_cards: false,
+        home_read: None,
         command: env!("CARGO_BIN_EXE_jarvis-reminders").to_owned(),
         args: Vec::new(),
         env: vec![(
@@ -199,6 +201,8 @@ async fn a_reminder_missed_before_the_start_rings_at_once() {
     let (sender, mut notices) = mpsc::channel(8);
     let server = McpServerSpec {
         name: "reminders".to_owned(),
+        prepare_cards: false,
+        home_read: None,
         command: env!("CARGO_BIN_EXE_jarvis-reminders").to_owned(),
         args: Vec::new(),
         env: vec![(
@@ -256,6 +260,8 @@ async fn the_users_words_check_and_add_the_time_once_a_turn() {
     let (sender, _notices) = mpsc::channel(8);
     let server = McpServerSpec {
         name: "reminders".to_owned(),
+        prepare_cards: false,
+        home_read: None,
         command: env!("CARGO_BIN_EXE_jarvis-reminders").to_owned(),
         args: Vec::new(),
         env: vec![(

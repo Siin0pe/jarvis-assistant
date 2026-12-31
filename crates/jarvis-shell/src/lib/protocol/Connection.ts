@@ -17,7 +17,7 @@ export type Connection = { "kind": "online",
  */
 id: ConnectionId, 
 /**
- * Its name, as the user knows it (« Google Agenda »).
+ * Its name, as the user knows it (« Agenda »).
  */
 name: ConnectionText, 
 /**
@@ -25,7 +25,7 @@ name: ConnectionText,
  */
 url: ConnectionUrl, 
 /**
- * Who publishes the server (« Google »), when known.
+ * Who publishes the server (« Example »), when known.
  */
 publisher: ConnectionText | null, } | { "kind": "local", 
 /**

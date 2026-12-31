@@ -29,6 +29,8 @@ type Notices = mpsc::Receiver<(PluginId, PluginNoticeMessage)>;
 fn server(command: &str) -> McpServerSpec {
     McpServerSpec {
         name: "echo".to_owned(),
+        prepare_cards: false,
+        home_read: None,
         command: command.to_owned(),
         args: Vec::new(),
         env: Vec::new(),

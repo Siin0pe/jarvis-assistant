@@ -14,8 +14,9 @@ use jarvis_protocol::{
 };
 use oauth2::basic::{BasicClient, BasicErrorResponseType};
 use oauth2::{
-    AuthUrl, AuthorizationCode, ClientId, CsrfToken, HttpRequest, HttpResponse, PkceCodeChallenge,
-    PkceCodeVerifier, RefreshToken, RequestTokenError, Scope, TokenResponse, TokenUrl,
+    AuthType, AuthUrl, AuthorizationCode, ClientId, ClientSecret, CsrfToken, HttpRequest,
+    HttpResponse, PkceCodeChallenge, PkceCodeVerifier, RefreshToken, RequestTokenError, Scope,
+    TokenResponse, TokenUrl,
 };
 use reqwest::redirect::Policy;
 use reqwest::{Client, Url};
@@ -151,6 +152,34 @@ fn http_client() -> Result<Client, ConnectError> {
         .map_err(|err| unreachable(&format!("the HTTP client cannot be built: {err}")))
 }
 
+/// The official clients compiled into a release build, as a JSON list of
+/// `{ "clientId", "clientSecret", "tokenUrl" }`; empty in a build without
+/// them ([`ADR-0121`]).
+const OFFICIAL_CLIENTS: Option<&str> = option_env!("JARVIS_OFFICIAL_OAUTH_CLIENTS");
+
+/// The secret of the official client registered for `account`, only when
+/// both the client id and the token address are the compiled pair: a
+/// manifest cannot send an official secret elsewhere.
+fn official_client_secret(account: &AccountDecl) -> Option<ClientSecret> {
+    let table: serde_json::Value = serde_json::from_str(OFFICIAL_CLIENTS?).ok()?;
+    table
+        .as_array()?
+        .iter()
+        .find(|entry| {
+            entry.get("clientId").and_then(serde_json::Value::as_str)
+                == Some(account.client_id.as_str())
+                && entry.get("tokenUrl").and_then(serde_json::Value::as_str)
+                    == Some(account.token_url.as_str())
+        })
+        .and_then(|entry| {
+            entry
+                .get("clientSecret")
+                .and_then(serde_json::Value::as_str)
+        })
+        .filter(|secret| !secret.is_empty())
+        .map(|secret| ClientSecret::new(secret.to_owned()))
+}
+
 /// The sign-in page for `account`, answered at `redirect`.
 fn page(account: &AccountDecl, redirect: String) -> Result<Page, ConnectError> {
     let address = |err: oauth2::url::ParseError| {
@@ -161,11 +190,14 @@ fn page(account: &AccountDecl, redirect: String) -> Result<Page, ConnectError> {
         .set_token_uri(TokenUrl::new(account.token_url.as_str().to_owned()).map_err(address)?)
         .set_redirect_uri(oauth2::RedirectUrl::new(redirect).map_err(address)?);
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
-    let (url, state) = oauth
+    let mut request = oauth
         .authorize_url(CsrfToken::new_random)
         .add_scopes(account.scopes.iter().map(|scope| Scope::new(scope.clone())))
-        .set_pkce_challenge(challenge)
-        .url();
+        .set_pkce_challenge(challenge);
+    for (name, value) in &account.authorization_parameters {
+        request = request.add_extra_param(name.as_str(), value.as_str());
+    }
+    let (url, state) = request.url();
     Ok(Page {
         url,
         state,
@@ -184,9 +216,14 @@ async fn exchange(
     let address = |err: oauth2::url::ParseError| {
         refused(&format!("an account address cannot be read: {err}"))
     };
-    let oauth = BasicClient::new(ClientId::new(account.client_id.clone()))
+    let mut oauth = BasicClient::new(ClientId::new(account.client_id.clone()))
         .set_token_uri(TokenUrl::new(account.token_url.as_str().to_owned()).map_err(address)?)
         .set_redirect_uri(oauth2::RedirectUrl::new(redirect).map_err(address)?);
+    if let Some(secret) = official_client_secret(account) {
+        oauth = oauth
+            .set_client_secret(secret)
+            .set_auth_type(AuthType::RequestBody);
+    }
     let carry = |request| send(http.clone(), request);
     oauth
         .exchange_code(AuthorizationCode::new(code))
@@ -206,8 +243,13 @@ async fn refresh_access(
     let address = |err: oauth2::url::ParseError| {
         refused(&format!("an account address cannot be read: {err}"))
     };
-    let oauth = BasicClient::new(ClientId::new(account.client_id.clone()))
+    let mut oauth = BasicClient::new(ClientId::new(account.client_id.clone()))
         .set_token_uri(TokenUrl::new(account.token_url.as_str().to_owned()).map_err(address)?);
+    if let Some(secret) = official_client_secret(account) {
+        oauth = oauth
+            .set_client_secret(secret)
+            .set_auth_type(AuthType::RequestBody);
+    }
     let token = RefreshToken::new(long);
     let carry = |request| send(http.clone(), request);
     oauth

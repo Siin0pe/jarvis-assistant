@@ -6,12 +6,14 @@
 use crate::connection::{
     CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange, ConnectionReading,
     ConnectionText, ConnectionUrl, KnownIds, KnownServer, KnownServices, KnownSuggestion,
-    KnownTool, OfficialService, ServiceIcon, ServiceLink, agenda, gmail,
+    KnownTool, OfficialService, ServiceIcon, ServiceLink,
 };
 use crate::plugin::card::CardField;
 use crate::tool::{Localized, ToolLabel};
 
+mod names;
 mod tools;
+use self::names::{agenda, gmail};
 
 struct ServerSpec {
     id: &'static str,

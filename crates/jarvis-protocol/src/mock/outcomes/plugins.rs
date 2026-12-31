@@ -101,6 +101,7 @@ fn plugin(
                 icon: Some("icon.svg".to_owned()),
             },
             engine: Some(EngineSurface {
+                prepare_cards: false,
                 mcp: vec![McpServerDecl {
                     name: name.to_owned(),
                     bin: format!("jarvis-{name}"),
@@ -237,6 +238,7 @@ fn reminders() -> PluginInfo {
     reminders.manifest.front = Some(window());
     reminders.manifest.home = Some(HomeSurface {
         line: true,
+        read: None,
         credit: None,
     });
     reminders
@@ -256,6 +258,7 @@ fn weather() -> PluginInfo {
     weather.manifest.plugin.default_enabled = false;
     weather.manifest.home = Some(HomeSurface {
         line: true,
+        read: None,
         credit: Some(HomeCredit {
             text: Localized::en_fr(
                 "Data: Open-Meteo.com (CC BY 4.0)",

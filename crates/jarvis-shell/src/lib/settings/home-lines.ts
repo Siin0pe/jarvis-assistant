@@ -1,6 +1,7 @@
 // The sources of the lines under the clock (« Affichage », « Lignes sous
-// l'heure »): the functions whose manifest declares one and the connections
-// whose connector declares one. Pure: the section only renders these.
+// l'heure »): the functions whose manifest declares one, pushed or read, and
+// the connections whose connector declares one. Pure: the section only renders
+// these.
 
 import { localized } from "../localized";
 import type { ConnectionInfo } from "../protocol/ConnectionInfo";
@@ -26,7 +27,10 @@ export function homeLineSources(
   language: Lang,
 ): HomeLineSource[] {
   const functions = plugins
-    .filter((plugin) => plugin.manifest.home?.line === true)
+    .filter(
+      (plugin) =>
+        plugin.manifest.home?.line === true || plugin.manifest.home?.read !== undefined,
+    )
     .map((plugin) => {
       const id = plugin.manifest.plugin.id;
       const state = states[id] ?? plugin.state;
