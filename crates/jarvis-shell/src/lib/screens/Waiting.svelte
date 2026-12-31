@@ -6,7 +6,7 @@
   // the update's own notice), else a line for a turn that started or answered
   // while the screen was open, with « Voir la réponse » leading to the full
   // screen directly.
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import Approval from "../approval/Approval.svelte";
   import type { Send } from "../bridge/send";
   import { endingOf, type TurnEnding } from "../fullscreen/answer/ending";
@@ -18,6 +18,7 @@
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Card from "../ui/Card.svelte";
+  import { stopHeldEnter } from "../ui/held";
 
   let {
     store,
@@ -66,9 +67,15 @@
   let bottom: HTMLElement | undefined;
   let held: { card: string; button: number } | null = null;
 
-  /** The answer line by its class, since its words move on; a notice by its words. */
+  /** A notice by its id, the answer line by its class: their words may move on. */
   function nameOf(card: Element): string {
-    return card.classList.contains("answer") ? "answer" : (card.textContent ?? "");
+    return card.getAttribute("data-notice") ?? "answer";
+  }
+
+  /** The Enter that answered the card, still held, presses nothing here. */
+  function ignoreHeldEnter(element: HTMLElement): () => void {
+    element.addEventListener("keydown", stopHeldEnter, true);
+    return () => element.removeEventListener("keydown", stopHeldEnter, true);
   }
 
   $effect.pre(() => {
@@ -83,14 +90,17 @@
     if (asking || cardDrawn || held === null) return;
     const { card, button } = held;
     held = null;
-    if (document.activeElement !== document.body) return;
-    const back = [...(bottom?.querySelectorAll(".notice, .answer") ?? [])].find((shown) => nameOf(shown) === card);
-    back?.querySelectorAll("button")[button]?.focus({ preventScroll: true });
+    // What was covered is back in the page only once this update is drawn.
+    void tick().then(() => {
+      if (document.activeElement !== document.body) return;
+      const back = [...(bottom?.querySelectorAll(".notice, .answer") ?? [])].find((shown) => nameOf(shown) === card);
+      back?.querySelectorAll("button")[button]?.focus({ preventScroll: true });
+    });
   });
 </script>
 
 <div class="waiting">
-  <div class="bottom" bind:this={bottom}>
+  <div class="bottom" bind:this={bottom} {@attach ignoreHeldEnter}>
     <!-- Kept mounted under a card: the live region reads the notice once the card left. -->
     <NoticeStack notices={cardDrawn ? [] : store.state.notices} {send} actions line />
     <div class="approval">

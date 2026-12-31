@@ -625,7 +625,12 @@ describe("Waiting layer on settings and history", () => {
     emit(store, 4, "turn-1", { type: "permission.decision", planId: "plan-one", decision: "deny", rejected: [] });
     await settled();
 
-    expect(document.activeElement).toBe(find(root, ".waiting .notice button"));
+    const back = find(root, ".waiting .notice button");
+    expect(document.activeElement).toBe(back);
+    // The Enter that answered the card, still held, presses nothing.
+    const repeated = new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true, cancelable: true });
+    back.dispatchEvent(repeated);
+    expect(repeated.defaultPrevented).toBe(true);
   });
 
   it("shows the right answer line for running, finished, failed, and empty turns", () => {

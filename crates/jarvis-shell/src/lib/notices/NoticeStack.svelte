@@ -193,7 +193,7 @@
 
 {#snippet item(notice: Notice)}
   {@const word = levelWord(notice.level)}
-  <Card element="article" tone={line ? undefined : notice.level} class="notice">
+  <Card element="article" tone={line ? undefined : notice.level} class="notice" data-notice={notice.id}>
     {#if word !== undefined}<p class={line ? "visually-hidden" : "level text-caption leading-title"}>{word}</p>{/if}
     <p class="text text-body">{notice.text}</p>
     {#if actions && send !== undefined && notice.pluginId !== null && notice.actions.length > 0}
