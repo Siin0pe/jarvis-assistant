@@ -752,6 +752,7 @@ describe("the window that adds a connection", () => {
     window.removeEventListener("keydown", page);
     expect(page).not.toHaveBeenCalled();
     expect(escape.defaultPrevented).toBe(true);
+    flushSync();
     expect(root.querySelector("dialog")).toBeNull();
   });
 

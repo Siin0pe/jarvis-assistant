@@ -38,6 +38,7 @@
   function present(dialog: HTMLDialogElement) {
     let before = document.activeElement;
     let leaving = false;
+    let shutting = false;
 
     function focusHeading() {
       const heading = dialog.querySelector("h2");
@@ -57,6 +58,13 @@
       } else if (document.activeElement instanceof HTMLElement && dialog.contains(document.activeElement)) {
         document.activeElement.blur();
       }
+    }
+
+    /** Closes it to reopen it the other way, which `closed` lets pass. */
+    function shut() {
+      shutting = true;
+      dialog.close();
+      shutting = false;
     }
 
     // Heard from `window`: under a modal dialog the focus may fall to `body`.
@@ -79,7 +87,7 @@
 
     /** The browser may close a modal whatever `cancel` refused: it opens again. */
     function closed() {
-      if (leaving || dialog.open) return;
+      if (leaving || shutting || dialog.open) return;
       if (modal && !cardWaits()) dialog.showModal();
       else dialog.show();
     }
@@ -101,7 +109,7 @@
       ? joinFrames({
           standAside() {
             const held = document.activeElement;
-            dialog.close();
+            shut();
             openBeside(held);
           },
           comeBack() {
@@ -112,7 +120,7 @@
             const inside = elsewhere !== null && dialog.contains(elsewhere) ? elsewhere : null;
             // `before` may be the card that is leaving: where it sent the focus replaces it.
             if (inside === null && elsewhere !== null && before?.closest("[data-approval-card]")) before = elsewhere;
-            dialog.close();
+            shut();
             openModal();
             // The user keeps their place inside the dialog.
             inside?.focus({ preventScroll: true });
