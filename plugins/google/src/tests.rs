@@ -234,7 +234,7 @@ async fn answers_googles_approval_only_when_the_core_marked_the_call_asked() {
         .expect("a tool answer"),
     );
     assert_eq!(unasked.is_error, Some(true));
-    assert!(fake.ran().is_empty());
+    assert_eq!(fake.ran(), [] as [(String, Value); 0]);
 
     let asked = complete(
         call(
@@ -439,7 +439,7 @@ async fn the_home_line_fails_closed_when_google_asks_errors_or_cancels() {
             .expect("a tool answer"),
     );
     assert_eq!(answer.is_error, Some(true));
-    assert!(asking.ran().is_empty());
+    assert_eq!(asking.ran(), [] as [(String, Value); 0]);
 
     let failing = Fake::start(Behaviour {
         call_error: Some("quota exceeded"),
@@ -520,5 +520,5 @@ async fn prepare_card_answers_the_card_the_refusal_and_the_lookup() {
         structured(&refused)["lookup"],
         json!({ "tool": "get_file_metadata", "kind": "file" })
     );
-    assert!(fake.ran().is_empty());
+    assert_eq!(fake.ran(), [] as [(String, Value); 0]);
 }

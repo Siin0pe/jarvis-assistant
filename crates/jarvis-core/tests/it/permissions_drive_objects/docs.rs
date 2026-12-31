@@ -42,7 +42,10 @@ async fn an_unnamed_document_refuses_the_step_and_says_how_to_name_it() {
     let Verdict::Refuse { reason } = verdict else {
         panic!("{verdict:?}");
     };
-    assert!(reason.contains("link Google Drive"), "{reason}");
+    assert!(
+        reason.contains("link the account that finds it by name"),
+        "{reason}"
+    );
     assert!(events.try_recv().is_err(), "no card published");
 }
 

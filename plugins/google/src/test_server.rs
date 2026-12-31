@@ -30,7 +30,6 @@ pub(crate) struct Behaviour {
 /// One request the fake received.
 #[derive(Debug, Clone)]
 pub(crate) struct Seen {
-    pub(crate) path: String,
     pub(crate) authorization: Option<String>,
     pub(crate) message: Value,
 }
@@ -44,7 +43,6 @@ struct State {
 /// A running fake, one endpoint per account id.
 pub(crate) struct Fake {
     base: String,
-    behaviour: Behaviour,
     state: Arc<Mutex<State>>,
 }
 
@@ -60,11 +58,7 @@ impl Fake {
                 tokio::spawn(serve(stream, behaviour, Arc::clone(&shared)));
             }
         });
-        Self {
-            base,
-            behaviour,
-            state,
-        }
+        Self { base, state }
     }
 
     /// The endpoints of the six Google accounts, aimed at the fake.
@@ -238,7 +232,6 @@ async fn serve(mut stream: TcpStream, behaviour: Behaviour, state: Arc<Mutex<Sta
     };
     let account = path.trim_start_matches('/').to_owned();
     state.lock().unwrap().seen.push(Seen {
-        path: path.clone(),
         authorization,
         message: message.clone(),
     });
