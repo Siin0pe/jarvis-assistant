@@ -443,5 +443,4 @@
       opacity: 0;
     }
   }
-
-  /* After the last word, in the answer's line: no line of its own to take. */</style>
+</style>

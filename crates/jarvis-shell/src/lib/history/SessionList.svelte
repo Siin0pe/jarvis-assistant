@@ -75,7 +75,7 @@
     {#snippet retry()}
       <Button class="retry" onclick={() => void list.search(text)}>{texts.history.retry}</Button>
     {/snippet}
-    <Message as="div" class="note history-failure" role="alert" action={retry}>
+    <Message as="div" class="history-failure" role="alert" action={retry}>
       <p>{message(list.failure)}</p>
     </Message>
   {:else if list.sessions.length === 0}
@@ -107,7 +107,7 @@
       {#snippet retryMore()}
         <Button variant="quiet" class="retry" onclick={() => void list.more()}>{texts.history.retry}</Button>
       {/snippet}
-      <Message as="div" class="note history-more-failure" role="alert" action={retryMore}>
+      <Message as="div" class="history-more-failure" role="alert" action={retryMore}>
         <p>{texts.history.moreFailed}</p>
       </Message>
     {/if}
