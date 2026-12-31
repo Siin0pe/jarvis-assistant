@@ -40,7 +40,13 @@ pub(super) fn write_at(
     arguments: &mut UpdateArgs,
     now_ms: u64,
 ) -> Result<Option<ZonedDateTime>, RemindersError> {
-    if arguments.day.trim().is_empty() && arguments.time.trim().is_empty() {
+    let repeat = arguments.repeat.unwrap_or(reminder.repeat);
+    let days = arguments.days.as_deref().unwrap_or(&reminder.days);
+    // The model sends the pattern again as it was: that is no new one.
+    let new_pattern = repeat != reminder.repeat || days != reminder.days.as_slice();
+    // New weekdays with no code still need a first day among them.
+    let restarts = new_pattern && arguments.at.is_none() && day_code::picks_weekdays(repeat, days);
+    if arguments.day.trim().is_empty() && arguments.time.trim().is_empty() && !restarts {
         return Ok(None);
     }
     let zone = arguments.time_zone.as_ref().unwrap_or(&reminder.time_zone);
@@ -60,9 +66,6 @@ pub(super) fn write_at(
     };
     // Words for an hour with no code for it: the old hour would be wrong.
     let keeps_time = !arguments.said().has_time();
-    let repeat = arguments.repeat.unwrap_or(reminder.repeat);
-    let days = arguments.days.as_deref().unwrap_or(&reminder.days);
-    let new_pattern = arguments.repeat.is_some() || arguments.days.is_some();
     let day = if new_pattern {
         day_code::first_day(&arguments.day, repeat, days)
     } else {
@@ -94,7 +97,7 @@ pub(super) fn write_at(
             (repeat == Repeat::Once).then_some(ends),
         ),
         // A day named for the next ring is the user's, on or off the pattern.
-        Moment::At(at) if !new_pattern && !day.is_empty() => (at, None),
+        Moment::At(at) if !new_pattern && !day.is_empty() && at >= now.datetime() => (at, None),
         Moment::At(at) => (day_code::on_repeat(at, repeat, days), None),
     };
     arguments.at = Some(at.to_string());

@@ -455,6 +455,20 @@ async fn a_changed_repeat_keeps_its_hour_and_skips_no_day() {
             false,
             json!({ "day": "friday", "time": "", "days": ["friday"] }),
         ),
+        // New days with no code still start on one of them.
+        (
+            "weekly",
+            json!(["monday"]),
+            false,
+            json!({ "day": "", "time": "", "days": ["friday"] }),
+        ),
+        // The days sent again as they were leave the named day alone.
+        (
+            "weekly",
+            json!(["monday"]),
+            false,
+            json!({ "day": "friday", "time": "19:00", "days": ["monday"] }),
+        ),
     ] {
         let dir = tempfile::tempdir().expect("tempdir");
         let server = afternoon(&dir);
