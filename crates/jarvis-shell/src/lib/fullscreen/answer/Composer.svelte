@@ -337,14 +337,14 @@
 
   /* The field's width leaves the telemetry on two lines at 1280 px beside
      the longest button. */
-  form {
-    --field-width: clamp(220px, 24vw, 420px);
+  form :global(.hud-field-box.line) {
+    width: clamp(220px, 24vw, 420px);
   }
 
   /* Beside « Mettre l'écoute en pause », the row leaves the voice's button in
      the window, 960 px wide at least: 830 px is the rest of the row. */
-  .beside form {
-    --field-width: clamp(130px, min(24vw, 100vw - 830px), 420px);
+  .beside form :global(.hud-field-box.line) {
+    width: clamp(130px, min(24vw, 100vw - 830px), 420px);
   }
 
   /* Over the answer's end: on a ground of its own, never past a quarter of

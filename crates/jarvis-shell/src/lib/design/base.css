@@ -351,7 +351,6 @@ a:hover {
 }
 
 .hud-field-box.line {
-  width: var(--field-width, auto);
   min-height: var(--target-min);
   padding: 0 var(--space-4);
   border: 0;
