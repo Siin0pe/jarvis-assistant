@@ -61,8 +61,11 @@ impl Inner {
             else {
                 return state;
             };
-            let stale = entry.unlinking || &entry.state != seen || entry.run.is_some();
-            if stale || entry.state == state {
+            if entry.unlinking
+                || &entry.state != seen
+                || entry.run.is_some()
+                || entry.state == state
+            {
                 (false, entry.state.clone())
             } else {
                 entry.state = state.clone();
