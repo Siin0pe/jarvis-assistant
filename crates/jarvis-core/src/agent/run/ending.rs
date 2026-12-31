@@ -143,6 +143,24 @@ pub(super) async fn say_partly_read(
     emit(events, cancel, EngineEvent::TextDelta(text + "\n")).await
 }
 
+/// Says that only `given` of the `asked` lines of the file `name` are read, in
+/// the turn's language: told by a note alone, the model gave twelve lines as
+/// the fifty asked for.
+pub(super) async fn say_lines_cut(
+    lang: Lang,
+    name: &str,
+    given: usize,
+    asked: usize,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<(), Stop> {
+    // A name came with its file: on one line, whatever it holds.
+    let name = name.replace(char::is_control, " ");
+    let count = |lines: usize| i64::try_from(lines).unwrap_or(i64::MAX);
+    let text = messages::long_file_lines_cut(lang, &name, count(given), count(asked));
+    emit(events, cancel, EngineEvent::TextDelta(text + "\n")).await
+}
+
 /// Ends the turn after an answer cut by its length limit: on the plugins'
 /// `words` when some wait, as the cut text was not said.
 pub(super) async fn after_cut(

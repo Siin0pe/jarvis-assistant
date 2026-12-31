@@ -18,6 +18,7 @@ images-unseen = Je ne peux pas voir { $names } : le modèle choisi ne lit pas le
 images-not-opened = Je n'ai pas pu ouvrir { $names } : vérifie dans Fonctions que la lecture des fichiers est activée.
 long-file-reading = C'est un long fichier, je le lis en entier.
 long-file-partly-read = { $name } est trop long pour que je le lise en entier : je n'en lis que le début.
+long-file-lines-cut = { $name } : tu demandes { $asked } lignes, c'est trop à la fois, je n'en prends que { $given }.
 update-installing = Jarvis se met à jour : redemande dans un instant.
 voice-cannot-speak = Cette voix ne peut pas parler pour l'instant.
 voices-unreadable = Les voix installées ne peuvent pas être lues.

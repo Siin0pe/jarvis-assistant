@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 
 use jarvis_protocol::{
-    CORE_PLUGIN, CORE_TOOLS, CatalogueId, ChatMessage, ChatRequest, MemoryItem, PluginId, Thinking,
-    ToolSpec, TurnContext,
+    CORE_PLUGIN, CORE_TOOLS, CatalogueId, ChatMessage, ChatRequest, MemoryItem, PluginId, Sampling,
+    Thinking, ToolSpec, TurnContext,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -207,6 +207,7 @@ pub(super) async fn prepare(
         messages,
         tools: specs,
         thinking: Thinking::from_setting(context.thinking),
+        sampling: Sampling::Server,
     };
     let retry = pending.map_or_else(Retry::default, Retry::awaiting);
     let with_tools = budget.less_tools(&request.tools);

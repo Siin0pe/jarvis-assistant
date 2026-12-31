@@ -81,7 +81,7 @@ pub use attachment::{AttachedFiles, AttachedFilesError};
 pub use autostart::Autostart;
 pub use chat::{
     ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, FinishReason, RequestedToolCall,
-    Thinking,
+    Sampling, Thinking,
 };
 pub use command::{Command, CommandError, CommandOutcome, CoreStatus, HudScreen};
 pub use connection::{

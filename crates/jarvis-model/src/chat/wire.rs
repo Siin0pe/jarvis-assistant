@@ -8,8 +8,8 @@
 //! strings, checked later by the agent loop (ADR-0007).
 
 use jarvis_protocol::{
-    ChatError, ChatMessage, ChatRequest, RequestedToolCall, Thinking, ToolContent, ToolSpec,
-    link_line,
+    ChatError, ChatMessage, ChatRequest, RequestedToolCall, Sampling, Thinking, ToolContent,
+    ToolSpec, link_line,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -40,6 +40,9 @@ fn request_body_with_choices(request: &ChatRequest, choices: Option<&[&str]>) ->
     // tokens, and the answer follows.
     if let Thinking::Budget(tokens) = request.thinking {
         body["thinking_budget_tokens"] = Value::from(tokens);
+    }
+    if request.sampling == Sampling::MostLikely {
+        body["temperature"] = Value::from(0);
     }
     if !request.tools.is_empty() {
         body["tools"] = request.tools.iter().map(tool).collect();
@@ -245,7 +248,9 @@ mod tests {
         );
     }
 
-    use super::{ChatMessage, ChatRequest, Thinking, Timings, ToolSpec, json, request_body};
+    use super::{
+        ChatMessage, ChatRequest, Sampling, Thinking, Timings, ToolSpec, json, request_body,
+    };
 
     fn request(tools: Vec<ToolSpec>) -> ChatRequest {
         ChatRequest {
@@ -253,6 +258,7 @@ mod tests {
             messages: vec![ChatMessage::System("Tu es Jarvis.".into())],
             tools,
             thinking: Thinking::Off,
+            sampling: Sampling::Server,
         }
     }
 

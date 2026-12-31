@@ -99,6 +99,7 @@ messages! {
     images_not_opened(names: &str) => "images-not-opened";
     long_file_reading() => "long-file-reading";
     long_file_partly_read(name: &str) => "long-file-partly-read";
+    long_file_lines_cut(name: &str, given: i64, asked: i64) => "long-file-lines-cut";
     update_installing() => "update-installing";
     voice_cannot_speak() => "voice-cannot-speak";
     voices_unreadable() => "voices-unreadable";

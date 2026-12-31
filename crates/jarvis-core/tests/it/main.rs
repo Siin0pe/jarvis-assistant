@@ -21,6 +21,7 @@ mod agent_ids;
 mod agent_leak;
 mod agent_link_account;
 mod agent_long_file;
+mod agent_long_file_lines;
 mod agent_loop;
 mod agent_mail_claims;
 mod agent_many_tools;

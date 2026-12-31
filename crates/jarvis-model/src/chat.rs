@@ -8,7 +8,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use jarvis_protocol::{
     AnswerStream, ChatError, ChatEvent, ChatMessage, ChatModel, ChatRequest, Lang, ModelEndpoint,
-    ModelServer, SpeechJudge, SpokenIntent, Thinking, ToolContent,
+    ModelServer, Sampling, SpeechJudge, SpokenIntent, Thinking, ToolContent,
 };
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Client, StatusCode};
@@ -211,6 +211,7 @@ impl SpeechJudge for LocalModel {
             ],
             tools: Vec::new(),
             thinking: Thinking::Off,
+            sampling: Sampling::Server,
         };
         let mut stream = self
             .client
