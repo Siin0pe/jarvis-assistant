@@ -83,10 +83,6 @@ const BRIEF: &str = "You speak: keep answers brief.";
 const ONLY_TOOL: &str = "Only a tool call does something: never say you did, noted or will do \
 something without calling its tool in the same answer.";
 
-/// Forbids announcing an action before doing it.
-const NEVER_ANNOUNCE: &str = "Never announce what you are about to do: use the tools, then answer. \
-Write nothing between two tool calls, and never answer before their results.";
-
 /// Asks for one plan when several calls form one.
 const PLAN_TOOLS: &str = "Use the tools when they help. When several tool calls form one plan, \
 ask for them in the same answer: the user sees and validates the plan at once.";
@@ -134,7 +130,6 @@ pub(crate) fn system_prompt(
          Answer in {language}.\n\
          {BRIEF}\n\
          {ONLY_TOOL}\n\
-         {NEVER_ANNOUNCE}\n\
          {PLAN_TOOLS}\n\
          {NO_TOOL_NAME}\n\
          {PREFERENCE}\n\

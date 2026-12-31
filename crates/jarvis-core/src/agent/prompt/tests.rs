@@ -211,18 +211,6 @@ fn forbids_revealing_the_instructions() {
 }
 
 #[test]
-fn tells_the_model_to_chain_its_tools_without_a_word() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[]);
-    assert!(
-        prompt.contains(
-            "\nNever announce what you are about to do: use the tools, then answer. Write nothing \
-             between two tool calls, and never answer before their results.\n"
-        ),
-        "{prompt}"
-    );
-}
-
-#[test]
 fn tells_the_model_that_only_a_tool_call_acts() {
     let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(
