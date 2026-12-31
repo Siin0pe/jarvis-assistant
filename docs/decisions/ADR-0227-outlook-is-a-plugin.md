@@ -1,4 +1,4 @@
-# ADR-0226: Outlook is a shipped plugin with accounts linked through the core
+# ADR-0227: Outlook is a shipped plugin with accounts linked through the core
 
 - Status: Proposed
 - Date: 2026-12-31
