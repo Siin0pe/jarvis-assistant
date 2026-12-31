@@ -401,16 +401,23 @@ async fn a_conversation_deleted_while_it_is_resumed_stays_deleted() {
 #[tokio::test]
 async fn deleting_a_running_conversation_ends_its_turn_first() {
     let engine = Arc::new(DrivenEngine::default());
-    let (orchestrator, mut events, _history, _sessions) = with_engine(engine.clone());
+    let (orchestrator, mut events, history, sessions) = with_engine(engine.clone());
     let running = orchestrator.submit(ask("en cours")).await.unwrap();
     engine.send(EngineEvent::TextDelta("début".into()));
     until(&mut events, |e| matches!(e.event, Event::TurnDelta { .. })).await;
     let open = orchestrator.session().id;
 
     assert_eq!(
-        handle(&orchestrator, Command::HistoryDelete { session_id: open }).await,
+        handle(
+            &orchestrator,
+            Command::HistoryDelete {
+                session_id: open.clone()
+            }
+        )
+        .await,
         CommandOutcome::Accepted
     );
+    assert_ne!(orchestrator.session().id, open, "not left open");
     let ended = until_ended(&mut events, &running).await;
     assert!(matches!(
         ended.last().unwrap().event,
@@ -419,4 +426,6 @@ async fn deleting_a_running_conversation_ends_its_turn_first() {
             ..
         }
     ));
+    sessions.flush().await;
+    assert_eq!(history.session(&open), None, "never recorded");
 }

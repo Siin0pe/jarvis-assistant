@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
 import { Navigator } from "../nav/navigator.svelte";
 import { DEFAULT_SECTION } from "../nav/screen";
+import { CLOSED_KEY } from "../notices/update";
 import onboardingFixture from "../protocol/fixtures/outcomes/onboarding.get.json";
 import pluginList from "../protocol/fixtures/outcomes/plugin.list.json";
 import type { Command } from "../protocol/Command";
@@ -128,6 +129,19 @@ describe("a downloaded update", () => {
   it("shows its notice by the core's", () => {
     const { root } = waiting();
     expect(find(root, ".notice.update .text").textContent).toBe("Version 0.2.0 prête");
+  });
+
+  it("keeps the gear's mark once its notice is closed", () => {
+    try {
+      localStorage.removeItem(CLOSED_KEY);
+      const { root } = waiting();
+      find<HTMLButtonElement>(root, 'button[aria-label="Fermer : Version 0.2.0 prête"]').click();
+      flushSync();
+      expect(root.querySelector(".notice.update")).toBeNull();
+      expect(root.querySelector('button[aria-label="Réglages · mise à jour prête"] .mark')).not.toBeNull();
+    } finally {
+      localStorage.removeItem(CLOSED_KEY);
+    }
   });
 
   it("leaves the gear plain and its page the default one while none waits", () => {
