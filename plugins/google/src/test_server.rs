@@ -201,19 +201,19 @@ fn result_for(name: &str, error: Option<&'static str>) -> Value {
         })),
         _ => None,
     };
-    match structured {
-        Some(structured) => json!({
-            "resultType": "complete",
-            "content": [{ "type": "text", "text": "ok" }],
-            "structuredContent": structured,
-            "isError": false,
-        }),
-        None => json!({
+    let Some(structured) = structured else {
+        return json!({
             "resultType": "complete",
             "content": [{ "type": "text", "text": "done" }],
             "isError": false,
-        }),
-    }
+        });
+    };
+    json!({
+        "resultType": "complete",
+        "content": [{ "type": "text", "text": "ok" }],
+        "structuredContent": structured,
+        "isError": false,
+    })
 }
 
 fn method_error(id: &Value, message: &str) -> Value {
