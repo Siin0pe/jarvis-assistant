@@ -24,8 +24,8 @@ const NOT_SHOWN: &str = " (arguments not shown: never guess them)";
 /// [`CARD_LEFT`], then the calls that asked. `None` for a plan that follows
 /// text from outside (ADR-0030): made again in a turn that read none of it,
 /// a step could run without the card it had. A call's arguments are left out
-/// past [`MAX_ARGUMENTS`] in all, or when they hold an « @ »: an address read
-/// here would count as given by the user (`agent/given/people.rs`).
+/// past [`MAX_ARGUMENTS`] in all, or when they hold an « @ » (ADR-0190); an
+/// address read here would give none (ADR-0221).
 fn card_left(plan: &ToolPlan) -> Option<String> {
     if !plan.untrusted_sources.is_empty() {
         return None;

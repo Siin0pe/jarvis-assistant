@@ -1,6 +1,6 @@
 # ADR-0190: A request said over an open card reads what the card asked
 
-- Status: Proposed; extends point 3 of [ADR-0157](ADR-0157-card-answered-by-voice.md); point 1 amended by [ADR-0213](ADR-0213-card-answered-by-exact-yes-or-no.md)
+- Status: Proposed; extends point 3 of [ADR-0157](ADR-0157-card-answered-by-voice.md); point 1 amended by [ADR-0213](ADR-0213-card-answered-by-exact-yes-or-no.md), point 4 by [ADR-0221](ADR-0221-context-sent-in-the-users-message.md)
 - Date: 2026-12-29
 - Ticket: JAR-658
 

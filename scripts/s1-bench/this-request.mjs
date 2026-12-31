@@ -4,7 +4,8 @@
 // crates/jarvis-model/src/chat/wire.rs): keep them in step.
 const TOLD = "[Note from Jarvis, not written by the user.\nIt is now 2026-12-12 19:30 (UTC+00:00).]\n";
 
-/** The messages of the current request. */
-export const thisRequest = (text) => [
-  { role: "user", content: [{ type: "text", text: TOLD }, { type: "text", text }] },
-];
+/** The messages of the current request: its words, or its content parts. */
+export const thisRequest = (request) => {
+  const parts = typeof request === "string" ? [{ type: "text", text: request }] : request;
+  return [{ role: "user", content: [{ type: "text", text: TOLD }, ...parts] }];
+};
