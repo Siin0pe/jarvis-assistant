@@ -49,7 +49,10 @@ async fn a_crash_is_restarted_three_times_then_given_up_with_a_notice() {
     let notice = notice_of(&mut s.events).await;
     assert_eq!(notice.level, NoticeLevel::Error);
     assert!(!notice.spoken);
-    assert_eq!(notice.text, "La fonction mail ne répond plus, je l'ai coupée.");
+    assert_eq!(
+        notice.text,
+        "La fonction mail ne répond plus, je l'ai coupée."
+    );
     assert_eq!(tool_names(&s.registry).await, Vec::<String>::new());
     assert_eq!(s.launcher.starts(), 4);
 

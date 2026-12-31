@@ -11,8 +11,8 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 use super::builtin::BuiltinPlugin;
-use super::notices::VoiceOutput;
 use super::down_notice::DownNotice;
+use super::notices::VoiceOutput;
 use super::registry::ToolRegistry;
 use super::restarts::Restarts;
 use crate::events::EventBus;
