@@ -80,7 +80,11 @@ async fn without_an_account_every_tool_says_what_to_set() {
         ("mail.thread", json!({ "uid": 1 })),
         (
             "mail.send",
-            json!({ "to": "paul@example.org", "subject": "Devis", "body": "Bonjour" }),
+            json!({
+                "to": [{ "email": "paul@example.org" }],
+                "subject": "Devis",
+                "body": "Bonjour"
+            }),
         ),
     ] {
         let (outcome, text) = call(session.as_ref(), tool, arguments).await;

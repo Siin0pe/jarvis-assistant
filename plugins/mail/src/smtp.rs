@@ -12,15 +12,15 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use lettre::message::header::ContentType;
-use lettre::message::{Mailbox as Address, MessageBuilder};
+use lettre::message::{Mailbox, MessageBuilder};
 use lettre::transport::smtp::authentication::{Credentials, Mechanism};
 use lettre::transport::smtp::client::{Tls, TlsParameters};
-use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
+use lettre::{Address, AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 use tokio::time::{Instant, timeout_at};
 
 use crate::account::{Account, Password, Security, Sender};
 use crate::error::MailError;
-use crate::outbox::{Outbox, Outgoing, RECIPIENTS_MAX, Sent};
+use crate::outbox::{Outbox, Outgoing, Person, RECIPIENTS_MAX, Sent};
 
 /// How long the login and the sending may take together: within a call's
 /// time.
@@ -100,7 +100,7 @@ impl SmtpOutbox {
 
     /// The message `mail` becomes, from the account's address.
     fn message(&self, mail: &Outgoing) -> Result<(Message, Vec<String>), MailError> {
-        let from = Address::from_str(&self.sender.address).map_err(|error| {
+        let from = Mailbox::from_str(&self.sender.address).map_err(|error| {
             MailError::Invalid(format!("the address setting is not usable: {error}"))
         })?;
         let to = recipients(&mail.to)?;
@@ -117,13 +117,13 @@ impl SmtpOutbox {
             .message_id(Some(format!("<{}@{domain}>", uuid::Uuid::now_v7())))
             .date_now();
         let mut sent_to = Vec::with_capacity(to.len() + cc.len());
-        for address in to {
-            sent_to.push(address.email.to_string());
-            builder = builder.to(address);
+        for mailbox in to {
+            sent_to.push(mailbox.email.to_string());
+            builder = builder.to(mailbox);
         }
-        for address in cc {
-            sent_to.push(address.email.to_string());
-            builder = builder.cc(address);
+        for mailbox in cc {
+            sent_to.push(mailbox.email.to_string());
+            builder = builder.cc(mailbox);
         }
         if let Some(id) = &mail.in_reply_to {
             builder = builder.in_reply_to(format!("<{id}>"));
@@ -215,50 +215,36 @@ impl SmtpOutbox {
     }
 }
 
-/// The addresses of `text`, comma separated, `Name <address>` or
-/// `address`. Each piece holds exactly one address, so the mail goes to
-/// what the card showed and to nothing more.
-fn recipients(text: &str) -> Result<Vec<Address>, MailError> {
-    let mut addresses = Vec::new();
-    for piece in split(text) {
-        let piece = piece.trim();
-        if piece.is_empty() {
-            continue;
-        }
-        let refused = || MailError::Invalid(format!("{piece:?} is not one mail address"));
-        let address = Address::from_str(piece).map_err(|error| {
-            MailError::Invalid(format!("{piece:?} is not one mail address: {error}"))
+/// The mailboxes of `people`: each holds exactly one address, so the mail
+/// goes to what the card showed and to nothing more.
+fn recipients(people: &[Person]) -> Result<Vec<Mailbox>, MailError> {
+    let mut mailboxes = Vec::with_capacity(people.len());
+    for person in people {
+        let email = person.email.trim();
+        let refused = || MailError::Invalid(format!("{:?} is not one mail address", person.email));
+        let address = Address::from_str(email).map_err(|error| {
+            MailError::Invalid(format!(
+                "{:?} is not one mail address: {error}",
+                person.email
+            ))
         })?;
+        let address_text: &str = address.as_ref();
         // A quoted local part can hide a second address from the core's guard.
-        if piece.matches('@').count() != 1
-            || address.email.user().contains('"')
-            || !piece.contains(&address.email.to_string())
+        if email.matches('@').count() != 1
+            || address.user().contains('"')
+            || !email.contains(address_text)
         {
             return Err(refused());
         }
-        addresses.push(address);
+        let name = person
+            .name
+            .as_deref()
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned);
+        mailboxes.push(Mailbox::new(name, address));
     }
-    Ok(addresses)
-}
-
-/// `text` cut at each comma that is outside quotes and angle brackets.
-fn split(text: &str) -> Vec<&str> {
-    let mut pieces = Vec::new();
-    let (mut quoted, mut bracketed, mut start) = (false, false, 0);
-    for (at, c) in text.char_indices() {
-        match c {
-            '"' => quoted = !quoted,
-            '<' if !quoted => bracketed = true,
-            '>' if !quoted => bracketed = false,
-            ',' | ';' if !quoted && !bracketed => {
-                pieces.push(&text[start..at]);
-                start = at + 1;
-            }
-            _ => {}
-        }
-    }
-    pieces.push(&text[start..]);
-    pieces
+    Ok(mailboxes)
 }
 
 #[cfg(test)]

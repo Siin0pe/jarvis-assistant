@@ -21,6 +21,17 @@ pub(crate) fn list() -> Vec<Tool> {
             "description": "A mail's uid in its folder, as mail.list gives it."
         })
     };
+    let person = || {
+        json!({
+            "type": "object",
+            "properties": {
+                "name": { "type": "string", "description": "The person's name, when known." },
+                "email": { "type": "string", "description": "The person's mail address." }
+            },
+            "required": ["email"],
+            "additionalProperties": false
+        })
+    };
     vec![
         Tool::new(
             MailTool::List.name(),
@@ -64,8 +75,8 @@ pub(crate) fn list() -> Vec<Tool> {
             rmcp::object!({
                 "type": "object",
                 "properties": {
-                    "to": { "type": "string", "description": "Recipients, comma separated, Name <address> or address." },
-                    "cc": { "type": "string", "description": "Copies, comma separated." },
+                    "to": { "type": "array", "minItems": 1, "items": person(), "description": "Recipients, one address each." },
+                    "cc": { "type": "array", "minItems": 1, "items": person(), "description": "Copies, one address each." },
                     "subject": { "type": "string", "description": "The subject." },
                     "body": { "type": "string", "description": "The text." },
                     "reply": {

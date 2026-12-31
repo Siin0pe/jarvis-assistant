@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use parking_lot::Mutex;
+use serde_json::json;
 use tokio_util::sync::CancellationToken;
 
 use super::args::{ListArgs, ReplyArg, SendArgs, ThreadArgs};
@@ -17,7 +18,7 @@ use crate::discovery::ServerDirectory;
 use crate::error::{MailError, Proposal, ProposedSecurity, ProposedServer};
 use crate::mailbox::{Attachment, Folder, Mail, Mailbox, Session};
 use crate::names::MailTool;
-use crate::outbox::{Outbox, Outgoing, Sent};
+use crate::outbox::{Outbox, Outgoing, Person, Sent};
 
 /// One folder of [`FakeMailbox`].
 #[derive(Clone)]
@@ -156,7 +157,12 @@ impl Outbox for FakeOutbox {
     async fn send(&self, mail: &Outgoing) -> Result<Sent, MailError> {
         self.0.lock().push(mail.clone());
         Ok(Sent {
-            recipients: vec![mail.to.clone()],
+            recipients: mail
+                .to
+                .iter()
+                .chain(&mail.cc)
+                .map(|person| person.email.clone())
+                .collect(),
         })
     }
 }
@@ -220,12 +226,57 @@ fn deadline() -> Deadline {
 
 fn send(subject: &str) -> SendArgs {
     SendArgs {
-        to: "paul@example.org".to_owned(),
-        cc: String::new(),
+        to: vec![Person {
+            name: None,
+            email: "paul@example.org".to_owned(),
+        }],
+        cc: Vec::new(),
         subject: subject.to_owned(),
         body: "Bonjour".to_owned(),
         reply: None,
     }
+}
+
+#[test]
+fn send_args_lists_recipients_and_copies_as_people() {
+    let args: SendArgs = serde_json::from_value(json!({
+        "to": [
+            { "email": "paul@example.org" },
+            { "name": "Léa", "email": "lea@example.org" }
+        ],
+        "cc": [{ "name": "Ana", "email": "ana@example.org" }],
+        "subject": "Devis",
+        "body": "Bonjour"
+    }))
+    .unwrap();
+    assert_eq!(
+        args.to,
+        [
+            Person {
+                name: None,
+                email: "paul@example.org".to_owned(),
+            },
+            Person {
+                name: Some("Léa".to_owned()),
+                email: "lea@example.org".to_owned(),
+            },
+        ]
+    );
+    assert_eq!(
+        args.cc,
+        [Person {
+            name: Some("Ana".to_owned()),
+            email: "ana@example.org".to_owned(),
+        }]
+    );
+    assert!(
+        serde_json::from_value::<SendArgs>(json!({
+            "to": "paul@example.org",
+            "subject": "Devis",
+            "body": "Bonjour"
+        }))
+        .is_err()
+    );
 }
 
 fn reply_to(uid: u32) -> ReplyArg {

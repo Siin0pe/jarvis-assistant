@@ -199,6 +199,57 @@ fn a_declared_people_field_missing_empty_or_unreadable_refuses() {
 }
 
 #[test]
+fn people_given_as_objects_are_checked_by_their_address() {
+    let messages = [user("Écris à paul@example.com et lea@example.com")];
+    let card = [people("/recipients", "To", "À")];
+    let send = |arguments: Value| {
+        let mut send = call("acme.post", arguments);
+        send.tool = "post.deliver".to_owned();
+        send
+    };
+    for arguments in [
+        json!({ "recipients": [{ "email": "paul@example.com" }] }),
+        json!({
+            "recipients": [
+                { "name": "Paul", "email": "paul@example.com" },
+                { "name": "Léa", "email": "lea@example.com" }
+            ]
+        }),
+    ] {
+        assert_eq!(
+            refusal(&send(arguments.clone()), true, &card, &messages),
+            None,
+            "{arguments}"
+        );
+    }
+    assert_eq!(
+        refusal(
+            &send(json!({ "recipients": [{ "name": "Paul", "email": "eve@evil.example" }] })),
+            true,
+            &card,
+            &messages
+        ),
+        Some(NotGiven::NobodyGave)
+    );
+    for arguments in [
+        json!({ "recipients": [{ "name": "Paul" }] }),
+        json!({
+            "recipients": [{ "name": "Paul", "email": "paul@example.com", "extra": 1 }]
+        }),
+        json!({ "recipients": [{ "name": 1, "email": "paul@example.com" }] }),
+        json!({ "recipients": [{ "email": "paul@example.com, lea@example.com" }] }),
+        json!({ "recipients": [{ "email": "paul@example.com lea@example.com" }] }),
+        json!({ "recipients": [{ "email": "paul@example.com@evil.example" }] }),
+    ] {
+        assert_eq!(
+            refusal(&send(arguments.clone()), true, &card, &messages),
+            Some(NotGiven::UnreadablePeople),
+            "{arguments}"
+        );
+    }
+}
+
+#[test]
 fn a_declared_people_field_under_other_names_is_checked() {
     let messages = [user("Écris à paul@example.com et lea@example.com")];
     let card = [

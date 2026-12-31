@@ -103,7 +103,7 @@ pub(super) fn people_of(call: &ToolCall, card: &[CardField]) -> Option<String> {
         .iter()
         .filter(|field| field.kind == CardFieldKind::People)
         .filter_map(|field| call.arguments.pointer(&field.at))
-        .map(shown)
+        .map(shown_people)
         .filter(|people| !people.is_empty())
         .collect();
     (!people.is_empty()).then(|| people.join(", "))
@@ -125,9 +125,13 @@ pub(super) fn whole(arguments: &Map<String, Value>, card: &[CardField], lang: La
             continue;
         };
         match field.kind {
-            CardFieldKind::Line | CardFieldKind::People => {
+            CardFieldKind::Line => {
                 let label = field.label.as_ref().map_or(key, |label| label.get(lang));
                 lines.push(messages::field_line(lang, label, &shown(value)));
+            }
+            CardFieldKind::People => {
+                let label = field.label.as_ref().map_or(key, |label| label.get(lang));
+                lines.push(messages::field_line(lang, label, &shown_people(value)));
             }
             CardFieldKind::Text => {}
         }
@@ -165,6 +169,40 @@ fn shown(value: &Value) -> String {
             .collect::<Vec<_>>()
             .join(", "),
         other => other.to_string(),
+    }
+}
+
+/// The values of a `people` field: each person with its address, the name
+/// before it when one is given, never alone in its place.
+fn shown_people(value: &Value) -> String {
+    match value {
+        Value::Array(items) => items
+            .iter()
+            .map(shown_person)
+            .collect::<Vec<_>>()
+            .join(", "),
+        other => shown_person(other),
+    }
+}
+
+fn shown_person(value: &Value) -> String {
+    match value {
+        Value::Object(fields) => {
+            let Some(email) = fields.get("email").and_then(Value::as_str) else {
+                return shown(value);
+            };
+            match fields
+                .get("name")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+            {
+                Some(name) => format!("{name} <{email}>"),
+                None => email.to_owned(),
+            }
+        }
+        Value::String(text) => text.clone(),
+        other => shown(other),
     }
 }
 
@@ -316,8 +354,11 @@ mod tests {
                 plugin_id: PluginId::new("jarvis.mail"),
                 tool: "mail.send".to_owned(),
                 arguments: json!({
-                    "to": "paul@example.com",
-                    "cc": "lea@example.com",
+                    "to": [
+                        { "name": "Paul", "email": "paul@example.com" },
+                        { "email": "lea@example.com" }
+                    ],
+                    "cc": [{ "name": "Copie", "email": "copie@example.com" }],
                     "subject": "Devis",
                     "body": "Bonjour Paul.",
                     "reply": { "uid": 4 },
@@ -342,12 +383,16 @@ mod tests {
         });
         assert_eq!(
             said,
-            ["Envoyer un mail à paul@example.com, lea@example.com"]
+            [
+                "Envoyer un mail à Paul <paul@example.com>, lea@example.com, \
+              Copie <copie@example.com>"
+            ]
         );
         assert_eq!(
             calls[0].value.as_deref(),
             Some(
-                "À : paul@example.com\nCopie : lea@example.com\nObjet : Devis\n\
+                "À : Paul <paul@example.com>, lea@example.com\n\
+                 Copie : Copie <copie@example.com>\nObjet : Devis\n\
                  En réponse au mail : uid 4\n\nBonjour Paul."
             )
         );

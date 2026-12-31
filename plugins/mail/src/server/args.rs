@@ -3,6 +3,8 @@
 
 use serde::Deserialize;
 
+use crate::outbox::Person;
+
 /// The folder a call names when it names none.
 pub(crate) const INBOX: &str = "INBOX";
 
@@ -46,9 +48,9 @@ pub(crate) struct ReplyArg {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct SendArgs {
-    pub(crate) to: String,
+    pub(crate) to: Vec<Person>,
     #[serde(default)]
-    pub(crate) cc: String,
+    pub(crate) cc: Vec<Person>,
     pub(crate) subject: String,
     pub(crate) body: String,
     pub(crate) reply: Option<ReplyArg>,
