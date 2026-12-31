@@ -11,7 +11,7 @@ const drawn = ["button", "input", "select", "textarea", "dialog", "svg"];
 // A value written from the markup is out of Stylelint's reach: `style:`
 // directives and computed `style` attributes. A colour, or a number with a
 // unit; `0` stays.
-const hard = String.raw`/(#[0-9a-fA-F]{3}|(rgba?|hsla?)\(|(?<![\w.-])(?!0+(?![\d.]))(\d*\.)?\d+(px|r?em|ch|ex|pt|pc|cm|mm|in|[sld]?v[whib]|[sld]?vmin|[sld]?vmax|cq[a-z]+|m?s|fr)(?![\w-]))/`;
+const hard = String.raw`/(#[0-9a-fA-F]{3}|(?<![\w-])(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|(?<![\w.-])-?(?!0+(?![\d.]))(\d*\.)?\d+(px|r?em|ch|ex|pt|pc|cm|mm|in|[sld]?v[whib]|[sld]?vmin|[sld]?vmax|cq[a-z]+|m?s|fr)(?![\w-]))/i`;
 const written = ["SvelteStyleDirective", "SvelteAttribute[key.name='style']"];
 const hardValues = [
   ...written.flatMap((place) => [
@@ -22,8 +22,15 @@ const hardValues = [
   // A `style:` value that never changes belongs in the style block: a keyword,
   // a percentage or a bare number as much as a length.
   "SvelteStyleDirective[value.length=1] > SvelteLiteral[value!='0']",
-  "SvelteStyleDirective > SvelteMustacheTag > Literal[raw!=/^(0|null)$/]",
-  "SvelteStyleDirective > SvelteMustacheTag > ConditionalExpression > Literal[raw!=/^(0|null)$/]",
+  // The expressions whose own literals are the value, not a test or an argument.
+  ...[
+    "",
+    "> UnaryExpression",
+    "> LogicalExpression",
+    "> ConditionalExpression",
+    "> ConditionalExpression > UnaryExpression",
+    "> ConditionalExpression > ConditionalExpression",
+  ].map((path) => `SvelteStyleDirective > SvelteMustacheTag ${path} > Literal[raw!=/^(0|null)$/]`),
 ].map((selector) => ({ selector, message: "A hard value: use a token of design/tokens.css." }));
 
 // `<svelte:element this="button">` is a button too.
@@ -31,7 +38,7 @@ const remade = drawn.map((element) => {
   const tag = "SvelteElement[name.name='svelte:element'] > SvelteStartTag";
   return {
     // The parser reads `this="…"` as an attribute, `this={…}` as a directive.
-    selector: `${tag} > SvelteAttribute[key.name='this'] > SvelteLiteral[value='${element}'], ${tag} > SvelteSpecialDirective[kind='this'] > Literal[value='${element}']`,
+    selector: `${tag} > SvelteAttribute[key.name='this'] > SvelteLiteral[value='${element}'], ${tag} > SvelteSpecialDirective[kind='this'] Literal[value='${element}']`,
     message: `A <${element}> is drawn by lib/ui/ alone.`,
   };
 });

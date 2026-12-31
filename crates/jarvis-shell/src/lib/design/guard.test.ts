@@ -61,6 +61,14 @@ describe("the HUD's markup", () => {
     "style:top={n ? `${n}px` : '3px'}",
     'style={"color: rgb(1 2 3)"}',
     'style="top: 3px; left: {n}px"',
+    'style="margin-top: -3px; left: {n}px"',
+    "style:transform={n ? `translateX(-14px)` : null}",
+    "style={`color: oklch(0.5 0.1 20)`}",
+    "style={`width: 12PX`}",
+    "style:top={-3}",
+    "style:z-index={n ? -1 : null}",
+    'style:width={n ? (n > 1 ? "50%" : null) : null}',
+    'style:width={n ?? "50%"}',
   ])("writes no hard value in %s", async (attribute) => {
     expect(await markup(`<p ${attribute}>a</p>`)).toContain("no-restricted-syntax");
     expect(await markup(`<p ${attribute}>a</p>`, "src/lib/ui/Foo.svelte")).toContain("no-restricted-syntax");
@@ -71,12 +79,18 @@ describe("the HUD's markup", () => {
     'style:margin="0"',
     "style:opacity={n === 1 ? 0 : null}",
     "style:transform={n ? `translateY(${n}px)` : null}",
+    "style:transform={slide(-1, n)}",
+    "style:margin-top={`calc(var(--space-8) * ${-n})`}",
   ])("accepts %s", async (attribute) => {
     expect(await markup(`<p ${attribute}>a</p>`)).toEqual([]);
   });
 
   it('writes no control as a <svelte:element> outside the components', async () => {
-    for (const code of ['<svelte:element this="button"></svelte:element>', '<svelte:element this={"input"}></svelte:element>']) {
+    for (const code of [
+      '<svelte:element this="button"></svelte:element>',
+      '<svelte:element this={"input"}></svelte:element>',
+      '<svelte:element this={n ? "a" : "button"}></svelte:element>',
+    ]) {
       expect(await markup(code)).toContain("no-restricted-syntax");
       expect(await markup(code, "src/lib/ui/Foo.svelte")).toEqual([]);
     }
