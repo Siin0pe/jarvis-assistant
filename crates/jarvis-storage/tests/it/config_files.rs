@@ -3,7 +3,7 @@
 
 use std::fs;
 
-use jarvis_protocol::{Appearance, Theme};
+use jarvis_protocol::{Appearance, PluginId, Theme};
 use jarvis_storage::{Config, StorageError, TomlErrorKind, load_permissions};
 
 #[test]
@@ -175,4 +175,36 @@ fn a_wrong_setting_is_refused_by_the_name_of_its_key() {
     };
     let details = error.toml_details().expect("the toml error is kept");
     assert!(details.to_string().contains("idleTimeoutMs"), "{details}");
+}
+
+#[test]
+fn an_old_hide_upcoming_switch_keeps_the_sources_it_hid_hidden() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    fs::write(
+        &path,
+        "[settings.display]\nhideUpcoming = true\n\n[connections.agenda-1]\nname = \"Google Agenda\"\nurl = \"https://calendarmcp.googleapis.com/mcp/v1\"\n",
+    )
+    .unwrap();
+    assert_eq!(
+        Config::load(&path)
+            .unwrap()
+            .settings
+            .display
+            .hidden_home_lines,
+        [
+            PluginId::new("jarvis.reminders"),
+            PluginId::new("mcp:agenda-1"),
+        ]
+    );
+
+    fs::write(&path, "[settings.display]\nhideUpcoming = false\n").unwrap();
+    assert_eq!(
+        Config::load(&path)
+            .unwrap()
+            .settings
+            .display
+            .hidden_home_lines,
+        [] as [PluginId; 0]
+    );
 }

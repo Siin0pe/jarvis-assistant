@@ -1,6 +1,5 @@
-use jarvis_protocol::Sky;
-
 use super::{OpenMeteo, REFRESH_MS, Timestamp, Turn, Watch};
+use crate::forecast::Sky;
 use crate::test_server::Server;
 
 const START: u64 = 1_796_112_000_000;

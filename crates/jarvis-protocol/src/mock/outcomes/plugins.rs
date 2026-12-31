@@ -5,8 +5,9 @@
 use crate::command::CommandOutcome;
 use crate::ids::PluginId;
 use crate::plugin::{
-    EngineSurface, FrontSurface, McpServerDecl, PLUGIN_API, PluginIcon, PluginInfo, PluginManifest,
-    PluginMeta, PluginPermission, PluginState, PluginWindow, ToolAsk, ToolEffect, ToolPolicy,
+    EngineSurface, FrontSurface, HomeCredit, HomeSurface, McpServerDecl, PLUGIN_API, PluginIcon,
+    PluginInfo, PluginManifest, PluginMeta, PluginPermission, PluginState, PluginWindow, ToolAsk,
+    ToolEffect, ToolPolicy,
 };
 use crate::tool::{Localized, ToolLabel};
 
@@ -114,6 +115,7 @@ fn plugin(
                 tools,
             }),
             front: None,
+            home: None,
             settings: Vec::new(),
         },
         state: PluginState::Running,
@@ -222,7 +224,36 @@ fn reminders() -> PluginInfo {
         ],
     );
     reminders.manifest.front = Some(window());
+    reminders.manifest.home = Some(HomeSurface {
+        line: true,
+        credit: None,
+    });
     reminders
+}
+
+/// The weather plugin, with its line under the clock and its credit link.
+fn weather() -> PluginInfo {
+    use PluginPermission::{Network, Notify};
+    let mut weather = plugin(
+        "weather",
+        "Météo",
+        "Reads the weather of the city you typed from Open-Meteo and pushes its line under the clock.",
+        vec![Network, Notify],
+        &["geocoding-api.open-meteo.com", "api.open-meteo.com"],
+        Vec::new(),
+    );
+    weather.manifest.plugin.default_enabled = false;
+    weather.manifest.home = Some(HomeSurface {
+        line: true,
+        credit: Some(HomeCredit {
+            text: Localized::en_fr(
+                "Data: Open-Meteo.com (CC BY 4.0)",
+                "Données : Open-Meteo.com (CC BY 4.0)",
+            ),
+            url: "https://open-meteo.com/".to_owned(),
+        }),
+    });
+    weather
 }
 
 /// `plugin.list`: the built-in plugins, all running.
@@ -258,6 +289,7 @@ pub(super) fn plugin_list() -> CommandOutcome {
                     tool("docx.edit", "Modifier un Word", ASK_LOCAL),
                 ],
             ),
+            weather(),
             reminders(),
             mail_templates(),
             notes(),
@@ -275,7 +307,7 @@ mod tests {
         let CommandOutcome::Plugins { plugins } = super::plugin_list() else {
             panic!("plugin.list answers plugins");
         };
-        assert_eq!(plugins.len(), 6);
+        assert_eq!(plugins.len(), 7);
         for plugin in plugins {
             plugin.manifest.validate().unwrap();
         }

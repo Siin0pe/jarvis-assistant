@@ -6,12 +6,14 @@
 use serde_json::{Value, json};
 
 use crate::event::{Event, EventEnvelope};
-use crate::ids::{PlanId, ToolCallId};
+use crate::home::{HomeEntry, HomeOpen};
+use crate::ids::{PlanId, PluginId, ToolCallId};
 use crate::model::ModelHealth;
 use crate::permission::{AlwaysOffer, Decision, PlannedCall, ToolPlan};
 use crate::plugin::{ToolAsk, ToolEffect};
-use crate::tool::{ToolCall, ToolOutcome};
+use crate::tool::{Localized, ToolCall, ToolOutcome};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
+use crate::units::Timestamp;
 use crate::voice::{Lang, ListenState, VoiceHealth};
 
 use super::script::{Script, tool_call, tool_result};
@@ -69,10 +71,43 @@ fn levels(mut script: Script, count: u64, input: u64, output: u64) -> Script {
     script
 }
 
-/// Jarvis at rest: ready, waiting for « Jarvis ».
+/// The reminder's time: 1 December 2026 at 10:29 in Paris, the day of the
+/// demo's clock.
+const REST_REMINDER_MS: u64 = 1_796_117_340_000;
+
+/// The weather line's end: 1 December 2026 at 10:12 in Paris.
+const REST_WEATHER_END_MS: u64 = 1_796_116_320_000;
+
+/// Jarvis at rest: ready, waiting for « Jarvis », with the weather and the
+/// next reminder under the clock.
 #[must_use]
 pub fn rest() -> Vec<EventEnvelope> {
-    ready(Script::new(None)).done()
+    ready(Script::new(None))
+        .after(
+            0,
+            Event::HomeChanged {
+                lines: vec![
+                    HomeEntry {
+                        source: PluginId::new("jarvis.weather"),
+                        lead: None,
+                        text: Localized::en_fr("4 °C, cloudy", "4 °C, nuageux"),
+                        until_ms: Some(Timestamp::new(REST_WEATHER_END_MS)),
+                        open: Some(HomeOpen::Credit),
+                    },
+                    HomeEntry {
+                        source: PluginId::new("jarvis.reminders"),
+                        lead: Some(Localized::en_fr("10:29", "10:29")),
+                        text: Localized::en_fr(
+                            "Call Alex for dinner",
+                            "Appeler Alex pour le dîner",
+                        ),
+                        until_ms: Some(Timestamp::new(REST_REMINDER_MS)),
+                        open: Some(HomeOpen::Window),
+                    },
+                ],
+            },
+        )
+        .done()
 }
 
 /// Listening paused by the user: the conversation is kept.

@@ -518,7 +518,7 @@ export default [
   },
   {
     name: "edges-upcoming",
-    title: "Plein écran 960 × 600 : le prochain rappel sous la date (?demo=edges&fixture=upcoming_reminder)",
+    title: "Plein écran 960 × 600 : la ligne du rappel sous l'heure (?demo=edges&fixture=upcoming_reminder)",
     demo: "edges",
     query: { fixture: "upcoming_reminder" },
     t: 1000,
@@ -527,7 +527,7 @@ export default [
   },
   {
     name: "edges-weather",
-    title: "Plein écran 960 × 600 : la météo sous la date (?demo=edges&fixture=weather_reading)",
+    title: "Plein écran 960 × 600 : la ligne de la météo sous l'heure (?demo=edges&fixture=weather_reading)",
     demo: "edges",
     query: { fixture: "weather_reading" },
     t: 1000,

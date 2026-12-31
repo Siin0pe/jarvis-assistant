@@ -39,6 +39,7 @@ mod first_launch_recognition;
 mod first_word;
 mod history;
 mod history_changes;
+mod home_line;
 mod hud_journey;
 mod language_model;
 mod launch_settings;

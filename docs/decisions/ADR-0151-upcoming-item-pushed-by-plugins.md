@@ -1,6 +1,6 @@
 # ADR-0151: What comes next is pushed by plugins and kept by the core
 
-- Status: Proposed
+- Status: Proposed; the line under the date, `notifications/jarvis/upcoming`, `upcoming.changed` and `hideUpcoming` superseded by [ADR-0210](ADR-0210-lines-under-the-clock.md)
 - Date: 2026-12-25
 - Ticket: JAR-543, JAR-633
 - Completes: [ADR-0136](ADR-0136-display-settings.md) (display settings)

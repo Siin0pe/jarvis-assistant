@@ -350,6 +350,57 @@
     {
       "manifest": {
         "plugin": {
+          "id": "jarvis.weather",
+          "name": {
+            "en": "Météo"
+          },
+          "description": {
+            "en": "Reads the weather of the city you typed from Open-Meteo and pushes its line under the clock."
+          },
+          "version": "0.1.0",
+          "api": "1",
+          "defaultEnabled": false,
+          "permissions": [
+            "network",
+            "notify"
+          ],
+          "hosts": [
+            "geocoding-api.open-meteo.com",
+            "api.open-meteo.com"
+          ],
+          "requires": [],
+          "icon": "document"
+        },
+        "engine": {
+          "mcp": [
+            {
+              "name": "weather",
+              "bin": "jarvis-weather"
+            }
+          ],
+          "skills": "skills/",
+          "tools": []
+        },
+        "front": null,
+        "home": {
+          "line": true,
+          "credit": {
+            "text": {
+              "en": "Data: Open-Meteo.com (CC BY 4.0)",
+              "fr": "Données : Open-Meteo.com (CC BY 4.0)"
+            },
+            "url": "https://open-meteo.com/"
+          }
+        },
+        "settings": []
+      },
+      "state": {
+        "status": "running"
+      }
+    },
+    {
+      "manifest": {
+        "plugin": {
           "id": "jarvis.reminders",
           "name": {
             "en": "Rappels"
@@ -474,6 +525,9 @@
           "window": {
             "page": "window/index.html"
           }
+        },
+        "home": {
+          "line": true
         },
         "settings": []
       },

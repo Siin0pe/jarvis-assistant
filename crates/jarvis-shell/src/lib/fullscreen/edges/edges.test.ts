@@ -7,11 +7,56 @@ import type { ToolCall } from "../../protocol/ToolCall";
 import { emptyAnswer } from "../../stores/answer";
 import type { Telemetry, TurnView } from "../../stores/hud";
 import { formatClock, untilNextMinute } from "./clock";
+import { creditUrls, nextLineExpiry, visibleLines } from "./home";
 import { activeFunction, functionEntries, loadPlugins, unlisted } from "./functions";
 import { modelLine } from "./model";
 import { UNKNOWN, formatTelemetry, sparkPath } from "./telemetry";
 
 /** French groups thousands with a narrow no-break space. */
+
+describe("visibleLines", () => {
+  const line = (source: string, untilMs: number | null): import("../../protocol/HomeEntry").HomeEntry => ({
+    source,
+    lead: null,
+    text: { en: source, fr: source },
+    untilMs,
+    open: null,
+  });
+
+  it("keeps the order sent, drops the hidden and expired sources before taking three", () => {
+    const lines = [line("a", null), line("b", 2_000), line("c", 1_000), line("d", null), line("e", null)];
+    expect(visibleLines(lines, ["a"], 1_000).map((one) => one.source)).toEqual(["b", "d", "e"]);
+    expect(visibleLines(lines, [], 1_000).map((one) => one.source)).toEqual(["a", "b", "d"]);
+    expect(visibleLines(lines, [], 3_000).map((one) => one.source)).toEqual(["a", "d", "e"]);
+  });
+
+  it("wakes at the next visible line that ends", () => {
+    const lines = [line("a", null), line("b", 5_000), line("c", 2_000), line("d", 3_000)];
+    expect(nextLineExpiry(1_000, lines)).toBe(2_000);
+    expect(nextLineExpiry(1_000, lines, ["c"])).toBe(3_000);
+    expect(nextLineExpiry(1_000, [line("a", null), line("b", 1_000)])).toBeNull();
+  });
+
+  it("reads the credit link of each manifest that declares one", () => {
+    const plugin = (id: string, credit?: { text: { en: string }; url: string }) =>
+      ({
+        manifest: {
+          plugin: { id, name: { en: id }, description: { en: "" }, version: "0.1.0", api: "1", defaultEnabled: true, permissions: [], hosts: [], requires: [] },
+          engine: null,
+          front: null,
+          ...(credit === undefined ? {} : { home: { line: true, credit } }),
+          settings: [],
+        },
+        state: { status: "running" as const },
+      }) as unknown as import("../../protocol/PluginInfo").PluginInfo;
+    expect(
+      creditUrls([
+        plugin("jarvis.weather", { text: { en: "Data" }, url: "https://open-meteo.com/" }),
+        plugin("jarvis.reminders"),
+      ]),
+    ).toEqual({ "jarvis.weather": "https://open-meteo.com/" });
+  });
+});
 
 describe("formatClock", () => {
   it("writes the mockup's time and date in French, the day capitalized", () => {

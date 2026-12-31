@@ -1,14 +1,23 @@
 //! What the plugin does at each of its turns: read the weather when the last
 //! reading is old, and give what it has. The time is given to it.
 
-use jarvis_protocol::{Timestamp, WeatherReading};
+use jarvis_protocol::Timestamp;
 
 use crate::client::{OpenMeteo, ReadError};
-use crate::forecast::{self, Place};
+use crate::forecast::{self, Place, Sky};
 
 /// The age at which a reading is read again: Open-Meteo's current weather
 /// comes from data by the quarter hour (<https://open-meteo.com/en/docs>).
 const REFRESH_MS: u64 = 15 * 60 * 1_000;
+
+/// The weather read at a place.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Reading {
+    pub(crate) place: String,
+    pub(crate) temperature_c: i16,
+    pub(crate) sky: Sky,
+    pub(crate) read_at_ms: Timestamp,
+}
 
 /// What a turn has to send.
 #[derive(Debug, PartialEq)]
@@ -16,7 +25,7 @@ pub(crate) enum Turn {
     /// Nothing was ever read.
     Nothing,
     /// The latest reading, repeated at each turn.
-    Reading(WeatherReading),
+    Reading(Reading),
     /// No place has the city's name: said once.
     UnknownCity,
     /// Several places have the city's name, as their labels: said once.
@@ -30,7 +39,7 @@ pub(crate) struct Watch {
     city: String,
     /// Found once: the city does not change while the plugin runs.
     place: Option<Place>,
-    reading: Option<WeatherReading>,
+    reading: Option<Reading>,
     /// Nothing more is asked: the city is blank, names no place or names several.
     given_up: bool,
 }
@@ -98,7 +107,7 @@ impl Watch {
             return Ok(Read::NoPlace);
         };
         if let Some((temperature_c, sky)) = self.open_meteo.current(place).await? {
-            self.reading = Some(WeatherReading {
+            self.reading = Some(Reading {
                 place: place.label.clone(),
                 temperature_c,
                 sky,

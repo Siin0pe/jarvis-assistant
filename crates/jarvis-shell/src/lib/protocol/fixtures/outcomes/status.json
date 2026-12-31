@@ -98,7 +98,7 @@
         "screen": null,
         "resolution": null,
         "windowSize": null,
-        "hideUpcoming": false,
+        "hiddenHomeLines": [],
         "minimalView": false
       },
       "screenReading": "precise",
@@ -127,7 +127,6 @@
         "state": "active"
       }
     ],
-    "upcoming": null,
-    "weather": null
+    "home": []
   }
 }

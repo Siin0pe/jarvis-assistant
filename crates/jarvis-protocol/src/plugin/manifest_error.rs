@@ -173,6 +173,16 @@ pub enum ManifestError {
     /// A tool that only reads and declares approval-card fields.
     #[error("tool {0} reads only and cannot declare card fields")]
     CardOnRead(String),
+    /// A plugin that declares a line under the clock without the `notify`
+    /// right.
+    #[error("plugin {0} declares a home line without the notify permission")]
+    LineWithoutNotify(String),
+    /// A credit link that is not an https address.
+    #[error("home credit url {0:?} must be an https address")]
+    BadCreditUrl(String),
+    /// A credit text left empty.
+    #[error("home credit needs a text in each language")]
+    EmptyCreditText,
     /// A text field of an approval card with a label: its value reads alone.
     #[error("tool {0} card text field cannot have a label")]
     CardTextWithLabel(String),

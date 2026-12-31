@@ -4063,6 +4063,7 @@ version = "1.0.0-beta.2"
 dependencies = [
  "jarvis-plugin-kit",
  "jarvis-protocol",
+ "jiff 1.1.1",
  "parking_lot 0.13.0",
  "reqwest",
  "rmcp",

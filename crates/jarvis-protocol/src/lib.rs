@@ -42,6 +42,7 @@ pub mod feed;
 pub mod folder;
 pub mod gpu;
 pub mod history;
+pub mod home;
 pub mod i18n;
 pub mod ids;
 pub mod mcp;
@@ -68,12 +69,10 @@ pub mod tool;
 pub mod traits;
 pub mod turn;
 pub mod units;
-pub mod upcoming;
 pub mod update;
 pub mod verdict;
 pub mod voice;
 pub mod voice_models;
-pub mod weather;
 
 #[cfg(any(test, feature = "mock"))]
 pub mod mock;
@@ -109,6 +108,9 @@ pub use history::{
     Exchange, HISTORY_PAGE_MAX, HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery,
     PageSize, RECENT_EXCHANGES_MAX, SessionHead, SessionSummary,
 };
+pub use home::{
+    HOME_LINE_TEXT_CHARS, HomeEntry, HomeLine, HomeOpen, PLUGIN_HOME_LINE_METHOD, PluginHomeLine,
+};
 pub use i18n::{
     CATALOGUE_MAX_BYTES, Catalogue, CatalogueError, CatalogueSource, Catalogues, FALLBACK_LANGUAGE,
     MessageArgs, PluginCatalogues,
@@ -119,7 +121,7 @@ pub use ids::{
 };
 pub use mcp::{
     AttachedServer, CallCard, CallObject, CallRefusal, CardDetail, McpLauncher, McpSession,
-    NextEventRequest, NoticeSender, ObjectKind, ObjectTool, ServerHost,
+    NextEventRequest, NoticeSender, ObjectKind, ObjectTool, ServerHost, UpcomingItem,
 };
 pub use memory::{
     MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite,
@@ -155,10 +157,10 @@ pub use permission::{
 pub use pipe::{Hello, PipeFrame, check_version};
 pub use plugin::{
     CORE_PLUGIN, CORE_TOOLS, CardField, CardFieldKind, CoreToolName, DuplicateKind, EngineSurface,
-    FileOpener, FrontSurface, MailUse, ManifestError, McpServerDecl, PLUGIN_API, PathLookup,
-    PluginIcon, PluginInfo, PluginManifest, PluginMeta, PluginPermission, PluginState,
-    PluginWindow, RequirementError, Requirements, SUGGESTION_MAX_CHARS, SettingDecl, SettingKind,
-    SettingValue, ToolAsk, ToolEffect, ToolPolicy, ToolRules,
+    FileOpener, FrontSurface, HomeCredit, HomeSurface, MailUse, ManifestError, McpServerDecl,
+    PLUGIN_API, PathLookup, PluginIcon, PluginInfo, PluginManifest, PluginMeta, PluginPermission,
+    PluginState, PluginWindow, RequirementError, Requirements, SUGGESTION_MAX_CHARS, SettingDecl,
+    SettingKind, SettingValue, ToolAsk, ToolEffect, ToolPolicy, ToolRules,
 };
 pub use process::ProcessExit;
 pub use said::{SaidResult, SaidTurn};
@@ -180,7 +182,6 @@ pub use traits::{
 };
 pub use turn::{LatencyStats, Session, TURN_SPAN, Turn, TurnError, TurnStatus, UserInput};
 pub use units::{Bytes, Gib, Mib, Millis, Timestamp};
-pub use upcoming::{PLUGIN_UPCOMING_METHOD, PluginUpcoming, UpcomingItem};
 pub use update::{
     AvailableUpdate, DownloadOutcome, UpdateChannel, UpdateNotes, UpdateState, Updater,
     UpdaterError,
@@ -190,7 +191,6 @@ pub use voice::{
     VoiceMode, WakeSource, voice_sample,
 };
 pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsError};
-pub use weather::{PLUGIN_WEATHER_METHOD, PluginWeather, Sky, WeatherReading};
 
 /// Version of the protocol exchanged between components.
 ///

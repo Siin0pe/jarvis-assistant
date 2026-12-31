@@ -29,5 +29,38 @@
       "type": "listen.state",
       "state": "idle"
     }
+  },
+  {
+    "seq": 4,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "home.changed",
+      "lines": [
+        {
+          "source": "jarvis.weather",
+          "lead": null,
+          "text": {
+            "en": "4 °C, cloudy",
+            "fr": "4 °C, nuageux"
+          },
+          "untilMs": 1796116320000,
+          "open": "credit"
+        },
+        {
+          "source": "jarvis.reminders",
+          "lead": {
+            "en": "10:29",
+            "fr": "10:29"
+          },
+          "text": {
+            "en": "Call Alex for dinner",
+            "fr": "Appeler Alex pour le dîner"
+          },
+          "untilMs": 1796117340000,
+          "open": "window"
+        }
+      ]
+    }
   }
 ]

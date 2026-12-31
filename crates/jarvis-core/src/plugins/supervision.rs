@@ -12,6 +12,7 @@ use super::builtin::BuiltinPlugin;
 use super::restarts::{AfterCrash, CALM, PLUGIN_START_LIMIT, Restarts};
 use super::settings;
 use super::state::{Entry, Inner};
+use crate::home::HomeDecl;
 
 /// Starts `entry`'s task, which starts the plugin and watches it.
 pub(super) fn launch(inner: &Arc<Inner>, plugin_id: &PluginId, entry: &mut Entry) {
@@ -79,12 +80,12 @@ fn publish_state(inner: &Inner, plugin_id: &PluginId, entry: &mut Entry, state: 
     match state {
         // A new run: what the last one pushed goes.
         PluginState::Starting | PluginState::Restarting { .. } => {
-            inner.upcoming.open(plugin_id);
-            inner.weather.open(plugin_id);
+            inner
+                .home
+                .open(plugin_id, HomeDecl::plugin(&entry.plugin.manifest));
         }
         PluginState::NeedsSettings | PluginState::Failed { .. } | PluginState::Disabled => {
-            inner.upcoming.close(plugin_id);
-            inner.weather.close(plugin_id);
+            inner.home.close(plugin_id);
         }
         PluginState::Running => {}
     }

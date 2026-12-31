@@ -40,6 +40,7 @@ describe("replaying a fixture gives the state it is named after", () => {
     expect(state.voice).toEqual({ state: "ready" });
     expect(state.turn).toBeNull();
     expect(state.speaking.value).toBe(false);
+    expect(state.home.map((line) => line.source)).toEqual(["jarvis.weather", "jarvis.reminders"]);
   });
 
   it("paused", async () => {
@@ -472,30 +473,24 @@ describe("the snapshot a HUD starts from", () => {
     expect(state.onboarding).toEqual(JOURNEY);
   });
 
-  it("carries what comes next, published only when it changes", () => {
+  it("carries the lines under the clock, as `home.changed` does, until it says none", () => {
     const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
     const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
     if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
     const state = initialState();
-    const upcoming = { atMs: 2_000, title: "Appeler Alex" };
+    const line = {
+      source: "jarvis.reminders",
+      lead: { en: "10:30", fr: "10:30" },
+      text: { en: "Call Alex", fr: "Appeler Alex" },
+      untilMs: 2_000,
+      open: "window" as const,
+    };
 
-    reload(state, { ...feed, status: { ...feed.status, upcoming } });
+    reload(state, { ...feed, status: { ...feed.status, home: [line] } });
+    expect(state.home).toEqual([line]);
 
-    expect(state.upcoming).toEqual(upcoming);
-  });
-
-  it("carries the weather, as `weather.changed` does, until it says none", () => {
-    const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
-    const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
-    if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
-    const state = initialState();
-    const weather = { place: "Lyon, France", temperatureC: 4, sky: "rain" as const, readAtMs: 2_000 };
-
-    reload(state, { ...feed, status: { ...feed.status, weather } });
-    expect(state.weather).toEqual(weather);
-
-    apply(state, envelope(feed.seq + 1, { type: "weather.changed", reading: null }, null));
-    expect(state.weather).toBeNull();
+    apply(state, envelope(feed.seq + 1, { type: "home.changed", lines: [] }, null));
+    expect(state.home).toEqual([]);
   });
 
   it("counts as a possible restart of the model server: the lost events may hold one", () => {

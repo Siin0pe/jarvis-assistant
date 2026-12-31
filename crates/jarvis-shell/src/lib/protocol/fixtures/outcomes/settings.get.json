@@ -26,7 +26,7 @@
       "screen": null,
       "resolution": null,
       "windowSize": null,
-      "hideUpcoming": false,
+      "hiddenHomeLines": [],
       "minimalView": false
     },
     "screenReading": "precise",

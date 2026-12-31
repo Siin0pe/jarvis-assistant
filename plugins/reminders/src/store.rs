@@ -1,7 +1,6 @@
 //! The reminders file: what `reminders.json` holds, and every change made to
 //! it. One task changes it at a time, so its order is kept.
 
-use jarvis_protocol::{Timestamp, UpcomingItem};
 use jiff::civil::DateTime;
 
 use crate::error::RemindersError;
@@ -47,6 +46,17 @@ impl Change {
             || self.repeat.is_some()
             || self.days.is_some()
     }
+}
+
+/// The reminder that rings first: its time, its text and its zone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Next {
+    /// When it rings, in milliseconds since the Unix epoch.
+    pub(crate) at_ms: u64,
+    /// What it rings for.
+    pub(crate) text: String,
+    /// The IANA time zone of its time.
+    pub(crate) time_zone: String,
 }
 
 /// One reminder that has come due, as the scheduler reads it.
@@ -372,7 +382,7 @@ impl Store {
     /// # Errors
     ///
     /// When a stored reminder's date or time zone cannot be used.
-    pub(crate) fn next_up(&self) -> Result<Option<UpcomingItem>, RemindersError> {
+    pub(crate) fn next_up(&self) -> Result<Option<Next>, RemindersError> {
         let mut first: Option<(u64, &Reminder)> = None;
         for reminder in &self.reminders {
             if let Some(occurrence) = next_ms(reminder)?
@@ -381,9 +391,10 @@ impl Store {
                 first = Some((occurrence, reminder));
             }
         }
-        Ok(first.map(|(at, reminder)| UpcomingItem {
-            at_ms: Timestamp::new(at),
-            title: reminder.text.clone(),
+        Ok(first.map(|(at, reminder)| Next {
+            at_ms: at,
+            text: reminder.text.clone(),
+            time_zone: reminder.time_zone.clone(),
         }))
     }
 

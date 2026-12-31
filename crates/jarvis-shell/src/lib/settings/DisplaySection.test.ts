@@ -6,8 +6,11 @@ import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
+import type { ConnectionInfo } from "../protocol/ConnectionInfo";
 import type { CoreSettings } from "../protocol/CoreSettings";
 import type { DisplaySettings } from "../protocol/DisplaySettings";
+import type { PluginInfo } from "../protocol/PluginInfo";
+import type { PluginState } from "../protocol/PluginState";
 import answered from "../protocol/fixtures/outcomes/display.screens.json";
 import { initialState } from "../stores/hud";
 import { settings } from "../stores/test/settings";
@@ -17,7 +20,7 @@ import DisplaySection from "./DisplaySection.svelte";
 
 const SCREENS = answered as Extract<CommandOutcome, { status: "screens" }>;
 const [FIRST, SECOND] = SCREENS.screens.map((screen) => screen.id);
-const { mode: MODE, screen: SCREEN, resolution: RESOLUTION, windowSize: SIZE, upcoming: UPCOMING, minimalView: MINIMAL, refused } = texts.display;
+const { mode: MODE, screen: SCREEN, resolution: RESOLUTION, windowSize: SIZE, homeLines: LINES, minimalView: MINIMAL, refused } = texts.display;
 
 /** The answer of the shell while the settings choose `screen`: it says which one Jarvis takes. */
 function screensFor(screen: string | null): typeof SCREENS {
@@ -49,6 +52,8 @@ async function open(
     if (answer !== undefined) return answer(command);
     if (command.type === "settings.get") return { status: "settings", settings: core.held };
     if (command.type === "display.screens") return screensFor(core.held.display.screen);
+    if (command.type === "plugin.list") return { status: "plugins", plugins: [] };
+    if (command.type === "connection.list") return { status: "connections", connections: [] };
     if (command.type === "settings.update") {
       const { revision } = core.held;
       if (command.settings.revision !== revision) {
@@ -113,7 +118,7 @@ describe("« Affichage »", () => {
       screen: null,
       resolution: null,
       windowSize: { width: 1600, height: 900 },
-      hideUpcoming: false,
+      hiddenHomeLines: [],
       minimalView: false,
     });
     expect(core.held.revision).toBe(9);
@@ -122,9 +127,9 @@ describe("« Affichage »", () => {
 
   it("offers a resolution when the screen is filled, a window size in a window", async () => {
     for (const mode of ["fullscreen", "borderless"] as const) {
-      expect(titles((await open({ mode })).root)).toEqual([MODE.title, SCREEN.title, RESOLUTION.title, MINIMAL.title, UPCOMING.title]);
+      expect(titles((await open({ mode })).root)).toEqual([MODE.title, SCREEN.title, RESOLUTION.title, MINIMAL.title]);
     }
-    expect(titles((await open({ mode: "windowed" })).root)).toEqual([MODE.title, SCREEN.title, SIZE.title, MINIMAL.title, UPCOMING.title]);
+    expect(titles((await open({ mode: "windowed" })).root)).toEqual([MODE.title, SCREEN.title, SIZE.title, MINIMAL.title]);
   });
 
   it("turns the minimal view on with its switch", async () => {
@@ -137,14 +142,92 @@ describe("« Affichage »", () => {
     expect(input.checked).toBe(true);
   });
 
-  it("keeps the next reminder or event off the full screen when its switch is turned off", async () => {
-    const core = await open();
-    expect(core.root.textContent).toContain(UPCOMING.calendarNote);
-    const input = list(core.root, UPCOMING.title) as unknown as HTMLInputElement;
+  function linePlugin(
+    id: string,
+    name: string,
+    line: boolean,
+    state: PluginState = { status: "running" },
+  ): PluginInfo {
+    return {
+      manifest: {
+        plugin: {
+          id,
+          name: { en: name, fr: name },
+          description: { en: "D" },
+          version: "0.1.0",
+          api: "1",
+          defaultEnabled: true,
+          permissions: line ? ["notify"] : [],
+          hosts: [],
+          requires: [],
+          icon: "bell",
+        },
+        engine: null,
+        front: null,
+        ...(line ? { home: { line: true } } : {}),
+        settings: [],
+      },
+      state,
+    };
+  }
+
+  const AGENDA: ConnectionInfo = {
+    connection: {
+      kind: "local",
+      id: "agenda-1",
+      name: "Google Agenda",
+      command: "agenda",
+      args: [],
+      env: [],
+    },
+    state: { status: "disconnected" },
+    home: "mcp:agenda-1",
+  };
+
+  it("lists a switch per source that declares a line and hides one source at a time", async () => {
+    const weather = linePlugin("jarvis.weather", "Météo", true);
+    const reminders = linePlugin("jarvis.reminders", "Rappels", true);
+    const withoutLine = linePlugin("jarvis.notes", "Notes", false);
+    const core = await open(
+      {},
+      {
+        "plugin.list": async () => ({ status: "plugins", plugins: [weather, reminders, withoutLine] }),
+        "connection.list": async () => ({ status: "connections", connections: [AGENDA] }),
+      },
+    );
+    expect(titles(core.root)).toEqual([
+      MODE.title,
+      SCREEN.title,
+      RESOLUTION.title,
+      MINIMAL.title,
+      "Météo",
+      "Rappels",
+      "Google Agenda",
+    ]);
+    expect(core.root.textContent).toContain(LINES.title);
+    expect(core.root.textContent).toContain(LINES.help);
+
+    const input = list(core.root, "Météo") as unknown as HTMLInputElement;
     expect(input.checked).toBe(true);
     input.click();
     await settle();
-    expect(core.held.display.hideUpcoming).toBe(true);
+    expect(core.held.display.hiddenHomeLines).toEqual(["jarvis.weather"]);
+    expect(input.checked).toBe(false);
+
+    input.click();
+    await settle();
+    expect(core.held.display.hiddenHomeLines).toEqual([]);
+    expect(input.checked).toBe(true);
+  });
+
+  it("keeps a hidden source hidden and says when its function is disabled", async () => {
+    const weather = linePlugin("jarvis.weather", "Météo", true, { status: "disabled" });
+    const core = await open(
+      { hiddenHomeLines: ["jarvis.weather"] },
+      { "plugin.list": async () => ({ status: "plugins", plugins: [weather] }) },
+    );
+    expect(core.root.textContent).toContain(LINES.disabled);
+    const input = list(core.root, "Météo") as unknown as HTMLInputElement;
     expect(input.checked).toBe(false);
   });
 
@@ -174,7 +257,7 @@ describe("« Affichage »", () => {
       screen: SECOND,
       resolution: small,
       windowSize: small,
-      hideUpcoming: false,
+      hiddenHomeLines: [],
       minimalView: false,
     });
     expect(labels(list(core.root, RESOLUTION.title))[0]).toBe("Celle de l'écran · 2560 × 1440");
@@ -206,7 +289,7 @@ describe("« Affichage »", () => {
 
   it("offers no screen where the system places the windows", async () => {
     const { root } = await open({}, { "display.screens": async () => ({ ...SCREENS, placeable: false }) });
-    expect(titles(root)).toEqual([MODE.title, RESOLUTION.title, MINIMAL.title, UPCOMING.title]);
+    expect(titles(root)).toEqual([MODE.title, RESOLUTION.title, MINIMAL.title]);
   });
 
   it("still sets the mode when the screens cannot be read, and says so", async () => {
@@ -219,7 +302,7 @@ describe("« Affichage »", () => {
         }),
       },
     );
-    expect(titles(core.root)).toEqual([MODE.title, MINIMAL.title, UPCOMING.title]);
+    expect(titles(core.root)).toEqual([MODE.title, MINIMAL.title]);
     expect(core.root.textContent).toContain(texts.display.screensUnknown);
     await pick(core.root, MODE.title, "windowed");
     expect(core.held.display.mode).toBe("windowed");

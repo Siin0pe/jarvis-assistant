@@ -263,7 +263,7 @@
     reducedMotion: false,
     showTelemetry: true,
     functionBar: "left",
-    display: { mode: "fullscreen", screen: null, resolution: null, windowSize: null, hideUpcoming: false, minimalView: false },
+    display: { mode: "fullscreen", screen: null, resolution: null, windowSize: null, hiddenHomeLines: [], minimalView: false },
     screenReading: "fast",
     contextSize: "automatic",
     graphics: "automatic",

@@ -4,9 +4,9 @@ use rmcp::{ClientHandler, ServiceExt as _};
 use tokio::sync::mpsc;
 
 use super::{
-    Config, CustomNotification, Duration, NotificationContext, PLUGIN_NOTICE_CLEAR_METHOD,
-    PLUGIN_NOTICE_METHOD, PLUGIN_WEATHER_METHOD, PluginNotice, PluginNoticeClear, PluginWeather,
-    SEVERAL_CITIES, UNKNOWN_CITY, WeatherServer,
+    Config, CustomNotification, Duration, HomeOpen, NotificationContext, PLUGIN_HOME_LINE_METHOD,
+    PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PluginHomeLine, PluginNotice,
+    PluginNoticeClear, SEVERAL_CITIES, UNKNOWN_CITY, WeatherServer,
 };
 use crate::test_server::Server;
 
@@ -43,7 +43,7 @@ async fn pushes_the_reading_once_the_client_is_there() {
             .await
             .unwrap()
             .unwrap();
-        if notification.method == PLUGIN_WEATHER_METHOD {
+        if notification.method == PLUGIN_HOME_LINE_METHOD {
             weather = Some(notification);
         } else {
             clears.push(notification);
@@ -58,9 +58,16 @@ async fn pushes_the_reading_once_the_client_is_there() {
     }
     assert!(tags.iter().any(|tag| tag == UNKNOWN_CITY), "{tags:?}");
     assert!(tags.iter().any(|tag| tag == SEVERAL_CITIES), "{tags:?}");
-    let notification = weather.expect("a reading");
-    let pushed: PluginWeather = serde_json::from_value(notification.params.unwrap()).unwrap();
-    assert_eq!(pushed.reading.place, "Lyon, France");
+    let notification = weather.expect("a line");
+    let pushed: PluginHomeLine = serde_json::from_value(notification.params.unwrap()).unwrap();
+    let line = pushed.line.expect("a line");
+    assert_eq!(line.open, Some(HomeOpen::Credit));
+    let text = line.text.get(Lang::Fr);
+    assert!(text.contains("Lyon, France"), "{text}");
+    assert!(text.contains("4 °C"), "{text}");
+    assert!(text.contains("Couvert"), "{text}");
+    assert!(line.until_ms.is_some());
+    assert!(line.lead.is_some());
     client.cancel().await.unwrap();
     serving.await.unwrap();
 }
@@ -143,6 +150,17 @@ async fn an_unknown_city_clears_the_shared_city_notice() {
 fn the_manifest_asks_nothing_before_the_user_chose() {
     let manifest = PluginManifest::from_toml(include_str!("../jarvis-plugin.toml")).unwrap();
     assert!(!manifest.plugin.default_enabled);
+    let home = manifest.home.as_ref().expect("a home section");
+    assert!(home.line);
+    assert_eq!(
+        home.credit.as_ref().map(|credit| credit.url.as_str()),
+        Some("https://open-meteo.com/")
+    );
+    assert!(
+        home.credit
+            .as_ref()
+            .is_some_and(|credit| credit.text.get(Lang::Fr).contains("Open-Meteo"))
+    );
     assert_eq!(
         manifest.plugin.permissions,
         [PluginPermission::Network, PluginPermission::Notify]

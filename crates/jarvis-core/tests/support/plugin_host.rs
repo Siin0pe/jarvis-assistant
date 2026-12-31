@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use jarvis_core::{AgentLoop, BuiltinPlugin, EventBus, PluginHost, ToolExecutor, ToolRegistry};
 use jarvis_protocol::{
-    Engine, Event, EventEnvelope, Lang, Localized, McpServerSpec, Notice, PLUGIN_API,
+    Engine, Event, EventEnvelope, HomeSurface, Lang, Localized, McpServerSpec, Notice, PLUGIN_API,
     PluginEngineSpec, PluginId, PluginManifest, PluginMeta, PluginPermission, PluginState, Theme,
 };
 use tokio::sync::broadcast;
@@ -24,6 +24,12 @@ pub(crate) fn plugin(
     permissions: Vec<PluginPermission>,
 ) -> BuiltinPlugin {
     let plugin_id = PluginId::new(id);
+    let home = permissions
+        .contains(&PluginPermission::Notify)
+        .then_some(HomeSurface {
+            line: true,
+            credit: None,
+        });
     BuiltinPlugin {
         manifest: PluginManifest {
             plugin: PluginMeta {
@@ -40,6 +46,7 @@ pub(crate) fn plugin(
             },
             engine: None,
             front: None,
+            home,
             settings: Vec::new(),
         },
         engine: Some(PluginEngineSpec {

@@ -1,6 +1,6 @@
-//! Calendar upcoming integration tests (JAR-633, ADR-0151): every permission
-//! case, every ticket scenario, concurrency races, refresh triggers and no
-//! event title in logs.
+//! Calendar home-line integration tests (JAR-633, ADR-0151, ADR-0210): every
+//! permission case, every ticket scenario, concurrency races, refresh
+//! triggers and no event title in logs.
 
 #![expect(
     clippy::unwrap_used,
@@ -16,12 +16,12 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use harness::{
-    CalendarControl, CalendarSession, HOUR_MS, NOW_MS, Setup, calendar_connection, item, settle,
-    whole_rule,
+    CalendarControl, CalendarSession, HOUR_MS, NOW_MS, Setup, calendar_connection, entry, item,
+    settle, whole_rule,
 };
-use jarvis_core::{ToolExecutor, UPCOMING_REFRESH_EVERY};
+use jarvis_core::{HOME_REFRESH_EVERY, ToolExecutor};
 use jarvis_protocol::{
-    CoreSettings, Decision, Event, ToolCall, ToolCallId, ToolOutcome, ToolResult, UpcomingItem,
+    CoreSettings, Decision, Event, HomeEntry, ToolCall, ToolCallId, ToolOutcome, ToolResult,
 };
 use logs::Captured;
 use serde_json::json;
@@ -40,7 +40,7 @@ async fn calendar_set_to_always_is_read_and_shown() {
 
     assert_eq!(s.wait_upcoming().await, Some(event));
     assert_eq!(s.calendar.reads(), 1);
-    assert_eq!(s.drain_without_cards(), [] as [Option<UpcomingItem>; 0]);
+    assert_eq!(s.drain_without_cards(), [] as [Vec<HomeEntry>; 0]);
     s.shutdown().await;
 }
 
@@ -54,12 +54,12 @@ async fn calendar_left_to_its_default_is_not_read_and_opens_no_card() {
     settle().await;
 
     assert_eq!(s.calendar.reads(), 0);
-    assert_eq!(s.drain_without_cards(), [] as [Option<UpcomingItem>; 0]);
+    assert_eq!(s.drain_without_cards(), [] as [Vec<HomeEntry>; 0]);
 
     // Reminders still show when calendar is not permitted.
     let reminder = item(NOW_MS + 2 * HOUR_MS, "Appeler Alex");
     s.push_reminder(Some(reminder.clone())).await;
-    assert_eq!(s.wait_upcoming().await, Some(reminder));
+    assert_eq!(s.wait_lines().await, [entry("jarvis.reminders", reminder)]);
     assert_eq!(s.calendar.reads(), 0);
     s.shutdown().await;
 }
@@ -74,7 +74,7 @@ async fn calendar_set_to_ask_is_not_read_and_opens_no_card() {
     settle().await;
 
     assert_eq!(s.calendar.reads(), 0);
-    assert_eq!(s.drain_without_cards(), [] as [Option<UpcomingItem>; 0]);
+    assert_eq!(s.drain_without_cards(), [] as [Vec<HomeEntry>; 0]);
     s.shutdown().await;
 }
 
@@ -88,7 +88,7 @@ async fn calendar_set_to_never_is_not_read() {
     settle().await;
 
     assert_eq!(s.calendar.reads(), 0);
-    assert_eq!(s.drain_without_cards(), [] as [Option<UpcomingItem>; 0]);
+    assert_eq!(s.drain_without_cards(), [] as [Vec<HomeEntry>; 0]);
     s.shutdown().await;
 }
 
@@ -115,7 +115,7 @@ async fn calendar_with_no_known_right_is_not_read() {
     settle().await;
 
     assert_eq!(direct_control.reads(), 0);
-    assert_eq!(s.drain_without_cards(), [] as [Option<UpcomingItem>; 0]);
+    assert_eq!(s.drain_without_cards(), [] as [Vec<HomeEntry>; 0]);
     s.shutdown().await;
 }
 
@@ -129,15 +129,15 @@ async fn display_setting_does_not_grant_the_calendar() {
     settle().await;
     assert_eq!(s.calendar.reads(), 0);
 
-    // Turning the display switch on (`hideUpcoming: false`) grants no right.
-    s.hidden.store(false, Ordering::SeqCst);
+    // Unhiding the line in « Affichage » grants no right.
+    s.set_hidden(false);
     let mut settings = CoreSettings::default();
-    settings.display.hide_upcoming = false;
+    settings.display.hidden_home_lines = s.hidden_list();
     s.bus.publish(None, Event::SettingsChanged { settings });
     settle().await;
 
     assert_eq!(s.calendar.reads(), 0);
-    assert_eq!(s.drain_without_cards(), [] as [Option<UpcomingItem>; 0]);
+    assert_eq!(s.drain_without_cards(), [] as [Vec<HomeEntry>; 0]);
     s.shutdown().await;
 }
 
@@ -184,33 +184,42 @@ async fn right_withdrawn_during_a_read_publishes_nothing() {
     release.notify_one();
     settle().await;
 
-    assert_eq!(s.drain_without_cards(), [] as [Option<UpcomingItem>; 0]);
+    assert_eq!(s.drain_without_cards(), [] as [Vec<HomeEntry>; 0]);
     s.shutdown().await;
 }
 
 #[tokio::test]
-async fn linked_calendar_shows_the_next_event() {
+async fn linked_calendar_has_its_line_beside_the_reminder() {
     let mut s = Setup::new(
         vec![whole_rule("list_events", Decision::Allow)],
         true,
         false,
     );
     let calendar_event = item(NOW_MS + HOUR_MS, "Réunion");
-    let later_reminder = item(NOW_MS + 2 * HOUR_MS, "Prendre les clés");
+    let reminder = item(NOW_MS + 2 * HOUR_MS, "Prendre les clés");
     s.calendar.set_next(Some(calendar_event.clone()));
     s.start_all().await;
     s.wait_connected().await;
 
-    assert_eq!(s.wait_upcoming().await, Some(calendar_event));
-    // A later reminder does not displace the earlier calendar event.
-    s.push_reminder(Some(later_reminder)).await;
-    settle().await;
-    assert_eq!(s.drain_without_cards(), [] as [Option<UpcomingItem>; 0]);
-
-    // An earlier reminder wins over the calendar event.
+    assert_eq!(s.wait_upcoming().await, Some(calendar_event.clone()));
+    // Each source keeps its own line, in the order of the settings.
+    s.push_reminder(Some(reminder.clone())).await;
+    assert_eq!(
+        s.wait_lines().await,
+        [
+            entry("jarvis.reminders", reminder),
+            entry("mcp:agenda-1", calendar_event),
+        ]
+    );
     let earlier_reminder = item(NOW_MS + HOUR_MS / 2, "Appeler Alex");
     s.push_reminder(Some(earlier_reminder.clone())).await;
-    assert_eq!(s.wait_upcoming().await, Some(earlier_reminder));
+    assert_eq!(
+        s.wait_lines().await,
+        [
+            entry("jarvis.reminders", earlier_reminder),
+            entry("mcp:agenda-1", item(NOW_MS + HOUR_MS, "Réunion")),
+        ]
+    );
     s.shutdown().await;
 }
 
@@ -225,7 +234,7 @@ async fn no_linked_calendar_shows_reminders_only() {
     let reminder = item(NOW_MS + HOUR_MS, "Appeler Alex");
     s.push_reminder(Some(reminder.clone())).await;
 
-    assert_eq!(s.wait_upcoming().await, Some(reminder));
+    assert_eq!(s.wait_lines().await, [entry("jarvis.reminders", reminder)]);
     assert_eq!(s.calendar.reads(), 0);
     s.shutdown().await;
 }
@@ -242,15 +251,21 @@ async fn disconnected_calendar_removes_its_event() {
     s.calendar.set_next(Some(calendar_event.clone()));
     s.start_all().await;
     s.wait_connected().await;
-    assert_eq!(s.wait_upcoming().await, Some(calendar_event));
+    assert_eq!(s.wait_upcoming().await, Some(calendar_event.clone()));
     s.push_reminder(Some(reminder.clone())).await;
-    settle().await;
+    assert_eq!(
+        s.wait_lines().await,
+        [
+            entry("jarvis.reminders", reminder.clone()),
+            entry("mcp:agenda-1", calendar_event),
+        ]
+    );
 
     s.connections
         .disconnect(calendar_connection().id())
         .await
         .unwrap();
-    assert_eq!(s.wait_upcoming().await, Some(reminder));
+    assert_eq!(s.wait_lines().await, [entry("jarvis.reminders", reminder)]);
     s.shutdown().await;
 }
 
@@ -266,11 +281,11 @@ async fn empty_calendar_shows_reminders_only() {
     s.wait_connected().await;
     settle().await;
     assert_eq!(s.calendar.reads(), 1);
-    assert_eq!(s.drain_without_cards(), [] as [Option<UpcomingItem>; 0]);
+    assert_eq!(s.drain_without_cards(), [] as [Vec<HomeEntry>; 0]);
 
     let reminder = item(NOW_MS + HOUR_MS, "Appeler Alex");
     s.push_reminder(Some(reminder.clone())).await;
-    assert_eq!(s.wait_upcoming().await, Some(reminder));
+    assert_eq!(s.wait_lines().await, [entry("jarvis.reminders", reminder)]);
     s.shutdown().await;
 }
 
@@ -283,7 +298,7 @@ async fn hidden_line_reads_no_calendar() {
     settle().await;
 
     assert_eq!(s.calendar.reads(), 0);
-    assert_eq!(s.drain_without_cards(), [] as [Option<UpcomingItem>; 0]);
+    assert_eq!(s.drain_without_cards(), [] as [Vec<HomeEntry>; 0]);
     s.shutdown().await;
 }
 
@@ -299,10 +314,10 @@ async fn calendar_rereads_on_unmask_write_event_start_and_five_minutes() {
     }
     assert_eq!(s.calendar.reads(), 0);
 
-    // 1. Unmask triggers an immediate read.
-    s.hidden.store(false, Ordering::SeqCst);
+    // 1. Unmasking triggers an immediate read.
+    s.set_hidden(false);
     let mut settings = CoreSettings::default();
-    settings.display.hide_upcoming = false;
+    settings.display.hidden_home_lines = s.hidden_list();
     s.bus.publish(None, Event::SettingsChanged { settings });
     assert_eq!(s.next_upcoming_paused().await, Some(first));
     assert_eq!(s.calendar.reads(), 1);
@@ -361,7 +376,7 @@ async fn calendar_rereads_on_unmask_write_event_start_and_five_minutes() {
     let refreshed = item(NOW_MS + 30 * 60 * 1_000, "Nouveau");
     s.calendar.set_next(Some(refreshed.clone()));
     s.clock.set(NOW_MS + 5_001 + 5 * 60 * 1_000);
-    tokio::time::advance(UPCOMING_REFRESH_EVERY + Duration::from_millis(1)).await;
+    tokio::time::advance(HOME_REFRESH_EVERY + Duration::from_millis(1)).await;
     assert_eq!(s.next_upcoming_paused().await, Some(refreshed));
     assert_eq!(s.calendar.reads(), 4);
 
@@ -375,9 +390,9 @@ async fn read_started(started: &tokio::sync::Notify) {
 }
 
 fn publish_hidden(s: &Setup) {
-    s.hidden.store(true, Ordering::SeqCst);
+    s.set_hidden(true);
     let mut settings = CoreSettings::default();
-    settings.display.hide_upcoming = true;
+    settings.display.hidden_home_lines = s.hidden_list();
     s.bus.publish(None, Event::SettingsChanged { settings });
 }
 
@@ -413,11 +428,11 @@ async fn a_read_ending_once_the_line_is_hidden_publishes_nothing() {
     read_started(&started).await;
 
     // The setting is hidden but its `settings.changed` is not handled yet.
-    s.hidden.store(true, Ordering::SeqCst);
+    s.set_hidden(true);
     release.notify_one();
     settle().await;
 
-    assert_eq!(s.drain_without_cards(), [] as [Option<UpcomingItem>; 0]);
+    assert_eq!(s.drain_without_cards(), [] as [Vec<HomeEntry>; 0]);
     s.shutdown().await;
 }
 
@@ -431,7 +446,7 @@ async fn a_calendar_write_once_the_line_is_hidden_reads_nothing() {
     assert_eq!(s.wait_upcoming().await, Some(event));
 
     // The setting is hidden but its `settings.changed` is not handled yet.
-    s.hidden.store(true, Ordering::SeqCst);
+    s.set_hidden(true);
     s.publish_calendar_write("c-hidden");
     settle().await;
 
@@ -454,7 +469,7 @@ async fn right_is_checked_again_before_publishing() {
     release.notify_one();
     settle().await;
 
-    assert_eq!(s.drain_without_cards(), [] as [Option<UpcomingItem>; 0]);
+    assert_eq!(s.drain_without_cards(), [] as [Vec<HomeEntry>; 0]);
     s.shutdown().await;
 }
 

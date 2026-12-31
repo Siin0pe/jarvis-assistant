@@ -83,7 +83,7 @@ impl ConfigStore {
         let text = toml_file::read_text(&self.path)
             .map_err(storage_error)?
             .unwrap_or_default();
-        let config = toml_file::parse::<Config>(&self.path, &text).map_err(storage_error)?;
+        let config = crate::config::parse_config(&self.path, &text).map_err(storage_error)?;
         let mut document: DocumentMut = text.parse().map_err(|err: toml_edit::TomlError| {
             StoreError::Write(format!("{}: {err}", self.path.display()))
         })?;
