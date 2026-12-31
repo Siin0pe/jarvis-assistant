@@ -26,6 +26,7 @@ struct Script2 {
     narrow: bool,
     refuse: bool,
     hold: Option<Arc<Notify>>,
+    ignore_cancel: bool,
     fail_forget: bool,
     forgets: usize,
 }
@@ -59,17 +60,24 @@ impl AccountConnector for FakeAccounts {
         _lang: Lang,
         cancel: &CancellationToken,
     ) -> Result<(), ConnectError> {
-        let hold = self.0.lock().hold.clone();
+        let (hold, ignore_cancel) = {
+            let script = self.0.lock();
+            (script.hold.clone(), script.ignore_cancel)
+        };
         if let Some(hold) = hold {
-            tokio::select! {
-                biased;
-                () = cancel.cancelled() => {
-                    return Err(ConnectError::Failed {
-                        failure: ConnectionFailure::AuthorizationRefused,
-                        detail: "cancelled".to_owned(),
-                    });
+            if ignore_cancel {
+                hold.notified().await;
+            } else {
+                tokio::select! {
+                    biased;
+                    () = cancel.cancelled() => {
+                        return Err(ConnectError::Failed {
+                            failure: ConnectionFailure::AuthorizationRefused,
+                            detail: "cancelled".to_owned(),
+                        });
+                    }
+                    () = hold.notified() => {}
                 }
-                () = hold.notified() => {}
             }
         }
         let mut script = self.0.lock();
@@ -329,4 +337,48 @@ async fn a_failed_sign_in_after_a_failed_unlink_keeps_the_token_blocked() {
     host.link_account(&plugin, &account).unwrap();
     assert_eq!(wait_linked(&host).await, AccountState::Linked);
     assert_eq!(host.tokens(&plugin).await.len(), 1);
+}
+
+#[tokio::test]
+async fn a_sign_in_finishing_during_a_failed_unlink_keeps_the_token_blocked() {
+    let hold = Arc::new(Notify::new());
+    let accounts = Arc::new(FakeAccounts(Mutex::new(Script2 {
+        hold: Some(Arc::clone(&hold)),
+        ignore_cancel: true,
+        fail_forget: true,
+        ..Script2::default()
+    })));
+    let host = host(&accounts);
+    let plugin = PluginId::new("jarvis.echo");
+    let account = AccountId::new("echo");
+    host.register_plugin_accounts(&plugin, true, vec![decl(&["read"])]);
+
+    host.link_account(&plugin, &account).unwrap();
+    let release = async {
+        tokio::task::yield_now().await;
+        hold.notify_one();
+    };
+    let (unlinked, ()) = tokio::join!(host.unlink_account(&plugin, &account), release);
+    assert!(matches!(
+        unlinked,
+        Err(jarvis_protocol::CommandError::AccountFailed {
+            failure: ConnectionFailure::VaultUnavailable
+        })
+    ));
+    let CommandOutcome::Accounts { accounts: listed } =
+        host.try_handle(Command::AccountList).await.unwrap()
+    else {
+        panic!("not an account list");
+    };
+    assert_eq!(
+        listed[0].state,
+        AccountState::Failed {
+            failure: ConnectionFailure::VaultUnavailable
+        }
+    );
+    assert_eq!(
+        host.tokens(&plugin).await,
+        [] as [jarvis_protocol::AccountToken; 0],
+        "a sign-in finishing during a failed unlink must not unblock the token"
+    );
 }

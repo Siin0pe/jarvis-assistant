@@ -43,8 +43,9 @@ impl Inner {
         }
     }
 
-    /// Lifts the block a failed unlink left, sets the account `linked` and
-    /// publishes it when the state changed.
+    /// Ends the sign-in that succeeded: lifts the block a failed unlink left,
+    /// sets the account `linked` and publishes it when the state changed.
+    /// An unlink under way keeps the block and decides the final state.
     pub(super) fn mark_account_linked(&self, plugin_id: &PluginId, account_id: &AccountId) {
         let changed = {
             let mut accounts = self.accounts.lock();
@@ -54,6 +55,10 @@ impl Inner {
             else {
                 return;
             };
+            entry.run = None;
+            if entry.unlinking {
+                return;
+            }
             entry.blocked = false;
             if entry.state == AccountState::Linked {
                 false
@@ -64,6 +69,38 @@ impl Inner {
         };
         if changed {
             self.publish_account_state(plugin_id, account_id, AccountState::Linked);
+        }
+    }
+
+    /// Ends the sign-in that failed, unless an unlink is deciding the state.
+    pub(super) fn fail_account_run(
+        &self,
+        plugin_id: &PluginId,
+        account_id: &AccountId,
+        failure: ConnectionFailure,
+    ) {
+        let changed = {
+            let mut accounts = self.accounts.lock();
+            let Some(entry) = accounts
+                .iter_mut()
+                .find(|entry| &entry.plugin_id == plugin_id && &entry.decl.id == account_id)
+            else {
+                return;
+            };
+            entry.run = None;
+            if entry.unlinking {
+                return;
+            }
+            let state = AccountState::Failed { failure };
+            if entry.state == state {
+                false
+            } else {
+                entry.state = state;
+                true
+            }
+        };
+        if changed {
+            self.publish_account_state(plugin_id, account_id, AccountState::Failed { failure });
         }
     }
 
@@ -175,66 +212,45 @@ impl ConnectionHost {
                 command: "account.link".to_owned(),
             });
         };
-        let (decl, cancel) = {
-            let mut accounts = self.inner.accounts.lock();
-            let entry = accounts
-                .iter_mut()
-                .find(|entry| &entry.plugin_id == plugin_id && &entry.decl.id == account_id)
-                .ok_or_else(|| unknown(plugin_id, account_id))?;
-            if matches!(
-                entry.state,
-                AccountState::Authorizing | AccountState::Linked
-            ) {
-                return Ok(());
-            }
-            let cancel = CancellationToken::new();
-            (entry.decl.clone(), cancel)
-        };
-        self.inner
-            .set_account_state(plugin_id, account_id, AccountState::Authorizing);
         let lang = self.inner.bus.language();
+        let mut accounts = self.inner.accounts.lock();
+        let entry = accounts
+            .iter_mut()
+            .find(|entry| &entry.plugin_id == plugin_id && &entry.decl.id == account_id)
+            .ok_or_else(|| unknown(plugin_id, account_id))?;
+        if matches!(
+            entry.state,
+            AccountState::Authorizing | AccountState::Linked
+        ) || entry.unlinking
+        {
+            return Ok(());
+        }
+        let cancel = CancellationToken::new();
+        let decl = entry.decl.clone();
         let host = self.clone();
         let plugin = plugin_id.clone();
         let account = account_id.clone();
         let task_cancel = cancel.clone();
+        // Published and kept under the same lock as the run, so an unlink
+        // cannot miss the sign-in it must cancel.
+        self.inner
+            .publish_account_state(plugin_id, account_id, AccountState::Authorizing);
+        entry.state = AccountState::Authorizing;
         let task = tokio::spawn(async move {
-            let result = connector
+            match connector
                 .authorize(&plugin, &decl, lang, &task_cancel)
-                .await;
-            match result {
-                Ok(()) => {
-                    host.inner.mark_account_linked(&plugin, &account);
-                }
+                .await
+            {
+                Ok(()) => host.inner.mark_account_linked(&plugin, &account),
                 Err(err) => {
                     run::log_failure(&err, "account authorize");
                     let failure = failure_of(&err);
-                    host.inner.set_account_state(
-                        &plugin,
-                        &account,
-                        AccountState::Failed { failure },
-                    );
+                    host.inner.fail_account_run(&plugin, &account, failure);
                 }
             }
-            host.clear_account_run(&plugin, &account);
         });
-        let mut accounts = self.inner.accounts.lock();
-        if let Some(entry) = accounts
-            .iter_mut()
-            .find(|entry| &entry.plugin_id == plugin_id && &entry.decl.id == account_id)
-        {
-            entry.run = Some((cancel, task));
-        }
+        entry.run = Some((cancel, task));
         Ok(())
-    }
-
-    fn clear_account_run(&self, plugin_id: &PluginId, account_id: &AccountId) {
-        let mut accounts = self.inner.accounts.lock();
-        if let Some(entry) = accounts
-            .iter_mut()
-            .find(|entry| &entry.plugin_id == plugin_id && &entry.decl.id == account_id)
-        {
-            entry.run = None;
-        }
     }
 
     /// Signs out of `account_id` of `plugin_id` and stops lending its token
@@ -263,6 +279,7 @@ impl ConnectionHost {
                 .find(|entry| &entry.plugin_id == plugin_id && &entry.decl.id == account_id)
                 .ok_or_else(|| unknown(plugin_id, account_id))?;
             entry.blocked = true;
+            entry.unlinking = true;
             entry.run.take()
         };
         if let Some((cancel, task)) = run {
@@ -275,17 +292,16 @@ impl ConnectionHost {
         }
         match connector.forget(plugin_id, account_id).await {
             Ok(()) => {
-                {
-                    let mut accounts = self.inner.accounts.lock();
-                    if let Some(entry) = accounts
-                        .iter_mut()
-                        .find(|entry| &entry.plugin_id == plugin_id && &entry.decl.id == account_id)
-                    {
-                        entry.blocked = false;
-                    }
-                }
                 self.inner
                     .set_account_state(plugin_id, account_id, AccountState::Unlinked);
+                let mut accounts = self.inner.accounts.lock();
+                if let Some(entry) = accounts
+                    .iter_mut()
+                    .find(|entry| &entry.plugin_id == plugin_id && &entry.decl.id == account_id)
+                {
+                    entry.blocked = false;
+                    entry.unlinking = false;
+                }
                 Ok(())
             }
             Err(err) => {
@@ -296,6 +312,13 @@ impl ConnectionHost {
                     account_id,
                     AccountState::Failed { failure },
                 );
+                let mut accounts = self.inner.accounts.lock();
+                if let Some(entry) = accounts
+                    .iter_mut()
+                    .find(|entry| &entry.plugin_id == plugin_id && &entry.decl.id == account_id)
+                {
+                    entry.unlinking = false;
+                }
                 Err(CommandError::AccountFailed { failure })
             }
         }

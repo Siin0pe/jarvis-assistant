@@ -64,6 +64,9 @@ pub(super) struct AccountEntry {
     /// No token is lent while an unlink has not finished, nor after one that
     /// could not clear the vault until a sign-in succeeds.
     pub(super) blocked: bool,
+    /// An unlink is under way: no sign-in may start or mark the account
+    /// linked until it ends.
+    pub(super) unlinking: bool,
     pub(super) run: Option<(CancellationToken, JoinHandle<()>)>,
 }
 
@@ -74,6 +77,7 @@ impl AccountEntry {
             decl,
             state: AccountState::Unlinked,
             blocked: false,
+            unlinking: false,
             run: None,
         }
     }
