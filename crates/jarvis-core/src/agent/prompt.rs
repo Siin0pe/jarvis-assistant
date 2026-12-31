@@ -87,10 +87,6 @@ something without calling its tool in the same answer.";
 const NEVER_ANNOUNCE: &str = "Never announce what you are about to do: use the tools, then answer. \
 Write nothing between two tool calls, and never answer before their results.";
 
-/// Asks for every part of a request.
-const ALL_PARTS: &str = "When the request asks for several things, do every one of them, in \
-order, before you answer.";
-
 /// Asks for one plan when several calls form one.
 const PLAN_TOOLS: &str = "Use the tools when they help. When several tool calls form one plan, \
 ask for them in the same answer: the user sees and validates the plan at once.";
@@ -139,7 +135,6 @@ pub(crate) fn system_prompt(
          {BRIEF}\n\
          {ONLY_TOOL}\n\
          {NEVER_ANNOUNCE}\n\
-         {ALL_PARTS}\n\
          {PLAN_TOOLS}\n\
          {NO_TOOL_NAME}\n\
          {PREFERENCE}\n\

@@ -223,18 +223,6 @@ fn tells_the_model_to_chain_its_tools_without_a_word() {
 }
 
 #[test]
-fn tells_the_model_to_do_every_part_of_a_request_before_answering() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[]);
-    assert!(
-        prompt.contains(
-            "When the request asks for several things, do every one of them, in order, before \
-             you answer.\n"
-        ),
-        "{prompt}"
-    );
-}
-
-#[test]
 fn tells_the_model_that_only_a_tool_call_acts() {
     let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(
