@@ -317,3 +317,62 @@ async fn a_crashing_plugin_leaves_jarvis_and_another_plugin_running() {
     );
     assert_eq!(tool_names(&s.registry).await, ["mail.read"]);
 }
+
+#[tokio::test]
+async fn a_crashing_google_plugin_leaves_jarvis_and_another_plugin_running() {
+    let launcher = FakeLauncher::with(&[("google", &["list_events"]), ("mail", &["mail.read"])]);
+    let mut s = setup(
+        launcher,
+        vec![
+            plugin("jarvis.google", "google", true, Vec::new()),
+            plugin("jarvis.mail", "mail", true, Vec::new()),
+        ],
+        FakePluginStore::default(),
+    );
+    s.host.start();
+    let mut running = std::collections::BTreeSet::new();
+    while running.len() < 2 {
+        if let Event::PluginState {
+            plugin_id,
+            state: PluginState::Running,
+        } = s.events.recv().await.unwrap().event
+        {
+            running.insert(plugin_id.as_str().to_owned());
+        }
+    }
+    for attempt in 1..=3 {
+        s.launcher.crash("google", "panicked at main.rs");
+        assert_eq!(
+            state_of(&mut s.events, "jarvis.google").await,
+            PluginState::Restarting { attempt }
+        );
+        assert_eq!(
+            state_of(&mut s.events, "jarvis.google").await,
+            PluginState::Running
+        );
+    }
+    s.launcher.crash("google", "panicked at main.rs");
+    assert_eq!(
+        state_of(&mut s.events, "jarvis.google").await,
+        PluginState::Failed {
+            reason: "panicked at main.rs".to_owned()
+        }
+    );
+    let states: Vec<(String, PluginState)> = s
+        .host
+        .list()
+        .into_iter()
+        .map(|listed| (listed.manifest.plugin.id.as_str().to_owned(), listed.state))
+        .collect();
+    assert!(
+        states.contains(&("jarvis.mail".to_owned(), PluginState::Running)),
+        "{states:?}"
+    );
+    assert!(
+        states.iter().any(
+            |(id, state)| id == "jarvis.google" && matches!(state, PluginState::Failed { .. })
+        ),
+        "{states:?}"
+    );
+    assert_eq!(tool_names(&s.registry).await, ["mail.read"]);
+}

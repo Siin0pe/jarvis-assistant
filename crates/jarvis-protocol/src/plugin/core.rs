@@ -16,7 +16,7 @@ pub const CORE_PLUGIN: &str = "jarvis.core";
 /// `connections.find` searches the catalogue and the MCP registry for a
 /// service's server, `connections.add` adds a connection to an MCP server
 /// online once the user confirms it on a card, `connections.link` links a
-/// known account (Gmail, Google Agenda) the same way (ADR-0134), and
+/// known account (for example a mailbox) the same way (ADR-0134), and
 /// `tools.load` gives the definitions of a connection's tools the request
 /// only names (ADR-0111).
 /// Reminders are a plugin (`jarvis.reminders`), not the

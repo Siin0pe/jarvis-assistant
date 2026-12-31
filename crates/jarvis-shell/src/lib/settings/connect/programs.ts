@@ -7,7 +7,7 @@ import type { LocalDraft } from "./local";
 
 /** The servers, in the order they are offered. */
 const PROGRAMS = [
-  // https://github.com/microsoft/playwright-mcp
+  // Playwright's MCP server
   { id: "playwright", name: "Playwright", command: "npx", args: ["-y", "@playwright/mcp"] },
   // https://github.com/modelcontextprotocol/servers/tree/main/src/git
   { id: "git", name: "Git", command: "uvx", args: ["mcp-server-git"] },

@@ -200,7 +200,6 @@ fn shown_person(value: &Value) -> String {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::connection::gmail;
     use jarvis_protocol::{
         AlwaysOffer, CatalogueId, Decision, Localized, PluginId, PluginManifest, ToolCallId,
         ToolEffect,
@@ -227,7 +226,7 @@ mod tests {
 
     fn known_rules(tool: &str) -> Option<ToolRules> {
         let service = match tool {
-            gmail::SEND_MESSAGE | gmail::FORWARD | gmail::CREATE_DRAFT => "gmail",
+            "send_message" | "forward" | "create_draft" => "gmail",
             _ => return None,
         };
         let known = jarvis_protocol::mock::known_services();
@@ -238,8 +237,8 @@ mod tests {
         rules.card = declared.card.clone();
         rules.effect = declared.effect;
         rules.mail = match tool {
-            gmail::SEND_MESSAGE | gmail::FORWARD => Some(MailUse::Sends),
-            gmail::CREATE_DRAFT => Some(MailUse::Drafts),
+            "send_message" | "forward" => Some(MailUse::Sends),
+            "create_draft" => Some(MailUse::Drafts),
             _ => None,
         };
         Some(rules)
@@ -288,7 +287,7 @@ mod tests {
     #[test]
     fn a_mail_is_shown_whole_with_its_hidden_recipients() {
         let (call, said) = worded(
-            gmail::SEND_MESSAGE,
+            "send_message",
             EACH_TIME,
             json!({
                 "body": "Bonjour Paul,\nje serai là.",
@@ -551,7 +550,7 @@ label = { en = "Title", fr = "Titre" }
     #[test]
     fn a_mail_forwarded_says_so() {
         let (call, said) = worded(
-            gmail::FORWARD,
+            "forward",
             EACH_TIME,
             json!({ "to": ["paul@example.com"], "messageId": "m1" }),
         );

@@ -12,10 +12,9 @@ use jarvis_core::{
     EventBus, ObjectReader, OwnFolders, PermissionGate, PlanFacts, PlanGate, Reviewed,
     ToolRegistry, Verdict,
 };
-use jarvis_protocol::connection::gmail;
 use jarvis_protocol::{
     CallCard, CallObject, CallRefusal, CardDetail, CatalogueId, Lang, MailUse, McpSession,
-    ObjectKind, ObjectTool, PermissionSettings, PluginId, ProcessExit, ToolAsk, ToolCall,
+    ObjectKind, ObjectTool, PermissionSettings, PluginId, Prepared, ProcessExit, ToolAsk, ToolCall,
     ToolCallId, ToolContent, ToolEffect, ToolOutcome, ToolPolicy, ToolResult, ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
@@ -50,6 +49,11 @@ pub(crate) enum LookupMode {
     },
 }
 
+struct HoldPrepare {
+    reached: Arc<Notify>,
+    token: Arc<Mutex<Option<CancellationToken>>>,
+}
+
 pub(crate) struct DriveSession {
     tools: Vec<ToolSpec>,
     mode: LookupMode,
@@ -58,6 +62,12 @@ pub(crate) struct DriveSession {
     lookup_tools: &'static [&'static str],
     reader: ObjectTool,
     refuses: fn(&ToolCall) -> Option<CallRefusal>,
+    prepare: fn(&ToolCall, Option<&str>) -> Option<Prepared>,
+    hold_prepare: Option<HoldPrepare>,
+}
+
+fn no_prepare(_call: &ToolCall, _object: Option<&str>) -> Option<Prepared> {
+    None
 }
 
 impl DriveSession {
@@ -81,22 +91,46 @@ impl DriveSession {
             file_content: String::new(),
             lookup_tools,
             reader: ObjectTool {
-                name: "get_file_metadata",
+                name: "get_file_metadata".to_owned(),
                 kind: ObjectKind::File,
             },
             refuses: |_| None,
+            prepare: no_prepare,
+            hold_prepare: None,
         }
     }
 
     /// Names its objects through `reader` rather than Drive's lookup tool.
     pub(crate) fn read_by(mut self, name: &'static str, kind: ObjectKind) -> Self {
-        self.reader = ObjectTool { name, kind };
+        self.reader = ObjectTool {
+            name: name.to_owned(),
+            kind,
+        };
         self
     }
 
     /// Refuses what `refuses` gives a refusal for.
     pub(crate) fn refusing(mut self, refuses: fn(&ToolCall) -> Option<CallRefusal>) -> Self {
         self.refuses = refuses;
+        self
+    }
+
+    /// Prepares a card, refusal or lookup as a `prepareCards` plugin does.
+    pub(crate) fn preparing(
+        mut self,
+        prepare: fn(&ToolCall, Option<&str>) -> Option<Prepared>,
+    ) -> Self {
+        self.prepare = prepare;
+        self
+    }
+
+    /// Holds `prepare` until its token is cancelled.
+    pub(crate) fn holding_prepare(
+        mut self,
+        reached: Arc<Notify>,
+        token: Arc<Mutex<Option<CancellationToken>>>,
+    ) -> Self {
+        self.hold_prepare = Some(HoldPrepare { reached, token });
         self
     }
 }
@@ -110,7 +144,7 @@ impl McpSession for DriveSession {
     fn object_tool(&self, call: &ToolCall) -> Option<ObjectTool> {
         self.lookup_tools
             .contains(&call.tool.as_str())
-            .then_some(self.reader)
+            .then(|| self.reader.clone())
     }
 
     fn refusal(&self, call: &ToolCall) -> Option<CallRefusal> {
@@ -130,6 +164,28 @@ impl McpSession for DriveSession {
             title: format!("{} « {name} »", call.tool),
             detail: CardDetail::Text("détail".to_owned()),
         })
+    }
+
+    async fn prepare(
+        &self,
+        call: &ToolCall,
+        object: Option<&str>,
+        _lang: Lang,
+        cancel: CancellationToken,
+    ) -> Option<Prepared> {
+        if let Some(HoldPrepare { reached, token }) = &self.hold_prepare {
+            *token.lock() = Some(cancel.clone());
+            reached.notify_one();
+            cancel.cancelled().await;
+            return Some(Prepared {
+                refusal: Some(CallRefusal::Always(
+                    "the action's card could not be prepared, so it was refused".to_owned(),
+                )),
+                card: None,
+                lookup: None,
+            });
+        }
+        (self.prepare)(call, object)
     }
 
     async fn object(
@@ -207,13 +263,13 @@ pub(crate) fn policy(tool: &str) -> ToolPolicy {
     .any(|word| lower.contains(word));
     let known = jarvis_protocol::mock::known_services();
     let service = match tool {
-        gmail::SEND_MESSAGE | gmail::FORWARD | gmail::CREATE_DRAFT => Some("gmail"),
+        "send_message" | "forward" | "create_draft" => Some("gmail"),
         _ => None,
     };
     let declared = service
         .and_then(|id| known.service(&CatalogueId::new(id)))
         .and_then(|server| server.tool(tool));
-    let fallback = if matches!(tool, gmail::SEND_MESSAGE | gmail::FORWARD) || irreversible {
+    let fallback = if matches!(tool, "send_message" | "forward") || irreversible {
         each_time
     } else {
         online

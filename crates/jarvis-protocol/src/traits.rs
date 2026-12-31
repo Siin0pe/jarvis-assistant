@@ -164,6 +164,10 @@ pub struct McpServerSpec {
     /// Where the server gets the short tokens of its linked accounts at each
     /// call, when the host lends some.
     pub accounts: Option<crate::connection::PluginTokens>,
+    /// The plugin's servers prepare their cards and refusals.
+    pub prepare_cards: bool,
+    /// The tool the core reads the plugin's line under the clock from.
+    pub home_read: Option<crate::HomeRead>,
 }
 
 /// A skill a plugin ships: one Markdown file of its `skills/` folder. The

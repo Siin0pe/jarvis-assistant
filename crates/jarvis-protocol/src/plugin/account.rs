@@ -3,6 +3,8 @@
 //! the sign-in and keeps the long token; the plugin receives a short token
 //! per call.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -29,6 +31,9 @@ pub struct AccountDecl {
     pub token_url: ConnectionUrl,
     /// The public client id registered by the service; no secret.
     pub client_id: String,
+    /// Extra parameters of the sign-in page, as `access_type = "offline"`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub authorization_parameters: BTreeMap<String, String>,
     /// The scopes asked; the core lends no other.
     pub scopes: Vec<String>,
 }

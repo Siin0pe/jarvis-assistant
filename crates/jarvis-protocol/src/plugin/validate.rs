@@ -175,7 +175,10 @@ impl PluginManifest {
             .as_ref()
             .filter(|e| !e.mcp.is_empty() || e.skills.is_some());
         let front = self.front.as_ref().filter(|f| f.window.is_some());
-        let home = self.home.as_ref().filter(|h| h.line || h.credit.is_some());
+        let home = self
+            .home
+            .as_ref()
+            .filter(|h| h.line || h.credit.is_some() || h.read.is_some());
         // Settings alone are not a contribution.
         if engine.is_none() && front.is_none() && home.is_none() {
             return Err(ManifestError::NoSurface(meta.id.to_string()));
@@ -258,6 +261,18 @@ impl PluginManifest {
                     .client_id
                     .chars()
                     .any(|c| c.is_control() || c.is_whitespace())
+                || account
+                    .authorization_parameters
+                    .iter()
+                    .any(|(name, value)| {
+                        name.is_empty()
+                            || !name
+                                .chars()
+                                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+                            || value.is_empty()
+                            || value.len() > 256
+                            || value.chars().any(char::is_control)
+                    })
                 || account.scopes.is_empty()
                 || account.scopes.iter().any(|scope| {
                     scope.is_empty()
@@ -307,6 +322,9 @@ fn validate_home(
 ) -> Result<(), ManifestError> {
     if home.line && !permissions.contains(&PluginPermission::Notify) {
         return Err(ManifestError::LineWithoutNotify(plugin.to_string()));
+    }
+    if let Some(read) = &home.read {
+        name_check("home.read tool", &read.tool, Dots::Allowed)?;
     }
     if let Some(credit) = &home.credit {
         if credit.text.values().any(|text| text.trim().is_empty()) {
@@ -539,6 +557,28 @@ mod tests {
                 "{en:?} / {fr:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_home_read_names_its_tool_and_refuses_unknown_fields() {
+        let read = format!(
+            "{BASE}[home]\nread = {{ tool = \"list_events\", arguments = {{ orderBy = \"startTime\" }} }}\n"
+        );
+        let ok = PluginManifest::from_toml(&read);
+        assert!(ok.is_ok(), "{ok:?}");
+        let bad_name = read.replace("list_events", "list events");
+        assert!(matches!(
+            PluginManifest::from_toml(&bad_name),
+            Err(ManifestError::BadName {
+                field: "home.read tool",
+                ..
+            })
+        ));
+        let unknown = read.replace("arguments", "extra");
+        assert!(matches!(
+            PluginManifest::from_toml(&unknown),
+            Err(ManifestError::Parse(_))
+        ));
     }
 
     #[test]

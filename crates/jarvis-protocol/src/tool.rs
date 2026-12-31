@@ -458,6 +458,11 @@ pub const MCP_META_TURN_ID: &str = "jarvis/turnId";
 /// `tools/call` (`"fr"` or `"en"`, [`Lang::code`], ADR-0169).
 pub const MCP_META_LANG: &str = "jarvis/lang";
 
+/// Key of the MCP `_meta` field set to `true` on a `tools/call` whose card the
+/// user saw: a plugin's server may then answer a service's approval form for
+/// that call only (ADR-0122, JAR-728).
+pub const MCP_META_ASKED: &str = "jarvis/asked";
+
 /// `_meta["jarvis/accounts"]`: the short tokens of a plugin's linked
 /// accounts at one call, by account id. Never logged, shown or returned.
 pub const MCP_META_ACCOUNTS: &str = "jarvis/accounts";
@@ -478,8 +483,9 @@ pub const MCP_META_NAMES: &str = "jarvis/names";
 mod tests {
     use super::{
         AWAITED_ARGUMENTS_BYTES, AWAITED_QUESTION_CHARS, Awaits, BTreeMap, Config, Lang, Localized,
-        MCP_META_ACCOUNTS, MCP_META_LANG, MCP_META_NAMES, MCP_META_TURN_ID, TS, ToolCallId,
-        ToolContent, ToolLabel, ToolOutcome, ToolResult, Value, link_line, link_line_len,
+        MCP_META_ACCOUNTS, MCP_META_ASKED, MCP_META_LANG, MCP_META_NAMES, MCP_META_TURN_ID, TS,
+        ToolCallId, ToolContent, ToolLabel, ToolOutcome, ToolResult, Value, link_line,
+        link_line_len,
     };
 
     #[test]
@@ -645,6 +651,7 @@ mod tests {
         assert_eq!(MCP_META_LANG, "jarvis/lang");
         assert_eq!(MCP_META_NAMES, "jarvis/names");
         assert_eq!(MCP_META_ACCOUNTS, "jarvis/accounts");
+        assert_eq!(MCP_META_ASKED, "jarvis/asked");
     }
 
     #[test]

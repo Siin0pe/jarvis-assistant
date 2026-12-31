@@ -29,6 +29,8 @@ async fn start(settings: &[(&str, &str)]) -> Box<dyn McpSession> {
         .collect();
     let server = McpServerSpec {
         name: "mail".to_owned(),
+        prepare_cards: false,
+        home_read: None,
         command: env!("CARGO_BIN_EXE_jarvis-mail").to_owned(),
         args: Vec::new(),
         env,

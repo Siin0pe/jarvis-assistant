@@ -111,6 +111,8 @@ async fn engine_registers_and_unregisters_plugins() {
         plugin_id: PluginId::new(plugin),
         servers: vec![McpServerSpec {
             name: "main".into(),
+            prepare_cards: false,
+            home_read: None,
             command: "plugin.exe".into(),
             args: vec![],
             env: vec![("JARVIS_SETTING_REGION".into(), "fr".into())],

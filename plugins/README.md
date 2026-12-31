@@ -1,6 +1,6 @@
 # Plugins
 
-Built-in Jarvis plugins: `jarvis.files`, `jarvis.mail`, `jarvis.websearch`, `jarvis.reminders`, `jarvis.office`, `jarvis.study`, `jarvis.writing`, `jarvis.screen`, `jarvis.music`, `jarvis.system`, `jarvis.mail_templates`, `jarvis.notes`, `jarvis.weather`, `jarvis.outlook`, and `echo`, the test plugin.
+Built-in Jarvis plugins: `jarvis.files`, `jarvis.mail`, `jarvis.websearch`, `jarvis.reminders`, `jarvis.office`, `jarvis.study`, `jarvis.writing`, `jarvis.screen`, `jarvis.music`, `jarvis.system`, `jarvis.mail_templates`, `jarvis.notes`, `jarvis.weather`, `jarvis.outlook`, `jarvis.google`, and `echo`, the test plugin.
 They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
 
 - `echo/`: the test plugin, never shipped.
@@ -65,8 +65,8 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
 - `mail-templates/`: `jarvis.mail_templates` keeps the user's mail templates,
   with fields written in braces (`{prénom}`), and fills one, naming the fields
   still without a value. It sends nothing: the model sends the filled mail with
-  the send tool of the user's mail (`mail.send`, or a Gmail or Outlook
-  connection's)
+  the send tool of the user's mail (`mail.send`, or the Google or
+  Outlook plugin's)
   ([ADR-0098](../docs/decisions/ADR-0098-mail-templates-plugin.md)).
 - `notes/`: `jarvis.notes` keeps the user's notes on the computer, lists and
   searches them, and reads, changes and removes them; its window does the same
@@ -79,6 +79,10 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   e-mails and manages their Outlook calendar over Microsoft Graph, with the
   accounts linked in Connexions; off by default
   ([ADR-0189](../docs/decisions/ADR-0189-outlook-over-microsoft-graph.md)).
+- `google/`: `jarvis.google` lists and changes the user's Gmail, Calendar,
+  Drive, Docs, Sheets and Slides through Google's MCP servers, with the six
+  accounts linked in Connexions; its cards are prepared by the plugin and its
+  calendar line is read by `HomeWatch`; off by default (JAR-728).
 
 ## How Jarvis finds a plugin
 

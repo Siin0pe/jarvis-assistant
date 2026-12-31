@@ -15,17 +15,11 @@ use crate::ids::{ConnectionId, PluginId};
 
 mod account;
 mod address;
-pub mod agenda;
-mod arguments;
 mod catalogue;
-pub mod docs;
-pub mod gmail;
 mod known;
 mod ports;
 mod record;
 mod search;
-pub mod sheets;
-pub mod slides;
 
 pub use crate::ids::CatalogueId;
 pub use account::{

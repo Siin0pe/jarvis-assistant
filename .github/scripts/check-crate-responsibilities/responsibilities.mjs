@@ -259,6 +259,13 @@ export const RESPONSIBILITIES = [
     module: "jarvis_outlook::graph",
     reason: "ADR-0189: Microsoft Graph reached over HTTPS for the user's linked Outlook account",
   },
+  // Google: the only module of the plugin that reaches Google's MCP servers.
+  {
+    pkg: "jarvis-google",
+    crate: "reqwest",
+    module: "jarvis_google::fetch",
+    reason: "JAR-728: Google's MCP servers reached over HTTPS with the account's short token",
+  },
 
 
   // Mail: the only modules of the plugin that open a connection, through

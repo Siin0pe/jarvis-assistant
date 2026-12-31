@@ -1,5 +1,5 @@
 //! The crate's Fluent catalogues (`texts/<lang>.ftl`, ADR-0175), built into
-//! the program: the page after a sign-in and the cards of Google's changes.
+//! the program: the page after a sign-in to an online service.
 
 use std::sync::LazyLock;
 

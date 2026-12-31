@@ -38,6 +38,7 @@ asks for:
 - `crates/jarvis-core/src/messages.rs`;
 - `crates/jarvis-shell/src-tauri/src/i18n.rs`;
 - `crates/jarvis-plugins/src/texts.rs`;
+- `plugins/google/src/texts.rs`;
 - `plugins/reminders/src/words.rs`;
 - `plugins/weather/src/words.rs`;
 - `plugins/websearch/src/words.rs`;
@@ -49,9 +50,10 @@ refuse a shipped plugin that lacks one (only a third-party plugin falls back to
 English). Add the language to `KnownSuggestion` in
 `crates/jarvis-protocol/src/connection/known.rs` and to
 `KnownServices::suggestion` beside it, its phrases and every localized entry
-and tool text to the catalogue of `crates/jarvis-plugins/src/connection/known.rs`
-and `crates/jarvis-plugins/src/connection/known/tools.rs`, and all of them to the test copy in
-`crates/jarvis-protocol/src/mock/known.rs`. Add the installer's language to
+of `crates/jarvis-plugins/src/connection/known.rs`, the Google plugin's tool
+names and card texts in `plugins/google/src/names/` and `plugins/google/texts/`,
+and all of them to the test copy in `crates/jarvis-protocol/src/mock/known.rs`.
+Add the installer's language to
 `bundle.windows.nsis.languages` in `crates/jarvis-shell/src-tauri/tauri.conf.json`.
 
 ## 3. Write the rule modules

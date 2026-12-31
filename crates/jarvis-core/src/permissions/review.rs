@@ -9,7 +9,7 @@ use async_trait::async_trait;
 use jarvis_protocol::{
     CONNECTION_OWNER_PREFIX, CallCard, CallObject, CallRefusal, CardField, CardFieldKind, Decision,
     Event, Lang, MailUse, McpSession, ObjectKind, ObjectTool, PlanId, PlannedCall, PluginId,
-    ToolCall, ToolCallId, ToolOutcome, ToolPlan, ToolPolicy, ToolRules, TurnId,
+    Prepared, ToolCall, ToolCallId, ToolOutcome, ToolPlan, ToolPolicy, ToolRules, TurnId,
 };
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
@@ -140,7 +140,7 @@ impl PlanGate for PermissionGate {
         settings_card::word(&mut planned, facts);
         // Each step's server refuses what a card could not show, names an
         // online object known only by an id, without which the step is
-        // refused, and words its card (ADR-0145).
+        // refused, and words its card (ADR-0145, JAR-728).
         let cards = self
             .ask_sessions(
                 turn_id,
@@ -156,8 +156,8 @@ impl PlanGate for PermissionGate {
         sending_card::word(&mut planned, &mut said, facts.lang, |call| {
             state.policy(call)
         });
-        // A connection's change cards say what its server worded (ADR-0145,
-        // ADR-0146, ADR-0148).
+        // The cards a session worded, a connection's or a prepared plugin's
+        // (ADR-0145, ADR-0146, ADR-0148, JAR-728).
         session_card::word(&mut planned, &mut said, cards, facts.lang);
         // The object an id stands for is named (ADR-0112).
         named_card::word(&mut planned, &mut said, facts);
@@ -399,57 +399,17 @@ impl PermissionGate {
                 cards.push(None);
                 continue;
             };
-            let refused_before_card = match session.refusal(&item.call) {
-                Some(CallRefusal::Always(reason)) => {
-                    refuse_call(reviewed, item.call, reason);
-                    continue;
-                }
-                Some(CallRefusal::BeforeCard(reason)) => Some(reason),
-                None => None,
-            };
-            let lookup = session
-                .object_tool(&item.call)
-                .filter(|_| item.needs_validation);
-            let Some(lookup) = lookup else {
-                if let Some(reason) = refused_before_card.filter(|_| item.needs_validation) {
-                    refuse_call(reviewed, item.call, reason);
-                    continue;
-                }
-                cards.push(card_of(session.as_ref(), &item.call, None, lang));
-                kept_planned.push(item);
-                kept_said.push(spoken);
-                continue;
-            };
-            if self.inner.state.load().rules.refuses_tool(lookup.name) {
-                refuse_call(
-                    reviewed,
-                    item.call,
-                    format!(
-                        "the {} could not be named because reading its metadata is set to Never \
-                         (Jamais)",
-                        noun(lookup.kind)
-                    ),
-                );
-                continue;
-            }
-            if let Some(reason) = refused_before_card {
-                refuse_call(reviewed, item.call, reason);
-                continue;
-            }
-            let outcome =
-                lookup_object(session.as_ref(), turn_id, &item.call, lookup, cancel).await;
-            match outcome {
-                Ok(CallObject::Named(name)) => {
-                    cards.push(card_of(session.as_ref(), &item.call, Some(&name), lang));
-                    kept_planned.push(item);
+            match self
+                .ask_session(session.as_ref(), turn_id, item, spoken, lang, cancel)
+                .await
+            {
+                SessionStep::Kept { item, spoken, card } => {
+                    kept_planned.push(*item);
                     kept_said.push(spoken);
+                    cards.push(card);
                 }
-                // The session already asked for a name: `Unneeded` fails closed.
-                Ok(CallObject::Unknown | CallObject::Unneeded) => {
-                    refuse_call(reviewed, item.call, unnamed(lookup.kind));
-                }
-                Err(reason) => {
-                    refuse_call(reviewed, item.call, reason);
+                SessionStep::Refused { call, reason } => {
+                    refuse_call(reviewed, call, reason);
                     if cancel.is_cancelled() {
                         cancelled = true;
                         for kept in kept_planned.drain(..) {
@@ -469,10 +429,180 @@ impl PermissionGate {
         *said = kept_said;
         cards
     }
+
+    /// One step's server: its refusal, its card and the name of the object it
+    /// acts on, the same rules as [`Self::ask_sessions`].
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one step's refusal, card, lookup and second prepare in order"
+    )]
+    async fn ask_session(
+        &self,
+        session: &dyn McpSession,
+        turn_id: &TurnId,
+        item: PlannedCall,
+        spoken: String,
+        lang: Lang,
+        cancel: &CancellationToken,
+    ) -> SessionStep {
+        let prepared = prepare_step(session, &item.call, None, lang, cancel).await;
+        let (refused_before_card, mut card, lookup) = if let Some(prepared) = &prepared {
+            let before = match prepared.refusal.clone() {
+                Some(CallRefusal::Always(reason)) => {
+                    return SessionStep::Refused {
+                        call: item.call,
+                        reason,
+                    };
+                }
+                Some(CallRefusal::BeforeCard(reason)) => Some(reason),
+                None => None,
+            };
+            (before, prepared.card.clone(), prepared.lookup.clone())
+        } else {
+            let before = match session.refusal(&item.call) {
+                Some(CallRefusal::Always(reason)) => {
+                    return SessionStep::Refused {
+                        call: item.call,
+                        reason,
+                    };
+                }
+                Some(CallRefusal::BeforeCard(reason)) => Some(reason),
+                None => None,
+            };
+            (before, None, None)
+        };
+        let lookup = lookup
+            .or_else(|| session.object_tool(&item.call))
+            .filter(|_| item.needs_validation);
+        let Some(lookup) = lookup else {
+            if let Some(reason) = refused_before_card.filter(|_| item.needs_validation) {
+                return SessionStep::Refused {
+                    call: item.call,
+                    reason,
+                };
+            }
+            if prepared.is_none() {
+                card = card_of(session, &item.call, None, lang);
+            }
+            return SessionStep::Kept {
+                item: Box::new(item),
+                spoken,
+                card,
+            };
+        };
+        if self.inner.state.load().rules.refuses_tool(&lookup.name) {
+            return SessionStep::Refused {
+                call: item.call,
+                reason: format!(
+                    "the {} could not be named because reading its metadata is set to Never \
+                     (Jamais)",
+                    noun(lookup.kind)
+                ),
+            };
+        }
+        if let Some(reason) = refused_before_card {
+            return SessionStep::Refused {
+                call: item.call,
+                reason,
+            };
+        }
+        let kind = lookup.kind;
+        match lookup_object(session, turn_id, &item.call, lookup, cancel).await {
+            Ok(CallObject::Named(name)) => {
+                let late = if prepared.is_some() {
+                    match prepare_step(session, &item.call, Some(&name), lang, cancel).await {
+                        Some(second) => (second.refusal, second.card),
+                        None => (Some(CallRefusal::Always(UNPREPARED.to_owned())), None),
+                    }
+                } else {
+                    let worded = card_of(session, &item.call, Some(&name), lang);
+                    (None, worded)
+                };
+                if let Some(CallRefusal::Always(reason) | CallRefusal::BeforeCard(reason)) = late.0
+                {
+                    return SessionStep::Refused {
+                        call: item.call,
+                        reason,
+                    };
+                }
+                match late.1 {
+                    Some(late_card) => SessionStep::Kept {
+                        item: Box::new(item),
+                        spoken,
+                        card: Some(late_card),
+                    },
+                    None if prepared.is_some() => SessionStep::Refused {
+                        call: item.call,
+                        reason: UNPREPARED.to_owned(),
+                    },
+                    None => SessionStep::Kept {
+                        item: Box::new(item),
+                        spoken,
+                        card,
+                    },
+                }
+            }
+            // The session already asked for a name: `Unneeded` fails closed.
+            Ok(CallObject::Unknown | CallObject::Unneeded) => SessionStep::Refused {
+                call: item.call,
+                reason: unnamed(kind),
+            },
+            Err(reason) => SessionStep::Refused {
+                call: item.call,
+                reason,
+            },
+        }
+    }
+}
+
+/// What one step of [`PermissionGate::ask_session`] came to.
+enum SessionStep {
+    /// The call stays, with the card its server worded.
+    Kept {
+        item: Box<PlannedCall>,
+        spoken: String,
+        card: Option<CallCard>,
+    },
+    /// The call is refused with this reason.
+    Refused { call: ToolCall, reason: String },
+}
+
+/// Why a call is refused when the plugin's prepared answer is missing.
+const UNPREPARED: &str = "the action's card could not be prepared, so it was refused";
+
+/// What `session` prepares for `call`, bounded by [`TOOL_TIMEOUT`] and
+/// `cancel` with no lock held; a plugin's missing or late answer fails
+/// closed.
+async fn prepare_step(
+    session: &dyn McpSession,
+    call: &ToolCall,
+    object: Option<&str>,
+    lang: Lang,
+    cancel: &CancellationToken,
+) -> Option<Prepared> {
+    let prep_cancel = cancel.child_token();
+    let _cancel_on_drop = prep_cancel.clone().drop_guard();
+    let failed = || Prepared {
+        refusal: Some(CallRefusal::Always(UNPREPARED.to_owned())),
+        card: None,
+        lookup: None,
+    };
+    tokio::select! {
+        biased;
+        () = cancel.cancelled() => Some(failed()),
+        outcome = tokio::time::timeout(
+            TOOL_TIMEOUT,
+            session.prepare(call, object, lang, prep_cancel),
+        ) => match outcome {
+            Ok(prepared) => prepared,
+            Err(_elapsed) => Some(failed()),
+        },
+    }
 }
 
 /// The card `session` words for `call`, a connection's alone: the gate trusts
-/// that text, and a plugin is another process.
+/// that text, and a plugin is another process. A prepared card comes through
+/// [`McpSession::prepare`] instead.
 fn card_of(
     session: &dyn McpSession,
     call: &ToolCall,
@@ -531,7 +661,7 @@ fn unnamed(kind: ObjectKind) -> String {
         }
         ObjectKind::Spreadsheet | ObjectKind::Document | ObjectKind::Presentation => format!(
             "the {} could not be named before asking the user, so nothing was done. Ask the \
-             user for its link, or to link Google Drive so that it can be found by its name",
+             user for its link, or to link the account that finds it by name",
             noun(kind)
         ),
     }

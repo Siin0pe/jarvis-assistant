@@ -83,7 +83,7 @@ async fn reads_the_file_title_from_structured_content_over_http() {
     assert_eq!(
         session.object_tool(&trash),
         Some(ObjectTool {
-            name: "get_file_metadata",
+            name: "get_file_metadata".to_owned(),
             kind: ObjectKind::File,
         })
     );

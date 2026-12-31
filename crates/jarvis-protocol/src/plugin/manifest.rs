@@ -126,6 +126,11 @@ pub struct EngineSurface {
     /// MCP servers, launched as child processes by the plugin host.
     #[serde(default)]
     pub mcp: Vec<McpServerDecl>,
+    /// The servers prepare the card and refusal of each call
+    /// (`jarvis.prepare`); only a signed team plugin declares it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub prepare_cards: Option<bool>,
     /// Folder of Markdown skills, relative to the plugin.
     pub skills: Option<String>,
     /// What the `PermissionGate` must know about the tools.

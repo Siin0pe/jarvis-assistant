@@ -28,40 +28,6 @@ export const PROVIDERS = [
  */
 export const EXCEPTIONS = [
   {
-    name: "gmail",
-    reason: "current occurrences, until the provider moves to its plugin",
-    files: {
-      "crates/jarvis-core/src/account_tool.rs": 1,
-      "crates/jarvis-core/src/connections_tool.rs": 2,
-      "crates/jarvis-core/src/mail_plugin.rs": 2,
-      "crates/jarvis-protocol/src/connection.rs": 1,
-      "crates/jarvis-protocol/src/connection/catalogue.rs": 1,
-      "crates/jarvis-protocol/src/connection/gmail.rs": 1,
-      "crates/jarvis-protocol/src/plugin/core.rs": 1,
-      "crates/jarvis-shell/src/lib/texts/functions/texts/en.ftl": 1,
-      "crates/jarvis-shell/src/lib/texts/functions/texts/fr.ftl": 1,
-    },
-  },
-  {
-    name: "google",
-    reason: "current occurrences, until the provider moves to its plugin",
-    files: {
-      "crates/jarvis-core/src/account_tool.rs": 2,
-      "crates/jarvis-core/src/connections/search.rs": 2,
-      "crates/jarvis-core/src/permissions.rs": 1,
-      "crates/jarvis-core/src/permissions/review.rs": 1,
-      "crates/jarvis-protocol/src/connection/agenda.rs": 3,
-      "crates/jarvis-protocol/src/connection/catalogue.rs": 5,
-      "crates/jarvis-protocol/src/connection/docs.rs": 2,
-      "crates/jarvis-protocol/src/connection/gmail.rs": 3,
-      "crates/jarvis-protocol/src/connection/record.rs": 2,
-      "crates/jarvis-protocol/src/connection/sheets.rs": 2,
-      "crates/jarvis-protocol/src/connection/slides.rs": 2,
-      "crates/jarvis-protocol/src/plugin/core.rs": 1,
-      "crates/jarvis-shell/src/lib/design/fonts.ts": 2,
-    },
-  },
-  {
     name: "jarvis.files",
     reason: "current occurrences, until the plugin identifier leaves the core, the protocol and the HUD",
     files: {
@@ -82,13 +48,6 @@ export const EXCEPTIONS = [
       "crates/jarvis-protocol/src/notice.rs": 1,
       "crates/jarvis-protocol/src/plugin/core.rs": 1,
       "crates/jarvis-protocol/src/turn.rs": 1,
-    },
-  },
-  {
-    name: "microsoft",
-    reason: "current occurrences, until the provider moves to its plugin",
-    files: {
-      "crates/jarvis-shell/src/lib/settings/connect/programs.ts": 1,
     },
   },
 ];

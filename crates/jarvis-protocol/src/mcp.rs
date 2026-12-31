@@ -79,10 +79,10 @@ pub enum ObjectKind {
 }
 
 /// The tool that reads the name of the object a call acts on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ObjectTool {
     /// The server tool to call.
-    pub name: &'static str,
+    pub name: String,
     /// What it names.
     pub kind: ObjectKind,
 }
@@ -98,6 +98,23 @@ pub enum CallRefusal {
     /// card could not show the whole call (ADR-0145).
     BeforeCard(String),
 }
+
+/// What a session prepared for a call: its refusal, its card and the tool
+/// that names the object it acts on, when it declared them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Prepared {
+    /// Why the call is refused, when the session refuses it.
+    pub refusal: Option<CallRefusal>,
+    /// The card the session worded, when it worded one.
+    pub card: Option<CallCard>,
+    /// The lookup tool that names the object the card shows, when one is
+    /// needed.
+    pub lookup: Option<ObjectTool>,
+}
+
+/// The hidden tool a plugin that declares `prepareCards` answers: its card,
+/// its refusal, its lookup tool, the name of an object or its home line.
+pub const PLUGIN_PREPARE_TOOL: &str = "jarvis.prepare";
 
 /// What a card says of a call, as its session words it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -149,6 +166,20 @@ pub trait McpSession: Send + Sync {
     /// words. The gate asks it of a connection's session only: it trusts the
     /// text, which must come from the arguments and `object`.
     fn card(&self, call: &ToolCall, object: Option<&str>, lang: Lang) -> Option<CallCard>;
+
+    /// What a plugin that declared `prepareCards` prepares for `call`
+    /// without running it: its refusal, its card and its lookup tool; `None`
+    /// for a session that prepares nothing. The gate bounds the wait and
+    /// refuses the call when the answer is missing or unreadable.
+    async fn prepare(
+        &self,
+        _call: &ToolCall,
+        _object: Option<&str>,
+        _lang: Lang,
+        _cancel: CancellationToken,
+    ) -> Option<Prepared> {
+        None
+    }
 
     /// The name of the object `call` acts on, read from the server before
     /// the permission gate shows its card.

@@ -244,7 +244,7 @@ pub(crate) trait ConnectionControl: Send + Sync {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct LinkableAccount {
     pub(crate) id: CatalogueId,
-    /// Its name, as the user knows it (« Gmail »).
+    /// Its name, as the user knows it (« Mail »).
     pub(crate) name: ConnectionText,
     /// Whether the user linked it before and it is not connected now.
     pub(crate) recorded: bool,
@@ -367,7 +367,7 @@ impl Started {
 /// one the user does not have (JAR-447).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct KnownConnection {
-    /// Its name, as the user knows it (« Gmail »).
+    /// Its name, as the user knows it (« Mail »).
     pub(crate) name: ConnectionText,
     /// Whether its tools are the model's now.
     pub(crate) connected: bool,

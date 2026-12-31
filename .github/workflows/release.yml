@@ -205,6 +205,7 @@ jobs:
           # Fills the Outlook plugin's account client id at staging; without
           # it the plugin is left out of the installer (ADR-0189).
           JARVIS_MICROSOFT_CLIENT_ID: ${{ secrets.JARVIS_MICROSOFT_CLIENT_ID }}
+          JARVIS_GOOGLE_CLIENT_ID: ${{ secrets.JARVIS_GOOGLE_CLIENT_ID }}
         run: |
           read -ra packages <<< "$(node .github/scripts/plugins-bundle.mjs packages)"
           cargo build --release --locked "${packages[@]}"
@@ -212,6 +213,7 @@ jobs:
       - name: Stage the shipped plugins
         env:
           JARVIS_MICROSOFT_CLIENT_ID: ${{ secrets.JARVIS_MICROSOFT_CLIENT_ID }}
+          JARVIS_GOOGLE_CLIENT_ID: ${{ secrets.JARVIS_GOOGLE_CLIENT_ID }}
         run: node .github/scripts/plugins-bundle.mjs stage crates/jarvis-shell/src-tauri target/release "$(rustc --print host-tuple)" "$UPDATER_CONFIG"
 
       - name: Build the installer
@@ -224,6 +226,7 @@ jobs:
           # account.
           JARVIS_GOOGLE_CLIENT_ID: ${{ secrets.JARVIS_GOOGLE_CLIENT_ID }}
           JARVIS_GOOGLE_CLIENT_SECRET: ${{ secrets.JARVIS_GOOGLE_CLIENT_SECRET }}
+          JARVIS_OFFICIAL_OAUTH_CLIENTS: '[{"clientId":"${{ secrets.JARVIS_GOOGLE_CLIENT_ID }}","clientSecret":"${{ secrets.JARVIS_GOOGLE_CLIENT_SECRET }}","tokenUrl":"https://oauth2.googleapis.com/token"}]}'
         run: npm run tauri build -- --bundles "${{ matrix.bundle }}" --config "$UPDATER_CONFIG"
 
       # What was built, not the configuration: the installer is listed before
@@ -233,6 +236,7 @@ jobs:
         env:
           BUNDLE: ${{ matrix.bundle }}
           JARVIS_MICROSOFT_CLIENT_ID: ${{ secrets.JARVIS_MICROSOFT_CLIENT_ID }}
+          JARVIS_GOOGLE_CLIENT_ID: ${{ secrets.JARVIS_GOOGLE_CLIENT_ID }}
         run: |
           shopt -s nullglob
           if [ "$BUNDLE" = "nsis" ]; then

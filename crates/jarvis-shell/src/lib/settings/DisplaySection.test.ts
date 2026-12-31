@@ -188,10 +188,18 @@ describe("« Affichage »", () => {
     const weather = linePlugin("jarvis.weather", "Météo", true);
     const reminders = linePlugin("jarvis.reminders", "Rappels", true);
     const withoutLine = linePlugin("jarvis.notes", "Notes", false);
+    const google = linePlugin("jarvis.google", "Google", false);
+    google.manifest.home = {
+      line: false,
+      read: { tool: "list_events", arguments: { orderBy: "startTime" } },
+    };
     const core = await open(
       {},
       {
-        "plugin.list": async () => ({ status: "plugins", plugins: [weather, reminders, withoutLine] }),
+        "plugin.list": async () => ({
+          status: "plugins",
+          plugins: [weather, reminders, withoutLine, google],
+        }),
         "connection.list": async () => ({ status: "connections", connections: [AGENDA] }),
       },
     );
@@ -202,6 +210,7 @@ describe("« Affichage »", () => {
       MINIMAL.title,
       "Météo",
       "Rappels",
+      "Google",
       "Google Agenda",
     ]);
     expect(core.root.textContent).toContain(LINES.title);

@@ -29,6 +29,8 @@ pub(crate) async fn start_in(data: &Path) -> Box<dyn McpSession> {
     let (sender, _notices) = mpsc::channel(8);
     let server = McpServerSpec {
         name: "study".to_owned(),
+        prepare_cards: false,
+        home_read: None,
         command: env!("CARGO_BIN_EXE_jarvis-study").to_owned(),
         args: Vec::new(),
         env: vec![(

@@ -18,15 +18,15 @@ export type CatalogueEntry = {
  */
 id: CatalogueId, 
 /**
- * Its name for the user, in each language (« Google Agenda »).
+ * Its name for the user, in each language (« Agenda »).
  */
 name: Localized, 
 /**
- * Its name as the connection records it (« Google Agenda »).
+ * Its name as the connection records it (« Agenda »).
  */
 connectionName: ConnectionText, 
 /**
- * Who publishes the server (« Google »).
+ * Who publishes the server (« Example »).
  */
 publisher: ConnectionText, 
 /**

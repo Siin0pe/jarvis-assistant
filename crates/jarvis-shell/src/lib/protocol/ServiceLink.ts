@@ -7,7 +7,7 @@ import type { Localized } from "./Localized";
  */
 export type ServiceLink = { 
 /**
- * The card's question, for example « Lier ta boîte Gmail ».
+ * The card's question, for example « Lier ta boîte mail ».
  */
 title: Localized, 
 /**

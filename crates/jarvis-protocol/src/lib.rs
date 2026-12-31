@@ -123,7 +123,7 @@ pub use ids::{
 };
 pub use mcp::{
     AttachedServer, CallCard, CallObject, CallRefusal, CardDetail, McpLauncher, McpSession,
-    NoticeSender, ObjectKind, ObjectTool, ServerHost,
+    NoticeSender, ObjectKind, ObjectTool, PLUGIN_PREPARE_TOOL, Prepared, ServerHost,
 };
 pub use memory::{
     MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite,
@@ -159,8 +159,8 @@ pub use permission::{
 pub use pipe::{Hello, PipeFrame, check_version};
 pub use plugin::{
     AccountDecl, CORE_PLUGIN, CORE_TOOLS, CardField, CardFieldKind, CoreToolName, DuplicateKind,
-    EngineSurface, FileOpener, FrontSurface, HomeCredit, HomeSurface, MailUse, ManifestError,
-    McpServerDecl, PLUGIN_API, PathLookup, PluginInfo, PluginManifest, PluginMeta,
+    EngineSurface, FileOpener, FrontSurface, HomeCredit, HomeRead, HomeSurface, MailUse,
+    ManifestError, McpServerDecl, PLUGIN_API, PathLookup, PluginInfo, PluginManifest, PluginMeta,
     PluginPermission, PluginState, PluginWindow, RequirementError, Requirements,
     SUGGESTION_MAX_CHARS, SettingDecl, SettingKind, SettingValue, ToolAsk, ToolEffect, ToolPolicy,
     ToolRules,
@@ -171,9 +171,9 @@ pub use settings::{AudioDevice, CoreSettings, FunctionBar, QuietHours, SettingsE
 pub use shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 pub use theme::{Appearance, Theme};
 pub use tool::{
-    Awaits, Localized, MCP_META_ACCOUNTS, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_LANG,
-    MCP_META_NAMES, MCP_META_TURN_ID, ToolCall, ToolContent, ToolLabel, ToolOutcome, ToolResult,
-    ToolSpec, Undo, link_line, link_line_len,
+    Awaits, Localized, MCP_META_ACCOUNTS, MCP_META_ANSWER, MCP_META_ASKED, MCP_META_AWAITS,
+    MCP_META_LANG, MCP_META_NAMES, MCP_META_TURN_ID, ToolCall, ToolContent, ToolLabel, ToolOutcome,
+    ToolResult, ToolSpec, Undo, link_line, link_line_len,
 };
 pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, LaunchSettings, McpServerSpec,

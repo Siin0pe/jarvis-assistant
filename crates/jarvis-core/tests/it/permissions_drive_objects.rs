@@ -16,8 +16,8 @@ use jarvis_core::{
     AgentLoop, EventBus, ObjectReader, OwnFolders, PermissionGate, PlanGate, ToolRegistry, Verdict,
 };
 use jarvis_protocol::{
-    AlwaysOffer, AttachedServer, CallRefusal, Decision, McpSession, PluginId, ServerHost,
-    ToolPolicy, UserDecision,
+    AlwaysOffer, AttachedServer, CallCard, CallRefusal, CardDetail, Decision, McpSession,
+    ObjectKind, ObjectTool, PluginId, Prepared, ServerHost, ToolPolicy, UserDecision,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -536,4 +536,146 @@ async fn a_refusal_before_the_card_does_not_hold_a_call_that_asks_none() {
     )
     .await;
     assert_eq!(verdict, Verdict::Allow);
+}
+
+fn prepared_plugin(call: &jarvis_protocol::ToolCall, object: Option<&str>) -> Option<Prepared> {
+    match call.tool.as_str() {
+        "create_file" => Some(Prepared {
+            refusal: None,
+            card: Some(CallCard {
+                title: "carte préparée".to_owned(),
+                detail: CardDetail::Text("détail préparé".to_owned()),
+            }),
+            lookup: None,
+        }),
+        "trash_file" => Some(Prepared {
+            refusal: Some(CallRefusal::Always("refus préparé".to_owned())),
+            card: None,
+            lookup: None,
+        }),
+        "copy_file" => Some(Prepared {
+            refusal: None,
+            card: object.map(|name| CallCard {
+                title: format!("copie « {name} »"),
+                detail: CardDetail::Empty,
+            }),
+            lookup: Some(ObjectTool {
+                name: "get_file_metadata".to_owned(),
+                kind: ObjectKind::File,
+            }),
+        }),
+        _ => None,
+    }
+}
+
+#[tokio::test]
+async fn a_prepared_plugin_card_refusal_and_lookup_flow_through_the_gate() {
+    let drive = DriveSession::new(
+        DRIVE_TOOLS,
+        LookupMode::Named("Contrat.pdf".to_owned()),
+        LOOKUP_TOOLS,
+    )
+    .preparing(prepared_plugin);
+    let (gate, _reg, mut events, _saved) =
+        wired_gate(permissions::settings(), drive, "jarvis.google").await;
+
+    let gate_task = gate.clone();
+    let review = tokio::spawn(async move {
+        review_one(
+            &gate_task,
+            call(
+                "jarvis.google",
+                "c1",
+                "create_file",
+                json!({ "title": "Notes.txt" }),
+            ),
+            &CancellationToken::new(),
+        )
+        .await
+    });
+    let plan = next_card(&mut events).await;
+    assert_eq!(plan.calls[0].summary, "carte préparée");
+    assert_eq!(plan.calls[0].value.as_deref(), Some("détail préparé"));
+    decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
+    assert_eq!(review.await.unwrap(), Verdict::Allow);
+
+    let verdict = review_one(
+        &gate,
+        call(
+            "jarvis.google",
+            "c2",
+            "trash_file",
+            json!({ "fileId": "f1" }),
+        ),
+        &CancellationToken::new(),
+    )
+    .await;
+    assert_eq!(
+        verdict,
+        Verdict::Refuse {
+            reason: "refus préparé".to_owned()
+        }
+    );
+    while let Ok(envelope) = events.try_recv() {
+        assert!(
+            !matches!(
+                envelope.event,
+                jarvis_protocol::Event::PermissionRequest { .. }
+            ),
+            "no card published for a refusal"
+        );
+    }
+
+    let gate_task = gate.clone();
+    let review = tokio::spawn(async move {
+        review_one(
+            &gate_task,
+            call(
+                "jarvis.google",
+                "c3",
+                "copy_file",
+                json!({ "fileId": "f1" }),
+            ),
+            &CancellationToken::new(),
+        )
+        .await
+    });
+    let plan = next_card(&mut events).await;
+    assert_eq!(plan.calls[0].summary, "copie « Contrat.pdf »");
+    decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
+    assert_eq!(review.await.unwrap(), Verdict::Allow);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_slow_prepare_past_tool_timeout_refuses_the_step_and_cancels_its_token() {
+    let token = Arc::new(Mutex::new(None));
+    let drive = DriveSession::new(
+        DRIVE_TOOLS,
+        LookupMode::Named("Contrat.pdf".to_owned()),
+        LOOKUP_TOOLS,
+    )
+    .holding_prepare(Arc::new(Notify::new()), Arc::clone(&token));
+    let (gate, _reg, _ev, _saved) =
+        wired_gate(permissions::settings(), drive, "jarvis.google").await;
+    let started = tokio::time::Instant::now();
+    let verdict = review_one(
+        &gate,
+        call(
+            "jarvis.google",
+            "c1",
+            "create_file",
+            json!({ "title": "Notes.txt" }),
+        ),
+        &CancellationToken::new(),
+    )
+    .await;
+    assert_eq!(started.elapsed(), Duration::from_secs(30));
+    assert!(matches!(verdict, Verdict::Refuse { .. }));
+    assert!(
+        token
+            .lock()
+            .as_ref()
+            .expect("prepare started")
+            .is_cancelled()
+    );
 }

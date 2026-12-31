@@ -32,9 +32,9 @@ pub enum ConnectionReading {
     Files,
     /// The user's spreadsheets and their cells.
     Spreadsheets,
-    /// The user's Google Docs documents and their text.
+    /// The user's documents and their text.
     Documents,
-    /// The user's Google Slides presentations and their slides.
+    /// The user's presentations and their slides.
     Presentations,
 }
 
@@ -185,7 +185,7 @@ impl From<ServiceIcon> for String {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct ServiceLink {
-    /// The card's question, for example « Lier ta boîte Gmail ».
+    /// The card's question, for example « Lier ta boîte mail ».
     pub title: Localized,
     /// What linking it gives, under the question.
     pub gives: Localized,
@@ -200,11 +200,11 @@ pub struct ServiceLink {
 pub struct CatalogueEntry {
     /// Which server.
     pub id: CatalogueId,
-    /// Its name for the user, in each language (« Google Agenda »).
+    /// Its name for the user, in each language (« Agenda »).
     pub name: Localized,
-    /// Its name as the connection records it (« Google Agenda »).
+    /// Its name as the connection records it (« Agenda »).
     pub connection_name: ConnectionText,
-    /// Who publishes the server (« Google »).
+    /// Who publishes the server (« Example »).
     pub publisher: ConnectionText,
     /// The address of its MCP endpoint.
     pub url: ConnectionUrl,

@@ -4,9 +4,9 @@
 use std::collections::BTreeMap;
 
 use jarvis_protocol::{
-    AccountToken, Awaits, Lang, Localized, MCP_META_ACCOUNTS, MCP_META_ANSWER, MCP_META_AWAITS,
-    MCP_META_LANG, MCP_META_NAMES, MCP_META_TURN_ID, ToolCall, ToolCallId, ToolContent,
-    ToolOutcome, ToolResult, ToolSpec, TurnId,
+    AccountToken, Awaits, Decision, Lang, Localized, MCP_META_ACCOUNTS, MCP_META_ANSWER,
+    MCP_META_ASKED, MCP_META_AWAITS, MCP_META_LANG, MCP_META_NAMES, MCP_META_TURN_ID, ToolCall,
+    ToolCallId, ToolContent, ToolOutcome, ToolResult, ToolSpec, TurnId,
 };
 use rmcp::model::{
     CallToolRequestParams, CallToolResult, ContentBlock, MetaObject, RequestMetaObject, Tool,
@@ -43,7 +43,13 @@ pub(crate) fn call_params(
     };
     let mut params = CallToolRequestParams::new(call.tool.clone());
     params.arguments = arguments;
-    params.meta = Some(turn_meta(turn_id, lang));
+    let mut meta = turn_meta(turn_id, lang);
+    if call.decision == Some(Decision::Ask) {
+        meta.0
+            .0
+            .insert(MCP_META_ASKED.to_owned(), Value::Bool(true));
+    }
+    params.meta = Some(meta);
     Ok(params)
 }
 

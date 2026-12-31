@@ -218,7 +218,7 @@ impl McpSession for CalendarSession {
 impl HomeLineSource for CalendarSession {
     fn request(&self) -> Option<HomeLineRequest> {
         Some(HomeLineRequest {
-            tool: "list_events",
+            tool: "list_events".to_owned(),
             arguments: json!({ "orderBy": "startTime" }),
         })
     }
@@ -377,6 +377,7 @@ pub(super) fn reminders_plugin() -> BuiltinPlugin {
             }),
             home: Some(HomeSurface {
                 line: true,
+                read: None,
                 credit: None,
             }),
             settings: Vec::new(),
@@ -386,6 +387,8 @@ pub(super) fn reminders_plugin() -> BuiltinPlugin {
             plugin_id: id,
             servers: vec![McpServerSpec {
                 name: "reminders".to_owned(),
+                prepare_cards: false,
+                home_read: None,
                 command: "reminders".to_owned(),
                 args: Vec::new(),
                 env: Vec::new(),
