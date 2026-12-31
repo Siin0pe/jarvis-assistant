@@ -601,8 +601,14 @@
   .approval {
     z-index: var(--layer-approval);
     position: absolute;
-    right: var(--space-32);
-    bottom: 140px;
+    right: var(--column-inset);
+    bottom: var(--card-lift);
+  }
+
+  @media (max-height: 759px) {
+    .approval {
+      bottom: var(--card-lift-low);
+    }
   }
 
   .notices {

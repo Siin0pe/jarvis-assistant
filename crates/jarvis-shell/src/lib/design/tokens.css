@@ -134,6 +134,13 @@
   /* The screen's margins. */
   --edge-x: calc(56 * var(--p));
   --edge-y: calc(36 * var(--p));
+  /* The right column's edge, past the corner icons, and the approval card's
+     lift from the foot, lower on a short window. */
+  --column-inset: calc(
+    var(--edge-x) + (var(--target-min) + var(--icon)) / 2 + var(--space-12) + var(--space-4)
+  );
+  --card-lift: calc(140 * var(--p));
+  --card-lift-low: calc(92 * var(--p));
 
   /* The fades of the answer and of the history use only this mask's alpha, never its colour. */
   --color-mask: #000;
