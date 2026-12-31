@@ -28,7 +28,7 @@ pub(super) fn request_body_choices(request: &ChatRequest, choices: &[&str]) -> V
 fn request_body_with_choices(request: &ChatRequest, choices: Option<&[&str]>) -> Value {
     let mut body = json!({
         "model": request.model,
-        "messages": request.messages.iter().map(message).collect::<Vec<_>>(),
+        "messages": messages(&request.messages),
         "stream": true,
         "stream_options": { "include_usage": true },
         // llama-server's own field: its `timings` on every chunk, not only
@@ -69,26 +69,51 @@ fn request_body_with_choices(request: &ChatRequest, choices: Option<&[&str]>) ->
     body
 }
 
-fn message(message: &ChatMessage) -> Value {
-    match message {
-        ChatMessage::System(text) => json!({ "role": "system", "content": text }),
-        // The assistant's: templates refuse a system message that is not first.
-        ChatMessage::Context(text) => json!({ "role": "assistant", "content": text }),
-        ChatMessage::User(parts) => json!({
-            "role": "user",
-            "content": parts.iter().map(content_part).collect::<Vec<_>>(),
-        }),
-        ChatMessage::Assistant { text, tool_calls } => {
-            let mut value = json!({ "role": "assistant", "content": text });
-            if !tool_calls.is_empty() {
-                value["tool_calls"] = tool_calls.iter().map(tool_call).collect();
+/// The conversation as sent. The context of a request opens the user's
+/// message that follows it, as a part of its own: in a message of the
+/// assistant the model read it as its own words, and templates refuse a system
+/// message that is not first.
+fn messages(messages: &[ChatMessage]) -> Vec<Value> {
+    let mut sent = Vec::with_capacity(messages.len());
+    let mut content = Vec::new();
+    for message in messages {
+        let value = match message {
+            // The line break keeps the user's words out of the block.
+            ChatMessage::Context(text) => {
+                content.push(json!({ "type": "text", "text": format!("{text}\n") }));
+                continue;
             }
-            value
+            ChatMessage::User(parts) => {
+                content.extend(parts.iter().map(content_part));
+                sent.push(user(std::mem::take(&mut content)));
+                continue;
+            }
+            ChatMessage::System(text) => json!({ "role": "system", "content": text }),
+            ChatMessage::Assistant { text, tool_calls } => {
+                let mut value = json!({ "role": "assistant", "content": text });
+                if !tool_calls.is_empty() {
+                    value["tool_calls"] = tool_calls.iter().map(tool_call).collect();
+                }
+                value
+            }
+            ChatMessage::Tool { call_id, text } => {
+                json!({ "role": "tool", "tool_call_id": call_id, "content": text })
+            }
+        };
+        // A context no user's message follows still goes as the user's side.
+        if !content.is_empty() {
+            sent.push(user(std::mem::take(&mut content)));
         }
-        ChatMessage::Tool { call_id, text } => {
-            json!({ "role": "tool", "tool_call_id": call_id, "content": text })
-        }
+        sent.push(value);
     }
+    if !content.is_empty() {
+        sent.push(user(content));
+    }
+    sent
+}
+
+fn user(content: Vec<Value>) -> Value {
+    json!({ "role": "user", "content": content })
 }
 
 fn content_part(part: &ToolContent) -> Value {
@@ -249,7 +274,8 @@ mod tests {
     }
 
     use super::{
-        ChatMessage, ChatRequest, Sampling, Thinking, Timings, ToolSpec, json, request_body,
+        ChatMessage, ChatRequest, Sampling, Thinking, Timings, ToolContent, ToolSpec, json,
+        request_body,
     };
 
     fn request(tools: Vec<ToolSpec>) -> ChatRequest {
@@ -298,6 +324,44 @@ mod tests {
         assert_eq!(
             body["messages"][1],
             json!({ "role": "assistant", "content": "Bonjour" })
+        );
+    }
+
+    #[test]
+    fn a_context_opens_the_users_message_and_never_speaks_for_the_assistant() {
+        let mut request = request(Vec::new());
+        request.messages = vec![
+            ChatMessage::Context("[note]".into()),
+            ChatMessage::User(vec![ToolContent::Text {
+                text: "Bonjour".into(),
+            }]),
+        ];
+        assert_eq!(
+            request_body(&request)["messages"],
+            json!([{ "role": "user", "content": [
+                { "type": "text", "text": "[note]\n" },
+                { "type": "text", "text": "Bonjour" },
+            ] }])
+        );
+    }
+
+    #[test]
+    fn a_context_with_no_users_message_after_it_goes_on_the_users_side() {
+        let mut request = request(Vec::new());
+        request.messages = vec![
+            ChatMessage::Context("[first]".into()),
+            ChatMessage::System("system".into()),
+            ChatMessage::Context("[last]".into()),
+        ];
+        let note =
+            |text: &str| json!({ "role": "user", "content": [{ "type": "text", "text": text }] });
+        assert_eq!(
+            request_body(&request)["messages"],
+            json!([
+                note("[first]\n"),
+                { "role": "system", "content": "system" },
+                note("[last]\n"),
+            ])
         );
     }
 

@@ -121,7 +121,11 @@ llama-server.
   | in the system prompt | 400 of 428 (93 %) |
   | in the user's message, after their words | 382 of 428 (89 %) |
   | in a tool result before the request | 191 of 214 (89 %) |
-  | in a message of the assistant before the request (kept) | 391 of 428 (91 %) |
+  | in a message of the assistant before the request | 391 of 428 (91 %) |
+
+  The core sends it at the head of the user's message, before their words, so
+  that the model never reads it as its own (ADR-0221). That place is not
+  measured.
 
 Start llama-server with the app's arguments, for example:
 
