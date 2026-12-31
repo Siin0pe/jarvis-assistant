@@ -8,7 +8,10 @@
 
 import { SIZES, sized } from "../../design/scale";
 
-/** Lines of the request (the body text) shown before it scrolls: `stage.ts` keeps room for them. */
+/**
+ * Lines of the request (the section's size) shown before it scrolls: `stage.ts`
+ * counts them smaller, the answer's spare room holding the difference.
+ */
 export const REQUEST_LINES = 2;
 
 /** Lines of the answer at its full size shown before it scrolls: `stage.ts` keeps room for them. */
