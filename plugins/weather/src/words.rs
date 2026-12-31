@@ -59,7 +59,7 @@ pub(crate) fn sky(sky: Sky) -> Localized {
 pub(crate) fn line(temperature: i16, sky: Sky, place: &str) -> Localized {
     let temperature = temperature.to_string();
     let sky = self::sky(sky);
-    let mut texts = None;
+    let mut texts: Option<Localized> = None;
     for lang in Lang::ALL {
         let args = MessageArgs::new()
             .text("temperature", &temperature)
