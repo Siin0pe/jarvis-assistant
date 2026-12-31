@@ -1,6 +1,6 @@
 # ADR-0083: Jarvis goes back to rest without a word, and pauses only when asked
 
-- Status: Accepted; point 4 (no listening tool for the model) replaced by [ADR-0101](ADR-0101-model-pauses-and-stops-itself.md); the spoken pause phrases of point 3 amended by [ADR-0195](ADR-0195-four-slots-and-a-short-intent-request.md)
+- Status: Accepted; point 4 (no listening tool for the model) replaced by [ADR-0101](ADR-0101-model-pauses-and-stops-itself.md); the spoken pause phrases of point 3 amended by [ADR-0195](ADR-0195-four-slots-and-a-short-intent-request.md); « merci » in point 1 superseded by [ADR-0219](ADR-0219-only-stop-yes-and-no-act-without-the-model.md)
 - Date: 2026-12-13
 - Ticket: JAR-350
 - Replaces: [ADR-0081](ADR-0081-listening-paused-by-the-model.md)

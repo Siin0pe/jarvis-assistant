@@ -1,5 +1,6 @@
-//! The returns to rest no timer makes: the user closes the window, or a
-//! request is handled and nothing is left to hold the listening. Awake,
+//! The returns to rest no timer makes: an answer that opens no window, a
+//! closed microphone, or a request handled with nothing left to hold the
+//! listening. Awake,
 //! Jarvis always has a window, a transcript awaited, a turn or his own
 //! speech: without one of them nothing would end the listening but the
 //! automatic pause, a minute later, while the HUD shows that he listens.
@@ -38,29 +39,6 @@ impl ListenController {
         };
         if rest {
             self.apply_in_order(Request::Rest(Rest::NoFollowUp)).await;
-        }
-    }
-
-    /// Closes the listening window (« merci », « c'est bon »): Jarvis goes
-    /// back to rest, the conversation kept, and the next request needs
-    /// « Jarvis ». A turn still running or an answer being spoken keeps him
-    /// awake until its end, which opens a window again. While the
-    /// push-to-talk key is held, the window stays: its release closes it.
-    pub async fn close_window(&self) {
-        let _order = self.order.lock().await;
-        let rest = {
-            let mut timers = self.timers.lock();
-            if timers.key == Key::Held {
-                return;
-            }
-            timers.key_settled();
-            timers.window = None;
-            timers.transcript = None;
-            timers.utterance = None;
-            !timers.busy()
-        };
-        if rest {
-            self.apply_in_order(Request::Rest(Rest::WindowClosed)).await;
         }
     }
 

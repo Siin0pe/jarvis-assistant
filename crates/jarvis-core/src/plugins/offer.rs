@@ -1,5 +1,6 @@
 //! The question a plugin given up asks, « Tu veux que je le relance ? »:
-//! which plugin it is about, and how the notice reaches the user.
+//! the notice that asks it, withdrawn once the plugin is turned on or off,
+//! and how it reaches the user.
 
 use std::sync::{Arc, OnceLock};
 
@@ -12,7 +13,7 @@ use crate::events::{Delivery, EventBus};
 /// Whether a conversation is on.
 pub(super) type InConversation = Arc<dyn Fn() -> bool + Send + Sync>;
 
-/// The plugin waiting for the user's answer.
+/// The plugin whose notice asks to restart it.
 #[derive(Default)]
 pub(super) struct Offer {
     pending: Mutex<Option<(PluginId, NoticeId)>>,
@@ -26,14 +27,6 @@ impl Offer {
         if self.in_conversation.set(in_conversation).is_err() {
             tracing::warn!("the plugin host already follows a conversation");
         }
-    }
-
-    /// The plugin the user is asked about, while its notice is open: one
-    /// the user dismissed asks nothing any more.
-    pub(super) fn pending(&self, bus: &EventBus) -> Option<PluginId> {
-        let pending = self.pending.lock();
-        let (plugin_id, notice) = pending.as_ref()?;
-        bus.is_open(notice).then(|| plugin_id.clone())
     }
 
     /// Forgets the question about `plugin_id` and closes its notice: the

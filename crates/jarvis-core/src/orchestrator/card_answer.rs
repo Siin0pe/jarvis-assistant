@@ -1,4 +1,4 @@
-//! The card the running turn waits on, answered in words, said or typed
+//! The card the running turn waits on, answered in words said aloud
 //! (ADR-0106, ADR-0157). Only an exact « oui » or « non » answers it; any
 //! other phrase closes it as a request (ADR-0190).
 
@@ -104,31 +104,23 @@ impl Orchestrator {
     }
 
     /// Answers the card the running turn waits on with `command`, a « oui » or
-    /// a « non »; `None` when no turn runs, or for any other command.
+    /// a « non » `spoken`; `None` when no turn runs, or for « stop ».
     ///
-    /// A « oui » `spoken`, its speech ended before the card asked is for an
+    /// A « oui » whose speech ended before the card asked is for an
     /// earlier one, whose transcript comes late: it answers nothing, as one
     /// said with no card open. A « non » always counts.
     pub(super) async fn decide_card(
         &self,
         command: DirectCommand,
-        spoken: Option<&Spoken>,
+        spoken: &Spoken,
     ) -> Option<SpokenAnswer> {
         let decision = match command {
             DirectCommand::Yes => UserDecision::AllowOnce,
             DirectCommand::No => UserDecision::Deny,
-            DirectCommand::Interrupt
-            | DirectCommand::CloseFollowUp
-            | DirectCommand::EndSession
-            | DirectCommand::NewConversation
-            | DirectCommand::MuteVoice
-            | DirectCommand::UnmuteVoice
-            | DirectCommand::Relaunch => return None,
+            DirectCommand::Interrupt => return None,
         };
         let turn_id = self.running_turn().await?;
-        if decision != UserDecision::Deny
-            && let Some(spoken) = spoken
-        {
+        if decision != UserDecision::Deny {
             // The next card may open meanwhile: this is not for it.
             let Some(card) = self.open_card().await else {
                 return Some(SpokenAnswer::NoCard);
@@ -142,7 +134,7 @@ impl Orchestrator {
             .shared
             .lock()
             .said
-            .heard_plans(&turn_id, spoken.map(|spoken| spoken.at.end_ms));
+            .heard_plans(&turn_id, Some(spoken.at.end_ms));
         let answer = self.cards.decide_open(&turn_id, decision, &heard);
         if answer == SpokenAnswer::Decided {
             self.listen.on_activity().await;

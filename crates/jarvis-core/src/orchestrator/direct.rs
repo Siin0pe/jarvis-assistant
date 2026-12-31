@@ -3,19 +3,16 @@
 //! anything else starts a turn.
 //!
 //! « stop » cuts the voice and the turn (EF-05); the short intent request's
-//! `pause` pauses listening (EF-26); « au revoir » ends the conversation
-//! (EF-27); « nouvelle conversation » closes the session and goes on
-//! listening; « coupe ta voix » and « reparle » are `voice.output`;
-//! « oui, relance-le » turns on again the plugin given up after its crashes;
+//! `pause` pauses listening (EF-26);
 //! « oui » and « non » answer the card the running turn waits on (ADR-0010),
 //! for the calls exactly as the card shows them;
 //! a « oui » the card does not take by voice is asked on screen (ADR-0030,
 //! ADR-0106, ADR-0156). Any other phrase over a card is a request for the
-//! model (ADR-0190).
-//! A short ready-made phrase confirms what the user cannot see happen, in
-//! the language they spoke.
+//! model (ADR-0190), and so is any text typed.
+//! A short ready-made phrase says what the user cannot see happen, in the
+//! language they spoke.
 
-use jarvis_protocol::{CommandError, CommandOutcome, Lang, NoticeLevel, UserInput};
+use jarvis_protocol::{Lang, NoticeLevel, UserInput};
 
 use super::Orchestrator;
 use super::confirmation::Confirmation;
@@ -80,10 +77,6 @@ impl Orchestrator {
             // Never sent to the model: it would answer « stop » with a
             // sentence.
             DirectCommand::Interrupt => self.interrupt_said(spoken.at.end_ms).await,
-            DirectCommand::EndSession => {
-                self.end_conversation().await;
-                self.confirm(Confirmation::Goodbye, lang);
-            }
             DirectCommand::Yes | DirectCommand::No => {
                 if command == DirectCommand::Yes
                     && (self.may_be_his_voice(&spoken).await
@@ -93,7 +86,7 @@ impl Orchestrator {
                     self.confirm(self.not_taken(), lang);
                     return Handled::Here;
                 }
-                match self.decide_card(command, Some(&spoken)).await {
+                match self.decide_card(command, &spoken).await {
                     // No turn runs: « oui » answers what Jarvis asked, the
                     // model reads it.
                     None => {
@@ -111,30 +104,6 @@ impl Orchestrator {
                     }
                 }
             }
-            // Back to rest, the conversation kept; the next request needs
-            // « Jarvis ». What a plugin waited for is left. A card still waits
-            // for its answer: « merci » is none, and the window stays for it.
-            DirectCommand::CloseFollowUp => {
-                self.forget_awaited();
-                if self.open_card().await.is_none() {
-                    self.listen.close_window().await;
-                }
-            }
-            DirectCommand::NewConversation => {
-                self.close_session().await;
-                // Listening goes on: the confirmation is an
-                // answer, so the first request needs no « Jarvis ».
-                self.listen.answered().await;
-                self.confirm(Confirmation::NewConversation, lang);
-            }
-            DirectCommand::MuteVoice => self.switch_voice(false, lang).await,
-            DirectCommand::UnmuteVoice => self.switch_voice(true, lang).await,
-            DirectCommand::Relaunch => {
-                // No plugin waits: the words are for the model.
-                if !self.relaunch(lang).await {
-                    return Handled::ByTheModel;
-                }
-            }
         }
         Handled::Here
     }
@@ -147,72 +116,7 @@ impl Orchestrator {
         self.confirm(Confirmation::Paused, lang);
     }
 
-    /// « oui, relance-le », said or typed: whether a plugin waited for it.
-    async fn relaunch(&self, lang: Lang) -> bool {
-        let relaunched = self.relaunch_apart();
-        if relaunched {
-            self.listen.on_activity().await;
-            self.confirm(Confirmation::Relaunching, lang);
-        }
-        relaunched
-    }
-
-    /// « coupe ta voix » and « reparle »: `voice.output`, confirmed once
-    /// the voice follows. The record runs apart: a slow disk never delays
-    /// the next thing said. A turn still running here goes on; one that was
-    /// being spoken was already cut by the barge-in (EF-05).
-    async fn switch_voice(&self, enabled: bool, lang: Lang) {
-        self.apply_voice_output(enabled).await;
-        // The confirmation is an answer: a follow-up window opens. Not over
-        // a running turn, whose own end opens it.
-        if self.running_turn().await.is_none() {
-            self.listen.answered().await;
-        }
-        let confirmation = if enabled {
-            Confirmation::VoiceOn
-        } else {
-            Confirmation::VoiceOff
-        };
-        self.confirm(confirmation, lang);
-        self.record_voice_output_apart();
-    }
-
-    /// What a typed text (`turn.submit`) does without a turn of its own.
-    ///
-    /// A « oui » or « non » while a turn runs answers the card the turn
-    /// waits on, as when said aloud. Without a card open (one answered by
-    /// its buttons already), or for a « oui » the card takes on screen only
-    /// ([`SpokenAnswer::OnScreenOnly`]), it is
-    /// refused with the reason, in the user's language, and the turn goes
-    /// on: a new turn would cut it. A « oui, relance-le » answers a plugin's
-    /// notice.
-    ///
-    /// `None` for any other text, or for a « oui » or « non » when no turn
-    /// runs: the text is then a request.
-    pub(super) async fn typed_answer(&self, text: &str) -> Option<CommandOutcome> {
-        let command = DirectCommand::recognize(text)?;
-        // The notice may only be shown: its answer may be typed.
-        if command == DirectCommand::Relaunch {
-            let lang = self.shared.lock().config.settings.language;
-            return self
-                .relaunch(lang)
-                .await
-                .then_some(CommandOutcome::Accepted);
-        }
-        let refused = match self.decide_card(command, None).await? {
-            SpokenAnswer::Decided => return Some(CommandOutcome::Accepted),
-            SpokenAnswer::OnScreenOnly => Confirmation::OnScreen,
-            SpokenAnswer::NoCard => Confirmation::NoCardOpen,
-        };
-        let lang = self.shared.lock().config.settings.language;
-        Some(CommandOutcome::Rejected {
-            error: CommandError::InvalidArgument {
-                reason: refused.text(lang),
-            },
-        })
-    }
-
-    /// Confirms a command with a ready-made phrase in `lang`: said aloud
+    /// Answers with a ready-made phrase in `lang`: said aloud
     /// when the answers are, shown always.
     pub(super) fn confirm(&self, confirmation: Confirmation, lang: Lang) {
         self.bus.notify(

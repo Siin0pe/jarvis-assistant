@@ -1,5 +1,5 @@
-//! A plugin given up, turned on again by voice: « oui, relance-le »
-//! answers its notice, `plugins.enable` serves « réactive le plugin Mail »,
+//! A plugin given up asks in a notice whether to restart it; the words of
+//! the answer reach the model, `plugins.enable` serves « réactive le plugin Mail »,
 //! and a plugin that fails again right away is not asked about twice.
 //! `plugins.list` serves « liste les plugins installés ». A plugin the user
 //! left off is named in the system prompt, and `plugins.enable` turns it on
@@ -20,10 +20,10 @@ use std::sync::Arc;
 
 use fakes::{FakeGate, FakeTools, MockChatModel, calls, model, returns, says, text_of, tool_names};
 use jarvis_core::{AgentLoop, PluginLink};
-use jarvis_protocol::{ChatMessage, Command, CommandOutcome, Event, Lang, Localized, PluginState};
+use jarvis_protocol::{ChatMessage, Lang, Localized, PluginId, PluginState};
 use mcp::{FakeLauncher, FakePluginStore};
 use plugin_host::{notice_of, plugin, state_of};
-use support::{ask, said, setup, setup_engine, spoken_turn, until, until_ended, wake};
+use support::{ask, setup, setup_engine, spoken_turn, until_ended, wake};
 
 const QUESTION: &str =
     "La fonction mail ne répond plus, je l'ai coupée. Tu veux que je la relance ?";
@@ -62,7 +62,7 @@ async fn crash_until_given_up(s: &mut plugin_host::Setup) {
 }
 
 #[tokio::test]
-async fn yes_restart_it_relaunches_once_and_a_new_failure_is_not_asked_about() {
+async fn the_words_of_the_answer_reach_the_model_and_a_new_failure_is_not_asked_about() {
     let mut plugins = mail(true);
     let mut s = setup(vec![says(&["D'accord."])], FakeTools::new(&[]), true);
     s.orchestrator
@@ -76,25 +76,19 @@ async fn yes_restart_it_relaunches_once_and_a_new_failure_is_not_asked_about() {
     assert_eq!(asked.text, QUESTION);
     assert!(asked.spoken, "a conversation is on");
 
-    s.voice.emit(said("Oui, relance-le.", Lang::Fr));
-    let seen = until(&mut s.events, |envelope| {
-        matches!(envelope.event, Event::Notice { .. })
-    })
-    .await;
-    assert!(
-        matches!(&seen.last().unwrap().event, Event::Notice { notice } if notice.text == "Je le relance."),
-        "{seen:?}"
-    );
-    assert_eq!(s.model.requests().len(), 0);
+    spoken_turn(&mut s, "Oui, relance-le.", Lang::Fr).await;
+    assert_eq!(s.model.requests().len(), 1);
 
+    plugins
+        .host
+        .enable(&PluginId::new("jarvis.mail"))
+        .await
+        .unwrap();
     crash_until_given_up(&mut plugins).await;
     assert_eq!(
         notice_of(&mut plugins.events).await.text,
         "La fonction mail a replanté aussitôt relancée : je la laisse coupée."
     );
-    // Nothing is asked any more: the words are a request for the model.
-    spoken_turn(&mut s, "Relance-le.", Lang::Fr).await;
-    assert_eq!(s.model.requests().len(), 1);
 }
 
 #[tokio::test]
@@ -110,50 +104,6 @@ async fn outside_a_conversation_the_question_is_only_shown() {
     let asked = notice_of(&mut plugins.events).await;
     assert_eq!(asked.text, QUESTION);
     assert!(!asked.spoken);
-}
-
-#[tokio::test]
-async fn a_typed_answer_restarts_it_until_the_notice_is_dismissed() {
-    let mut plugins = mail(true);
-    let s = setup(Vec::new(), FakeTools::new(&[]), false);
-    s.orchestrator
-        .answer_plugins(&plugins.host, &PluginLink::default());
-    plugins.host.start();
-    crash_until_given_up(&mut plugins).await;
-    notice_of(&mut plugins.events).await;
-
-    let outcome = s
-        .orchestrator
-        .try_handle(Command::typed("Oui, relance-le".to_owned()))
-        .await;
-
-    assert_eq!(outcome, Ok(CommandOutcome::Accepted));
-    assert_eq!(
-        state_of(&mut plugins.events, "jarvis.mail").await,
-        PluginState::Starting
-    );
-}
-
-#[tokio::test]
-async fn a_dismissed_notice_asks_nothing_any_more() {
-    let mut plugins = mail(true);
-    let s = setup(Vec::new(), FakeTools::new(&[]), false);
-    s.orchestrator
-        .answer_plugins(&plugins.host, &PluginLink::default());
-    plugins.host.start();
-    crash_until_given_up(&mut plugins).await;
-    let asked = notice_of(&mut plugins.events).await;
-    plugins.bus.dismiss(asked.id);
-
-    let outcome = s
-        .orchestrator
-        .try_handle(Command::typed("Relance-le".to_owned()))
-        .await;
-
-    assert!(
-        matches!(outcome, Ok(CommandOutcome::TurnStarted { .. })),
-        "{outcome:?}"
-    );
 }
 
 /// Asks the model to turn Mail on, and waits for its turn to end.

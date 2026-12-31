@@ -9,7 +9,7 @@
 //! Out of a conversation that listens, only the wake word counts (EF-25): a
 //! transcript is then another voice in the room, dropped. Awake, Jarvis
 //! listens without the wake word only inside a window, after a wake or after
-//! he spoke; « merci » closes it. In the window an answer opened, a flow of
+//! he spoke. In the window an answer opened, a flow of
 //! speech longer than any reply (a video, a television) is ignored. A barge-in still cuts an
 //! answer being spoken, whatever the state (EF-05, §6.1), and awake,
 //! « stop » cuts the running turn outside a window too: a turn that thinks
@@ -290,7 +290,7 @@ impl Orchestrator {
     }
 
     /// What `text` is if a window an answer opened hears it: a direct
-    /// command always answers (« merci », « stop », « oui »); anything else is
+    /// command always answers (« stop », « oui », « non »); anything else is
     /// read by [`Said::read`].
     fn said(text: &str) -> Said {
         if DirectCommand::recognize(text).is_some() {

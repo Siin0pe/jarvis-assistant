@@ -5,9 +5,7 @@ use proptest::sample::select;
 
 use super::{DirectCommand, HESITATIONS, PHRASES, SPLIT_PHRASES, STOP, is_spoken_name, words};
 
-use DirectCommand::{
-    CloseFollowUp, EndSession, Interrupt, MuteVoice, NewConversation, No, UnmuteVoice, Yes,
-};
+use DirectCommand::{Interrupt, No, Yes};
 
 mod card;
 
@@ -20,39 +18,11 @@ fn recognizes_each_family_as_a_transcript_writes_it() {
         ("JARVIS stop", Interrupt),
         ("Jarvis… Jarvis, stop !", Interrupt),
         ("Stop, Jarvis, Jarvis.", Interrupt),
-        ("Merci.", CloseFollowUp),
-        ("Merci Jarvis !", CloseFollowUp),
-        ("C’est bon.", CloseFollowUp),
-        ("C'est tout, Jarvis.", CloseFollowUp),
-        ("Laisse tomber.", CloseFollowUp),
-        ("Thanks!", CloseFollowUp),
-        ("Thank you.", CloseFollowUp),
-        ("That's all.", CloseFollowUp),
-        ("Never mind.", CloseFollowUp),
-        ("Arrête d’écouter.", EndSession),
-        ("Arrête d'écouter, Jarvis.", EndSession),
-        ("Au revoir !", EndSession),
-        ("Au revoir Jarvis.", EndSession),
-        ("Stop listening.", EndSession),
-        ("Goodbye!", EndSession),
         ("Oui.", Yes),
         ("Yes!", Yes),
         ("Non.", No),
         ("No.", No),
         ("« Non »", No),
-        ("Nouvelle conversation.", NewConversation),
-        ("Jarvis, on recommence !", NewConversation),
-        ("New conversation.", NewConversation),
-        ("Start over.", NewConversation),
-        ("Réponds par écrit.", MuteVoice),
-        ("Coupe ta voix.", MuteVoice),
-        ("Tais-toi pour de bon.", MuteVoice),
-        ("Text only.", MuteVoice),
-        ("Mute your voice.", MuteVoice),
-        ("Reparle !", UnmuteVoice),
-        ("Remets ta voix.", UnmuteVoice),
-        ("Speak again.", UnmuteVoice),
-        ("Voice on.", UnmuteVoice),
     ] {
         assert_eq!(DirectCommand::recognize(text), Some(command), "{text}");
     }
@@ -64,9 +34,46 @@ fn a_command_and_the_name_are_recognized_as_they_are_misheard() {
         ("Jarvisse, stop !", Interrupt),
         ("Stop, Jarvise.", Interrupt),
         ("J’arvis, stop.", Interrupt),
-        ("Merci Jarvi.", CloseFollowUp),
+        ("Oui, Jarvi.", Yes),
     ] {
         assert_eq!(DirectCommand::recognize(text), Some(command), "{text}");
+    }
+}
+
+#[test]
+fn a_removed_command_phrase_goes_to_the_model() {
+    for text in [
+        "Merci.",
+        "C’est bon.",
+        "C'est tout, Jarvis.",
+        "Laisse tomber.",
+        "Thanks!",
+        "Thank you.",
+        "That's all.",
+        "Never mind.",
+        "Arrête d’écouter.",
+        "Au revoir Jarvis.",
+        "Stop listening.",
+        "Goodbye!",
+        "Nouvelle conversation.",
+        "Jarvis, on recommence !",
+        "New conversation.",
+        "Start over.",
+        "Réponds par écrit.",
+        "Coupe ta voix.",
+        "Tais-toi pour de bon.",
+        "Text only.",
+        "Mute your voice.",
+        "Reparle !",
+        "Remets ta voix.",
+        "Speak again.",
+        "Voice on.",
+        "Oui, relance-le.",
+        "Relance-le.",
+        "Yes, restart it.",
+        "Restart it.",
+    ] {
+        assert_eq!(DirectCommand::recognize(text), None, "{text}");
     }
 }
 

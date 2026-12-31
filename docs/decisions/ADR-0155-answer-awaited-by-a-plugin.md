@@ -1,6 +1,6 @@
 # ADR-0155: A plugin declares the answer it waits for
 
-- Status: Proposed
+- Status: Proposed; « merci » in point 6 superseded by [ADR-0219](ADR-0219-only-stop-yes-and-no-act-without-the-model.md)
 - Date: 2026-12-25
 - Ticket: JAR-478
 - Completes: [ADR-0015](ADR-0015-agent-loop-ports-and-guards.md) (the loop's guards)

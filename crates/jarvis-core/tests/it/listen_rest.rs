@@ -251,18 +251,6 @@ async fn a_turn_holds_the_end_of_the_conversation_until_it_ends() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn thanks_takes_jarvis_back_to_rest_and_keeps_the_conversation() {
-    let mut s = setup();
-    woken(&mut s).await;
-    s.listen.on_answer_spoken().await;
-    s.listen.close_window().await;
-    rested(&mut s);
-    assert!(!s.listen.hears_requests());
-    assert!(!s.listen.hears_final(said(FollowUp::Reply)).await);
-    assert!(!s.listen.take_session_due());
-}
-
-#[tokio::test(start_paused = true)]
 async fn a_minute_without_an_exchange_takes_jarvis_back_to_rest() {
     // A window of 10 min, as the settings screen allows: only the minute
     // without an exchange ends it.

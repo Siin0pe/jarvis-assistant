@@ -1,4 +1,4 @@
-//! The ready-made phrases that confirm a direct command, in the
+//! The ready-made phrases the core says or shows without the model, in the
 //! language the user spoke. A leaf: the orchestrator's methods name it, so
 //! it imports none of them. The pause's phrase is the one `listen.pause`
 //! ends a turn with.
@@ -7,32 +7,19 @@ use jarvis_protocol::Lang;
 
 use crate::{messages, quiet_tool};
 
-/// A ready-made phrase that confirms a direct command.
+/// A ready-made phrase of the core.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Confirmation {
-    /// « pause »: listening stopped, the conversation is kept.
+    /// A pause: listening stopped, the conversation is kept.
     Paused,
-    /// « au revoir »: the conversation ended.
-    Goodbye,
     /// A command refused because a turn runs, which goes on.
     StillAnswering,
     /// « oui » to a card that takes it on screen only
     /// ([`SpokenAnswer::OnScreenOnly`](super::SpokenAnswer::OnScreenOnly)).
     OnScreen,
-    /// A typed « oui » or « non » while a turn runs with no card open:
-    /// the turn goes on.
-    NoCardOpen,
     /// A « oui » the card did not take (said too early, or over Jarvis's
     /// voice): the card stays open and the user says it again.
     Unclear,
-    /// « nouvelle conversation »: a new session opened.
-    NewConversation,
-    /// « coupe ta voix »: the answers are only shown.
-    VoiceOff,
-    /// « reparle »: the answers are spoken again.
-    VoiceOn,
-    /// « oui, relance-le »: the plugin is starting again.
-    Relaunching,
     /// A spoken request while the model cannot answer it: no turn starts.
     ModelNotReady,
     /// A typed request with more files than one takes: no turn starts.
@@ -49,15 +36,9 @@ impl Confirmation {
     pub(super) fn text(self, lang: Lang) -> String {
         match self {
             Self::Paused => quiet_tool::paused_text(lang),
-            Self::Goodbye => messages::goodbye(lang),
             Self::StillAnswering => messages::still_answering(lang),
             Self::OnScreen => messages::confirm_on_screen(lang),
-            Self::NoCardOpen => messages::no_card_open(lang),
             Self::Unclear => messages::unclear_answer(lang),
-            Self::NewConversation => messages::new_conversation(lang),
-            Self::VoiceOff => messages::voice_off(lang),
-            Self::VoiceOn => messages::voice_on(lang),
-            Self::Relaunching => messages::relaunching(lang),
             Self::ModelNotReady => messages::model_not_ready(lang),
             Self::TooManyFiles => messages::too_many_files(lang),
             Self::TooManyImages => messages::too_many_images(lang),
@@ -74,7 +55,6 @@ mod tests {
     fn every_confirmation_is_written_in_the_users_language() {
         for (confirmation, french, english) in [
             (Confirmation::Paused, "Je me mets en pause.", "Pausing."),
-            (Confirmation::Goodbye, "Au revoir.", "Goodbye."),
             (
                 Confirmation::StillAnswering,
                 "Je n'ai pas fini de répondre.",
@@ -86,34 +66,9 @@ mod tests {
                 "Confirm that one on screen.",
             ),
             (
-                Confirmation::NoCardOpen,
-                "Je ne t'avais rien demandé.",
-                "I hadn't asked you anything.",
-            ),
-            (
                 Confirmation::Unclear,
                 "Je n'ai pas compris si je dois le faire.",
                 "I didn't understand your answer.",
-            ),
-            (
-                Confirmation::NewConversation,
-                "Nouvelle conversation.",
-                "New conversation.",
-            ),
-            (
-                Confirmation::VoiceOff,
-                "Ma voix est coupée : je réponds par écrit.",
-                "My voice is off: I'll answer in writing.",
-            ),
-            (
-                Confirmation::VoiceOn,
-                "Ma voix est rallumée.",
-                "My voice is back on.",
-            ),
-            (
-                Confirmation::Relaunching,
-                "Je le relance.",
-                "Restarting it.",
             ),
             (
                 Confirmation::ModelNotReady,

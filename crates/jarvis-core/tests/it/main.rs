@@ -70,7 +70,6 @@ mod orchestrator_card_refused_by_voice;
 mod orchestrator_commands;
 mod orchestrator_continuation;
 mod orchestrator_direct;
-mod orchestrator_direct_switches;
 mod orchestrator_judge;
 mod orchestrator_listen;
 mod orchestrator_listen_timers;

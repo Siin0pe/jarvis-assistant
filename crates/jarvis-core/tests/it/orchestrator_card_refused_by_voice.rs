@@ -27,19 +27,6 @@ async fn an_exact_no_closes_the_card_however_late() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn thanks_over_a_card_leaves_it_open_and_heard() {
-    for words in ["Merci.", "Laisse tomber."] {
-        let s = Asked::start(true).await;
-        s.sounds(500).await;
-        s.is_silent().await;
-        s.hears(said(words, Lang::Fr)).await;
-        assert_eq!(s.cards.decided(), [], "{words}");
-        s.hears(said("Oui.", Lang::Fr)).await;
-        s.accepted();
-    }
-}
-
-#[tokio::test(start_paused = true)]
 async fn a_request_over_a_card_closes_it_and_reads_what_it_asked() {
     for words in [
         "Oui, supprime-le.",
@@ -52,6 +39,8 @@ async fn a_request_over_a_card_closes_it_and_reads_what_it_asked() {
         "Ouais.",
         "Supprime-le.",
         "Non merci.",
+        "Merci.",
+        "Laisse tomber.",
         "Non, annule.",
         "Oui, d'accord.",
         "All right.",
@@ -161,22 +150,24 @@ async fn a_request_with_no_card_open_reads_none() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_typed_phrase_other_than_yes_or_no_opens_a_request_and_closes_the_card() {
-    let mut s = Asked::start(false).await;
-    let typed = Command::typed("laisse tomber".into());
-    let outcome = s.orchestrator.try_handle(typed).await;
-    assert!(
-        matches!(outcome, Ok(CommandOutcome::TurnStarted { .. })),
-        "{outcome:?}"
-    );
-    assert_eq!(s.cards.decided(), []);
-    let turn_id = s.turn_id.clone();
-    assert!(ended(&s.seen(), &turn_id), "the model reads it");
-    let extra = s.engine.extra_context().join("\n");
-    assert!(
-        extra.contains(r#"files.delete {"path":"notes.txt"}"#),
-        "{extra}"
-    );
+async fn a_typed_text_over_a_card_is_a_request_and_answers_nothing() {
+    for words in ["oui", "non", "laisse tomber"] {
+        let mut s = Asked::start(false).await;
+        let typed = Command::typed(words.into());
+        let outcome = s.orchestrator.try_handle(typed).await;
+        assert!(
+            matches!(outcome, Ok(CommandOutcome::TurnStarted { .. })),
+            "{words}: {outcome:?}"
+        );
+        assert_eq!(s.cards.decided(), [], "{words}");
+        let turn_id = s.turn_id.clone();
+        assert!(ended(&s.seen(), &turn_id), "{words}: the model reads it");
+        let extra = s.engine.extra_context().join("\n");
+        assert!(
+            extra.contains(r#"files.delete {"path":"notes.txt"}"#),
+            "{words}: {extra}"
+        );
+    }
 }
 
 #[tokio::test(start_paused = true)]

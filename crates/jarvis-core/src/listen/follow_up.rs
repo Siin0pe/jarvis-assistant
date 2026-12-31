@@ -22,7 +22,7 @@ pub(crate) const FLOW_CHARS: usize = 200;
 /// What a transcript heard in a follow-up window is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FollowUp {
-    /// A direct command (« merci », « stop », « oui »), which includes an
+    /// A direct command (« stop », « oui », « non »), which includes an
     /// answer to an open card.
     Command,
     /// A reply to Jarvis: a request.
@@ -80,7 +80,7 @@ impl FollowUp {
     /// What `said`, heard in a follow-up window, is.
     ///
     /// A flow of speech is never a reply, nor a text with no word but
-    /// sounds; anything else is a reply. Direct commands (« oui », « merci »)
+    /// sounds; anything else is a reply. Direct commands (« oui », « stop »)
     /// are read by the orchestrator ahead of this rule.
     pub(crate) fn read(said: &str) -> Self {
         if said.chars().count() > FLOW_CHARS {

@@ -423,7 +423,7 @@ impl Memory {
 /// The requests of `turns` worth keeping: typed or said (not a notice nor a
 /// plugin's action), answered to their end (an interrupted or failed one
 /// may be a misunderstanding), not a direct command (« oui »,
-/// « merci »: the model may have answered one, it is not a request to
+/// « stop »: the model may have answered one, it is not a request to
 /// recall), more than Jarvis's name, a text [`memory_text`] takes, each once. A turn that asked to
 /// teach a procedure is left out, whatever became of the call: recalled as a
 /// request, its words would still be followed after the procedure was

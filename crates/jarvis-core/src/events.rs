@@ -179,11 +179,6 @@ impl EventBus {
         }
     }
 
-    /// Whether the notice `id` is still open.
-    pub(crate) fn is_open(&self, id: &NoticeId) -> bool {
-        self.inner.state.lock().current.is_open(id)
-    }
-
     /// Publishes a notice of Jarvis itself (no plugin, no button), shown or
     /// also said aloud.
     pub fn notify(&self, level: NoticeLevel, text: String, delivery: Delivery) {

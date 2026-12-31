@@ -81,15 +81,9 @@ macro_rules! messages {
 
 messages! {
     paused() => "paused";
-    goodbye() => "goodbye";
     still_answering() => "still-answering";
     confirm_on_screen() => "confirm-on-screen";
-    no_card_open() => "no-card-open";
     unclear_answer() => "unclear-answer";
-    new_conversation() => "new-conversation";
-    voice_off() => "voice-off";
-    voice_on() => "voice-on";
-    relaunching() => "relaunching";
     model_not_ready() => "model-not-ready";
     too_many_files() => "too-many-files";
     too_many_images() => "too-many-images";

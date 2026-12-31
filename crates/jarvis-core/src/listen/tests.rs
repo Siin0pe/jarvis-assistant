@@ -208,24 +208,6 @@ async fn an_expiry_of_a_replaced_window_leaves_the_new_one_open() {
     );
 }
 
-#[tokio::test]
-async fn a_late_tts_ended_after_a_cut_returns_to_rest_when_the_window_closed() {
-    let (listen, voice, _events) = controller();
-    listen.on_tts_started().await;
-    assert!(listen.cut_speech());
-    listen.wake(WakeSource::Shortcut).await;
-
-    // Closing the window while `speaking` is still true leaves listening
-    // active until `tts.ended` arrives.
-    listen.close_window().await;
-    assert_eq!(listen.state(), Active);
-    assert!(!listen.hears_requests());
-
-    listen.on_answer_spoken().await;
-    assert_eq!(listen.state(), Idle);
-    assert_eq!(voice.listen_state(), Idle);
-}
-
 #[tokio::test(start_paused = true)]
 async fn a_late_tts_ended_after_a_cut_awaits_an_utterance_started_in_the_window() {
     let (listen, voice, _events) = controller();
@@ -316,13 +298,14 @@ async fn a_partial_in_a_wake_window_is_published_except_sounds() {
     );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_partial_outside_a_window_is_not_published() {
     let (listen, _voice, mut events) = controller();
     listen.wake(WakeSource::Shortcut).await;
     let turn = TurnId::new("t1");
     listen.on_turn_started(turn.clone()).await;
-    listen.close_window().await;
+    // The wake's window ends while the turn holds Jarvis awake.
+    tokio::time::sleep(ListenTimeouts::default().idle * 2).await;
     listen.on_speech_start().await;
     published(&mut events);
     assert_eq!(listen.state(), Active);

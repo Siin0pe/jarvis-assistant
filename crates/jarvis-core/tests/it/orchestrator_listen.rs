@@ -107,7 +107,7 @@ async fn jarvis_pause_then_jarvis_finds_the_same_conversation() {
 }
 
 #[tokio::test]
-async fn goodbye_closes_the_conversation_and_the_next_wake_opens_a_new_one() {
+async fn a_stop_of_listening_closes_the_conversation_and_the_next_wake_opens_a_new_one() {
     let mut s = setup(
         vec![says(&["Un."]), says(&["Deux."])],
         FakeTools::new(&[]),
@@ -119,7 +119,10 @@ async fn goodbye_closes_the_conversation_and_the_next_wake_opens_a_new_one() {
     spoken_turn(&mut s, "Compte avec moi.", Lang::Fr).await;
     let closed = s.orchestrator.session().id;
 
-    s.voice.emit(said("Au revoir, Jarvis !", Lang::Fr));
+    s.orchestrator
+        .try_handle(Command::ListenStop)
+        .await
+        .unwrap();
     now(&mut s, ListenState::Idle).await;
     s.voice.emit(VoiceEvent::Wake);
     now(&mut s, ListenState::Active).await;

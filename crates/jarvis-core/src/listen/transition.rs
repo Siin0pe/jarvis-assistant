@@ -30,8 +30,6 @@ pub(super) enum Rest {
     /// A transcript not heard as a request came with no window open,
     /// nothing running.
     TranscriptOutside,
-    /// The user closed the window (« merci », « c'est bon »).
-    WindowClosed,
     /// The requests without « Jarvis » reached their bound: the answer
     /// opens no window.
     NoFollowUp,

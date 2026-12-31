@@ -53,7 +53,7 @@ impl Orchestrator {
     }
 
     /// The record of the voice output in use, a future that owns what it
-    /// needs: awaited by `voice.output`, spawned for a spoken command. One
+    /// needs: awaited by `voice.output`, spawned for `settings.set`. One
     /// record at a time, each saving the value in use when it starts:
     /// whatever order the changes came in, the last record saves the last
     /// value, and the file never ends on an older one.
@@ -81,11 +81,9 @@ impl Orchestrator {
         }
     }
 
-    /// Records the voice output in a task of its own, for a spoken command:
-    /// the voice's events are handled one at a time, and « stop » must not
-    /// wait for the disk. Tracked, so that
-    /// [`flush_settings`](Self::flush_settings) waits for it. One task per
-    /// command said, so their number follows the pace of speech.
+    /// Records the voice output in a task of its own, for `settings.set`:
+    /// the turn never waits for the disk. Tracked, so that
+    /// [`flush_settings`](Self::flush_settings) waits for it.
     pub(super) fn record_voice_output_apart(&self) {
         self.records.spawn(self.voice_record());
     }

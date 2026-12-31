@@ -12,7 +12,7 @@ use crate::listen::{FollowUp, Heard, Said};
 
 impl Orchestrator {
     /// Whether `text`, heard while a turn runs or Jarvis speaks, goes to the
-    /// short intent request: not an open card's answer, and not a remaining
+    /// short intent request: not an open card's answer, and not a
     /// direct command (the single word « stop » still cuts at once without
     /// the model).
     pub(super) async fn judged_while_busy(&self, text: &str) -> bool {

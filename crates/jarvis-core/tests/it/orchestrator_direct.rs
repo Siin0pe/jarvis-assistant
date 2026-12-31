@@ -1,8 +1,7 @@
 //! The direct commands said aloud, run by the orchestrator, with
 //! the mock voice and a scripted or driven engine: « oui » and « non » answer
-//! the running turn's card, a short phrase in the user's language confirms a
-//! pause or a goodbye, and a phrase about the last answer, said or typed, goes
-//! to the model.
+//! the running turn's card; any other phrase, and any text typed, goes to the
+//! model.
 
 #![expect(
     clippy::unwrap_used,
@@ -18,27 +17,15 @@ use fakes::{FakeTools, says, text_of};
 use jarvis_core::{EventBus, Orchestrator, SessionManager};
 use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
 use jarvis_protocol::{
-    AlwaysOffer, ChatMessage, Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang,
-    ListenState, Notice, PermissionRequest, PlanId, PlannedCall, PluginId, ToolAsk, ToolCall,
-    ToolCallId, ToolEffect, ToolPlan, TurnStatus, UserDecision, UserInput, VoiceEvent,
+    AlwaysOffer, ChatMessage, Command, CommandOutcome, Event, EventEnvelope, Lang, ListenState,
+    PermissionRequest, PlanId, PlannedCall, PluginId, ToolAsk, ToolCall, ToolCallId, ToolEffect,
+    ToolPlan, TurnStatus, UserDecision, UserInput, VoiceEvent, VoiceHealth,
 };
 use support::{
     DrivenEngine, FakeCards, ask, done, eventually, next, said, setup, setup_engine_with_cards,
     spoken_turn, until, until_ended, wake,
 };
 use tokio::sync::broadcast;
-
-/// The next notice.
-async fn notice(events: &mut broadcast::Receiver<EventEnvelope>) -> Notice {
-    let seen = until(events, |envelope| {
-        matches!(envelope.event, Event::Notice { .. })
-    })
-    .await;
-    match seen.into_iter().last().unwrap().event {
-        Event::Notice { notice } => notice,
-        _ => unreachable!(),
-    }
-}
 
 #[tokio::test]
 async fn a_phrase_about_the_answer_or_jarvis_is_asked_to_the_model_with_the_last_answer() {
@@ -235,7 +222,7 @@ async fn oui_with_no_card_open_goes_to_the_model() {
 }
 
 #[tokio::test]
-async fn a_pause_pauses_and_a_goodbye_is_confirmed_in_the_users_language() {
+async fn a_pause_from_the_screen_pauses_listening() {
     let mut s = setup(Vec::new(), FakeTools::new(&[]), true);
     let _listener = s.orchestrator.listen().unwrap();
     wake(&s.orchestrator, &mut s.events).await;
@@ -249,16 +236,6 @@ async fn a_pause_pauses_and_a_goodbye_is_confirmed_in_the_users_language() {
             state: ListenState::Paused
         }
     );
-
-    wake(&s.orchestrator, &mut s.events).await;
-    s.voice.emit(said("Goodbye.", Lang::En));
-    assert_eq!(
-        next(&mut s.events).await.event,
-        Event::ListenState {
-            state: ListenState::Idle
-        }
-    );
-    assert_eq!(notice(&mut s.events).await.text, "Goodbye.");
 }
 
 #[tokio::test]
@@ -301,9 +278,14 @@ async fn oui_while_a_turn_runs_with_no_card_is_ignored() {
     voice.emit(said("Supprime a.txt.", Lang::Fr));
     let turn_id = next(&mut events).await.turn_id.unwrap();
     voice.emit(said("Oui.", Lang::Fr));
-    // Handled before the turn's end: one listener, in order.
-    voice.emit(said("Reparle.", Lang::Fr));
-    notice(&mut events).await;
+    // The voice's events are handled in order: this one comes after it.
+    voice.emit(VoiceEvent::Health {
+        health: VoiceHealth::NoDevice,
+    });
+    until(&mut events, |envelope| {
+        matches!(envelope.event, Event::VoiceHealth { .. })
+    })
+    .await;
     engine.send(done(TurnStatus::Done));
     let seen = until_ended(&mut events, &turn_id).await;
     assert!(
@@ -315,98 +297,57 @@ async fn oui_while_a_turn_runs_with_no_card_is_ignored() {
     assert_eq!(orchestrator.session().turns.len(), 1);
 }
 
-/// Types `text` in the HUD (`turn.submit`).
-async fn typed(orchestrator: &Orchestrator, text: &str) -> CommandOutcome {
-    orchestrator
-        .try_handle(Command::typed(text.to_owned()))
-        .await
-        .unwrap()
-}
-
+/// A phrase that once acted without the model: it starts a turn like any
+/// other, leaves the conversation open and the voice as it was.
 #[tokio::test]
-async fn a_typed_oui_or_non_answers_the_open_card_instead_of_starting_a_turn() {
-    // The protocol's `turn.submit` answers an open card with « oui »
-    // or « non » (reply `accepted`), as when said aloud.
-    let (orchestrator, mut events, _voice, engine, cards, _bus) = driven();
-    for (word, decision) in [
-        ("oui", UserDecision::AllowOnce),
-        ("Non.", UserDecision::Deny),
+async fn a_phrase_that_once_acted_on_the_conversation_goes_to_the_model() {
+    for (phrase, lang) in [
+        ("Merci.", Lang::Fr),
+        ("Au revoir.", Lang::Fr),
+        ("Nouvelle conversation.", Lang::Fr),
+        ("Coupe ta voix.", Lang::Fr),
+        ("Goodbye.", Lang::En),
+        ("Mute your voice.", Lang::En),
     ] {
-        let CommandOutcome::TurnStarted { turn_id } = typed(&orchestrator, "Supprime a.txt").await
-        else {
-            panic!("no turn started");
-        };
-        // Its own start, read before the answer.
-        assert_eq!(next(&mut events).await.turn_id.as_ref(), Some(&turn_id));
-        cards.open(turn_id.clone());
-        assert_eq!(typed(&orchestrator, word).await, CommandOutcome::Accepted);
-        assert_eq!(cards.decided().last(), Some(&(turn_id.clone(), decision)));
-        // The same turn goes on, and ends as the engine says.
-        engine.send(done(TurnStatus::Done));
-        let seen = until_ended(&mut events, &turn_id).await;
-        assert!(
-            seen.iter()
-                .all(|envelope| !matches!(envelope.event, Event::TurnStarted { .. })),
-            "{seen:?}"
+        let mut s = setup(
+            vec![says(&["Un."]), says(&["D'accord."])],
+            FakeTools::new(&[]),
+            true,
         );
+        let _listener = s.orchestrator.listen().unwrap();
+        wake(&s.orchestrator, &mut s.events).await;
+        spoken_turn(&mut s, "Compte.", Lang::Fr).await;
+        let conversation = s.orchestrator.session_id();
+
+        spoken_turn(&mut s, phrase, lang).await;
+
+        assert_eq!(s.model.requests().len(), 2, "{phrase}");
+        assert_eq!(s.orchestrator.session_id(), conversation, "{phrase}");
+        assert_eq!(
+            s.orchestrator.listen_state(),
+            ListenState::Active,
+            "{phrase}"
+        );
+        assert!(s.orchestrator.voice_output(), "{phrase}");
     }
-    assert_eq!(orchestrator.session().turns.len(), 2);
 }
 
+/// A typed « oui » while a turn runs is a request like any other: it takes
+/// the turn's place.
 #[tokio::test]
-async fn a_typed_oui_while_a_turn_runs_with_no_card_is_refused_and_the_turn_goes_on() {
-    // The card answered by its button already: a « oui » typed after it
-    // must not start a turn that would cut the approved calls.
-    let (orchestrator, mut events, _voice, engine, cards, _bus) = driven();
-    let CommandOutcome::TurnStarted { turn_id } = typed(&orchestrator, "Supprime a.txt").await
-    else {
-        panic!("no turn started");
-    };
-    assert_eq!(next(&mut events).await.turn_id.as_ref(), Some(&turn_id));
-    let outcome = typed(&orchestrator, "Oui").await;
+async fn a_text_typed_over_a_running_turn_reaches_the_model() {
+    let (orchestrator, mut events, _voice, _engine, cards, _bus) = driven();
+    let first = orchestrator.submit(ask("Supprime a.txt")).await.unwrap();
+    assert_eq!(next(&mut events).await.turn_id.as_ref(), Some(&first));
+
+    let outcome = orchestrator
+        .try_handle(Command::typed("Oui".to_owned()))
+        .await;
+
     assert!(
-        matches!(&outcome, CommandOutcome::Rejected {
-            error: CommandError::InvalidArgument { reason }
-        } if reason == "Je ne t'avais rien demandé."),
+        matches!(outcome, Ok(CommandOutcome::TurnStarted { .. })),
         "{outcome:?}"
     );
-    engine.send(done(TurnStatus::Done));
-    let seen = until_ended(&mut events, &turn_id).await;
-    assert!(
-        seen.iter()
-            .all(|envelope| !matches!(envelope.event, Event::TurnStarted { .. })),
-        "{seen:?}"
-    );
-    assert!(
-        matches!(
-            seen.last().map(|envelope| &envelope.event),
-            Some(Event::TurnEnded {
-                status: TurnStatus::Done,
-                ..
-            })
-        ),
-        "{seen:?}"
-    );
-    assert_eq!(cards.decided(), Vec::new());
-    assert_eq!(orchestrator.session().turns.len(), 1);
-}
-
-#[tokio::test]
-async fn a_typed_oui_with_no_turn_running_is_a_request() {
-    let (orchestrator, mut events, _voice, _engine, cards, _bus) = driven();
-    assert!(matches!(
-        typed(&orchestrator, "Oui").await,
-        CommandOutcome::TurnStarted { .. }
-    ));
-    assert_eq!(
-        next(&mut events).await.event,
-        Event::TurnStarted {
-            input: UserInput::Text {
-                attachments: None,
-                text: "Oui".into()
-            },
-            lang: Lang::Fr,
-        }
-    );
+    until_ended(&mut events, &first).await;
     assert_eq!(cards.decided(), Vec::new());
 }

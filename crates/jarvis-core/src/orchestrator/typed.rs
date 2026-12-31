@@ -29,9 +29,8 @@ fn too_many(files: &AttachedFiles) -> Option<Confirmation> {
 }
 
 impl Orchestrator {
-    /// Starts a turn for `text`, or does without one what
-    /// [`typed_answer`](Self::typed_answer) finds in it. A text sent with
-    /// files is always a request: « oui » beside a document answers no card.
+    /// Starts a turn for `text`. A typed text is always a request: no word
+    /// of it answers a card, which has its buttons.
     pub(super) async fn submit_typed(
         &self,
         text: String,
@@ -47,8 +46,6 @@ impl Orchestrator {
                     },
                 };
             }
-        } else if let Some(outcome) = self.typed_answer(&text).await {
-            return outcome;
         }
         match self.model_ready() {
             Ok(()) => started(self.submit(UserInput::Text { text, attachments }).await),
