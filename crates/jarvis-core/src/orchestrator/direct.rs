@@ -78,7 +78,9 @@ impl Orchestrator {
         match command {
             // Never sent to the model: it would answer « stop » with a
             // sentence.
-            DirectCommand::Interrupt => self.interrupt_said(spoken.at.end_ms, None).await,
+            DirectCommand::Interrupt => {
+                self.interrupt_said(spoken.at.end_ms, None).await;
+            }
             DirectCommand::Yes | DirectCommand::No => {
                 if command == DirectCommand::Yes
                     && (self.may_be_his_voice(&spoken).await

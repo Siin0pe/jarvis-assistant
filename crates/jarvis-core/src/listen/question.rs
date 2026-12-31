@@ -4,7 +4,7 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use jarvis_protocol::ListenState;
+use jarvis_protocol::{ListenState, TurnId};
 use tokio::time::Instant;
 
 use super::ListenController;
@@ -58,11 +58,22 @@ impl ListenController {
     pub async fn on_question_answered(&self) {
         let _order = self.order.lock().await;
         let mut timers = self.timers.lock();
-        timers.card_answered = true;
         if timers.opened_by == Opener::Question {
             timers.window = None;
             timers.transcript = None;
             timers.utterance = None;
+        }
+    }
+
+    /// The card of turn `turn_id` was answered: its window closes, as
+    /// [`on_question_answered`](Self::on_question_answered), and while that
+    /// turn runs, no request is heard without a window.
+    pub async fn on_card_answered(&self, turn_id: &TurnId) {
+        self.on_question_answered().await;
+        let _order = self.order.lock().await;
+        let mut timers = self.timers.lock();
+        if timers.running_turn.as_ref() == Some(turn_id) {
+            timers.card_answered = true;
         }
     }
 

@@ -156,11 +156,17 @@ impl Orchestrator {
     /// A final transcript: judged while Jarvis is busy, else a request or a
     /// stop outside a window, then the partial text cleared.
     async fn on_final(self: &Arc<Self>, text: String, lang: Lang, spoken: SpokenAt) {
+        // Before any wait: a stop by hand meanwhile covers this sentence.
+        let order = {
+            let mut shared = self.shared.lock();
+            shared.transcripts += 1;
+            shared.transcripts
+        };
         if self.calls_over_a_card(&text).await {
             // No answer to the card and no request to take its place.
             self.await_answer().await;
         } else if self.judged_while_busy(&text).await {
-            self.judge_spoken(text, lang, spoken).await;
+            self.judge_spoken(text, lang, spoken, order).await;
         } else if self.hears(&text).await {
             self.on_said(text, lang, spoken).await;
         } else if self.stops_outside_window(&text).await {

@@ -33,13 +33,14 @@ impl Orchestrator {
     /// Sends `text` to the judge in a task of its own, so the voice's events
     /// and the running turn never wait for it. Its utterance is consumed
     /// first: the next one is not this answer's.
-    pub(super) async fn judge_spoken(self: &Arc<Self>, text: String, lang: Lang, spoken: SpokenAt) {
+    pub(super) async fn judge_spoken(
+        self: &Arc<Self>,
+        text: String,
+        lang: Lang,
+        spoken: SpokenAt,
+        order: u64,
+    ) {
         let sentence = self.listen.take_judged(Self::said(&text)).await;
-        let order = {
-            let mut shared = self.shared.lock();
-            shared.judged += 1;
-            shared.judged
-        };
         let orchestrator = Arc::clone(self);
         tokio::spawn(async move {
             let model = orchestrator.profiles.active().name.as_str().to_owned();
@@ -72,10 +73,14 @@ impl Orchestrator {
             // The turn goes on (ADR-0195), and the user knows the sentence
             // did nothing.
             None => self.tell_dropped(Confirmation::NotJudged, lang),
-            Some(SpokenIntent::Stop) => self.interrupt_said(spoken.end_ms, Some(order)).await,
-            Some(SpokenIntent::Pause) => {
+            Some(SpokenIntent::Stop) => {
                 self.interrupt_said(spoken.end_ms, Some(order)).await;
-                self.pause().await;
+            }
+            Some(SpokenIntent::Pause) => {
+                // Not once a later turn runs: it would be paused over.
+                if self.interrupt_said(spoken.end_ms, Some(order)).await {
+                    self.pause().await;
+                }
             }
             Some(SpokenIntent::Request) => {
                 if self.listen.hears_judged(sentence).await {

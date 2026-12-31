@@ -71,21 +71,23 @@ impl Orchestrator {
     /// a plugin waited for, unless the turn goes on.
     ///
     /// The sentences up to `upto` still with the judge are dropped, all of
-    /// them when `None`.
+    /// them when `None`. `false` when a later turn goes on: the stop did
+    /// nothing.
     pub(super) async fn interrupt_said(
         &self,
         said_at_ms: jarvis_protocol::Timestamp,
         upto: Option<u64>,
-    ) {
+    ) -> bool {
         let mut running = self.running.lock().await;
         if matches!(&*running, Slot::Turn(current) if current.asked_at_ms > said_at_ms) {
             tracing::debug!("stop said ahead of the running turn, the turn goes on");
-            return;
+            return false;
         }
         self.drop_judged(upto);
         self.end_turn_in(&mut running).await;
         // After the turn's end: what it declared is forgotten too.
         self.forget_awaited();
+        true
     }
 
     /// `voice.stop_heard`: a stop begun at `speech_start_ms`, Jarvis silent
@@ -120,7 +122,7 @@ impl Orchestrator {
     /// lose the sentence in silence.
     pub(super) fn drop_judged(&self, upto: Option<u64>) {
         let mut shared = self.shared.lock();
-        let upto = upto.unwrap_or(shared.judged);
+        let upto = upto.unwrap_or(shared.transcripts);
         shared.stopped_upto = shared.stopped_upto.max(upto);
     }
 

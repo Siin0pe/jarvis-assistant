@@ -27,9 +27,10 @@ pub(super) struct Shared {
     /// The user cut the microphone (`voice.mute`): never recorded, a
     /// start opens it.
     pub(super) muted: bool,
-    /// Sentences given to the judge so far, each numbered as it came.
-    pub(super) judged: u64,
-    /// The latest of them a stop covers: its answer does nothing.
+    /// Final transcripts so far, each numbered as it came.
+    pub(super) transcripts: u64,
+    /// The latest of them a stop covers: the judge's answer to it, or to an
+    /// earlier one, does nothing.
     pub(super) stopped_upto: u64,
     /// When the user stopped asking, for the first word of the turn.
     heard: Option<FirstWord>,
@@ -106,7 +107,7 @@ impl Shared {
             config,
             model: None,
             muted: false,
-            judged: 0,
+            transcripts: 0,
             stopped_upto: 0,
             heard: None,
             wait_notice: None,
