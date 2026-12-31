@@ -19,6 +19,7 @@
   import { isRunning, type TurnView } from "../../stores/hud";
   import { type Sentence, texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
+  import IconButton from "../../ui/IconButton.svelte";
   import FileChips from "../../ui/FileChips.svelte";
   import { takesKeys } from "../keys";
   import { joined, pickFiles } from "./attachments";
@@ -259,16 +260,14 @@
 <div class="composer" class:beside={answering || listening} bind:this={composer}>
   {#if open}
     <form onsubmit={submit}>
-      <Button
-        variant="quiet"
-        class="attach"
-        aria-label={texts.entry.attach}
-        title={texts.entry.attach}
+      <IconButton
+        label={texts.entry.attach}
+        icon="plus"
+        size="small"
+        tip="above-start"
         aria-disabled={busy || !ready}
         onclick={() => void choose(pick, () => texts.entry.pickFailed)}
-      >
-        +
-      </Button>
+      />
       <Button
         variant="quiet"
         aria-disabled={busy || !ready}
@@ -377,10 +376,6 @@
   input[aria-invalid="true"],
   textarea[aria-invalid="true"] {
     border-bottom-color: var(--color-danger);
-  }
-
-  .composer :global(.attach) {
-    font-size: var(--text-heading);
   }
 
   input:disabled,

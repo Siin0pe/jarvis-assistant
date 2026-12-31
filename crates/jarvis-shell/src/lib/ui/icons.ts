@@ -1,6 +1,7 @@
 // The HUD's one set of icons, by name: one path on a 24 px grid, drawn by
 // `Icon` in the current colour. The validated mockup's set, plus what the app
-// has and the mockup does not (`monitor`, `minimal`, `restore`, `globe`).
+// has and the mockup does not (`monitor`, `minimal`, `restore`, `globe`,
+// `plus`).
 // The drawings are Feather Icons' or follow their stroke (MIT, © Cole Bemis).
 
 /** A full circle of radius `r` around `(x, y)`, as path data. */
@@ -25,6 +26,7 @@ export const ICONS = {
   sound: "M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14",
   soundoff: "M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6",
   close: "M6 6l12 12M18 6L6 18",
+  plus: "M12 5v14M5 12h14",
   check: "M5 12.5l4.5 4.5L19 7.5",
   folder: "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z",
   bell: "M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0",
