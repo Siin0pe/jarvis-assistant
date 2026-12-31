@@ -9,7 +9,7 @@
 id = "jarvis.notes"
 name = { en = "My notes", fr = "Mes notes" }
 description = { en = "Keeps your notes on this computer, and finds, changes and deletes them when you ask.", fr = "Garde tes notes sur cet ordinateur, et les retrouve, les modifie et les efface à ta demande." }
-version = "0.1.8"
+version = "0.1.9"
 api = "1"
 icon = "document"
 defaultEnabled = false
