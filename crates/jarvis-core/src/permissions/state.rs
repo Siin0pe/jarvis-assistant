@@ -477,7 +477,7 @@ mod tests {
         let mut state = state();
         let files = PluginId::new("jarvis.files");
         state.policies.insert(
-            (files.clone(), "files.read".to_owned()),
+            (files, "files.read".to_owned()),
             ToolRules {
                 opens: Some(FileOpener {
                     argument: "path".to_owned(),

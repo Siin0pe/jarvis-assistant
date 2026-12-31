@@ -13,7 +13,7 @@ use super::super::past_turn::RAN;
 use super::super::request::{ATTACHED, opened_earlier_note};
 use super::{
     ChatMessage, HashMap, ReplayedNames, Turn, UserInput, assistant, context, conversation,
-    is_attached_paths, past_turn, request_parts, text_part,
+    is_attached_paths, past_turn, text_part,
 };
 
 const QUESTION: &str = "Résume ce document";
