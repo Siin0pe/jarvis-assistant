@@ -14,7 +14,7 @@ use super::markdown::Markdown;
 use crate::sentence::Sentence;
 
 /// The marks a voice reads or pauses on, beside letters, digits and ASCII.
-const MARKS: &str = "’‘“”«»‹›–—…€£¥°×÷±²³§%‰";
+const MARKS: &str = "’‘“”«»‹›–—…€£¥°×÷±²³§%‰−≤≥≈≠";
 
 /// Turns the sentences of one answer into text to speak.
 #[derive(Debug, Default)]

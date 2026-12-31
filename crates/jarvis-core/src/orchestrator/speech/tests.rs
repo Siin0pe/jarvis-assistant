@@ -71,6 +71,12 @@ fn pictograms_are_not_read() {
 }
 
 #[test]
+fn a_sign_that_changes_the_meaning_is_said() {
+    let sentence = "Il fait −5 °C, soit ≤ 0 et ≠ 5.";
+    assert_eq!(spoken(&[sentence]), [sentence]);
+}
+
+#[test]
 fn an_accent_after_its_letter_stays() {
     assert_eq!(spoken(&["pre\u{302}t"]), ["pre\u{302}t"]);
 }
