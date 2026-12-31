@@ -51,6 +51,11 @@
   }
 </script>
 
+{#snippet page(source: Source)}
+  {source.title}
+  <span class="site text-caption">{source.site}</span>
+{/snippet}
+
 {#snippet list()}
   <ol class="sources text-body">
     {#each sources as source, i (i)}
@@ -58,18 +63,18 @@
         <span class="number" aria-hidden="true">{i + 1}</span>
         <!-- A page's title and address come from outside: text only, and no
              link to this computer or its network (`web-link.ts`). -->
-        <svelte:element
-          this={source.url === null ? "span" : "a"}
-          class="page"
-          href={source.url ?? undefined}
-          target={source.url === null ? undefined : "_blank"}
-          rel={source.url === null ? undefined : "noreferrer"}
-          onclick={source.url === null ? undefined : externalClick(source.url)}
-          onauxclick={source.url === null ? undefined : externalClick(source.url)}
-        >
-          {source.title}
-          <span class="site text-caption">{source.site}</span>
-        </svelte:element>
+        {#if source.url === null}
+          <span class="page">{@render page(source)}</span>
+        {:else}
+          <a
+            class="page"
+            href={source.url}
+            target="_blank"
+            rel="noreferrer"
+            onclick={externalClick(source.url)}
+            onauxclick={externalClick(source.url)}>{@render page(source)}</a
+          >
+        {/if}
       </li>
     {/each}
   </ol>
