@@ -527,6 +527,7 @@ test("workflow jobs wire the detector, the Rust gate, module-cycles, supply-chai
       // The required check over the two Rust jobs: skipped, it would pass.
       assert.equal(each.needs, "[rust-lint, rust-tests]");
       assert.equal(each.jobIf, "${{ always() }}");
+      assert.deepEqual(each.steps.map((step) => step.hasIf), [false], "the Rust gate is one unconditional step");
       for (const line of [
         "LINT: ${{ needs.rust-lint.result }}",
         "TESTS: ${{ needs.rust-tests.result }}",
