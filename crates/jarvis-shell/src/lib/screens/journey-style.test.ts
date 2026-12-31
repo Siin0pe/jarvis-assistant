@@ -2,7 +2,7 @@
 // happy-dom lays out nothing: the step scrolls in one area whose bar runs
 // along the window's edge, its last line stays above the footer, every
 // button of the frame takes the text's face, and every model of the list
-// reads in the same colours, a model the card cannot hold adding its reason.
+// writes its lines in one colour, a model the card cannot hold adding its reason.
 import { describe, expect, it } from "vitest";
 import button from "../ui/Button.svelte?raw";
 import radioCard from "../ui/RadioCard.svelte?raw";
@@ -67,7 +67,7 @@ describe("the journey's notices", () => {
 });
 
 describe("the model step's rows", () => {
-  it("draws a model the card cannot hold in the same colours as the others", () => {
+  it("adds no colour of its own to a model the card cannot hold: the card draws it disabled", () => {
     expect(selectors(modelStep).filter((selector) => selector.includes(".disabled ."))).toEqual([]);
   });
 
