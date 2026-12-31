@@ -111,7 +111,13 @@
     overflow-wrap: anywhere;
   }
 
+  /* A long or pasted request leaves the window to the answer under it. */
   .title.request {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
     max-width: var(--width-prose);
     letter-spacing: var(--tracking-title);
     color: var(--color-text-muted);
