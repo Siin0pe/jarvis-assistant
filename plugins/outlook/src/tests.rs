@@ -544,6 +544,12 @@ async fn the_notes_of_an_online_meeting_are_not_replaced() {
     let fake = Fake::start().await;
     let server = server(&fake);
     let (_listed, id) = listed_calendar(&server).await;
+    let changed = json!({ "eventId": id, "body": "New notes" });
+    let update = call(&server, UPDATE_EVENT, changed).await;
+    assert_eq!(update.outcome, ToolOutcome::Done, "{update:?}");
+    let patch = &fake.requests("PATCH /v1.0/me/events/")[0];
+    assert!(patch.body.contains("New notes"), "{}", patch.body);
+    assert!(!patch.line.contains("select"), "{}", patch.line);
     fake.set_fault(Fault::OnlineMeeting);
     let update = call(
         &server,
@@ -552,7 +558,7 @@ async fn the_notes_of_an_online_meeting_are_not_replaced() {
     )
     .await;
     assert_eq!(update.outcome, ToolOutcome::Failed, "{update:?}");
-    assert!(fake.requests("PATCH /v1.0/me/events/").is_empty());
+    assert_eq!(fake.requests("PATCH /v1.0/me/events/").len(), 1);
 }
 
 #[tokio::test]

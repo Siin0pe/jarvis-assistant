@@ -338,6 +338,7 @@ mod tests {
             "/callback?error=consent_required&state=xyz",
             "/callback?error=access_denied&error_description=AADSTS65004%3A+declined&state=xyz",
             "/callback?error=access_denied&error_description=AADSTS90094%3A+admin&state=xyz",
+            "/callback?error=access_denied&error_description=AADSTS90095%3A+ask&state=xyz",
         ] {
             let answer = parse_redirect(target);
             assert!(

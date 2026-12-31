@@ -37,7 +37,6 @@ struct Script2 {
     linked_entered: Option<Arc<Notify>>,
     linked_hold: Option<Arc<Notify>>,
     fail_forget: bool,
-    fail_token: bool,
     forgets: usize,
 }
 
@@ -124,12 +123,6 @@ impl AccountConnector for FakeAccounts {
     ) -> Result<Option<jarvis_protocol::AccountToken>, ConnectError> {
         if !self.covering(&account.scopes) {
             return Ok(None);
-        }
-        if self.0.lock().fail_token {
-            return Err(ConnectError::Failed {
-                failure: ConnectionFailure::Unreachable,
-                detail: "no connection".to_owned(),
-            });
         }
         Ok(Some(jarvis_protocol::AccountToken {
             account_id: account.id.clone(),
@@ -441,23 +434,4 @@ async fn a_stale_list_does_not_overwrite_a_sign_in_under_way() {
     );
     auth_hold.notify_one();
     assert_eq!(wait_linked(&host).await, AccountState::Linked);
-}
-
-#[tokio::test]
-async fn a_linked_account_whose_token_cannot_be_had_is_still_named() {
-    let accounts = Arc::new(FakeAccounts(Mutex::new(Script2::default())));
-    let host = host(&accounts);
-    let plugin = PluginId::new("jarvis.echo");
-    host.register_plugin_accounts(&plugin, true, vec![decl(&["read"])]);
-    host.link_account(&plugin, &AccountId::new("echo")).unwrap();
-    assert_eq!(wait_linked(&host).await, AccountState::Linked);
-
-    accounts.0.lock().fail_token = true;
-    assert_eq!(
-        host.tokens(&plugin).await,
-        [jarvis_protocol::AccountToken {
-            account_id: AccountId::new("echo"),
-            token: None,
-        }]
-    );
 }

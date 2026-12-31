@@ -495,6 +495,48 @@ fn remember(
     tokens.access.clone()
 }
 
+/// A new short token of `key`'s grant, `None` when the grant is over and was
+/// erased.
+async fn renew(
+    connector: &HttpConnector,
+    account: &AccountDecl,
+    key: &ConnectionId,
+    long_token: String,
+    scopes: Vec<String>,
+    guard: OwnedMutexGuard<()>,
+) -> Result<Option<String>, ConnectError> {
+    let http = http_client()?;
+    let tokens = match refresh_access(account, &http, long_token).await {
+        Ok(tokens) => tokens,
+        Err(ConnectError::AuthorizationRequired) => {
+            clear_grant(Arc::clone(&connector.vault), key.clone(), guard).await?;
+            connector.account_tokens.lock().remove(key);
+            return Ok(None);
+        }
+        Err(err) => return Err(err),
+    };
+    if !honoured(&tokens, &account.scopes, true) {
+        clear_grant(Arc::clone(&connector.vault), key.clone(), guard).await?;
+        connector.account_tokens.lock().remove(key);
+        return Ok(None);
+    }
+    let guard = if let Some(refresh) = tokens.refresh.clone() {
+        save_grant(
+            Arc::clone(&connector.vault),
+            key.clone(),
+            refresh,
+            scopes,
+            guard,
+        )
+        .await?
+    } else {
+        guard
+    };
+    let access = remember(connector, key, &tokens, &account.scopes);
+    drop(guard);
+    Ok(Some(access))
+}
+
 #[async_trait]
 impl AccountConnector for HttpConnector {
     async fn linked(
@@ -598,31 +640,20 @@ impl AccountConnector for HttpConnector {
         if !covers(&scopes, &account.scopes) {
             return Ok(None);
         }
-        let http = http_client()?;
-        let tokens = match refresh_access(account, &http, long_token).await {
-            Ok(tokens) => tokens,
-            Err(ConnectError::AuthorizationRequired) => {
-                clear_grant(Arc::clone(&self.vault), key.clone(), guard).await?;
-                self.account_tokens.lock().remove(&key);
-                return Ok(None);
+        // The grant is there: a failure from here on still names the account,
+        // so that a server with a second one never takes this one for
+        // unlinked and acts from the other.
+        let token = match renew(self, account, &key, long_token, scopes, guard).await {
+            Ok(Some(access)) => Some(access),
+            Ok(None) => return Ok(None),
+            Err(err) => {
+                tracing::warn!(plugin_id = %plugin_id, account_id = %account.id, error = %err, "a linked account's token could not be had");
+                None
             }
-            Err(err) => return Err(err),
         };
-        if !honoured(&tokens, &account.scopes, true) {
-            clear_grant(Arc::clone(&self.vault), key.clone(), guard).await?;
-            self.account_tokens.lock().remove(&key);
-            return Ok(None);
-        }
-        let guard = if let Some(refresh) = tokens.refresh.clone() {
-            save_grant(Arc::clone(&self.vault), key.clone(), refresh, scopes, guard).await?
-        } else {
-            guard
-        };
-        let access = remember(self, &key, &tokens, &account.scopes);
-        drop(guard);
         Ok(Some(AccountToken {
             account_id: account.id.clone(),
-            token: Some(access),
+            token,
         }))
     }
 

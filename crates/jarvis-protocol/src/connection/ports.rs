@@ -227,12 +227,13 @@ pub trait AccountConnector: Send + Sync {
     ) -> Result<(), ConnectError>;
 
     /// A short access token for `account`, `None` when it is not linked or
-    /// its grant does not cover every scope the manifest asks.
+    /// its grant does not cover every scope the manifest asks. A linked
+    /// account whose refresh fails is given with no token.
     ///
     /// # Errors
     ///
-    /// [`ConnectError::Failed`] when the token endpoint cannot be reached or
-    /// refuses the refresh; its detail never holds a token.
+    /// [`ConnectError::Failed`] when the kept grant cannot be read; its
+    /// detail never holds a token.
     async fn token(
         &self,
         plugin_id: &PluginId,

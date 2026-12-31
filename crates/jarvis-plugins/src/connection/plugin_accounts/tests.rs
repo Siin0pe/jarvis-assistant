@@ -365,3 +365,29 @@ async fn a_grant_is_kept_in_the_vault_as_pieces_and_cleared_whole() {
     );
     assert!(vault.0.lock().is_empty());
 }
+
+#[tokio::test]
+async fn a_linked_account_whose_refresh_fails_is_still_named() {
+    let vault = Arc::new(Vault::default());
+    let plugin = PluginId::new("jarvis.echo");
+    save_grant(
+        Arc::clone(&vault) as Arc<dyn ConnectionVault>,
+        key(&plugin, &AccountId::new("echo")),
+        "long-refresh-token".to_owned(),
+        vec!["read".to_owned()],
+        guard().await,
+    )
+    .await
+    .unwrap();
+    let connector = HttpConnector::new(
+        Arc::clone(&vault) as Arc<dyn ConnectionVault>,
+        Arc::new(NoBrowser),
+    );
+    // `.example` never resolves: the token endpoint cannot be reached.
+    let lent = connector
+        .token(&plugin, &decl(&["read"]))
+        .await
+        .unwrap()
+        .expect("a linked account is named");
+    assert_eq!(lent.token, None);
+}

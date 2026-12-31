@@ -398,15 +398,7 @@ impl PluginAccounts for ConnectionHost {
             match connector.token(plugin_id, &decl).await {
                 Ok(Some(token)) => tokens.push(token),
                 Ok(None) => {}
-                // Left out, the account would look unlinked, and a server
-                // with a second account would act from that one instead.
-                Err(err) => {
-                    run::log_failure(&err, "account token");
-                    tokens.push(AccountToken {
-                        account_id: decl.id,
-                        token: None,
-                    });
-                }
+                Err(err) => run::log_failure(&err, "account token"),
             }
         }
         tokens
