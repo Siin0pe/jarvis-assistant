@@ -4,12 +4,6 @@
 //! prepared cards, object names and the home line, Google's approval form
 //! answered only when the core showed the card, and the translated actions.
 
-#![expect(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "test code: a failed unwrap is a failed test"
-)]
-
 use jarvis_protocol::{MCP_META_ACCOUNTS, MCP_META_ASKED, PLUGIN_PREPARE_TOOL};
 use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult, MetaObject};
 use serde_json::{Map, Value, json};

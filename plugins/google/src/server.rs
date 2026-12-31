@@ -371,7 +371,7 @@ impl ServerHandler for GoogleServer {
         _request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> impl Future<Output = Result<ListToolsResult, ErrorData>> + Send + '_ {
-        let cancel = context.ct.clone();
+        let cancel = context.ct;
         async move {
             let tools = self.all_tools(&cancel).await.map_err(|reason| {
                 ErrorData::internal_error(
