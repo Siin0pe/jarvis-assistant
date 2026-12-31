@@ -366,7 +366,7 @@ impl Reading {
         let (written, whole) = self
             .written(through, READ_PART, asked, Sampling::Server, longest(most))
             .await?;
-        Ok(kept(&written, whole, most))
+        Ok(kept(&written, part, whole, most))
     }
 
     /// What the model writes, in about `most` bytes, for `asked` alone under

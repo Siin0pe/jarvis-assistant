@@ -1,6 +1,8 @@
 //! What is kept of what the model wrote about one part of a long file: what
 //! the part is about, and the sentences it copied, in the room of the part.
 
+use crate::agent::given::adds_address;
+
 /// What starts the line on what a part is about.
 const ABOUT: &str = "ABOUT:";
 
@@ -21,11 +23,12 @@ pub(super) fn longest(most: usize) -> usize {
     most.max(COPIED_MIN_BYTES) + ABOUT_BYTES
 }
 
-/// `written` in `most` bytes, `None` when nothing is left. A first line with
+/// `written` about `part` in `most` bytes, `None` when nothing is left. A first line with
 /// [`ABOUT`] says what the part is about. The others are the copied sentences,
 /// which win over it when there is room for one of the two only. `whole` is
-/// false when the model was still writing: the last line may lack its end.
-pub(super) fn kept(written: &str, whole: bool, most: usize) -> Option<String> {
+/// false when the model was still writing: the last line may lack its end. A
+/// line with an e-mail address that the part does not name is left out.
+pub(super) fn kept(written: &str, part: &str, whole: bool, most: usize) -> Option<String> {
     let (named, written) = without_label(written);
     let mut lines: Vec<_> = written
         .lines()
@@ -36,6 +39,8 @@ pub(super) fn kept(written: &str, whole: bool, most: usize) -> Option<String> {
     if !whole && !written.ends_with('\n') {
         lines.pop();
     }
+    lines.retain(|line| !adds_address(line, part));
+    let about = about.filter(|line| !adds_address(line, part));
     let copied = lines.join("\n");
     let end = if whole { 0 } else { CUT.len() };
     match about {

@@ -22,6 +22,8 @@ mod markup;
 mod named;
 mod people;
 
+pub(super) use people::adds_address;
+
 use jarvis_protocol::{CardField, ChatMessage, ConnectionCard, ToolCall, ToolContent};
 
 use super::prompt::is_attached_paths;

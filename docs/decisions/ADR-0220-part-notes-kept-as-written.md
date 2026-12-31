@@ -11,9 +11,10 @@ The core kept a line the model wrote about a part only when the part held its nu
 
 ## Decision
 
-1. **The core keeps what the model wrote about a part as written**: no line is compared with the part. The score and its settings (`RUN`, `LINES_MAX`) are removed.
+1. **The core keeps what the model wrote about a part as written**: no line is judged by its likeness to the part. The score and its settings (`RUN`, `LINES_MAX`) are removed.
 2. **The room of a part still bounds it** (`long_file/notes.rs`): what is past it is cut, at a line when it can be, the copied sentences staying before what the part is about. A line the model did not finish is left out.
 3. **What the part is about is the first line under `ABOUT:`**. A line without that name counts as a copied sentence.
+4. **A line with an e-mail address that the part does not name is left out** (`given/people.rs`): the notes are a tool's result, where an address passes for one a tool found, and a call may then use it.
 
 ## Consequences
 
