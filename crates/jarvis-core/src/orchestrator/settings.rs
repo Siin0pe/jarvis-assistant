@@ -188,7 +188,7 @@ impl Orchestrator {
         });
     }
 
-    /// Waits for the records spoken commands started (the end of Jarvis).
+    /// Waits for the records `settings.set` started (the end of Jarvis).
     pub async fn flush_settings(&self) {
         self.records.close();
         self.records.wait().await;

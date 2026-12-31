@@ -105,18 +105,6 @@ async fn after_jarvis_spoke_the_follow_up_window_lasts_20_s() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn thanks_closes_the_window_and_never_reaches_the_model() {
-    let (mut s, _listener) = woken().await;
-    s.voice.emit(said("Merci.", Lang::Fr));
-    s.voice.emit(said("Et le dîner ?", Lang::Fr));
-    s.voice.emit(VoiceEvent::Wake);
-    s.voice.emit(said("Quelle heure est-il ?", Lang::Fr));
-    turn_for(&mut s, "Quelle heure est-il ?").await;
-    assert_eq!(s.model.requests().len(), 1);
-    assert_eq!(s.orchestrator.session().turns.len(), 1);
-}
-
-#[tokio::test(start_paused = true)]
 async fn a_minute_after_the_last_answer_jarvis_goes_back_to_rest() {
     let (mut s, _listener) = woken().await;
     s.voice.emit(said("Compte avec moi.", Lang::Fr));

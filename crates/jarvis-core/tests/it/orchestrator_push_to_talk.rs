@@ -135,10 +135,10 @@ async fn a_key_held_listens_for_as_long_as_it_is() {
     }
 }
 
-/// Neither « merci », nor push to talk turned on, nor the bound on the
-/// requests without « Jarvis » closes a listening the user holds open.
+/// Neither push to talk turned on nor the bound on the requests without
+/// « Jarvis » closes a listening the user holds open.
 #[tokio::test]
-async fn nothing_said_or_set_closes_the_listening_of_a_key_held() {
+async fn nothing_set_closes_the_listening_of_a_key_held() {
     let answers = std::iter::repeat_with(|| says(&["Oui."])).take(6).collect();
     let mut s = jarvis(answers, false).await;
     key(&s, true).await;
@@ -149,7 +149,6 @@ async fn nothing_said_or_set_closes_the_listening_of_a_key_held() {
     let update = Command::SettingsUpdate { settings };
     let outcome = s.orchestrator.try_handle(update).await;
     assert_eq!(outcome, Ok(CommandOutcome::Accepted));
-    s.voice.emit(said("Merci.", Lang::Fr));
     for asked in 1..=6 {
         s.voice.emit(said("Quelle heure est-il ?", Lang::Fr));
         while !matches!(next(&mut s.events).await.event, Event::TurnEnded { .. }) {}

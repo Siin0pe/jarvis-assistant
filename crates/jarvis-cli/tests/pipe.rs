@@ -138,33 +138,6 @@ async fn ask_prints_the_answer_as_it_streams_and_ends_on_the_turn() {
 }
 
 #[tokio::test]
-async fn ask_can_answer_an_open_card_without_starting_a_turn() {
-    let (client, server) = tokio::io::duplex(64 * 1024);
-    let (mut reader, mut writer) = split(server);
-    let server = tokio::spawn(async move {
-        handshake(&mut reader, &mut writer).await;
-        let id = expect_request(&mut reader, Command::typed("oui".into())).await;
-        write_frame(
-            &mut writer,
-            &PipeFrame::Reply {
-                id,
-                outcome: CommandOutcome::Accepted,
-            },
-        )
-        .await;
-    });
-
-    let mut session = Session::open(client).await.expect("the handshake");
-    let mut out = Vec::new();
-    timeout(WAIT, commands::ask(&mut session, "oui", &mut out))
-        .await
-        .expect("the answer in time")
-        .expect("the card is answered");
-    assert_eq!(String::from_utf8(out).expect("utf-8"), "accepted\n");
-    server.await.expect("the fake core");
-}
-
-#[tokio::test]
 async fn an_answer_of_another_protocol_version_is_refused() {
     let (client, server) = tokio::io::duplex(64 * 1024);
     let (mut reader, mut writer) = split(server);

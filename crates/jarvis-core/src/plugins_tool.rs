@@ -146,12 +146,6 @@ pub(crate) trait PluginControl: Send + Sync {
         named: String,
         confirmed: bool,
     ) -> Result<String, String>;
-
-    /// Whether a plugin's notice asks to restart it.
-    fn offers_relaunch(&self) -> bool;
-
-    /// Turns that plugin on again.
-    async fn relaunch(self: Arc<Self>);
 }
 
 /// Gives the agent loop and the orchestrator the plugin host, made after
@@ -260,19 +254,6 @@ impl PluginLink {
                     })
             })
             .collect()
-    }
-
-    /// Whether a plugin waits for « oui, relance-le ».
-    pub(crate) fn offers_relaunch(&self) -> bool {
-        self.control()
-            .is_some_and(|control| control.offers_relaunch())
-    }
-
-    /// Turns on again the plugin that waits, if one still does.
-    pub(crate) async fn relaunch(self) {
-        if let Some(control) = self.control() {
-            control.relaunch().await;
-        }
     }
 }
 

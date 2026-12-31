@@ -219,19 +219,14 @@ impl Said {
     }
 
     /// The plans of `turn_id` whose question the user had heard to its end
-    /// when the answer was given: at `answered_at_ms` for one said, now for
-    /// one typed.
-    pub(super) fn heard_plans(
-        &self,
-        turn_id: &TurnId,
-        answered_at_ms: Option<Timestamp>,
-    ) -> Vec<PlanId> {
+    /// when the answer was given, at `answered_at_ms`.
+    pub(super) fn heard_plans(&self, turn_id: &TurnId, answered_at_ms: Timestamp) -> Vec<PlanId> {
         if self.turn_id.as_ref() != Some(turn_id) {
             return Vec::new();
         }
         self.heard
             .iter()
-            .filter(|(_, ended)| answered_at_ms.is_none_or(|answered| *ended <= answered))
+            .filter(|(_, ended)| *ended <= answered_at_ms)
             .map(|(plan_id, _)| plan_id.clone())
             .collect()
     }

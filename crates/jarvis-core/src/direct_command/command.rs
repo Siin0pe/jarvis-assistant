@@ -8,26 +8,8 @@ pub enum DirectCommand {
     /// the running turn (EF-05), with no word said after. The follow-up
     /// window and the session stay open.
     Interrupt,
-    /// « merci », « c'est bon », « thanks »: close the follow-up window; the
-    /// conversation stays open.
-    CloseFollowUp,
-    /// « arrête d'écouter », « au revoir », « goodbye »: stop listening and
-    /// close the session (EF-27).
-    EndSession,
     /// « oui », « yes »: accept the pending card.
     Yes,
     /// « non », « no »: refuse the pending card.
     No,
-    /// « nouvelle conversation », « on recommence »: close the session, which
-    /// stays in the history, and go on listening.
-    NewConversation,
-    /// « coupe ta voix », « réponds par écrit »: answer in text only, as
-    /// `voice.output` off (EF-14).
-    MuteVoice,
-    /// « reparle », « remets ta voix »: speak the answers again, as
-    /// `voice.output` on.
-    UnmuteVoice,
-    /// « oui, relance-le »: turn on again the plugin whose notice asks for
-    /// it.
-    Relaunch,
 }

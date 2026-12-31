@@ -40,12 +40,6 @@ async fn an_exact_yes_after_the_question_accepts_its_card() {
         s.accepted();
         let turn_id = s.turn_id.clone();
         assert!(!ended(&s.seen(), &turn_id), "{words}: the turn goes on");
-
-        // Typed, nothing is his echo.
-        let s = Asked::start(true).await;
-        let typed = Command::typed(words.into());
-        s.takes(typed).await;
-        s.accepted();
     }
 }
 
@@ -169,13 +163,14 @@ async fn the_last_request_without_the_name_has_its_card_answered_too() {
 #[tokio::test(start_paused = true)]
 async fn a_command_that_answers_nothing_leaves_the_last_request_its_window() {
     // Past the requests heard without the name, one that is heard closes
-    // the window: « merci » over a card must not.
+    // the window: a « oui » over his voice, which decides nothing, must not.
     let s = Asked::after_requests(3, true).await;
     s.sounds(500).await;
-    s.is_silent().await;
-    s.hears(said("Merci.", Lang::Fr)).await;
+    s.clock.advance(1_000);
+    s.hears(VoiceEvent::BargeIn).await;
+    s.hears(said_at("Oui.", 999)).await;
     assert_eq!(s.cards.decided(), []);
-    s.hears(said("Oui.", Lang::Fr)).await;
+    s.hears(said_at("Oui.", 3_500)).await;
     s.accepted();
 }
 

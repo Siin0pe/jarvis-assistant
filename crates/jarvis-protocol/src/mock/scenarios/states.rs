@@ -362,8 +362,7 @@ pub fn tool_turn() -> Vec<EventEnvelope> {
 }
 
 /// The orb's whole cycle: at rest, « Jarvis » heard, a request
-/// said, the wait, the answer read aloud, then « au revoir » and back to
-/// rest.
+/// said, the wait, the answer read aloud, then more sound and back to rest.
 #[must_use]
 pub fn orb_cycle() -> Vec<EventEnvelope> {
     let script = ready(Script::new(None)).after(
@@ -417,7 +416,7 @@ pub fn orb_cycle() -> Vec<EventEnvelope> {
         );
     // The answer read aloud, 2 s.
     let script = levels(script, 60, 0, 70).after(10, Event::SpeechState { speaking: false });
-    // A second of silence in the follow-up window, then « au revoir », 0.6 s.
+    // A second of silence in the follow-up window, then 0.6 s of speech.
     let script = levels(script, 30, 0, 0);
     let script = levels(script, 18, 60, 0);
     script

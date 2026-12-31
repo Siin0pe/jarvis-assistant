@@ -60,8 +60,7 @@ where
 }
 
 /// Asks `text`, writes the answer's deltas to `out` as they come, and ends
-/// on the turn's `turn.ended`. A `oui` or `non` that answers an open card
-/// prints `accepted` and ends: the running turn goes on without this CLI.
+/// on the turn's `turn.ended`.
 ///
 /// # Errors
 ///
@@ -76,17 +75,9 @@ where
     let outcome = session.request(Command::typed(text.to_owned())).await?;
     let turn_id = match outcome {
         CommandOutcome::TurnStarted { turn_id } => turn_id,
-        // A typed « oui » or « non » that answers an open card is accepted
-        // by the running turn, not started as a turn of its own (the
-        // command's doc); there is no answer for this CLI to print.
-        CommandOutcome::Accepted => {
-            out.write_all(b"accepted\n")
-                .context("the answer cannot be written")?;
-            out.flush().context("the answer cannot be written")?;
-            return Ok(());
-        }
         CommandOutcome::Rejected { error } => return Err(error.into()),
-        CommandOutcome::Status { .. }
+        CommandOutcome::Accepted
+        | CommandOutcome::Status { .. }
         | CommandOutcome::ToolAnswered { .. }
         | CommandOutcome::Profiles { .. }
         | CommandOutcome::ProfileAdded { .. }

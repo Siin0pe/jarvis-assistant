@@ -1,5 +1,5 @@
 //! The session's commands (EF-15, EF-26, EF-27): ending the conversation
-//! (`listen.stop`, « au revoir »), reading the history (`history.list`,
+//! (`listen.stop`), reading the history (`history.list`,
 //! `history.get`), continuing a past conversation (`history.resume`) and
 //! deleting one (`history.delete`). A pause (`listen.pause`, the short
 //! intent request's `pause`) and

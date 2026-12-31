@@ -1,7 +1,7 @@
 //! The listening states through the orchestrator (EF-25 to EF-27):
 //! the wake word and the shortcut wake Jarvis, other voices are ignored out
 //! of a conversation that listens, a pause keeps the conversation for the
-//! next wake, « au revoir » and `listen.stop` close it.
+//! next wake, and `listen.stop` closes it.
 
 use crate::support::fakes;
 use crate::support::orchestrator as support;
@@ -31,7 +31,7 @@ async fn woke_by_the_key(s: &mut Setup) {
 }
 
 /// The next event but notices is `listen.state` with `state`, and the voice
-/// was told. The phrase confirming a pause or a goodbye is
+/// was told. The phrase confirming a pause is
 /// `orchestrator_direct.rs`'s.
 async fn now(s: &mut Setup, state: ListenState) {
     let mut event = next(&mut s.events).await.event;
@@ -107,7 +107,7 @@ async fn jarvis_pause_then_jarvis_finds_the_same_conversation() {
 }
 
 #[tokio::test]
-async fn goodbye_closes_the_conversation_and_the_next_wake_opens_a_new_one() {
+async fn a_stop_of_listening_closes_the_conversation_and_the_next_wake_opens_a_new_one() {
     let mut s = setup(
         vec![says(&["Un."]), says(&["Deux."])],
         FakeTools::new(&[]),
@@ -119,7 +119,10 @@ async fn goodbye_closes_the_conversation_and_the_next_wake_opens_a_new_one() {
     spoken_turn(&mut s, "Compte avec moi.", Lang::Fr).await;
     let closed = s.orchestrator.session().id;
 
-    s.voice.emit(said("Au revoir, Jarvis !", Lang::Fr));
+    s.orchestrator
+        .try_handle(Command::ListenStop)
+        .await
+        .unwrap();
     now(&mut s, ListenState::Idle).await;
     s.voice.emit(VoiceEvent::Wake);
     now(&mut s, ListenState::Active).await;

@@ -1,14 +1,8 @@
 # The core's catalogue (ADR-0175): what Jarvis shows and says.
 paused = Pausing.
-goodbye = Goodbye.
 still-answering = I'm not done answering yet.
 confirm-on-screen = Confirm that one on screen.
-no-card-open = I hadn't asked you anything.
 unclear-answer = I didn't understand your answer.
-new-conversation = New conversation.
-voice-off = My voice is off: I'll answer in writing.
-voice-on = My voice is back on.
-relaunching = Restarting it.
 model-not-ready = The model isn't ready yet.
 too-many-files = I take 10 files at most per request.
 too-many-images = I look at 4 images at most per request.

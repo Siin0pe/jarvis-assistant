@@ -38,8 +38,7 @@ export type Command = { "type": "status" } | { "type": "turn.submit",
  */
 text: string, 
 /**
- * The files the user attached, their paths alone; `null` for none. A request with files
- * always starts a turn, its text never answers a card.
+ * The files the user attached, their paths alone; `null` for none.
  */
 attachments: AttachedFiles | null, } | { "type": "turn.interrupt", 
 /**

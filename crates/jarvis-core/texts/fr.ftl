@@ -1,14 +1,8 @@
 # Catalogue du cœur (ADR-0175) : ce que Jarvis affiche et dit.
 paused = Je me mets en pause.
-goodbye = Au revoir.
 still-answering = Je n'ai pas fini de répondre.
 confirm-on-screen = Confirme celle-là à l'écran.
-no-card-open = Je ne t'avais rien demandé.
 unclear-answer = Je n'ai pas compris si je dois le faire.
-new-conversation = Nouvelle conversation.
-voice-off = Ma voix est coupée : je réponds par écrit.
-voice-on = Ma voix est rallumée.
-relaunching = Je le relance.
 model-not-ready = Le modèle n'est pas encore prêt.
 too-many-files = Je prends 10 fichiers au plus par demande.
 too-many-images = Je regarde 4 images au plus par demande.

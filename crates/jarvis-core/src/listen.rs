@@ -36,8 +36,7 @@ pub use timeouts::{ListenTimeouts, SESSION_END};
 use transition::{Request, Rest, next};
 
 /// Conducts the listening states (EF-25 to EF-28), from the wake word, the
-/// shortcuts, the HUD's commands and the voice's direct commands, and their
-/// timers.
+/// shortcuts and the HUD's commands, and their timers.
 ///
 /// Each new state is published as `listen.state` and sent to the voice
 /// chain. A request that leaves the state as it is (a wake while active, a
@@ -343,8 +342,8 @@ impl ListenController {
             };
             if heard {
                 timers.heard_since_wake = timers.heard_since_wake.saturating_add(1);
-                // A command over a card leaves its window for the answer:
-                // « merci » is none.
+                // A command over a card leaves its window for the answer: a
+                // « oui » that decides nothing is none.
                 let to_a_card =
                     timers.opened_by == Opener::Question && said.follow_up == FollowUp::Command;
                 if !timers.follows_up() && timers.key == Key::Up && !to_a_card {
@@ -444,17 +443,6 @@ impl ListenController {
         } else {
             self.answered_in_order().await;
         }
-    }
-
-    /// An answer came (a turn's, or a command's confirmation), an exchange:
-    /// out of a pause, the conversation's end counts again; awake, the
-    /// minute (EF-28) starts again and the follow-up window opens, unless
-    /// 3 requests (`FOLLOW_UPS_WITHOUT_WAKE`) were heard without the wake
-    /// word since the last wake: then Jarvis goes back to rest, once no
-    /// turn runs and he no longer speaks.
-    pub(crate) async fn answered(&self) {
-        let _order = self.order.lock().await;
-        self.answered_in_order().await;
     }
 
     /// Tells the voice the new state, then records and publishes it.

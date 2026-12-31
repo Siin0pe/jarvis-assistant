@@ -152,12 +152,6 @@ impl PluginControl for Plugins {
     ) -> Result<String, String> {
         Err(named)
     }
-
-    fn offers_relaunch(&self) -> bool {
-        false
-    }
-
-    async fn relaunch(self: Arc<Self>) {}
 }
 
 /// A link bound to a host of `plugins`, and the host that keeps it alive.

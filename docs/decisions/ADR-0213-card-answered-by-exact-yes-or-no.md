@@ -1,6 +1,6 @@
 # ADR-0213: Only an exact « oui » or « non » answers a card by voice
 
-- Status: Proposed
+- Status: Proposed; « merci » over a card superseded by [ADR-0219](ADR-0219-only-stop-yes-and-no-act-without-the-model.md)
 - Date: 2026-12-30
 - Ticket: JAR-825
 - Amends: points 5 to 7 and 10 of [ADR-0157](ADR-0157-card-answered-by-voice.md), point 1 of [ADR-0190](ADR-0190-a-request-over-a-card-reads-it.md) and points 5 and 8 of [ADR-0133](ADR-0133-unfinished-requests.md)

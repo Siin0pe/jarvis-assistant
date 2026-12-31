@@ -12,6 +12,7 @@ use crate::support::fakes;
 use crate::support::orchestrator as support;
 
 use fakes::{Answer, FakeTools, profile, says, text};
+use jarvis_core::ListenTimeouts;
 use jarvis_protocol::mock::MockModelServer;
 use jarvis_protocol::{
     Event, Lang, ModelHealth, ModelServer, TurnStatus, UserInput, VoiceEvent, VoiceHealth,
@@ -148,8 +149,7 @@ async fn listening_twice_is_refused() {
     assert!(s.orchestrator.listen().is_none());
 }
 
-/// Says `stop` while a turn thinks, its window open or closed by
-/// « merci », and checks that the turn ends interrupted and that nothing
+/// Says `stop` while a turn thinks, and checks that the turn ends interrupted and that nothing
 /// reaches the model.
 async fn stop_while_thinking(stop: &str, window_open: bool) {
     let mut s = setup(
@@ -162,9 +162,8 @@ async fn stop_while_thinking(stop: &str, window_open: bool) {
     let turn_id = s.orchestrator.submit(ask("résume le mail")).await.unwrap();
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
     if !window_open {
-        // The voice's events are handled in order: the window is closed
-        // when « stop » comes.
-        s.voice.emit(said("Merci.", Lang::Fr));
+        // Past the wake's window: the running turn holds Jarvis awake.
+        tokio::time::sleep(ListenTimeouts::default().idle * 2).await;
     }
 
     s.voice.emit(said(stop, Lang::Fr));
@@ -192,7 +191,7 @@ async fn stop_ends_the_turn_without_asking_the_model() {
     }
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn stop_ends_a_turn_that_thinks_past_the_window() {
     for stop in ["Stop.", "Stop, stop !"] {
         stop_while_thinking(stop, false).await;

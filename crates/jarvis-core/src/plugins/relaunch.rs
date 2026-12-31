@@ -1,5 +1,4 @@
-//! Turning a plugin on again by voice: what the host answers to
-//! `plugins.enable` and to « oui, relance-le »; and the plugins it lists to
+//! What the host answers to `plugins.enable`, and the plugins it lists to
 //! `plugins.list`.
 
 use std::collections::BTreeMap;
@@ -28,8 +27,7 @@ const _: () = assert!(
 );
 
 impl PluginHost {
-    /// Answers the `plugins.enable` and the « relance-le » of those who hold
-    /// `link`; a plugin given up is said aloud only while `in_conversation`.
+    /// Answers the `plugins.enable` of those who hold `link`; a plugin given up is said aloud only while `in_conversation`.
     pub(crate) fn answer(
         &self,
         links: &[&PluginLink],
@@ -110,20 +108,6 @@ impl PluginControl for Inner {
             Some(PluginState::Running) => Ok(format!(
                 "The {name} plugin is already on and its tools are available. Continue the user's request now."
             )),
-        }
-    }
-
-    fn offers_relaunch(&self) -> bool {
-        self.offer.pending(&self.bus).is_some()
-    }
-
-    async fn relaunch(self: Arc<Self>) {
-        let Some(id) = self.offer.pending(&self.bus) else {
-            return;
-        };
-        let host = PluginHost { inner: self };
-        if let Err(err) = host.enable(&id).await {
-            tracing::warn!(plugin_id = %id, error = %err, "plugin not restarted");
         }
     }
 }
