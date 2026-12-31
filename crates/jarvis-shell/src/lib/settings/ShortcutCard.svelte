@@ -144,6 +144,14 @@
     gap: var(--space-4);
   }
 
+  /* A long shortcut wraps rather than cover the command's title. */
+  .keys,
+  .kbds,
+  .waiting {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
   .keys {
     gap: var(--space-12);
   }
