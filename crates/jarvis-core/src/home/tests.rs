@@ -1,4 +1,4 @@
-use jarvis_protocol::{Event, HomeLine, HomeOpen, Lang, Localized, PluginId, Timestamp};
+use jarvis_protocol::{Event, HomeEntry, HomeLine, HomeOpen, Lang, Localized, PluginId, Timestamp};
 use tokio::sync::broadcast::Receiver;
 
 use super::board::{HomeBoard, HomeDecl, LATEST_MS};
@@ -42,7 +42,7 @@ fn one_line_per_source_in_source_order_and_only_when_it_changes() {
     let (first, second) = (PluginId::new("a"), PluginId::new("b"));
     home.open(&first, plugin_decl());
     home.open(&second, plugin_decl());
-    assert_eq!(published(&mut events), []);
+    assert_eq!(published(&mut events), [] as [Vec<HomeEntry>; 0]);
     home.set(&first, Some(line("first")));
     home.set(&first, Some(line("first")));
     home.set(&second, Some(line("second")));
@@ -81,7 +81,7 @@ fn an_undeclared_line_or_open_is_dropped() {
     let plugin = PluginId::new("a");
     home.open(&plugin, HomeDecl::default());
     home.set(&plugin, Some(line("not declared")));
-    assert_eq!(published(&mut events), []);
+    assert_eq!(published(&mut events), [] as [Vec<HomeEntry>; 0]);
     home.close(&plugin);
     home.open(&plugin, plugin_decl());
     let mut opens = line("x");
@@ -115,7 +115,7 @@ fn a_line_past_every_date_is_dropped_and_a_long_text_cut() {
     let mut late = line("late");
     late.until_ms = Some(Timestamp::new(LATEST_MS + 1));
     home.set(&plugin, Some(late));
-    assert_eq!(published(&mut events), []);
+    assert_eq!(published(&mut events), [] as [Vec<HomeEntry>; 0]);
     home.set(&plugin, Some(line(&"é".repeat(301))));
     let led = published(&mut events);
     assert_eq!(led[0][0].text.get(Lang::En).chars().count(), 300);
