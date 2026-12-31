@@ -121,7 +121,13 @@
     justify-content: flex-end;
     align-items: center;
     gap: var(--space-8);
+    /* A control that cannot shrink narrows the title, never covers it. */
+    min-width: min-content;
     max-width: 60%;
+  }
+
+  .end > :global(select) {
+    max-width: 100%;
   }
 
   .eyebrow,
