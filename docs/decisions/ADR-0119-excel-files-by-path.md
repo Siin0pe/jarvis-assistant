@@ -1,6 +1,6 @@
 # ADR-0119: An Excel file is changed one cell at a time, without a spreadsheet library
 
-- Status: Proposed; which value is a number superseded by [ADR-0214](ADR-0214-office-values-and-changes-typed.md)
+- Status: Proposed; which value is a number superseded by [ADR-0218](ADR-0218-office-values-and-changes-typed.md)
 - Date: 2026-12-22
 - Tickets: JAR-481, JAR-665
 - Extends: [ADR-0065](ADR-0065-office-files-by-path.md)

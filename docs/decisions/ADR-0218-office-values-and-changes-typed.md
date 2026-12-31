@@ -1,4 +1,4 @@
-# ADR-0214: the model says the type of a cell's value and the kind of a change
+# ADR-0218: the model says the type of a cell's value and the kind of a change
 
 - Status: Proposed
 - Date: 2026-12-31
