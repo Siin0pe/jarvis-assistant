@@ -272,18 +272,6 @@ fn names_no_example_tool_or_service_whether_plugins_are_on_or_off() {
 }
 
 #[test]
-fn tells_the_model_to_keep_a_lasting_preference_or_procedure() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[]);
-    assert!(
-        prompt.contains(
-            "\nWhen the user states a lasting preference or teaches how to do a task, call \
-             memory.remember; never a one-off request.\n"
-        ),
-        "{prompt}"
-    );
-}
-
-#[test]
 fn lists_the_skills_by_name_with_their_one_line_summary() {
     let skills = [
         SkillEntry {
