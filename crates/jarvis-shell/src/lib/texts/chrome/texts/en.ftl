@@ -49,7 +49,6 @@ chrome-notices-level-warning = Warning
 chrome-notices-level-error = Error
 chrome-notices-dismiss = Close: { $title }
 chrome-notices-refused = Jarvis could not do it. Try again in a moment.
-chrome-notices-unfold = Unfold
 chrome-orb-states-rest = At rest, waiting for “Jarvis”
 chrome-orb-states-paused = Paused, keeping the conversation
 chrome-orb-states-listening = Listening to you

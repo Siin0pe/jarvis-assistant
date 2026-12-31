@@ -245,8 +245,20 @@
     pointer-events: none;
   }
 
+  /* The window is transparent: the count needs a face to be read on any
+     desktop. */
+  .content > :global(.notices > .more) {
+    padding: 0 var(--space-4);
+    background: var(--panel-solid);
+  }
+
   .content > :global(.orb) {
     margin-top: var(--space-12);
+  }
+
+  /* Directly above the orb, the mockup gives the messages one gap more. */
+  .content > :global(.notices:has(*) + .orb) {
+    margin-top: calc(var(--space-12) + var(--space-8));
   }
 
   .menu-root {

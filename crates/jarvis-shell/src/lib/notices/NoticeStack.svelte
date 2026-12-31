@@ -1,14 +1,13 @@
 <script lang="ts">
-  // The core's notices, by the orb and on the full screen: a few
-  // at most, the newest nearest the orb, the oldest of them folded to one
-  // line, a count of the older ones. A notice leaves when the core closes it
-  // (`notice.closed`); « Fermer » only asks the core (`notice.dismiss`). A
-  // plugin's buttons run its tool (`tool.run`) where `actions` allows it:
-  // the full screen, not the orb (`hud_windows.rs`, `may_send`). There too,
-  // a downloaded update has its notice, newest, with « Redémarrer et
-  // installer » (`update.install`); closed, it stays closed for that version
-  // (`update.ts`). The live region reads each new notice aloud; nothing here
-  // takes the focus.
+  // The core's notices, by the orb and on the full screen: a few at most,
+  // the newest first, then a count of the older ones. A notice leaves when the
+  // core closes it (`notice.closed`); « Fermer » only asks the core
+  // (`notice.dismiss`). A plugin's buttons run its tool (`tool.run`) where
+  // `actions` allows it: the full screen, not the orb (`hud_windows.rs`,
+  // `may_send`). There too, a downloaded update has its notice, first and one
+  // of the few, with « Redémarrer et installer » (`update.install`); closed,
+  // it stays closed for that version (`update.ts`). The live region reads each
+  // new notice aloud; nothing here takes the focus.
   import { untrack } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { Send } from "../bridge/send";
@@ -20,10 +19,9 @@
   import { commandRefusal } from "../settings/updates";
   import Button from "../ui/Button.svelte";
   import Card from "../ui/Card.svelte";
-  import FoldedMessage from "../ui/FoldedMessage.svelte";
   import IconButton from "../ui/IconButton.svelte";
   import { texts } from "../texts";
-  import { stackOf } from "./stack";
+  import { NOTICES_SHOWN, stackOf } from "./stack";
   import { noticeVersion, storedClosedVersion, type ClosedVersion } from "./update";
 
   let {
@@ -75,15 +73,12 @@
     }
   }
 
-  const stack = $derived(stackOf(notices));
+  const stack = $derived(stackOf(notices, NOTICES_SHOWN - (updateVersion === null ? 0 : 1)));
 
   /** The level's word, for a warning or an error only. */
   function levelWord(level: NoticeLevel): string | undefined {
     return level === "warning" || level === "error" ? texts.notices.level[level] : undefined;
   }
-  /** The folded notice the user opened, by id. */
-  let unfolded: string | null = $state(null);
-
   /** Notices with a command on its way: their buttons wait for the answer. */
   const pending = new SvelteSet<string>();
   /** The code of the core's last refusal, by notice. */
@@ -126,17 +121,6 @@
 </script>
 
 <section class="notices" aria-label={texts.notices.region} aria-live="polite">
-  {#if stack.hidden > 0}
-    <p class="more text-caption">{texts.notices.more(stack.hidden)}</p>
-  {/if}
-  {#if stack.folded !== null}
-    {@const notice = stack.folded}
-    {@const open = unfolded === notice.id}
-    {@render item(notice, !open)}
-  {/if}
-  {#each stack.open as notice (notice.id)}
-    {@render item(notice, false)}
-  {/each}
   {#if updateVersion !== null}
     {@const version = updateVersion}
     {@const title = texts.updates.readyTitle(version)}
@@ -162,26 +146,28 @@
       />
     </Card>
   {/if}
+  {#each stack.shown as notice (notice.id)}
+    {@render item(notice)}
+  {/each}
+  {#if stack.hidden > 0}
+    <p class="more text-caption">{texts.notices.more(stack.hidden)}</p>
+  {/if}
 </section>
 
-{#snippet item(notice: Notice, folded: boolean)}
+{#snippet item(notice: Notice)}
   {@const word = levelWord(notice.level)}
-  <Card element="article" tone={notice.level} class={["notice", { folded }]}>
-    {#if word !== undefined}<p class="level text-caption">{word}</p>{/if}
-    {#if folded}
-      <FoldedMessage message={notice.text} hint={texts.notices.unfold} onclick={() => (unfolded = notice.id)} />
-    {:else}
-      <p class="text text-body">{notice.text}</p>
-      {#if actions && send !== undefined && notice.pluginId !== null && notice.actions.length > 0}
-        <div class="actions">
-          <!-- By position: a plugin may give two buttons one label. -->
-          {#each notice.actions as action, i (i)}
-            <Button size="compact" aria-disabled={pending.has(notice.id)} onclick={() => run(notice, action)}>
-              {action.label}
-            </Button>
-          {/each}
-        </div>
-      {/if}
+  <Card element="article" tone={notice.level} class="notice">
+    {#if word !== undefined}<p class="level text-caption leading-title">{word}</p>{/if}
+    <p class="text text-body">{notice.text}</p>
+    {#if actions && send !== undefined && notice.pluginId !== null && notice.actions.length > 0}
+      <div class="actions">
+        <!-- By position: a plugin may give two buttons one label. -->
+        {#each notice.actions as action, i (i)}
+          <Button size="compact" aria-disabled={pending.has(notice.id)} onclick={() => run(notice, action)}>
+            {action.label}
+          </Button>
+        {/each}
+      </div>
     {/if}
     {#if refused.has(notice.id)}
       <p class="refused text-caption">{refused.get(notice.id)}</p>
@@ -210,14 +196,13 @@
   .more {
     margin: 0;
     align-self: flex-end;
-    padding: var(--space-4) var(--space-8);
-    background: var(--panel-solid);
     color: var(--color-text-muted);
   }
 
-  /* The card's own room for its « Fermer ». */
-  .notices > :global(.notice) {
-    padding-right: calc(var(--space-12) + var(--target-compact));
+  /* The words keep clear of « Fermer »; the buttons below take the width. */
+  .level,
+  .text {
+    padding-right: var(--space-24);
   }
 
   .level {
@@ -232,15 +217,6 @@
     color: var(--color-text);
   }
 
-  .notices > :global(.folded) {
-    padding-top: var(--space-8);
-    padding-bottom: var(--space-8);
-  }
-
-  :global(.folded) .level {
-    display: none;
-  }
-
   .refused {
     margin: var(--space-8) 0 0;
     color: var(--color-danger);
@@ -248,6 +224,7 @@
 
   .actions {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-8);
     margin-top: var(--space-8);
   }
@@ -256,10 +233,5 @@
     position: absolute;
     top: 0;
     right: 0;
-  }
-
-  .notices > :global(.folded > button.dismiss) {
-    top: 50%;
-    transform: translateY(-50%);
   }
 </style>

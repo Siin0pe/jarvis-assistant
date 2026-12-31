@@ -566,7 +566,7 @@ export default [
   },
   {
     name: "reduced-notices",
-    title: "Notices empilées près de l'orbe, la plus ancienne repliée (?demo=reduced_notices)",
+    title: "Notices empilées près de l'orbe, la plus récente en tête (?demo=reduced_notices)",
     demo: "reduced_notices",
     t: 3300,
     mockup: { board: "02-mode-reduit.png", x: 0, y: 0, width: 1223, height: 764 },

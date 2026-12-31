@@ -5,7 +5,6 @@
   import type { Snippet } from "svelte";
   import Button from "../ui/Button.svelte";
   import Checkbox from "../ui/Checkbox.svelte";
-  import FoldedMessage from "../ui/FoldedMessage.svelte";
   import IconButton from "../ui/IconButton.svelte";
   import RadioCard from "../ui/RadioCard.svelte";
   import Select from "../ui/Select.svelte";
@@ -38,7 +37,6 @@
     { name: "Bouton à icône", cell: iconButton },
     { name: "Bouton à icône enfoncé", cell: pressedButton },
     { name: "Croix de fermeture", cell: closeCross },
-    { name: "Message replié", cell: folded },
     { name: "Interrupteur", cell: switchCell },
     { name: "Case à cocher", cell: checkbox },
     { name: "Carte de choix", cell: radioCard },
@@ -70,14 +68,6 @@
 
 {#snippet closeCross(state: DemoState)}
   <IconButton label="Fermer" icon="close" size="small" aria-disabled={state === "disabled"} />
-{/snippet}
-
-{#snippet folded(state: DemoState)}
-  {#if state === "disabled"}
-    <span class="text-caption" aria-label="sans objet">—</span>
-  {:else}
-    <FoldedMessage message="Le disque est presque plein." hint="Afficher le message" onclick={() => {}} />
-  {/if}
 {/snippet}
 
 {#snippet switchCell(state: DemoState)}
