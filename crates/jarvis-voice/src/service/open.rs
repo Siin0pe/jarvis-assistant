@@ -101,8 +101,8 @@ pub(super) fn open(
             Box::new(EchoTap::new(speech.output, reference)),
             Arc::clone(&clock),
             move |event| {
-                // The listening thread hears the voice start and stop: its
-                // echo filter and the barge-in follow it.
+                // The listening thread hears the voice start and stop: the
+                // lone-answer rule and the barge-in follow it.
                 match &event {
                     VoiceEvent::TtsStarted { turn_id } => {
                         to_listening.lock().send(Command::Sounds(turn_id.clone()));

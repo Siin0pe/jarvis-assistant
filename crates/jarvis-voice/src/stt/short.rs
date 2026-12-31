@@ -6,7 +6,8 @@
 //! [`Endpointer`](super::Endpointer) keeps the last seconds of audio in a
 //! [`ShortTake`]; when speech ended with no text, the speech is transcribed on
 //! its own ([`SttEngine::start_short`]) and gives `voice.final` with its text
-//! as heard, which the echo filter and the core read like a phrase. At rest,
+//! as heard, which the voice's lone-answer rule and the core read like a
+//! phrase. At rest,
 //! the name said alone often gives no text either: its take wakes Jarvis when
 //! one of its copies says the name ([`names_jarvis`]).
 
@@ -111,7 +112,7 @@ const SPEAKING_PIECES: usize = 3;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ShortWord {
     /// A word said while Jarvis's voice is as it says: its short take is read
-    /// as heard, and the echo filter and the core decide what it is.
+    /// as heard, and the lone-answer rule and the core decide what it is.
     Answer(JarvisVoice),
     /// His name, at rest: « Jarvis » said alone wakes him.
     Name,

@@ -198,8 +198,8 @@ impl Speaker {
 
     /// Queues one sentence if `turn_id` is not already silenced; returns
     /// whether the sentence was handed to synthesis (`false` when dropped for
-    /// a stopped turn, so the echo filter is not told of a sentence that will
-    /// never sound).
+    /// a stopped turn, so the listening thread is not told of a sentence that
+    /// will never sound).
     pub(crate) fn enqueue(
         &self,
         text: String,

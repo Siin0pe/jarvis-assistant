@@ -152,16 +152,7 @@ fn run_model(
     let voice = match voice_over {
         Some(path) => {
             let jarvis = wav::read(path).context("the voice played over the traps")?;
-            let text = player
-                .play(&mut listening, &jarvis, |_| Listen::Requests)
-                .into_iter()
-                .filter_map(|(_, event)| match event {
-                    VoiceEvent::Final { text, .. } => Some(text),
-                    _ => None,
-                })
-                .collect::<Vec<_>>()
-                .join(" ");
-            Some(over_voice::Voice::new(jarvis, text))
+            Some(over_voice::Voice::new(jarvis))
         }
         None => None,
     };
@@ -278,7 +269,6 @@ impl Player {
     ) -> Vec<(f64, VoiceEvent)> {
         let silence = vec![0.0_f32; wav::sample_at(PAD.as_secs_f64())];
         let start = self.fed;
-        let started = Instant::now();
         let mut events = Vec::new();
         let mut out = Vec::new();
         let mut at = 0;
@@ -292,9 +282,8 @@ impl Player {
                 .unwrap_or(u64::MAX)
                 .saturating_mul(1_000)
                 / u64::from(wav::SAMPLE_RATE);
-            let now = started + Duration::from_millis(audio_ms);
             let calling = Instant::now();
-            listening.read(block, audio_ms, now, heard, &mut out);
+            listening.read(block, audio_ms, heard, &mut out);
             self.busy += calling.elapsed();
             events.extend(out.drain(..).map(|event| (wav::seconds(at), event)));
         }

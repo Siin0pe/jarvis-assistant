@@ -11,7 +11,7 @@ How a test proves something: fixtures, measures, fakes, time, processes and muta
 - **What a protocol command's doc promises, the core does, with a test through the command**: `turn.submit`'s doc says a typed « oui » or « non » answers an open card (reply `accepted`), and a test sends it typed, not only spoken. Read the doc of each command a client sends before building the client.
 - **Prove a test fix on the test itself**: run the fixed test by its name, on the system where it failed (WSL for Linux), with a mutation that breaks what it checks; a summary line (`test result: ok`) proves nothing. The mutation makes the test fail, never hang: hold only the operation the test is about.
 - **Test an escaping function on what it must not match, with random values**: an escape that leaves alone a character its reader takes as one of its own (a `\` in a glob, outside Windows) lets « this value » match another. A property test, « this value and no other », finds what a hand-picked case misses.
-- **Choose a threshold from a corpus that includes the hard cases, not from a value that worked elsewhere**: a corpus test sweeps the value and asserts the proposed one sits inside the range that classifies every case (the echo share of `EchoFilter`, where « et demain il fera beau » said over « il fait beau » is not Jarvis's echo).
+- **Choose a threshold from a corpus that includes the hard cases, not from a value that worked elsewhere**: a corpus test sweeps the value and asserts the proposed one sits inside the range that classifies every case.
 
 ## Fixtures and helpers
 

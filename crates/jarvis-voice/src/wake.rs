@@ -3,10 +3,22 @@
 //! and a transcript that says the name wakes him (ADR-0197): `voice.wake`,
 //! then the whole transcript as the request.
 
+use caseless::Caseless;
 use jarvis_protocol::spoken_name::is_spoken_name;
+use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
-use crate::words::fold;
+/// `text` case folded and without accents: the Unicode canonical caseless
+/// match (`caseless` for the case folding, `unicode-normalization` for
+/// NFD), then without its combining marks. The name's spellings are
+/// compared folded this way.
+fn fold(text: &str) -> String {
+    text.nfd()
+        .default_case_fold()
+        .nfd()
+        .filter(|c| !is_combining_mark(*c))
+        .collect()
+}
 
 /// A word of the text: its bytes in the text, and its folded form.
 struct Word {

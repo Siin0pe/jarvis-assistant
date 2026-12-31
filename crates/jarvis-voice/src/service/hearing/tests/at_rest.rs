@@ -74,18 +74,17 @@ fn at_rest_with_the_name_not_listened_for_nothing_is_transcribed() {
 }
 
 #[test]
-fn jarvis_saying_his_own_name_never_wakes_him() {
-    // EchoFilter before the name: his voice heard back at rest.
+fn jarvis_s_own_name_heard_back_at_rest_wakes_him() {
+    // No text echo filter: his own words that say the name wake him, and
+    // arrive as the request (known loss of removing the echo filter).
     let mut rig = at_rest("Jarvis, à ton service");
     let turn = TurnId::new("t1");
-    rig.hearing.said(
-        &turn,
-        "Jarvis, à ton service, comme toujours.",
-        Lang::Fr,
-        rig.now,
+    rig.hearing.said(&turn);
+    rig.hearing.sounds(turn);
+    assert_eq!(
+        texts(&rig.utterance(false)),
+        ["Wake", "final: Jarvis, à ton service"]
     );
-    rig.hearing.sounds(turn, rig.now);
-    assert_eq!(rig.utterance(false), []);
 }
 
 #[test]

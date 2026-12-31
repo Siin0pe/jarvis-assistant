@@ -1,26 +1,23 @@
 //! The partial text of the request being spoken: what the user sees while
 //! the utterance goes on. It is never logged.
 
-use std::time::Instant;
-
 use jarvis_protocol::VoiceEvent;
 
 use super::Hearing;
-use super::over_voice::{AfterEcho, after_echo};
-use crate::echo::{Heard, after_words};
+use crate::echo::Heard;
 
 impl Hearing {
     /// Emits `voice.partial` when the text the user sees changed: only
-    /// while the gate is open, Jarvis is silent or was cut, and the echo
-    /// filter judges the text the user's. Empty when the shown utterance is
-    /// abandoned or the echo takes it.
-    pub(super) fn emit_partial(&mut self, requests: bool, now: Instant, out: &mut Vec<VoiceEvent>) {
+    /// while the gate is open, Jarvis is silent or was cut, and the
+    /// lone-answer rule does not take the text for his echo. Empty when the
+    /// shown utterance is abandoned or the text is not the user's.
+    pub(super) fn emit_partial(&mut self, requests: bool, out: &mut Vec<VoiceEvent>) {
         if !requests || (self.sounding.is_some() && !self.barged) {
             self.clear_partial(out);
             return;
         }
         let text = self.endpointer.heard();
-        match self.user_partial(&text, now) {
+        match self.user_partial(&text) {
             Some(text) if self.partial.as_deref() != Some(text.as_str()) => {
                 self.partial = Some(text.clone());
                 out.push(VoiceEvent::Partial { text });
@@ -34,26 +31,13 @@ impl Hearing {
         }
     }
 
-    /// The user's words in `text`, without Jarvis's echo, when the echo
-    /// filter judges them the user's; `None` otherwise.
-    fn user_partial(&self, text: &str, now: Instant) -> Option<String> {
-        let lang = self.said_lang;
-        let heard = if self.echo_words == 0 {
-            self.filter.judge(text, lang, now)
-        } else if self.barged
-            || after_echo(&self.filter, self.echo_words, text, lang, now) == AfterEcho::User
-        {
-            Heard::User
-        } else {
-            Heard::Echo
-        };
-        if heard != Heard::User {
-            return None;
+    /// The user's words in `text`, when the lone-answer rule does not take
+    /// them for an echo while Jarvis speaks; `None` otherwise.
+    fn user_partial(&self, text: &str) -> Option<String> {
+        match self.filter.judge(text) {
+            Heard::User => (!text.trim().is_empty()).then(|| text.to_owned()),
+            Heard::Echo | Heard::Nothing => None,
         }
-        let kept = self
-            .filter
-            .without_echo(after_words(text, self.echo_words, lang), lang, now);
-        (!kept.trim().is_empty()).then_some(kept)
     }
 
     /// Forgets the partial shown once the utterance is over; the core clears

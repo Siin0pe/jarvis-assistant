@@ -3,9 +3,8 @@
 //! request, the second pass transcribes that audio again, and its text is
 //! the request (ADR-0211). The stream's text stands for a stop, obeyed
 //! without waiting; for an utterance past [`SECOND_PASS_LONGEST`], whose
-//! second pass would hold the listening thread too long; for one that began
-//! on Jarvis's echo, whose words after the echo only the stream's text tells
-//! apart; and when the second pass hears no word.
+//! second pass would hold the listening thread too long; and when the second
+//! pass hears no word.
 
 use std::time::Duration;
 
@@ -13,7 +12,6 @@ use jarvis_protocol::Lang;
 use jarvis_protocol::spoken_name::is_spoken_name;
 use jarvis_protocol::stop_words::STOP;
 
-use crate::echo::words;
 use crate::stt::{Endpointer, SttEngine};
 use crate::vad::{SAMPLE_RATE, samples_in};
 use crate::wake::keys;
@@ -86,21 +84,19 @@ impl Whole {
     }
 
     /// The request of the utterance whose stream text is `text`, in `lang`:
-    /// the second pass's text, or `text` where it stands. `echo_words` of
-    /// Jarvis's echo were taken out of it.
+    /// the second pass's text, or `text` where it stands.
     pub(super) fn request(
         &self,
         endpointer: &mut Endpointer<Box<dyn SttEngine>>,
         text: &str,
         lang: Lang,
-        echo_words: usize,
     ) -> String {
-        if self.over || self.audio.is_empty() || echo_words > 0 || only_stops(text) {
+        if self.over || self.audio.is_empty() || only_stops(text) {
             return text.to_owned();
         }
         endpointer
             .retranscribe(&self.audio)
-            .filter(|again| !words(again, lang).is_empty())
+            .filter(|again| again.chars().any(char::is_alphanumeric))
             .unwrap_or_else(|| text.to_owned())
     }
 }

@@ -35,15 +35,8 @@ pub(super) enum Command {
     EchoCancellation(bool),
     /// `CoreSettings::language`: the recognizer transcribes in it.
     Language(Lang),
-    /// A sentence given to the voice (`VoiceLink::speak`): its echo may come.
-    Said {
-        /// Its turn.
-        turn_id: TurnId,
-        /// What Jarvis says.
-        text: String,
-        /// In which language.
-        lang: Lang,
-    },
+    /// A sentence given to the voice (`VoiceLink::speak`) for a turn.
+    Said(TurnId),
     /// `tts.started`: Jarvis's voice sounds.
     Sounds(TurnId),
     /// `tts.ended`: it stopped.

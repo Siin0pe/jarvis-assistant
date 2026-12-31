@@ -2,11 +2,11 @@
 //! punctuation, apostrophes and hyphens as separators, numbers spelled out
 //! in the language of the text.
 //!
-//! The speech recognition bench (`jarvis-bench`) scores transcripts
-//! on these words, and the echo filter compares Jarvis's text with what the
-//! recognizer heard of it (with accents left out too). The numbers
-//! are spelled by [`num2words`]; each language's separators and spelling sit
-//! in its own module (`fr.rs`, `en.rs`), the tokenization is shared.
+//! The speech recognition bench (`jarvis-bench`) scores transcripts on
+//! these words, and the voice's number reading reuses their separators and
+//! spelling. The numbers are spelled by [`num2words`]; each language's
+//! separators and spelling sit in its own module (`fr.rs`, `en.rs`), the
+//! tokenization is shared.
 
 mod digit;
 mod en;
@@ -14,26 +14,11 @@ mod fr;
 mod number;
 mod token;
 
-use caseless::Caseless;
 use jarvis_protocol::Lang;
-use unicode_normalization::UnicodeNormalization;
-use unicode_normalization::char::is_combining_mark;
 
 use self::digit::digits_at as count_digits;
 use self::number::{decimal_words as number_decimal_words, integer_words, percent_word};
 use self::token::{Token, split_words, tokenize};
-
-/// `text` case folded and without accents: the Unicode canonical caseless
-/// match (`caseless` for the case folding, `unicode-normalization` for
-/// NFD), then without its combining marks. The echo filter and the
-/// look for Jarvis's name compare words folded this way.
-pub(crate) fn fold(text: &str) -> String {
-    text.nfd()
-        .default_case_fold()
-        .nfd()
-        .filter(|c| !is_combining_mark(*c))
-        .collect()
-}
 
 /// Normalizes `text` into words: lower case, no punctuation, apostrophes and
 /// hyphens as separators, numbers spelled out in `lang`.

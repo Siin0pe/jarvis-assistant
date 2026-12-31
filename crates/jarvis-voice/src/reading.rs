@@ -1,8 +1,7 @@
 //! What the voice reads of a sentence: numbers, dates, times, units and
 //! Roman numerals written out in words, in the language of the sentence, so
 //! a voice that reads letters only never skips « XIV » or « 14h30 ». The HUD
-//! shows the sentence as written; the voice and the echo filter get this
-//! text.
+//! shows the sentence as written; the voice gets this text.
 //!
 //! The shared pipeline cuts the sentence into pieces and reads each number
 //! from its context; the rules of each language, its separators, dates,

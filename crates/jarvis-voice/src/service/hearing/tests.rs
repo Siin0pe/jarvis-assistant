@@ -1,12 +1,11 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use jarvis_protocol::{Lang, TurnId, VoiceEvent};
 
 use super::super::config::{READ_EVERY, quiet_limit, vad_settings};
 use super::{Hearing, Read};
-use crate::echo::{EchoFilter, EchoSettings};
 use crate::speech::{SpeechDetector, SpeechDetectorSettings};
 use crate::stt::{
     EndpointSettings, ScriptedStt, ScriptedUtterance, ShortStep, SttEngine, SttError, Transcript,
@@ -74,7 +73,6 @@ struct Rig {
     hearing: Hearing,
     accepted: Arc<AtomicUsize>,
     asked: Arc<AtomicUsize>,
-    now: Instant,
     /// Jarvis's name is listened for (`Read::names`).
     names: bool,
 }
@@ -155,14 +153,12 @@ fn rig_again(inner: ScriptedStt, again: Option<&'static str>) -> Rig {
         },
     );
     let settings = EndpointSettings::with_detector(&vad_settings());
-    let filter = EchoFilter::new(EchoSettings::default());
-    let hearing = Hearing::new(Box::new(engine), &settings, filter, Lang::Fr).unwrap();
+    let hearing = Hearing::new(Box::new(engine), &settings, Lang::Fr).unwrap();
     Rig {
         detector,
         hearing,
         accepted,
         asked,
-        now: Instant::now(),
         names: false,
     }
 }
@@ -178,12 +174,10 @@ impl Rig {
         let mut found = Vec::new();
         let mut out = Vec::new();
         self.detector.push(&samples, &mut found);
-        self.now += Duration::from_millis(32);
         let read = Read {
             samples: &samples,
             speech: &found,
             at_ms: T0,
-            now: self.now,
             requests,
             names: self.names,
         };
@@ -261,9 +255,8 @@ fn a_request_in_a_listening_conversation_is_final_without_a_barge_in() {
 fn a_stop_over_jarvis_cuts_him_at_its_first_word_once() {
     let mut rig = rig("stop", Lang::Fr);
     let turn = TurnId::new("t1");
-    rig.hearing
-        .said(&turn, "Il fera beau demain matin.", Lang::Fr, rig.now);
-    rig.hearing.sounds(turn, rig.now);
+    rig.hearing.said(&turn);
+    rig.hearing.sounds(turn);
 
     assert_eq!(rig.read(2_000, false, false), []);
     // The first word comes 100 ms into the speech: the barge-in with it,
@@ -278,9 +271,8 @@ fn a_stop_over_jarvis_cuts_him_at_its_first_word_once() {
 fn another_voice_over_jarvis_does_not_cut_him_before_the_model() {
     let mut rig = rig("attends une seconde", Lang::Fr);
     let turn = TurnId::new("t1");
-    rig.hearing
-        .said(&turn, "Il fera beau demain matin.", Lang::Fr, rig.now);
-    rig.hearing.sounds(turn, rig.now);
+    rig.hearing.said(&turn);
+    rig.hearing.sounds(turn);
 
     assert_eq!(rig.read(2_000, false, false), []);
     assert_eq!(rig.read(1_000, true, false), []);
@@ -288,17 +280,12 @@ fn another_voice_over_jarvis_does_not_cut_him_before_the_model() {
 }
 
 #[test]
-fn jarvis_s_own_echo_neither_cuts_him_nor_asks_anything() {
+fn jarvis_s_own_echo_is_passed_whole_not_dropped() {
     let mut rig = rig("il fait beau", Lang::Fr);
     let turn = TurnId::new("t1");
-    rig.hearing.said(
-        &turn,
-        "Il fait beau aujourd'hui à Paris.",
-        Lang::Fr,
-        rig.now,
-    );
-    rig.hearing.sounds(turn, rig.now);
-    assert_eq!(rig.utterance(true), []);
+    rig.hearing.said(&turn);
+    rig.hearing.sounds(turn);
+    assert_eq!(texts(&rig.utterance(true)), ["final: il fait beau"]);
 }
 
 #[test]
@@ -315,9 +302,9 @@ fn a_turn_ended_before_its_voice_sounded_still_has_its_echo_told() {
     // speaking again.
     let mut rig = rig("oui", Lang::Fr);
     let turn = TurnId::new("t1");
-    rig.hearing.said(&turn, "Oui, bien sûr.", Lang::Fr, rig.now);
-    rig.hearing.turn_ended(&turn, rig.now);
-    rig.hearing.sounds(turn, rig.now);
+    rig.hearing.said(&turn);
+    rig.hearing.turn_ended(&turn);
+    rig.hearing.sounds(turn);
     assert_eq!(rig.utterance(true), []);
 }
 
@@ -329,22 +316,20 @@ fn a_question_ended_behind_the_turns_words_leaves_him_speaking() {
     let heard_after = |steps: &[fn(&mut Rig, &TurnId, &TurnId)]| {
         let (turn, question) = (TurnId::new("t1"), TurnId::new("q1"));
         let mut rig = rig("oui", Lang::Fr);
-        rig.hearing
-            .said(&turn, "Oui, je regarde.", Lang::Fr, rig.now);
-        rig.hearing.sounds(turn.clone(), rig.now);
+        rig.hearing.said(&turn);
+        rig.hearing.sounds(turn.clone());
         let asked = "Je vais le supprimer, je le fais ?";
-        rig.hearing.said(&question, asked, Lang::Fr, rig.now);
-        rig.hearing.turn_ended(&question, rig.now);
+        rig.hearing.said(&question);
+        rig.hearing.turn_ended(&question);
         for step in steps {
             step(&mut rig, &turn, &question);
         }
         texts(&rig.utterance(true))
     };
-    let turn_over = |rig: &mut Rig, turn: &TurnId, _: &TurnId| rig.hearing.silent(turn, rig.now);
+    let turn_over = |rig: &mut Rig, turn: &TurnId, _: &TurnId| rig.hearing.silent(turn);
     let question_sounds =
-        |rig: &mut Rig, _: &TurnId, asked: &TurnId| rig.hearing.sounds(asked.clone(), rig.now);
-    let question_over =
-        |rig: &mut Rig, _: &TurnId, asked: &TurnId| rig.hearing.silent(asked, rig.now);
+        |rig: &mut Rig, _: &TurnId, asked: &TurnId| rig.hearing.sounds(asked.clone());
+    let question_over = |rig: &mut Rig, _: &TurnId, asked: &TurnId| rig.hearing.silent(asked);
     assert!(heard_after(&[]).is_empty(), "the turn's words sound");
     assert_eq!(heard_after(&[turn_over, question_sounds]), [""; 0]);
     assert_eq!(
@@ -358,9 +343,9 @@ fn a_question_ended_behind_the_turns_words_leaves_him_speaking() {
 fn once_jarvis_is_silent_his_words_said_again_are_a_request() {
     let mut rig = rig("oui", Lang::Fr);
     let turn = TurnId::new("t1");
-    rig.hearing.said(&turn, "Oui, bien sûr.", Lang::Fr, rig.now);
-    rig.hearing.sounds(turn.clone(), rig.now);
-    rig.hearing.silent(&turn, rig.now);
+    rig.hearing.said(&turn);
+    rig.hearing.sounds(turn.clone());
+    rig.hearing.silent(&turn);
     assert_eq!(texts(&rig.utterance(true)), ["final: oui"]);
 }
 
@@ -372,7 +357,7 @@ fn a_released_key_ends_the_utterance_at_once() {
     assert!(texts(&during).is_empty(), "{during:?}");
     assert!(!partials(&during).is_empty(), "{during:?}");
     let mut out = Vec::new();
-    rig.hearing.finish(&rig.detector, T0, rig.now, &mut out);
+    rig.hearing.finish(&rig.detector, T0, &mut out);
     assert_eq!(texts(&out), ["final: allume la lampe"]);
     // Nothing more comes of the silence that follows.
     assert_eq!(rig.read(3_000, false, true), []);
@@ -387,7 +372,7 @@ fn a_request_right_after_a_released_key_starts_at_the_release() {
     rig.read(1_024, true, true);
     rig.detector.finish();
     let mut out = Vec::new();
-    rig.hearing.finish(&rig.detector, T0, rig.now, &mut out);
+    rig.hearing.finish(&rig.detector, T0, &mut out);
     assert_eq!(texts(&out), ["final: allume la lampe"]);
     let released = rig.detector.history().received();
     let before = rig.accepted.load(Ordering::SeqCst);
@@ -452,28 +437,22 @@ fn no_partial_at_rest_even_for_a_call() {
 }
 
 #[test]
-fn jarvis_s_echo_shows_no_partial() {
+fn jarvis_s_echo_shows_no_partial_and_arrives_whole() {
     let mut rig = rig("il fait beau", Lang::Fr);
     let turn = TurnId::new("t1");
-    rig.hearing.said(
-        &turn,
-        "Il fait beau aujourd'hui à Paris.",
-        Lang::Fr,
-        rig.now,
-    );
-    rig.hearing.sounds(turn, rig.now);
+    rig.hearing.said(&turn);
+    rig.hearing.sounds(turn);
     let events = rig.utterance(true);
     assert_eq!(partials(&events), Vec::<String>::new(), "{events:?}");
-    assert_eq!(events, []);
+    assert_eq!(texts(&events), ["final: il fait beau"]);
 }
 
 #[test]
 fn a_partial_comes_once_the_user_cuts_jarvis() {
     let mut rig = rig("stop", Lang::Fr);
     let turn = TurnId::new("t1");
-    rig.hearing
-        .said(&turn, "Il fera beau demain matin.", Lang::Fr, rig.now);
-    rig.hearing.sounds(turn, rig.now);
+    rig.hearing.said(&turn);
+    rig.hearing.sounds(turn);
     let events = rig.read(2_000, false, true);
     assert_eq!(events, []);
     let mut during = rig.read(1_000, true, true);
@@ -538,14 +517,9 @@ fn a_short_word_other_than_yes_is_passed_as_heard_while_a_card_waits() {
         .hearing_short(&["Ouais."]),
     );
     let question = TurnId::new("q1");
-    rig.hearing.said(
-        &question,
-        "Je vais supprimer le fichier, je le fais ?",
-        Lang::Fr,
-        rig.now,
-    );
-    rig.hearing.sounds(question.clone(), rig.now);
-    rig.hearing.silent(&question, rig.now);
+    rig.hearing.said(&question);
+    rig.hearing.sounds(question.clone());
+    rig.hearing.silent(&question);
     let mut events = rig.read(2_000, false, true);
     events.extend(rig.read(1_000, true, true));
     events.extend(rig.read(10_000, false, true));
@@ -565,9 +539,8 @@ fn a_short_word_over_jarvis_is_passed_for_the_model() {
         .hearing_short(&["Lundi."]),
     );
     let turn = TurnId::new("t1");
-    rig.hearing
-        .said(&turn, "Il fera beau demain matin.", Lang::Fr, rig.now);
-    rig.hearing.sounds(turn, rig.now);
+    rig.hearing.said(&turn);
+    rig.hearing.sounds(turn);
     let mut events = rig.read(2_000, false, true);
     events.extend(rig.read(1_000, true, true));
     events.extend(rig.read(10_000, false, true));
@@ -587,9 +560,8 @@ fn stop_read_slowly() -> (Rig, Vec<VoiceEvent>) {
         .holding_short(150),
     );
     let turn = TurnId::new("t1");
-    rig.hearing
-        .said(&turn, "Il fera beau demain matin.", Lang::Fr, rig.now);
-    rig.hearing.sounds(turn, rig.now);
+    rig.hearing.said(&turn);
+    rig.hearing.sounds(turn);
     let mut events = rig.read(2_000, false, true);
     events.extend(rig.read(1_000, true, true));
     (rig, events)
@@ -609,10 +581,9 @@ fn a_stop_read_once_the_next_answer_sounds_never_cuts_it() {
     // on.
     let first = TurnId::new("t1");
     let next = TurnId::new("t2");
-    rig.hearing.silent(&first, rig.now);
-    rig.hearing
-        .said(&next, "Il est midi et quart.", Lang::Fr, rig.now);
-    rig.hearing.sounds(next, rig.now);
+    rig.hearing.silent(&first);
+    rig.hearing.said(&next);
+    rig.hearing.sounds(next);
     events.extend(rig.read(10_000, false, true));
     assert_eq!(texts(&events), ["final: Stop !"]);
 }

@@ -148,29 +148,29 @@ fn a_request_that_starts_like_a_stop_is_read_again() {
 }
 
 /// The second pass reads the whole audio, Jarvis's words with the user's:
-/// « oui, supprime-le » would no longer answer the card.
+/// what is left of his echo comes back with the request (known loss of
+/// removing the text echo filter).
 #[test]
-fn a_request_with_jarvis_s_echo_taken_out_is_not_read_again() {
+fn a_request_heard_over_jarvis_s_voice_is_read_again_with_his_words() {
     for (heard, requests, sent) in [
         (
             "oui supprime le fichier il fera beau demain matin",
             true,
-            vec!["final: oui supprime le fichier"],
+            vec!["final: Jarvis, il fera beau demain matin."],
         ),
         (
             "Jarvis, quelle heure est-il ? il fera beau demain matin",
             false,
-            vec!["Wake", "final: Jarvis, quelle heure est-il ?"],
+            vec!["Wake", "final: Jarvis, il fera beau demain matin."],
         ),
     ] {
         let mut rig = two_pass(heard, "Jarvis, il fera beau demain matin.");
         rig.names = !requests;
         let turn = TurnId::new("t1");
-        let said = "Il fera beau demain matin.";
-        rig.hearing.said(&turn, said, Lang::Fr, rig.now);
-        rig.hearing.sounds(turn.clone(), rig.now);
-        rig.hearing.silent(&turn, rig.now);
+        rig.hearing.said(&turn);
+        rig.hearing.sounds(turn.clone());
+        rig.hearing.silent(&turn);
         assert_eq!(texts(&rig.utterance(requests)), sent);
-        assert_eq!(rig.asked.load(Ordering::SeqCst), 0, "{heard}");
+        assert_eq!(rig.asked.load(Ordering::SeqCst), 1, "{heard}");
     }
 }
