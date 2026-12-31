@@ -281,23 +281,23 @@ async fn the_same_time_added_twice_in_a_turn_is_added_twice() {
     let (_, listed) = answered(&*session, "t2", "reminders.list", json!({})).await;
     let id = id_of(&listed);
     let change = json!({ "id": id, "day": "", "time": "+PT5M" });
-    let before = stored_at(data.path());
+    let file = data.path().join("plugin-data").join(PLUGIN);
+    let file = file.join("reminders.json");
+    // The local date and time of the only reminder.
+    let stored_at = || -> jiff::civil::DateTime {
+        let stored = std::fs::read_to_string(&file).expect("the reminders file");
+        let stored: Value = serde_json::from_str(&stored).expect("JSON");
+        let at = stored["reminders"][0]["at"].as_str().expect("a date");
+        at.parse().expect("a local date and time")
+    };
+    let before = stored_at();
     for _ in 0..2 {
         let (outcome, told) = answered(&*session, "t2", "reminders.update", change.clone()).await;
         assert_eq!(outcome, ToolOutcome::Done, "{told}");
     }
-    let added = stored_at(data.path()).duration_since(before).as_secs();
+    let added = stored_at().duration_since(before).as_secs();
     assert_eq!(added, 600);
     session.stop().await;
-}
-
-/// The local date and time of the only reminder of the file in `data`.
-fn stored_at(data: &std::path::Path) -> jiff::civil::DateTime {
-    let file = data.join("plugin-data").join(PLUGIN).join("reminders.json");
-    let stored = std::fs::read_to_string(file).expect("the reminders file");
-    let stored: Value = serde_json::from_str(&stored).expect("JSON");
-    let at = stored["reminders"][0]["at"].as_str().expect("a date");
-    at.parse().expect("a local date and time")
 }
 
 /// The next notice or clear, past what comes next, sent at each turn of the
