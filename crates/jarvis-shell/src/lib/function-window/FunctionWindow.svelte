@@ -1,7 +1,8 @@
 <script lang="ts">
   // A function's window over the full screen: the window frame and its
-  // brackets, the function's name in the panels' title, and its page built by
-  // its plugin (`PluginFrame`). Its title bar moves it with the mouse, its handle with the arrows; the
+  // brackets, the HUD's window header with the function's name, and its page
+  // built by its plugin (`PluginFrame`). The header moves it with the mouse,
+  // its handle beside the cross with the arrows; the
   // parent keeps it inside the full screen and keeps where it was left.
   // Escape or the cross closes it. A click in it brings it to the front.
   import { localized } from "../localized";
@@ -11,6 +12,7 @@
   import { texts } from "../texts";
   import FunctionIcon from "../ui/FunctionIcon.svelte";
   import IconButton from "../ui/IconButton.svelte";
+  import WindowHeader from "../ui/WindowHeader.svelte";
   import PluginFrame from "./PluginFrame.svelte";
   import type { Place } from "./host";
   import { KEY_STEP, type Point, type Size } from "./place";
@@ -116,14 +118,22 @@
   onpointerdowncapture={onfront}
   onfocusin={onfront}
 >
-  <!-- svelte-ignore a11y_no_static_element_interactions: the mouse's way; the handle is the keyboard's -->
-  <header {onpointerdown} {onpointermove} {onpointerup} onpointercancel={onpointerup}>
-    <IconButton class="handle" label={texts.functionWindow.move(name)} onkeydown={onhandlekeydown}>
-      <FunctionIcon svg={plugin.iconSvg ?? null} />
-    </IconButton>
-    <h2 id={titleId} class="title">{name}</h2>
-    <IconButton class="close" size="small" label={texts.functionWindow.close(name)} icon="close" onclick={onclose} />
-  </header>
+  <WindowHeader
+    title={name}
+    {titleId}
+    eyebrow={texts.functionWindow.eyebrow}
+    close={{ label: texts.functionWindow.close(name), onclick: onclose }}
+    {onpointerdown}
+    {onpointermove}
+    {onpointerup}
+    onpointercancel={onpointerup}
+  >
+    {#snippet actions()}
+      <IconButton class="handle" size="small" label={texts.functionWindow.move(name)} onkeydown={onhandlekeydown}>
+        <FunctionIcon svg={plugin.iconSvg ?? null} />
+      </IconButton>
+    {/snippet}
+  </WindowHeader>
   <div class="page">
     <PluginFrame {plugin} {send} {listen} {lang} {appearance} {page} {onopen} />
   </div>
@@ -135,7 +145,8 @@
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    padding: var(--space-8) var(--space-16) var(--space-16);
+    gap: var(--space-12);
+    padding: var(--space-24);
     color: var(--color-text);
     transition: opacity var(--duration-word) var(--ease-out);
   }
@@ -146,38 +157,18 @@
     }
   }
 
-  header {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    margin: 0 calc(-1 * var(--space-8)) var(--space-12) calc(-1 * var(--space-12));
-    padding-bottom: var(--space-4);
-    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
+  .window > :global(header) {
     cursor: grab;
     touch-action: none;
     user-select: none;
   }
 
-  .moving header {
+  .moving > :global(header) {
     cursor: grabbing;
   }
 
-  .title {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-    overflow: hidden;
-    color: var(--color-accent);
-    font-family: var(--font-condensed);
-    font-size: var(--text-body);
-    font-weight: var(--weight-medium);
-    letter-spacing: var(--tracking-condensed);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* The handle is grabbed as the title bar it sits in. */
-  header :global(.handle) {
+  /* The handle is grabbed as the header it sits in. */
+  .window :global(.handle) {
     cursor: inherit;
   }
 

@@ -742,8 +742,8 @@ describe("the window that adds a connection", () => {
     ]);
   });
 
-  it.each(["the field", "body"])("keeps Escape from the page, its default kept, from %s", async (from) => {
-    const { dialog } = await open();
+  it.each(["the field", "body"])("keeps Escape from the page and closes, from %s", async (from) => {
+    const { root, dialog } = await open();
     const page = vi.fn();
     window.addEventListener("keydown", page);
     const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
@@ -751,7 +751,8 @@ describe("the window that adds a connection", () => {
     target.dispatchEvent(escape);
     window.removeEventListener("keydown", page);
     expect(page).not.toHaveBeenCalled();
-    expect(escape.defaultPrevented).toBe(false);
+    expect(escape.defaultPrevented).toBe(true);
+    expect(root.querySelector("dialog")).toBeNull();
   });
 
   it("keeps the focus on a button while the page opens again", async () => {

@@ -1,10 +1,10 @@
-// An approval card and the popups' frames share one page: a modal popup makes
+// An approval card and the HUD's dialogs share one page: a modal one makes
 // everything outside it inert, the card included. The card says it arrives, and
-// each centred frame stands aside (non-modal) until the last card has left.
+// each modal `Dialog` stands aside (non-modal) until the last card has left.
 // Direct calls, not an effect: the frame must have stood aside by the time the
 // card takes the focus.
 
-/** A frame that is modal while no card waits. */
+/** A dialog that is modal while no card waits. */
 export interface Frame {
   standAside(): void;
   comeBack(): void;

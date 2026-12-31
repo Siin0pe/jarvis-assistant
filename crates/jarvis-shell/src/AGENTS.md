@@ -39,9 +39,8 @@ Rules for the HUD (Svelte 5, TypeScript): its screens and words, the store that 
 - **Never act on a radio group's `change` when an arrow key caused it**: the arrows move the focus and check each radio on the way, so acting on `change` sends a command at every key. Arrows move the choice; Enter or a button applies it; a click applies at once.
 - **A control that reads the keyboard focuses itself**: WebKit (macOS) does not focus a button on a click. While it records keys it swallows every key, also while its keys are being sent, or Escape leaves the screen.
 - **Write a run of inline parts on one template line in Svelte**: a newline between `{#if}` blocks inside a `<p>` renders as a space.
-- **A dialog that relies on its native `cancel` event stops the `keydown` of Escape, without preventing its default**: `MainWindow` hears every key of the window; a dialog that acts on the `keydown` itself prevents the default instead, which `MainWindow` skips (`ConnectionDialog.svelte`, `popups/PopupFrame.svelte`).
-- **A modal dialog leaves everything outside it inert, the approval card included**: the card calls `cardArrives` (`popups/card-waits.ts`) before it takes the focus, and each centred `PopupFrame` is non-modal until the card leaves (`joinFrames`).
-- **Close a dialog before its node leaves the page, then give the focus back yourself**: a `<dialog>` removed while open loses focus to `<body>`.
+- **A dialog is `ui/Dialog.svelte`, a window's heading `ui/WindowHeader.svelte`**: the dialog prevents Escape's default, which `MainWindow` skips, and closes before its node leaves the page, or the focus falls to `<body>` (`design/scale.test.ts`).
+- **A modal dialog leaves everything outside it inert, the approval card included**: the card calls `cardArrives` (`popups/card-waits.ts`) before it takes the focus, and each modal `Dialog` is non-modal until the card leaves (`joinFrames`).
 
 ### Layout, style and accessibility
 

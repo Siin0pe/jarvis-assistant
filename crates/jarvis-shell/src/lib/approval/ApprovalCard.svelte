@@ -78,7 +78,7 @@
    * a filled text field or a shortcut being recorded keeps the focus so Enter
    * never runs the step by mistake. A focus the user moved elsewhere stays:
    * only one still inside the card, or lost to the page, goes back (the rule
-   * of `PopupFrame`).
+   * of `ui/Dialog`).
    */
   function present(node: HTMLElement) {
     const before = document.activeElement;

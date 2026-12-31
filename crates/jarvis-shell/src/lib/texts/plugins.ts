@@ -18,6 +18,8 @@ function names(list: readonly string[]): string {
 export const pluginTexts = {
   /** A function's window, whose content the function builds. */
   functionWindow: {
+    /** Above the function's name. */
+    get eyebrow() { return msg("functions-functionWindow-eyebrow"); },
     /** The frame of the page, read by a screen reader. */
     frame: (name: string) => msg("functions-functionWindow-frame", { name }),
     /** The handle that moves the window, with the mouse or the arrows. */

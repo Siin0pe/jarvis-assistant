@@ -174,6 +174,14 @@ describe("the design scale", () => {
     expect(THEME_TOKENS.filter((token) => !declared.has(token))).toEqual([]);
   });
 
+  // One dialog: its Escape, its focus and the approval card are answered once.
+  it("writes no dialog element but the HUD's one", () => {
+    const holding = sources
+      .filter(({ name, css }) => name.endsWith(".svelte") && /^\s*<dialog[\s>]/m.test(css))
+      .map(({ name }) => name);
+    expect(holding).toEqual(["src/lib/ui/Dialog.svelte"]);
+  });
+
   // A fixed veil stays dark in the light theme.
   it("veils every dialog in the colour of the theme", () => {
     expect(tokens.match(/--color-backdrop:[^;]+;/g)).toEqual([

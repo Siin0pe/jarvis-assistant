@@ -57,6 +57,7 @@ export const connectionTexts = {
     },
     dialog: {
       get title() { return msg("functions-connections-dialog-title"); },
+      get eyebrow() { return msg("functions-connections-dialog-eyebrow"); },
       get steps() { return msg("functions-connections-dialog-steps"); },
       get trail() { return [msg("functions-connections-dialog-trail-0"), msg("functions-connections-dialog-trail-1"), msg("functions-connections-dialog-trail-2"), msg("functions-connections-dialog-trail-3")]; },
       get field() { return msg("functions-connections-dialog-field"); },
