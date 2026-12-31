@@ -664,10 +664,13 @@ describe("the suggestions at rest", () => {
     const store = restStore("fr");
     const root = render(Fullscreen, { nav: navigator(), store, send: suggestionsSend() });
     await vi.waitFor(() => expect(buttonNames(root)).toHaveLength(3));
+    root.querySelectorAll<HTMLButtonElement>(".suggestions button")[1].focus();
     const message = { id: "n", pluginId: null, level: "info", text: "Un message", spoken: false, actions: [] } as const;
     store.receive({ seq: 1, tsMs: 1, turnId: null, event: { type: "notice", notice: { ...message, actions: [] } } });
     flushSync();
     expect(buttonNames(root)).toEqual(["Cherche les dernières nouvelles"]);
+    // The focused one left the row: the title takes the focus.
+    await vi.waitFor(() => expect(document.activeElement).toBe(root.querySelector("h1")));
   });
 
   it("shows at rest and paused, and hides during a response, in minimal view and without a ready model", async () => {

@@ -81,13 +81,27 @@
 
   const stack = $derived(stackOf(notices, Math.max(1, room - (updateVersion === null ? 0 : 1))));
   const open = $derived(notices.length > 0 || updateVersion !== null);
-  /** Brings a new message into sight in a column past its room, a tall one from its first line. */
   const newest = $derived(stack.shown[0]?.id);
   let section: HTMLElement | undefined = $state();
+  // In a column past its room, the update's notice comes into sight, then the
+  // newest message, which wins, a tall one from its first line: again when
+  // one arrives and when the column shows again or changes height.
   $effect(() => {
-    if (newest === undefined) return;
-    const cards = section?.querySelectorAll(".notice:not(.update)");
-    cards?.[0]?.scrollIntoView?.({ block: "nearest" });
+    void newest;
+    void updateVersion;
+    const region = section;
+    const column = region?.parentElement;
+    if (!region || !column) return;
+    const reveal = (): void => {
+      const messages = region.querySelectorAll(".notice:not(.update)");
+      for (const card of [region.querySelector(".update"), messages[0]]) {
+        card?.scrollIntoView?.({ block: "nearest" });
+      }
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(column);
+    return () => observer.disconnect();
   });
   $effect(() => onopen?.(open));
 
