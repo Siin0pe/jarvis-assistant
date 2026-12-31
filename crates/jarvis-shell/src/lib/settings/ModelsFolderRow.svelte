@@ -217,50 +217,50 @@ void check(null);
 </script>
 
 <Row class="models-folder" title={texts.modelsFolder.title}>
-    {#if loading && shown === null}
-      <p class="line text-caption">{texts.modelsFolder.loading}</p>
-    {:else if readFailed}
-      <p class="line text-caption problem" role="alert">{texts.modelsFolder.loadFailed}</p>
-    {:else if info !== null}
-      <p class="line path">{info.folder}</p>
-      <p class="line text-caption">
-        {texts.modelsFolder.size(
-          volumeText(info.sizeBytes),
-          info.freeBytes === null ? null : volumeText(info.freeBytes),
-        )}
-      </p>
-      {#if missing}
-        <p class="line text-caption problem">{texts.modelsFolder.missing}</p>
-      {/if}
-      {#if moving !== null}
-        <p class="line text-caption">{texts.modelsFolder.moving(moving.destination)}</p>
-        {#if plan !== null}
-          <p class="line text-caption">
-            {texts.modelsFolder.places(
-              volumeText(plan.neededBytes),
-              plan.freeBytes === null ? null : volumeText(plan.freeBytes),
-            )}
-          </p>
-        {/if}
-        <p class="line text-caption">
-          {texts.modelsFolder.progress(volumeText(moving.doneBytes), volumeText(moving.totalBytes))}
-        </p>
-        <ProgressBar
-          label={texts.modelsFolder.move}
-          value={progress}
-          valueText={texts.modelsFolder.progress(volumeText(moving.doneBytes), volumeText(moving.totalBytes))}
-          {still}
-        />
-      {:else if restarting !== null}
-        <p class="line text-caption">{texts.modelsFolder.restarting}</p>
-      {:else if cancelled}
-        <p class="line text-caption">{texts.modelsFolder.cancelled}</p>
-      {:else if failure !== null}
-        <p class="line text-caption problem">{texts.modelsFolder.failed} {failure}</p>
-      {/if}
+  {#if loading && shown === null}
+    <p class="line text-caption">{texts.modelsFolder.loading}</p>
+  {:else if readFailed}
+    <p class="line text-caption problem" role="alert">{texts.modelsFolder.loadFailed}</p>
+  {:else if info !== null}
+    <p class="line path">{info.folder}</p>
+    <p class="line text-caption">
+      {texts.modelsFolder.size(
+        volumeText(info.sizeBytes),
+        info.freeBytes === null ? null : volumeText(info.freeBytes),
+      )}
+    </p>
+    {#if missing}
+      <p class="line text-caption problem">{texts.modelsFolder.missing}</p>
     {/if}
-    <p class="line text-caption problem">{problem?.() ?? ""}</p>
-    <p class="visually-hidden" role="status">{announcement}</p>
+    {#if moving !== null}
+      <p class="line text-caption">{texts.modelsFolder.moving(moving.destination)}</p>
+      {#if plan !== null}
+        <p class="line text-caption">
+          {texts.modelsFolder.places(
+            volumeText(plan.neededBytes),
+            plan.freeBytes === null ? null : volumeText(plan.freeBytes),
+          )}
+        </p>
+      {/if}
+      <p class="line text-caption">
+        {texts.modelsFolder.progress(volumeText(moving.doneBytes), volumeText(moving.totalBytes))}
+      </p>
+      <ProgressBar
+        label={texts.modelsFolder.move}
+        value={progress}
+        valueText={texts.modelsFolder.progress(volumeText(moving.doneBytes), volumeText(moving.totalBytes))}
+        {still}
+      />
+    {:else if restarting !== null}
+      <p class="line text-caption">{texts.modelsFolder.restarting}</p>
+    {:else if cancelled}
+      <p class="line text-caption">{texts.modelsFolder.cancelled}</p>
+    {:else if failure !== null}
+      <p class="line text-caption problem">{texts.modelsFolder.failed} {failure}</p>
+    {/if}
+  {/if}
+  <p class="line text-caption problem">{problem?.() ?? ""}</p>
+  <p class="visually-hidden" role="status">{announcement}</p>
   {#snippet actions()}
     {#if readFailed}
       <Button size="compact" aria-disabled={busy} onclick={() => void check(null)}>
@@ -299,6 +299,10 @@ void check(null);
 <style>
   .line {
     margin: var(--space-4) 0 0;
+  }
+
+  .line:empty {
+    margin: 0;
   }
 
   .path {

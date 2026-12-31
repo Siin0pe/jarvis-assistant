@@ -402,7 +402,7 @@
 
   .items {
     list-style: none;
-    margin: var(--space-16) 0 0;
+    margin: 0;
     padding: 0;
   }
 

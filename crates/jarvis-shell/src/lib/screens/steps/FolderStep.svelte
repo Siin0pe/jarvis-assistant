@@ -111,18 +111,11 @@
   }
 
   .value {
-    margin: 0;
-    font-size: var(--text-heading);
-    font-weight: var(--weight-medium);
-    line-height: var(--leading-list);
-    color: var(--color-text);
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
 
   .path {
-    font-size: var(--text-body);
-    font-weight: var(--weight-regular);
     color: var(--color-text-soft);
   }
 

@@ -49,15 +49,16 @@
 />
 
 <style>
-  :global(.function-row) {
+  /* Over the row's own padding and ground: the chosen line is filled. */
+  :global(li.row.function-row) {
     padding-inline: var(--space-12);
   }
 
-  :global(.function-row:hover) {
+  :global(li.row.function-row:hover) {
     background: var(--color-accent-fill);
   }
 
-  :global(.function-row.chosen) {
+  :global(li.row.function-row.chosen) {
     background: var(--color-surface-raised);
   }
 </style>

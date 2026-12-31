@@ -138,7 +138,7 @@
   </div>
   <p class="visually-hidden" role="status">{announced}</p>
 
-  <div class="rows">
+  <div>
     <Row title={texts.listening.autoPause.label}>
       {#snippet control(id)}
         {#if autoPause !== null}
@@ -174,10 +174,6 @@
 <style>
   h2 {
     margin: 0 0 var(--space-24);
-  }
-
-  .rows {
-    margin-top: var(--space-16);
   }
 
   .note {
