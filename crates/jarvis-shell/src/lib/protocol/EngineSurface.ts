@@ -14,7 +14,7 @@ mcp: Array<McpServerDecl>,
  * The servers prepare the card and refusal of each call
  * (`jarvis.prepare`); only a signed team plugin declares it.
  */
-prepareCards: boolean, 
+prepareCards?: boolean, 
 /**
  * Folder of Markdown skills, relative to the plugin.
  */

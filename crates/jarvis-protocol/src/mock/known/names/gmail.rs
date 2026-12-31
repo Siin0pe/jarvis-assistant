@@ -55,36 +55,3 @@ pub(crate) const TRASH_THREAD: &str = "trash_thread";
 pub(crate) const UNTRASH_MESSAGE: &str = "untrash_message";
 /// Takes a conversation out of the trash.
 pub(crate) const UNTRASH_THREAD: &str = "untrash_thread";
-
-/// The tools the model gets, and no other: a tool Google adds later is not
-/// offered. `reply` names no recipient, and the two `apply_sensitive_…` do
-/// what `trash_…` and `mark_…_spam` do, which Google says to prefer.
-pub(crate) const OFFERED: &[&str] = &[
-    GET_DRAFT,
-    GET_MESSAGE,
-    GET_THREAD,
-    LIST_DRAFTS,
-    LIST_FILTERS,
-    LIST_LABELS,
-    SEARCH_THREADS,
-    CREATE_DRAFT,
-    UPDATE_DRAFT,
-    SEND_MESSAGE,
-    FORWARD,
-    CREATE_LABEL,
-    UPDATE_LABEL,
-    CREATE_FILTER,
-    UPDATE_MESSAGE_LABELS,
-    LABEL_MESSAGE,
-    LABEL_THREAD,
-    UNLABEL_MESSAGE,
-    UNLABEL_THREAD,
-    MARK_MESSAGE_SPAM,
-    MARK_THREAD_SPAM,
-    UNMARK_MESSAGE_SPAM,
-    UNMARK_THREAD_SPAM,
-    TRASH_MESSAGE,
-    TRASH_THREAD,
-    UNTRASH_MESSAGE,
-    UNTRASH_THREAD,
-];

@@ -101,7 +101,7 @@ fn plugin(
                 icon: Some("icon.svg".to_owned()),
             },
             engine: Some(EngineSurface {
-                prepare_cards: false,
+                prepare_cards: None,
                 mcp: vec![McpServerDecl {
                     name: name.to_owned(),
                     bin: format!("jarvis-{name}"),

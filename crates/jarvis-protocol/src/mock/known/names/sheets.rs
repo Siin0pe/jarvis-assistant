@@ -11,11 +11,3 @@ pub(crate) const UPDATE_VALUES: &str = "update_values";
 pub(crate) const UPDATE_FORMULAS: &str = "update_formulas";
 /// Empties cells.
 pub(crate) const BATCH_CLEAR_VALUES: &str = "batch_clear_values";
-
-/// The tools that change a spreadsheet, each shown on its own card.
-pub(crate) const CHANGES: &[&str] = &[
-    APPEND_VALUES,
-    UPDATE_VALUES,
-    UPDATE_FORMULAS,
-    BATCH_CLEAR_VALUES,
-];

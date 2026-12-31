@@ -79,7 +79,7 @@ fn reminders() -> plugin_host::Setup {
     let mut plugin = plugin_host::plugin("jarvis.reminders", "reminders", false, Vec::new());
     plugin.manifest.engine = Some(EngineSurface {
         mcp: Vec::new(),
-        prepare_cards: false,
+        prepare_cards: None,
         skills: None,
         tools: vec![ToolPolicy {
             name: "reminders.create".to_owned(),

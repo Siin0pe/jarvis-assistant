@@ -162,7 +162,7 @@ fn builtin(
                 .map(|server| {
                     Ok(McpServerSpec {
                         name: server.name.clone(),
-                        prepare_cards: surface.prepare_cards,
+                        prepare_cards: surface.prepare_cards.unwrap_or(false),
                         home_read: manifest.home.as_ref().and_then(|home| home.read.clone()),
                         command: program(programs, &server.bin)
                             .ok_or_else(|| server.bin.clone())?,
