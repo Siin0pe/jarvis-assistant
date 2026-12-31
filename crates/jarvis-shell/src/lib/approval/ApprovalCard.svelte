@@ -340,7 +340,7 @@
     grid-template-columns: auto minmax(0, 1fr);
     gap: var(--space-8) var(--space-16);
     margin: 0;
-    font-size: var(--text-small);
+    font-size: var(--text-body);
   }
 
   .facts dt {
@@ -394,6 +394,6 @@
   }
 
   .keys {
-    font-size: var(--text-micro);
+    font-size: var(--text-small);
   }
 </style>

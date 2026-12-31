@@ -340,7 +340,7 @@
   textarea {
     box-sizing: border-box;
     width: clamp(220px, 24vw, 420px);
-    min-height: var(--target-compact);
+    min-height: var(--target-min);
     padding: 0 var(--space-4);
     border: 0;
     border-bottom: var(--stroke-hairline) solid var(--color-line-strong);
@@ -386,13 +386,17 @@
     background: none;
     color: var(--color-text-muted);
     font-family: var(--font-condensed);
-    font-size: var(--text-small);
+    font-size: var(--text-body);
     letter-spacing: var(--tracking-button);
     cursor: pointer;
   }
 
   .tool {
     padding: 0 var(--space-4);
+  }
+
+  .open {
+    min-height: var(--target-min);
   }
 
   .attach {

@@ -102,13 +102,6 @@ a:hover {
 
 /* Text styles of the mockups. */
 
-.text-display {
-  font-size: var(--text-display);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-display);
-  line-height: var(--leading-tight);
-}
-
 .text-title {
   font-size: var(--text-title);
   font-weight: var(--weight-semibold);
@@ -155,12 +148,6 @@ a:hover {
   font-size: var(--text-small);
   font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-condensed);
-}
-
-.text-figure {
-  font-size: var(--text-display);
-  font-weight: var(--weight-light);
-  line-height: 1;
 }
 
 /*

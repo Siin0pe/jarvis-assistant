@@ -27,6 +27,7 @@
   import { coreMode } from "../fullscreen/core/mode";
   import RecentExchanges from "../fullscreen/exchanges/RecentExchanges.svelte";
   import { linkPoints } from "../fullscreen/links";
+  import { unit } from "../design/scale";
   import { activityRows } from "../fullscreen/panels/activity";
   import {
     NARROW_PANELS,
@@ -38,7 +39,7 @@
     stageOffset,
     stageScale,
   } from "../fullscreen/stage";
-  import { answerLines } from "../fullscreen/answer/size";
+  import { answerLines, lineChars } from "../fullscreen/answer/size";
   import FunctionBar from "../fullscreen/edges/FunctionBar.svelte";
   import Header from "../fullscreen/edges/Header.svelte";
   import Telemetry from "../fullscreen/edges/Telemetry.svelte";
@@ -345,12 +346,14 @@
   // core: the panels keep their own size, and only the core shrinks to fit
   // between them. A tall window keeps the mockup's sizes.
   const narrow = $derived(width > 0 && linkPoints("right", width) === null);
-  const smallCore = $derived(narrow && stageScale(height) < 1 ? narrowCore(width, height) : null);
-  const scale = $derived(smallCore === null ? stageScale(height) : 1);
-  const offset = $derived(smallCore === null ? stageOffset(height) : 0);
-  const panelsTop = $derived(smallCore === null ? panelTop(height) : PANEL_MIN_TOP);
+  // The unit the sheet's sizes follow (`main.ts`): the screen is the window.
+  const p = $derived(unit(width, height));
+  const smallCore = $derived(narrow && stageScale(height, p) < 1 ? narrowCore(width, height, p) : null);
+  const scale = $derived(smallCore === null ? stageScale(height, p) : 1);
+  const offset = $derived(smallCore === null ? stageOffset(height, p) : 0);
+  const panelsTop = $derived(smallCore === null ? panelTop(height, p) : PANEL_MIN_TOP);
   const panelsMaxHeight = $derived(
-    smallCore === null ? panelMaxHeight(height) : Math.max(0, height - chipsFromBottom(height) - PANEL_MIN_TOP),
+    smallCore === null ? panelMaxHeight(height, p) : Math.max(0, height - chipsFromBottom(height, p) - PANEL_MIN_TOP),
   );
   // Screen-space geometry of the right-hand panel slot for recent exchanges.
   const exchangesTop = $derived(offset + panelsTop * scale);
@@ -380,7 +383,7 @@
   bind:this={root}
   bind:clientHeight={height}
   bind:clientWidth={width}
-  style:--chips-from-bottom="{chipsFromBottom(height)}px"
+  style:--chips-from-bottom="{chipsFromBottom(height, p)}px"
 >
   {#if store !== null}
     <!-- First, so the edges below paint over it. -->
@@ -443,7 +446,7 @@
 
   <div class="bottom">
     {#if store !== null}
-      <Answer {turn} {partial} clock={store.clock} {reducedMotion} lines={answerLines(height)} />
+      <Answer {turn} {partial} clock={store.clock} {reducedMotion} lines={answerLines(height)} perLine={lineChars(p)} />
       {#if showSuggestions}
         <Suggestions {suggestions} send={send ?? coreSend} />
       {/if}
@@ -552,8 +555,8 @@
 
   .content {
     position: absolute;
-    left: var(--space-48);
-    right: var(--space-48);
+    left: var(--edge-x);
+    right: var(--edge-x);
     top: 140px;
     bottom: var(--chips-from-bottom);
     overflow: auto;
@@ -563,8 +566,8 @@
      of lines, never reach the footer. */
   .bottom {
     position: absolute;
-    left: max(var(--space-48), calc(50% - 420px));
-    right: max(var(--space-48), calc(50% - 420px));
+    left: max(var(--edge-x), calc(50% - 420px));
+    right: max(var(--edge-x), calc(50% - 420px));
     top: calc(100% - var(--chips-from-bottom));
     display: flex;
     flex-direction: column;
@@ -620,7 +623,7 @@
 
   .notices {
     position: absolute;
-    right: var(--space-48);
+    right: var(--edge-x);
     top: 120px;
   }
 
@@ -634,8 +637,8 @@
 
   footer {
     position: absolute;
-    left: var(--space-48);
-    right: var(--space-48);
+    left: var(--edge-x);
+    right: var(--edge-x);
     /* Low enough that the two lines of telemetry stay under the
        longest answer's box. */
     bottom: var(--space-12);

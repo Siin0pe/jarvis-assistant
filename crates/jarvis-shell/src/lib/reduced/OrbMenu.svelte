@@ -128,7 +128,7 @@
     background: none;
     text-align: left;
     font: inherit;
-    font-size: var(--text-small);
+    font-size: var(--text-body);
     color: var(--color-text);
     cursor: pointer;
   }

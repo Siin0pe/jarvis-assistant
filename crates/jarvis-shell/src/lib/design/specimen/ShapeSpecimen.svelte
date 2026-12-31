@@ -2,7 +2,7 @@
   // Spacing, shapes, shadows and motion tokens, each shown in use.
   import { readCssVars } from "./cssVars";
 
-  const spaces = [4, 8, 12, 16, 24, 32, 48, 64];
+  const spaces = [4, 8, 12, 16, 24, 32, 48];
   const shadows = ["popup", "card", "window", "glow"];
   const motions = [
     "--duration-switch",

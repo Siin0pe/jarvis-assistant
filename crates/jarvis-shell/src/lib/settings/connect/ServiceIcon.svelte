@@ -37,8 +37,8 @@
   }
 
   svg {
-    width: var(--space-16);
-    height: var(--space-16);
+    width: var(--icon-small);
+    height: var(--icon-small);
     fill: none;
     stroke: currentColor;
     stroke-width: var(--stroke-icon);

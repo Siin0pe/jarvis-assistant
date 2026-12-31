@@ -270,8 +270,8 @@
 
   .request {
     --lines: var(--request-lines);
-    --line: calc(var(--leading-list) * var(--text-small));
-    font-size: var(--text-small);
+    --line: calc(var(--leading-list) * var(--text-body));
+    font-size: var(--text-body);
     line-height: var(--leading-list);
     color: var(--color-text-muted);
   }
@@ -282,8 +282,8 @@
 
   .answer {
     --lines: var(--answer-lines);
-    --line: calc(var(--leading-body) * var(--text-small));
-    font-size: var(--text-small);
+    --line: calc(var(--leading-body) * var(--text-body));
+    font-size: var(--text-body);
     line-height: var(--leading-body);
     color: var(--color-text);
   }

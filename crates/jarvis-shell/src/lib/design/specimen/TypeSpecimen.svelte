@@ -1,7 +1,6 @@
 <script lang="ts">
   // The text styles of base.css, then every font weight shipped.
   const styles: { name: string; sample: string }[] = [
-    { name: "text-display", sample: "Bonjour, je suis Jarvis" },
     { name: "text-title", sample: "Écoute et mémoire" },
     { name: "text-heading", sample: "Thème clair" },
     { name: "text-section", sample: "Recherche web" },
@@ -25,8 +24,6 @@
       <dt class="text-caption">.{style.name}</dt>
       <dd class={style.name}>{style.sample}</dd>
     {/each}
-    <dt class="text-caption">.text-figure .num</dt>
-    <dd class="text-figure num">1,3 <span class="text-caption">s</span> · 09:42 · 11:11</dd>
   </dl>
 
   <h2 class="text-title">Polices</h2>

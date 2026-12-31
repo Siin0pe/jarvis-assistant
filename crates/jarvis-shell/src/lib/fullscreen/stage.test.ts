@@ -33,9 +33,9 @@ describe("stageOffset", () => {
       // As far below the mockup's top margin as above the chips, with the gap.
       expect(offset).toBeCloseTo(chips - bottom - 8, 6);
     }
-    // 1920×1080: the core's top sits at 137.5 px, leaving the request and
+    // 1920×1080: the core's top sits at 142.5 px, leaving the request and
     // the answer their boxes.
-    expect(LAYOUT.coreTop + stageOffset(1080)).toBe(137.5);
+    expect(LAYOUT.coreTop + stageOffset(1080)).toBe(142.5);
   });
 
   it("does not move a core that shrinks, nor before the window has a height", () => {
@@ -52,6 +52,14 @@ describe("the bottom's room", () => {
   });
 });
 
+describe("the unit", () => {
+  it("sizes the bottom's boxes with the text they hold", () => {
+    expect(chipsFromBottom(900)).toBe(327);
+    // 960×600: two lines of the answer, each size at its own floor.
+    expect(chipsFromBottom(600, 5 / 6)).toBe(213);
+  });
+});
+
 describe("panelTop and panelMaxHeight", () => {
   it("keep Sources and Activity at 181 px on screen at 960×600, 1280×800 and 1440×900", () => {
     for (const height of [600, 800, 900]) {
@@ -64,8 +72,8 @@ describe("panelTop and panelMaxHeight", () => {
       expect(max).not.toBeNull();
       expect((top + max!) * scale + offset).toBeCloseTo(height - chipsFromBottom(height), 6);
     }
-    // At 960×600, the answer holds two lines: 341 px above, 160 px under 181 px.
-    expect(panelMaxHeight(600)! * stageScale(600)).toBeCloseTo(160, 6);
+    // At 960×600, the answer holds two lines: 387 px above, 206 px under 181 px.
+    expect(panelMaxHeight(600, 5 / 6)! * stageScale(600, 5 / 6)).toBeCloseTo(206, 6);
   });
 
   it("leave the panels at the mockup's top from 1005 px high and above", () => {

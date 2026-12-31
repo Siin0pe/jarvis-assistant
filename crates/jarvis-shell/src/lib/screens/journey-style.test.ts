@@ -43,7 +43,7 @@ describe("the journey's frame", () => {
     expect(column["max-width"]).toBe("760px");
     expect(column["min-height"]).toBe("100%");
     expect(column.margin).toBe("0 auto");
-    expect(column.padding).toBe("var(--space-64)");
+    expect(column.padding).toBe("var(--space-48)");
     expect(column.overflow).toBeUndefined();
   });
 

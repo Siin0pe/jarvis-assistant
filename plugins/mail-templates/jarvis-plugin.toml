@@ -11,7 +11,7 @@
 id = "jarvis.mail_templates"
 name = { en = "Mail templates", fr = "Modèles de mails" }
 description = { en = "Keeps your mail templates with fields to fill in, such as {first name}, and fills them for sending with the Mail plugin or your Gmail or Outlook connection.", fr = "Garde tes modèles de mails avec des champs à remplir, comme {prénom}, et les remplit pour les envoyer avec la fonction Mail ou ta connexion Gmail ou Outlook." }
-version = "0.1.5"
+version = "0.1.6"
 api = "1"
 icon = "pen"
 defaultEnabled = false
