@@ -514,7 +514,7 @@ async fn long_files_opened_side_by_side_are_read_one_after_the_other() {
 
 #[tokio::test]
 async fn a_part_whose_answer_was_cut_does_not_give_its_last_line() {
-    // The cut line starts as one of the part does, so it would pass for a copy.
+    // The cut line starts as one of the part does, with another end.
     let cut = &MOVED[..MOVED.floor_char_boundary(MOVED.len() - 12)];
     let mut events = fakes::text(&[ABOUT, "\n", cut]);
     events.push(fakes::finished(FinishReason::Length, Vec::new()));

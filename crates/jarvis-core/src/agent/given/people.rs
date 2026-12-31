@@ -87,6 +87,19 @@ pub(super) fn made_up(call: &ToolCall, sends: bool, messages: &[ChatMessage]) ->
     refusal(call, sends, &[], messages).is_some()
 }
 
+/// Whether `written`, a model's words about `source`, holds an address that
+/// `source` does not name: in a tool's result, it would pass for one a tool
+/// found.
+pub(in crate::agent) fn adds_address(written: &str, source: &str) -> bool {
+    // « = » and « | » are trimmed, never split at: a local part may hold them.
+    let around = |c: char| ".!?'’“”„…–—«»*`[]{}=|".contains(c);
+    listed(written).any(|word| {
+        word.split(':')
+            .map(|word| word.trim_matches(around))
+            .any(|word| word.contains('@') && !names_whole(source, word))
+    })
+}
+
 /// Whether a `people` field holds one or more readable addresses in text or
 /// in a non-empty list of readable people.
 fn readable_people(value: &Value) -> bool {
