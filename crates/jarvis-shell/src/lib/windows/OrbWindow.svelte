@@ -15,6 +15,7 @@
   import type { Send } from "../bridge/send";
   import NoticeStack from "../notices/NoticeStack.svelte";
   import Orb from "../orb/Orb.svelte";
+  import OrbButton from "../ui/OrbButton.svelte";
   import OrbMenu from "../reduced/OrbMenu.svelte";
   import Reply from "../reduced/Reply.svelte";
   import { choose, type OrbMenuItem, type OrbMenuState } from "../reduced/orb_menu";
@@ -187,10 +188,8 @@
     {#if feedFailed}
       <p class="feed-error" role="alert">{texts.bridge.feedFailed}</p>
     {/if}
-    <button
-      type="button"
-      class="orb"
-      bind:this={orbButton}
+    <OrbButton
+      bind:ref={orbButton}
       aria-label={texts.nav.openFullscreen}
       aria-haspopup={send === undefined ? undefined : "menu"}
       aria-expanded={send === undefined ? undefined : menuOpen}
@@ -204,7 +203,7 @@
       {:else}
         <span class="core" aria-hidden="true"></span>
       {/if}
-    </button>
+    </OrbButton>
   </div>
 </div>
 
@@ -261,32 +260,11 @@
     border: var(--stroke-hairline) solid var(--color-danger-line);
   }
 
-  .orb {
-    flex: none;
-    width: 80px;
-    height: 80px;
-    padding: 0;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    border: var(--stroke-hairline) solid var(--color-line);
-    background: radial-gradient(circle, var(--color-surface-raised), var(--color-bg) 70%);
-    cursor: pointer;
-  }
-
-  .orb:hover {
-    border-color: var(--color-accent);
-  }
-
-  .orb:focus-visible {
-    outline-offset: 0;
-  }
-
   .core {
     width: 22px;
     height: 22px;
     border-radius: 50%;
     background: var(--color-accent);
-    opacity: 0.6;
+    opacity: var(--opacity-core);
   }
 </style>

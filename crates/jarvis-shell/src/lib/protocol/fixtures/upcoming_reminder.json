@@ -15,11 +15,22 @@
     "tsMs": 10000,
     "turnId": null,
     "event": {
-      "type": "upcoming.changed",
-      "next": {
-        "atMs": 1796117400000,
-        "title": "Appeler Alex pour le dîner"
-      }
+      "type": "home.changed",
+      "lines": [
+        {
+          "source": "jarvis.reminders",
+          "lead": {
+            "en": "10:30",
+            "fr": "10:30"
+          },
+          "text": {
+            "en": "Call Alex for dinner",
+            "fr": "Appeler Alex pour le dîner"
+          },
+          "untilMs": 1796117400000,
+          "open": "window"
+        }
+      ]
     }
   }
 ]

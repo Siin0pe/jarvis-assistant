@@ -24,6 +24,7 @@ async function cardOf(fixture: string): Promise<PermissionRequest> {
 async function modeOnly(): Promise<PermissionRequest> {
   const card = structuredClone(await cardOf("permission_ask"));
   card.plan.calls[0].reason = null;
+  card.plan.calls[0].effect = { changes: true, reversible: true, leaves: false, ask: "never" };
   card.always = "tool";
   return card;
 }

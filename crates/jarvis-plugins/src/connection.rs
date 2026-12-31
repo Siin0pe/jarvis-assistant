@@ -53,7 +53,7 @@ mod vault;
 
 pub use account::AccountLookup;
 pub use browser::{Browser, SystemBrowser};
-pub use google::{google_agenda_next_event, google_servers};
+pub use google::{google_agenda_home_line, google_servers};
 pub use known::known_services;
 use microsoft::Microsoft;
 pub use microsoft::{MicrosoftClient, microsoft_client};
@@ -247,6 +247,13 @@ impl McpConnector for HttpConnector {
             .is_none_or(|server| server.client.is_some())
     }
 
+    fn home_line(&self, connection: &Connection) -> bool {
+        connection
+            .url()
+            .and_then(|url| self.registered(url))
+            .is_some_and(|server| server.home_line.is_some())
+    }
+
     async fn inspect(&self, url: &ConnectionUrl) -> Result<ConnectionMetadata, ConnectError> {
         if Microsoft::serves(url) {
             return Ok(self.microsoft.inspect(url));
@@ -372,13 +379,13 @@ impl McpConnector for HttpConnector {
         let session = RmcpSession::run(id.owner(), id.to_string(), tools, None, service, stop);
         let object_lookup = registered.and_then(|server| server.object_lookup);
         let cards = registered.and_then(|server| server.cards);
-        let next_event = registered.and_then(|server| server.next_event);
+        let home_line = registered.and_then(|server| server.home_line);
         Ok(Box::new(
             session
                 .with_offered(offered)
                 .with_object_lookup(object_lookup)
                 .with_cards(cards)
-                .with_next_event(next_event)
+                .with_home_line(home_line)
                 .with_account(account),
         ))
     }

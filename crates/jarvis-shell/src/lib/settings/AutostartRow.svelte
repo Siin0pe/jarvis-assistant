@@ -9,8 +9,9 @@
   import { currentKeySystem, type KeySystem } from "../platform";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
+  import CoreSwitch from "../ui/CoreSwitch.svelte";
+  import Row from "../ui/Row.svelte";
   import { askAutostart } from "./autostart";
-  import SwitchRow from "./SwitchRow.svelte";
 
   let { send, system = currentKeySystem() }: { send: Send; system?: KeySystem } = $props();
 
@@ -63,16 +64,17 @@
   void load();
 </script>
 
+{#snippet toggle(id: string, helpId: string | undefined)}
+  <CoreSwitch {id} aria-describedby={helpId} checked={enabled ?? false} onchange={(on) => void set(on)} />
+{/snippet}
+
 <div class="autostart">
-  <SwitchRow
+  <Row
     title={texts.autostart.title}
-    description={texts.autostart.help[system]}
+    help={texts.autostart.help[system]}
     status={problem ?? note}
     problem={problem !== null}
-    checked={enabled ?? false}
-    disabled={enabled === null}
-    showSwitch={enabled !== null}
-    onchange={(on) => void set(on)}
+    control={enabled === null ? undefined : toggle}
   />
   {#if read === "failed"}
     <div class="retry">
@@ -82,7 +84,7 @@
 </div>
 
 <style>
-  /* The retry sits under the row's text, not in the switch's column. */
+  /* The retry sits under the row, on the side of its switch. */
   .retry {
     display: flex;
     justify-content: flex-end;

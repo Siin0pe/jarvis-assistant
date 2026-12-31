@@ -1,6 +1,6 @@
 // The functions whose window the `function_window` demos open, each played
 // on data kept in memory: what its tools answer, in the plugin's own words,
-// and which of them read (run unseen, as the core runs a tool whose `access` only reads).
+// and which of them read (run unseen, as the core runs a tool whose effect reads).
 // Dev only.
 
 import type { PluginId } from "../protocol/PluginId";
@@ -92,7 +92,10 @@ export function study(): WindowPlugin {
       const tool = (name: string, fr: string, readOnly: boolean) => ({
         ...model.manifest.engine!.tools[0],
         name,
-        access: readOnly ? ("reads" as const) : ("changes" as const),
+        effect: readOnly
+          ? { changes: false, reversible: true, leaves: false, ask: "never" as const }
+          : { changes: true, reversible: true, leaves: false, ask: "never" as const },
+        shallow: false,
         label: { en: name, fr },
       });
       return {
@@ -183,9 +186,9 @@ export function notes(): WindowPlugin {
   }
   function listed(query: string): string {
     if (list.size === 0) return "The user has no note.";
-    const words = query.toLowerCase().split(/\s+/);
-    const found = [...list].reverse().filter(([, [text]]) => words.every((word) => text.toLowerCase().includes(word)));
-    if (found.length === 0) return "No note holds every word of the query.";
+    const wanted = query.trim().toLowerCase();
+    const found = [...list].reverse().filter(([, [text]]) => text.toLowerCase().includes(wanted));
+    if (found.length === 0) return "No note holds the text of the query.";
     return [`${found.length} notes, the newest first:`, ...found.map(([id, [text, date]]) => line(id, text, date))].join("\n");
   }
   return {

@@ -61,12 +61,9 @@ Understanding and reading aloud are code, one `es.rs` beside each `fr.rs`.
 Where the turn's language picks the module, the compiler asks for the new arm:
 
 - `crates/jarvis-core/src/agent/prompt.rs`
-- `crates/jarvis-core/src/agent/prompt/numbers.rs`
 - `crates/jarvis-core/src/orchestrator/continuation.rs`
 - `crates/jarvis-core/src/settings_tool/wording.rs`
-- `crates/jarvis-voice/src/answer.rs`
 - `crates/jarvis-voice/src/reading.rs`
-- `crates/jarvis-voice/src/stt/endpoint/unfinished.rs`
 - `crates/jarvis-voice/src/words.rs`
 - `crates/jarvis-voice/src/words/number.rs`
 - `crates/jarvis-voice/src/tts/engine.rs`
@@ -81,21 +78,19 @@ chain its list with the others, or Jarvis does not understand the language
 there.
 
 - `crates/jarvis-protocol/src/stop_words.rs`
+- `crates/jarvis-voice/src/answer.rs`
 - `crates/jarvis-core/src/sentence.rs`
 - `crates/jarvis-core/src/direct_command.rs`
 - `crates/jarvis-core/src/listen/follow_up/lexicon.rs`
 - `crates/jarvis-core/src/agent/claims.rs`
 - `crates/jarvis-core/src/agent/pending.rs`
 - `crates/jarvis-core/src/agent/given/people.rs`
-- `crates/jarvis-voice/src/wake/address/lexicon.rs`
 - `plugins/reminders/src/given/change.rs`
 - `plugins/reminders/src/given/delay.rs`
 - `plugins/reminders/src/given/request.rs`
 - `plugins/reminders/src/said/day.rs`
 - `plugins/reminders/src/said.rs`
 - `plugins/reminders/src/said_length.rs`
-- `plugins/system/src/calculate/words.rs`
-- `crates/jarvis-shell/src-tauri/src/system_paths/spelling.rs`
 
 In `jarvis.reminders`, the lists of `said` and `said_length` are chained in one
 place, the `heard!` macro of `plugins/reminders/src/heard.rs`: add `es` there,

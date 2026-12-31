@@ -193,7 +193,7 @@
   <div class="answers">
     <!-- `aria-disabled`, not `disabled`: the button pressed keeps the focus,
          so a second answer or Escape still reaches the card. -->
-    <Button variant="primary" aria-disabled={busy} onclick={() => { if (!busy) onanswer("allow_once"); }}>
+    <Button size="regular" variant="primary" aria-disabled={busy} onclick={() => { if (!busy) onanswer("allow_once"); }}>
       {connection !== null
         ? connection.server.official
           ? texts.approval.addConnection
@@ -202,7 +202,7 @@
           ? texts.approval.run
           : localized(account, language())}
     </Button>
-    <Button aria-disabled={busy} onclick={() => { if (!busy) onanswer("deny"); }}>
+    <Button size="regular" aria-disabled={busy} onclick={() => { if (!busy) onanswer("deny"); }}>
       {account === null ? texts.approval.no : texts.approval.notNow}
     </Button>
   </div>
@@ -252,13 +252,13 @@
   .card::after {
     content: "";
     position: absolute;
-    z-index: -1;
+    z-index: var(--layer-under);
     clip-path: var(--clip-card);
   }
 
   .card::before {
     inset: 0;
-    background: color-mix(in srgb, var(--color-warning) 45%, transparent);
+    background: var(--color-warning-line);
   }
 
   .card::after {
@@ -302,7 +302,7 @@
   }
 
   code {
-    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: var(--text-small);
     overflow-wrap: anywhere;
   }
@@ -340,7 +340,7 @@
     grid-template-columns: auto minmax(0, 1fr);
     gap: var(--space-8) var(--space-16);
     margin: 0;
-    font-size: var(--text-small);
+    font-size: var(--text-body);
   }
 
   .facts dt {
@@ -394,6 +394,6 @@
   }
 
   .keys {
-    font-size: var(--text-micro);
+    font-size: var(--text-small);
   }
 </style>

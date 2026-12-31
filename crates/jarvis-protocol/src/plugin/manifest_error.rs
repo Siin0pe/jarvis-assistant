@@ -13,6 +13,8 @@ pub enum DuplicateKind {
     Tool,
     /// A plugin it needs (`plugin.requires`).
     Requirement,
+    /// A card field of a tool (`engine.tools.card`).
+    CardField,
 }
 
 impl DuplicateKind {
@@ -24,6 +26,7 @@ impl DuplicateKind {
             Self::Mcp => "mcp",
             Self::Tool => "tool",
             Self::Requirement => "requirement",
+            Self::CardField => "card field",
         }
     }
 }
@@ -80,6 +83,15 @@ pub enum ManifestError {
     /// `front.widgets`).
     #[error("plugin manifest declares {0}, which Jarvis no longer reads")]
     RetiredSurface(String),
+    /// A permission Jarvis no longer grants (`mail`, `agenda` or `office`),
+    /// with the access to declare instead.
+    #[error("plugin permission {permission} is retired: declare {instead} instead")]
+    RetiredPermission {
+        /// The retired permission the manifest writes.
+        permission: String,
+        /// The access to declare instead.
+        instead: &'static str,
+    },
     /// The plugin contributes nothing: no section, or only empty ones.
     #[error("plugin {0} contributes nothing")]
     NoSurface(String),
@@ -93,21 +105,20 @@ pub enum ManifestError {
     /// pointer.
     #[error("receipt {0:?}: write arguments as {{/pointer}}")]
     BadReceipt(String),
-    /// A receipt on a tool that changes nothing: it has nothing to tell.
-    #[error("tool {0} changes nothing and cannot have a receipt")]
+    /// A receipt on a tool that does not change anything: it has nothing to
+    /// tell.
+    #[error("tool {0} does not change anything and cannot have a receipt")]
     ReceiptWithoutChange(String),
-    /// A tool that only reads (`access = "reads"` or `"readsShallow"`) and
-    /// needs confirmation.
+    /// A tool that only reads (`effect.changes = false`) and asks by default.
     #[error("tool {0} only reads and cannot need confirmation")]
     ReadOnlyConfirm(String),
-    /// A tool that names the argument to confirm by (`confirmWhen`) but no
-    /// reason to confirm (`confirm`).
-    #[error("tool {0} says confirmWhen without confirm")]
+    /// A tool that names the argument to confirm by (`confirmWhen`) but has
+    /// an effect that never asks (`effect.ask = "never"`).
+    #[error("tool {0} says confirmWhen without an effect that asks")]
     ConfirmWhenWithoutConfirm(String),
-    /// A tool that changes nothing (`access = "changesNothing"`) and needs
-    /// confirmation: it would be shown as a mere read.
-    #[error("tool {0} changes nothing and cannot need confirmation")]
-    ChangesNothingBeside(String),
+    /// A tool that changes something and says it reads one level only.
+    #[error("tool {0} changes something and cannot be shallow")]
+    ShallowChange(String),
     /// Two items of one kind of a manifest share a name.
     #[error("duplicate {kind} name {name}")]
     Duplicate {
@@ -128,11 +139,11 @@ pub enum ManifestError {
     /// A label left empty.
     #[error("{0} needs a label")]
     EmptyLabel(String),
-    /// A tool that is not `read_only` declares `slow`: its plan already
-    /// says the step.
-    #[error("tool {0} is slow but not read-only: its plan says the step")]
+    /// A tool that changes something declares `slow`: its plan already says
+    /// the step.
+    #[error("tool {0} is slow but changes something: its plan says the step")]
     SlowAnnounced(String),
-    /// A tool that opens attached files and does not only read, or whose path
+    /// A tool that opens attached files and changes something, or whose path
     /// is not one argument.
     #[error("tool {0} opens files: it must only read, with one argument for the path")]
     OpensMoreThanAFile(String),
@@ -168,6 +179,22 @@ pub enum ManifestError {
     /// A tool that confirms a change and asks to resolve dictated folder names.
     #[error("tool {0} confirms a change and cannot use pathLookup = \"spokenFolders\"")]
     SpokenFoldersWithConfirm(String),
+    /// A tool that only reads and declares approval-card fields.
+    #[error("tool {0} reads only and cannot declare card fields")]
+    CardOnRead(String),
+    /// A plugin that declares a line under the clock without the `notify`
+    /// right.
+    #[error("plugin {0} declares a home line without the notify permission")]
+    LineWithoutNotify(String),
+    /// A credit link that is not an https address.
+    #[error("home credit url {0:?} must be an https address")]
+    BadCreditUrl(String),
+    /// A credit text left empty.
+    #[error("home credit needs a text in each language")]
+    EmptyCreditText,
+    /// A text field of an approval card with a label: its value reads alone.
+    #[error("tool {0} card text field cannot have a label")]
+    CardTextWithLabel(String),
 }
 
 #[cfg(test)]
@@ -181,6 +208,7 @@ mod tests {
             (DuplicateKind::Mcp, "mcp"),
             (DuplicateKind::Tool, "tool"),
             (DuplicateKind::Requirement, "requirement"),
+            (DuplicateKind::CardField, "card field"),
         ] {
             let error = ManifestError::Duplicate {
                 kind,

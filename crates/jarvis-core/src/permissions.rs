@@ -34,15 +34,14 @@ use std::sync::{Arc, OnceLock};
 
 use arc_swap::ArcSwap;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, KnownServices, Lang, NoticeLevel, PermissionReason,
-    PermissionRequest, PermissionRule, PermissionSettings, PermissionStore, PlanId, PlannedCall,
-    ToolCall, TurnId, UserDecision,
+    Command, CommandError, CommandOutcome, KnownServices, Lang, NoticeLevel, PermissionRequest,
+    PermissionRule, PermissionSettings, PermissionStore, PlanId, PlannedCall, ToolCall, TurnId,
+    UserDecision,
 };
 use parking_lot::Mutex;
 use tokio::sync::watch;
 
 use crate::agent::{Reviewed, Verdict};
-use crate::direct_command::StepVerb;
 use crate::events::{Delivery, EventBus};
 use crate::messages;
 use crate::orchestrator::{Cards, SpokenAnswer};
@@ -431,9 +430,7 @@ impl PermissionGate {
             let allowed: Vec<&ToolCall> = calls
                 .iter()
                 .filter(|call| {
-                    call.needs_validation
-                        && !call.reason.is_some_and(PermissionReason::this_time_only)
-                        && !refused(&call.call)
+                    call.needs_validation && !call.this_time_only() && !refused(&call.call)
                 })
                 .map(|call| &call.call)
                 .collect();
@@ -474,10 +471,6 @@ impl Cards for PermissionGate {
         heard: &[PlanId],
     ) -> SpokenAnswer {
         self.inner.open.decide_spoken(turn_id, decision, heard)
-    }
-
-    fn confirm_step(&self, turn_id: &TurnId, verb: StepVerb, heard: &[PlanId]) -> SpokenAnswer {
-        self.inner.open.confirm_step(turn_id, verb, heard)
     }
 
     /// A HUD that reloads shows these cards again.

@@ -30,6 +30,7 @@ mod connections_tool;
 mod core_label;
 mod direct_command;
 mod events;
+mod home;
 mod listen;
 mod mail_plugin;
 mod memory;
@@ -54,9 +55,7 @@ mod settings_tool;
 mod status;
 mod telemetry;
 mod ui_show;
-mod upcoming;
 mod update;
-mod weather;
 
 pub use agent::{
     AgentLoop, Claim, ENGINE_EVENTS_KEPT, PlanFacts, PlanGate, RegisteredTool, Reviewed,
@@ -65,8 +64,11 @@ pub use agent::{
 pub use clock::Clock;
 pub use connections::{CONNECT_TIMEOUT, ConnectionHost, ServerSearch};
 pub use connections_tool::ConnectionLink;
-pub use direct_command::{DirectCommand, StepVerb};
+pub use direct_command::DirectCommand;
 pub use events::{Delivery, EVENTS_KEPT, EventBus};
+pub use home::{
+    HiddenLines, HomeBoard, HomeDecl, HomeReader, HomeWatch, REFRESH_EVERY as HOME_REFRESH_EVERY,
+};
 pub use jarvis_protocol::PROTOCOL_VERSION;
 pub use jarvis_protocol::WakeSource;
 pub use listen::{FollowUp, ListenController, ListenTimeouts, SESSION_END, Said};
@@ -96,9 +98,6 @@ pub use sessions::SessionManager;
 pub use settings_tool::{SettingsLink, ShortcutKeys};
 pub use status::StatusBoard;
 pub use telemetry::{TELEMETRY_TICK, Telemetry};
-pub use upcoming::{
-    HiddenFlag, REFRESH_EVERY as UPCOMING_REFRESH_EVERY, Upcoming, UpcomingReader, UpcomingWatch,
-};
 pub use update::{
     AutoCheck, BeforeExit, CHECK_EVERY, Channel, PROGRESS_TICK as UPDATE_PROGRESS_TICK, Turns,
     UpdateManager, UpdatePorts,

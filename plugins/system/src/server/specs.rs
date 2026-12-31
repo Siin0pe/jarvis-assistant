@@ -47,10 +47,7 @@ const OPTIONAL: &[&str] = &["timeZone", "pauseMinutes", "times", "perHour"];
 const TIME: &str = "^([01][0-9]|2[0-3]):[0-5][0-9]$";
 
 /// What the folder argument accepts, as the model reads it.
-const PATH: &str = "An absolute path, or a usual folder by its name: \"bureau\" (desktop), \
-\"documents\", \"téléchargements\" (downloads), \"images\", \"musique\", \"vidéos\", \
-\"dossier personnel\" (home), in French or in English, alone or followed by the rest of the \
-path. Never guess the user's folder.";
+const PATH: &str = "An absolute path, taken as written. Never guess the user's folder.";
 
 /// One tool, every argument of which is required but the [`OPTIONAL`] ones.
 fn tool(name: &'static str, description: &'static str, properties: &Value) -> Tool {
@@ -201,17 +198,21 @@ pub(super) fn tools() -> Vec<Tool> {
                      easy one, and never count yourself. It knows no currency rate; from one time of day to another, call \
                      system.duration. \
                      Example: \"combien font 17,5 % de 2 349,90 ?\" → \
-                     {\"expression\":\"17.5% of 2349.90\"}; \
-                     \"80 kilos en livres ?\" → {\"expression\":\"80 kg to pounds\"}; \
-                     \"combien de Go dans 3 To ?\" → {\"expression\":\"3 TB to GB\"}.",
+                     {\"expression\":\"17.5% * 2349.90\"}; \
+                     \"80 kilos en livres ?\" → {\"expression\":\"80 kg → lb\"}; \
+                     \"combien de Go dans 3 To ?\" → {\"expression\":\"3 TB → GB\"}.",
                     json!({ "expression": {
                         "type": "string",
-                        "description": "Numbers with a point and no space, units in English: \
-                                        \"1250 / 7\", \"2349 * 1.2\" to add 20%, \
-                                        \"3 feet 5 inches to cm\", \
-                                        \"437 km / (5 hours) to km/h\", \"20 °C to °F\", \
-                                        \"sin(30°)\", \"half a day\" as \"1/2 day\", \
-                                        \"16:45 + 3 h 10 min\" a duration later.",
+                        "description": "Numbers with a point and no space, signs and unit symbols only, \
+                                        no words: \"1250 / 7\", \"2349 * 1.2\" to add 20%, \
+                                        \"3 ft 5 in → cm\", \"437 km / (5 h) → km/h\", \
+                                        \"20 °C → °F\", \"sin(30°)\", \"sqrt(16)\", \
+                                        \"half a day\" as \"1/2 d\", cups and spoons as \
+                                        cup_us, tbs_us, tsp_us, gallons, pints and fluid \
+                                        ounces as gal_us, pt_us, foz_us, money as EUR, USD, GBP, \
+                                        miles an hour as mi/h, \"882.03 / 6 → 0.01\" for two \
+                                        decimals, \"0.375 → /\" for a fraction, \"16:45 + 3 h 10 min\" \
+                                        a duration later.",
                     } }),
                 ),
                 SystemTool::Duration => duration_as_read(),
@@ -254,7 +255,7 @@ pub(super) fn tools() -> Vec<Tool> {
                 ),
                 SystemTool::OpenFolder => (
                     "Open a folder in the file manager. \
-                     Example: \"ouvre mes téléchargements\" → {\"path\":\"téléchargements\"}.",
+                     Example: \"ouvre ce dossier\" → {\"path\":\"C:\\\\Users\\\\me\\\\Documents\"}.",
                     json!({ "path": { "type": "string", "description": PATH } }),
                 ),
                 SystemTool::PlaceWindow => place_window_as_read(),

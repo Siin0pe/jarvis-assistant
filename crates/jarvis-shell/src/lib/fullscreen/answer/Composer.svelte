@@ -19,6 +19,7 @@
   import { isRunning, type TurnView } from "../../stores/hud";
   import { type Sentence, texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
+  import IconButton from "../../ui/IconButton.svelte";
   import FileChips from "../../ui/FileChips.svelte";
   import { takesKeys } from "../keys";
   import { joined, pickFiles } from "./attachments";
@@ -259,22 +260,21 @@
 <div class="composer" class:beside={answering || listening} bind:this={composer}>
   {#if open}
     <form onsubmit={submit}>
-      <button
-        type="button"
-        class="tool attach"
-        aria-label={texts.entry.attach}
-        title={texts.entry.attach}
+      <IconButton
+        label={texts.entry.attach}
+        icon="plus"
+        size="small"
+        tip="above-start"
         aria-disabled={busy || !ready}
-        onclick={() => void choose(pick, () => texts.entry.pickFailed)}>+</button
-      >
-      <button
-        type="button"
-        class="tool"
+        onclick={() => void choose(pick, () => texts.entry.pickFailed)}
+      />
+      <Button
+        variant="quiet"
         aria-disabled={busy || !ready}
         onclick={() => void choose(async () => take(await readClipboard()), () => texts.entry.pasteFailed)}
       >
         {texts.entry.paste}
-      </button>
+      </Button>
       <label class="visually-hidden" for={id}>{texts.entry.label}</label>
       {#if multiline}
         <textarea {id} bind:this={field} bind:value={draft} rows="4" {...entry}></textarea>
@@ -292,9 +292,9 @@
       </Button>
     </form>
   {:else if !minimal}
-    <button type="button" class="open" bind:this={opener} disabled={!ready} onclick={() => void openWith("")}>
+    <Button variant="quiet" class="open" bind:ref={opener} disabled={!ready} onclick={() => void openWith("")}>
       {texts.entry.open}
-    </button>
+    </Button>
   {/if}
   {#if stoppable}
     <Button
@@ -340,7 +340,7 @@
   textarea {
     box-sizing: border-box;
     width: clamp(220px, 24vw, 420px);
-    min-height: var(--target-compact);
+    min-height: var(--target-min);
     padding: 0 var(--space-4);
     border: 0;
     border-bottom: var(--stroke-hairline) solid var(--color-line-strong);
@@ -378,47 +378,9 @@
     border-bottom-color: var(--color-danger);
   }
 
-  .open,
-  .tool {
-    min-height: var(--target-compact);
-    padding: 0 var(--space-12);
-    border: 0;
-    background: none;
-    color: var(--color-text-muted);
-    font-family: var(--font-condensed);
-    font-size: var(--text-small);
-    letter-spacing: var(--tracking-button);
-    cursor: pointer;
-  }
-
-  .tool {
-    padding: 0 var(--space-4);
-  }
-
-  .attach {
-    min-width: var(--target-compact);
-    font-size: var(--text-heading);
-  }
-
-  .open:disabled,
-  .tool[aria-disabled="true"] {
-    cursor: default;
-    opacity: var(--opacity-disabled);
-  }
-
   input:disabled,
   textarea:disabled {
     opacity: var(--opacity-disabled);
-  }
-
-  .open:hover:enabled,
-  .tool:hover:not([aria-disabled="true"]) {
-    color: var(--color-text);
-  }
-
-  .open:focus-visible,
-  .tool:focus-visible {
-    outline: var(--focus-ring);
   }
 
   /* Over the answer's end: on a ground of its own, never past a quarter of

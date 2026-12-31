@@ -5,8 +5,8 @@ import type { Decision } from "./Decision";
  * A rule of `permissions.toml` (spec §6.6): the tool's own permission, set
  * in the settings' plugin page: `allow` (« Toujours »), `ask` (« Demander »)
  * or `deny` (« Jamais ») for every call of the tool, any tool (ADR-0084). A
- * tool without one keeps its default: « Demander » when it has a reason to
- * confirm (`ToolPolicy::confirm`), « Toujours » otherwise.
+ * tool without one keeps its default: « Demander » when its effect asks
+ * (`ToolPolicy::effect.ask`), « Toujours » otherwise.
  *
  * Applied by the core's `PermissionGate`, never by the plugin. Fields are
  * `camelCase`, like the rest of `permissions.toml`.

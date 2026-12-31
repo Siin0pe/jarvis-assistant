@@ -11,28 +11,19 @@
 
 mod lexicon;
 
-use std::collections::HashSet;
-
-use lexicon::{COMMON, SOUNDS};
+use lexicon::SOUNDS;
 
 use crate::direct_command::words;
 
 /// Longest transcript, in characters, still a reply: past it, the text is a
-/// flow of speech (a video, a group conversation), as for the call rule's
-/// request whose name does not open the sentence (`docs/rules/numbers.md`).
+/// flow of speech (a video, a group conversation) (`docs/rules/numbers.md`).
 pub(crate) const FLOW_CHARS: usize = 200;
-
-/// Letters two words share at their start to be the same word in a
-/// transcript and in the exchange: « température » and « températures »,
-/// « météo » and « météorologique » (`docs/rules/numbers.md`). Shorter words
-/// are left out: they are the language's own (« dans », « pour », « that »).
-const STEM_CHARS: usize = 5;
 
 /// What a transcript heard in a follow-up window is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FollowUp {
-    /// A direct command (« merci », « stop », « oui »), or an answer to an
-    /// open card.
+    /// A direct command (« merci », « stop », « oui »), which includes an
+    /// answer to an open card.
     Command,
     /// A reply to Jarvis: a request.
     Reply,
@@ -85,21 +76,6 @@ impl Said {
     }
 }
 
-/// The conversation's last exchange: what the user asked and what Jarvis
-/// answered.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Exchange<'a> {
-    pub(crate) request: &'a str,
-    pub(crate) answer: &'a str,
-}
-
-impl Exchange<'_> {
-    /// Whether `said` shares a word with the exchange (see [`takes_up`]).
-    pub(crate) fn taken_up_by(self, said: &str) -> bool {
-        takes_up(&words(said), self)
-    }
-}
-
 impl FollowUp {
     /// What `said`, heard in a follow-up window, is.
     ///
@@ -116,31 +92,6 @@ impl FollowUp {
         }
         Self::Reply
     }
-}
-
-/// Whether the folded words `said` share a word with the exchange, compared on
-/// its first [`STEM_CHARS`] letters, the language's common words left out.
-fn takes_up(said: &[String], exchange: Exchange<'_>) -> bool {
-    let said: HashSet<String> = stems(said).collect();
-    if said.is_empty() {
-        return false;
-    }
-    let asked = words(exchange.request);
-    let answered = words(exchange.answer);
-    stems(&asked)
-        .chain(stems(&answered))
-        .any(|stem| said.contains(&stem))
-}
-
-/// The stems of the content words among `words`: the part after an elided
-/// article or pronoun (« l'australie » is « australie »), of at least
-/// [`STEM_CHARS`] letters, not one of the language's [`COMMON`] words.
-fn stems(words: &[String]) -> impl Iterator<Item = String> + '_ {
-    words
-        .iter()
-        .map(|word| word.rsplit('\'').next().unwrap_or(word.as_str()))
-        .filter(|word| word.chars().count() >= STEM_CHARS && !COMMON.contains(word))
-        .map(|word| word.chars().take(STEM_CHARS).collect())
 }
 
 #[cfg(test)]

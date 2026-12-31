@@ -25,7 +25,7 @@ pub(super) fn word(
                 .call
                 .arguments
                 .as_object()
-                .map(|arguments| sending_card::whole(arguments, lang)),
+                .map(|arguments| sending_card::whole(arguments, &[], lang)),
         };
         // The title moves into `planned.summary` after copying into the call
         // and the spoken sentence, which each keep their own copy.

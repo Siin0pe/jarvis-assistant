@@ -26,6 +26,7 @@
   import type { Snippet } from "svelte";
   import { focusOnMount } from "../nav/focus";
   import { texts } from "../texts";
+  import IconButton from "../ui/IconButton.svelte";
   import { cardWaits, joinFrames } from "./card-waits";
   import type { FrameMotion } from "./motion";
 
@@ -177,9 +178,7 @@
 </script>
 
 {#snippet close()}
-  <button type="button" class="close" aria-label={texts.popups.close} onclick={onclose}>
-    <span aria-hidden="true">×</span>
-  </button>
+  <IconButton class="close" size="small" label={texts.popups.close} icon="close" onclick={onclose} />
 {/snippet}
 
 {#snippet privacyLine()}
@@ -273,18 +272,17 @@
 
   .popup::backdrop {
     /*
-     * A modal (center) popup dims the HUD behind it, as `PopupEcran` dims
-     * what lies outside its selection. It fades with the card where
-     * `::backdrop` inherits from its dialog (Chromium 122+); elsewhere it
-     * shows and goes at once.
+     * A modal (center) popup veils the HUD behind it. `::backdrop` inherits
+     * the theme's colour and the card's fade from its dialog (Chromium 122+,
+     * Safari 17.4+).
      */
-    background: rgb(0 0 0 / 0.32);
+    background: var(--color-backdrop);
     opacity: var(--popup-opacity, 1);
   }
 
   /* Over the HUD's own layers when not modal, under the approval card. */
   .center {
-    z-index: 90;
+    z-index: var(--layer-dialog);
     inset: 0;
     width: min(1200px, calc(100vw - 2 * var(--space-32)));
     height: min(732px, calc(100vh - 2 * var(--space-32)));
@@ -421,24 +419,6 @@
     margin: var(--space-4) 0 0;
     font-size: var(--text-small);
     color: var(--color-text-muted);
-  }
-
-  /* `PopupWeb`'s « Fermer les sources »: 44 px, on the darkest ground. */
-  .close {
-    flex: none;
-    width: var(--target-min);
-    height: var(--target-min);
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius);
-    background: var(--color-bg-glow-mid);
-    color: var(--color-text);
-    font: var(--weight-medium) var(--text-heading) var(--font-sans);
-    cursor: pointer;
-  }
-
-  .close:hover {
-    background: var(--color-accent-fill);
   }
 
   .body {

@@ -9,7 +9,8 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-mod access;
+pub(crate) mod access;
+pub(crate) mod card;
 mod core;
 mod interface;
 mod manifest;
@@ -19,16 +20,17 @@ mod rules;
 mod settings;
 mod validate;
 
-pub use access::{MailUse, PathLookup, ToolAccess};
+pub use access::{MailUse, PathLookup, ToolAsk, ToolEffect};
+pub use card::{CardField, CardFieldKind};
 pub use core::{CORE_PLUGIN, CORE_TOOLS, CoreToolName};
-pub use interface::{FrontSurface, PluginWindow};
+pub use interface::{FrontSurface, HomeCredit, HomeSurface, PluginWindow};
 pub use manifest::{
     EngineSurface, McpServerDecl, PLUGIN_API, PluginIcon, PluginManifest, PluginMeta,
     PluginPermission, SUGGESTION_MAX_CHARS, ToolPolicy,
 };
 pub use manifest_error::{DuplicateKind, ManifestError};
 pub use requirements::{RequirementError, Requirements};
-pub use rules::{FileOpener, ToolConfirmation, ToolEffect, ToolRules};
+pub use rules::{FileOpener, ToolRules};
 pub use settings::{SettingDecl, SettingKind, SettingValue};
 
 /// Lifecycle of a plugin, published with `plugin.state`.

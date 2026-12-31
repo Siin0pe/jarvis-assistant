@@ -1,47 +1,66 @@
-//! What a card shows of a mail a plugin sends (ADR-0162) and of every call of
-//! a connection (ADR-0122): everything the call holds, taken from its
-//! arguments and never from what the model said of them. What sends or cannot
-//! be taken back is also said in the card's title and Jarvis's sentence, who
-//! gets it on one line. The user reads a mail whole before it leaves.
+//! What a card shows of a sending tool (ADR-0162) and of every call of a
+//! connection (ADR-0122): its declared fields in order, then every argument
+//! no field names raw, taken from the arguments and never from what the model
+//! said of them. A tool that sends is also titled with its label and the
+//! people its card declares, on the card and in Jarvis's sentence.
 
 use std::borrow::Cow;
+use std::collections::HashSet;
 
 use crate::messages;
-use jarvis_protocol::connection::{gmail, outlook};
-use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PermissionReason, PlannedCall, ToolCall};
+use jarvis_protocol::connection::outlook;
+use jarvis_protocol::{
+    CONNECTION_OWNER_PREFIX, CardField, CardFieldKind, Lang, MailUse, PlannedCall, ToolAsk,
+    ToolCall, ToolLabel, ToolRules,
+};
 use serde_json::{Map, Value};
-
-/// The arguments shown first: the recipients, then the subject.
-const FIRST: [&str; 4] = ["to", "cc", "bcc", "subject"];
-
-/// The arguments shown last: the text of a mail.
-const TEXTS: [&str; 2] = ["body", "forwardText"];
 
 /// Shows each such call of `calls` whole, and rewrites what Jarvis says of one
 /// that sends or cannot be taken back in `said` (one sentence per call, in the
-/// same order).
-pub(super) fn word(calls: &mut [PlannedCall], said: &mut [String], lang: Lang) {
+/// same order). `rules` gives the parsed policy of a call, when the gate has
+/// one.
+pub(super) fn word<'a>(
+    calls: &mut [PlannedCall],
+    said: &mut [String],
+    lang: Lang,
+    rules: impl Fn(&ToolCall) -> Option<Cow<'a, ToolRules>>,
+) {
     for (planned, said) in calls.iter_mut().zip(said) {
+        let policy = rules(&planned.call);
+        let card = policy
+            .as_ref()
+            .map_or(&[][..], |rules| rules.card.as_slice());
         let owner = planned.call.plugin_id.as_str();
         let connected = owner.starts_with(CONNECTION_OWNER_PREFIX);
-        let title = match planned.reason {
-            Some(PermissionReason::SendMail) => Some(
-                mail_of(&planned.call, lang)
-                    .unwrap_or_else(|| messages::use_tool_online(lang, &planned.call.tool)),
-            ),
+        let sends = policy
+            .as_ref()
+            .is_some_and(|rules| rules.mail == Some(MailUse::Sends));
+        let title = if sends {
+            Some(
+                sending_title(
+                    &planned.call,
+                    card,
+                    policy
+                        .as_ref()
+                        .and_then(|rules| rules.label.as_ref())
+                        .or(planned.call.label.as_ref()),
+                    lang,
+                )
+                .unwrap_or_else(|| messages::use_tool_online(lang, &planned.call.tool)),
+            )
+        } else if connected && planned.effect.ask == ToolAsk::EachTime {
             // Its `to` may be a date, a folder or an account.
-            Some(PermissionReason::OnlineIrreversible) if connected => {
-                Some(title(&planned.call, lang))
-            }
-            _ => None,
+            Some(title(&planned.call, lang))
+        } else {
+            None
         };
-        if !connected && title.is_none() {
+        if !connected && card.is_empty() && title.is_none() {
             continue;
         }
         let nothing = Map::new();
         let arguments = planned.call.arguments.as_object().unwrap_or(&nothing);
         // An empty block would show on the card of a call with no argument.
-        planned.value = (!arguments.is_empty()).then(|| whole(arguments, lang));
+        planned.value = (!arguments.is_empty()).then(|| whole(arguments, card, lang));
         let Some(title) = title else {
             continue;
         };
@@ -63,64 +82,76 @@ fn title(call: &ToolCall, lang: Lang) -> String {
     }
 }
 
-/// The mail `call` sends and to whom, as its card's title and for its receipt
-/// (ADR-0132); `None` without a recipient. Only for a call whose reason is
-/// `PermissionReason::SendMail`: its name does not say it sends a mail.
-pub(super) fn mail_of(call: &ToolCall, lang: Lang) -> Option<String> {
-    let to = recipients_of(call)?;
-    Some(if call.tool == gmail::FORWARD {
-        messages::mail_forward(lang, &to)
-    } else {
-        messages::mail_send(lang, &to)
-    })
+/// The title of a sending `call` (ADR-0132): its label and the people its
+/// card declares, for example « Envoyer un mail à Paul »; `None` without a
+/// people field or a label.
+pub(super) fn sending_title(
+    call: &ToolCall,
+    card: &[CardField],
+    label: Option<&ToolLabel>,
+    lang: Lang,
+) -> Option<String> {
+    let people = people_of(call, card)?;
+    let label = label?;
+    Some(messages::with_people(lang, label.get(lang), &people))
 }
 
-/// Who gets the mail `call` sends, copies included; `None` without a
-/// recipient.
-pub(super) fn recipients_of(call: &ToolCall) -> Option<String> {
-    let arguments = call.arguments.as_object()?;
-    let to = ["to", "cc", "bcc"]
+/// Who the action goes to: the values of the `people` fields, in order, joined
+/// with a comma; `None` when no field names anyone.
+pub(super) fn people_of(call: &ToolCall, card: &[CardField]) -> Option<String> {
+    let people: Vec<String> = card
         .iter()
-        .filter_map(|&name| arguments.get(name))
+        .filter(|field| field.kind == CardFieldKind::People)
+        .filter_map(|field| call.arguments.pointer(&field.at))
         .map(shown)
         .filter(|people| !people.is_empty())
-        .collect::<Vec<_>>()
-        .join(", ");
-    (!to.is_empty()).then_some(to)
+        .collect();
+    (!people.is_empty()).then(|| people.join(", "))
 }
 
-/// Every argument, each on its line; the text of a mail last, after an
-/// empty line, as a mail reads.
-pub(super) fn whole(arguments: &Map<String, Value>, lang: Lang) -> String {
+/// The declared fields in order, each argument they do not name raw, then
+/// each `text` field after an empty line.
+pub(super) fn whole(arguments: &Map<String, Value>, card: &[CardField], lang: Lang) -> String {
+    let declared: HashSet<&str> = card
+        .iter()
+        .filter_map(|field| field.at.strip_prefix('/'))
+        .collect();
     let mut lines: Vec<String> = Vec::with_capacity(arguments.len() + 2);
-    let rest = arguments
-        .keys()
-        .map(String::as_str)
-        .filter(|name| !FIRST.contains(name) && !TEXTS.contains(name));
-    for name in FIRST.into_iter().chain(rest) {
-        if let Some(value) = arguments.get(name) {
-            let (label, value) = (label(name, lang), shown(value));
-            lines.push(messages::field_line(lang, &label, &value));
+    for field in card {
+        let Some(key) = field.at.strip_prefix('/') else {
+            continue;
+        };
+        let Some(value) = arguments.get(key) else {
+            continue;
+        };
+        match field.kind {
+            CardFieldKind::Line | CardFieldKind::People => {
+                let label = field.label.as_ref().map_or(key, |label| label.get(lang));
+                lines.push(messages::field_line(lang, label, &shown(value)));
+            }
+            CardFieldKind::Text => {}
         }
     }
-    for text in TEXTS.iter().filter_map(|&name| arguments.get(name)) {
+    for (name, value) in arguments {
+        if declared.contains(name.as_str()) {
+            continue;
+        }
+        lines.push(messages::field_line(lang, name, &shown(value)));
+    }
+    for field in card
+        .iter()
+        .filter(|field| field.kind == CardFieldKind::Text)
+    {
+        let Some(key) = field.at.strip_prefix('/') else {
+            continue;
+        };
+        let Some(text) = arguments.get(key) else {
+            continue;
+        };
         lines.push(String::new());
         lines.push(shown(text));
     }
     lines.join("\n")
-}
-
-/// The name of an argument as the user reads it; a service's own otherwise.
-fn label(name: &str, lang: Lang) -> Cow<'_, str> {
-    let words = match name {
-        "to" => messages::field_to,
-        "cc" => messages::field_cc,
-        "bcc" => messages::field_bcc,
-        "subject" => messages::field_subject,
-        "reply" => messages::field_reply,
-        _ => return Cow::Borrowed(name),
-    };
-    Cow::Owned(words(lang))
 }
 
 /// A value without its JSON quotes; the items of a list after one another.
@@ -139,22 +170,64 @@ fn shown(value: &Value) -> String {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{AlwaysOffer, Decision, PluginId, ToolCallId, ToolLabel};
+    use jarvis_protocol::connection::gmail;
+    use jarvis_protocol::{
+        AlwaysOffer, CatalogueId, Decision, Localized, PluginId, PluginManifest, ToolCallId,
+        ToolEffect, ToolLabel,
+    };
     use serde_json::json;
 
     use super::*;
 
-    fn worded(tool: &str, reason: PermissionReason, arguments: Value) -> (PlannedCall, String) {
+    /// The rules of a known service's tool, as `connections::policy` builds
+    /// them: its label and its card declaration.
+    const ONLINE: ToolEffect = ToolEffect {
+        changes: true,
+        reversible: true,
+        leaves: true,
+        ask: ToolAsk::Default,
+    };
+
+    const EACH_TIME: ToolEffect = ToolEffect {
+        changes: true,
+        reversible: false,
+        leaves: true,
+        ask: ToolAsk::EachTime,
+    };
+
+    fn known_rules(tool: &str) -> Option<ToolRules> {
+        let service = match tool {
+            gmail::SEND_MESSAGE | gmail::FORWARD | gmail::CREATE_DRAFT => "gmail",
+            outlook::SEND_MESSAGE | outlook::CREATE_DRAFT => "outlook",
+            _ => return None,
+        };
+        let known = jarvis_protocol::mock::known_services();
+        let known = known.service(&CatalogueId::new(service))?;
+        let declared = known.tool(tool)?;
+        let mut rules = crate::permissions::assess::core_policy("ui.show")?;
+        rules.label = declared.label.clone();
+        rules.card = declared.card.clone();
+        rules.effect = declared.effect;
+        rules.mail = match tool {
+            gmail::SEND_MESSAGE | gmail::FORWARD | outlook::SEND_MESSAGE => Some(MailUse::Sends),
+            gmail::CREATE_DRAFT | outlook::CREATE_DRAFT => Some(MailUse::Drafts),
+            _ => None,
+        };
+        Some(rules)
+    }
+
+    fn worded(tool: &str, effect: ToolEffect, arguments: Value) -> (PlannedCall, String) {
         let connection = format!("{CONNECTION_OWNER_PREFIX}mail-1");
-        worded_for(&connection, tool, Some(reason), arguments)
+        worded_for(&connection, tool, effect, arguments)
     }
 
     fn worded_for(
         owner: &str,
         tool: &str,
-        reason: Option<PermissionReason>,
+        effect: ToolEffect,
         arguments: Value,
     ) -> (PlannedCall, String) {
+        let rules = known_rules(tool);
         let mut calls = [PlannedCall {
             call: ToolCall {
                 id: ToolCallId::new("c1"),
@@ -167,7 +240,8 @@ mod tests {
             },
             summary: tool.to_owned(),
             read_only: false,
-            reason,
+            reason: None,
+            effect,
             needs_validation: true,
             value: None,
             folder: None,
@@ -175,7 +249,9 @@ mod tests {
             connection: None,
         }];
         let mut said = ["Utiliser un outil".to_owned()];
-        word(&mut calls, &mut said, Lang::Fr);
+        word(&mut calls, &mut said, Lang::Fr, |_| {
+            rules.clone().map(Cow::Owned)
+        });
         let ([call], [said]) = (calls, said);
         (call, said)
     }
@@ -184,7 +260,7 @@ mod tests {
     fn a_mail_is_shown_whole_with_its_hidden_recipients() {
         let (call, said) = worded(
             gmail::SEND_MESSAGE,
-            PermissionReason::SendMail,
+            EACH_TIME,
             json!({
                 "body": "Bonjour Paul,\nje serai là.",
                 "bcc": ["cache@example.com"],
@@ -211,7 +287,7 @@ mod tests {
     fn an_outlook_sending_names_who_gets_the_mail_and_shows_it_whole() {
         let (call, said) = worded(
             jarvis_protocol::connection::outlook::SEND_MESSAGE,
-            PermissionReason::SendMail,
+            EACH_TIME,
             json!({ "to": ["paul@example.com"], "subject": "Devis", "body": "Bonjour." }),
         );
         assert_eq!(said, "Envoyer un mail à paul@example.com");
@@ -224,6 +300,16 @@ mod tests {
 
     #[test]
     fn a_mail_a_plugin_sends_is_shown_whole() {
+        let manifest =
+            PluginManifest::from_toml(include_str!("../../../../plugins/mail/jarvis-plugin.toml"))
+                .unwrap();
+        let mut engine = manifest.engine.unwrap();
+        let policy = engine
+            .tools
+            .drain(..)
+            .find(|tool| tool.name == "mail.send")
+            .unwrap();
+        let rules = ToolRules::try_from(policy).unwrap();
         let mut calls = [PlannedCall {
             call: ToolCall {
                 id: ToolCallId::new("c1"),
@@ -242,7 +328,8 @@ mod tests {
             },
             summary: "Envoyer".to_owned(),
             read_only: false,
-            reason: Some(PermissionReason::SendMail),
+            reason: None,
+            effect: EACH_TIME,
             needs_validation: true,
             value: None,
             folder: None,
@@ -250,7 +337,9 @@ mod tests {
             connection: None,
         }];
         let mut said = ["Envoyer".to_owned()];
-        word(&mut calls, &mut said, Lang::Fr);
+        word(&mut calls, &mut said, Lang::Fr, |_| {
+            Some(Cow::Owned(rules.clone()))
+        });
         assert_eq!(
             said,
             ["Envoyer un mail à paul@example.com, lea@example.com"]
@@ -265,17 +354,153 @@ mod tests {
     }
 
     #[test]
+    fn a_test_sending_tool_with_other_field_names_has_a_full_card() {
+        let manifest = PluginManifest::from_toml(
+            r#"
+[plugin]
+id = "jarvis.post"
+name = "Post"
+description = "Posts a message."
+version = "0.1.0"
+api = "1"
+[engine]
+mcp = [{ name = "post", bin = "jarvis-post" }]
+[[engine.tools]]
+name = "post.deliver"
+effect = { changes = true, reversible = false, leaves = true, ask = "each-time" }
+mail = "sends"
+label = { en = "Post it", fr = "Poster" }
+receipt = { en = "Posted", fr = "Posté" }
+[[engine.tools.card]]
+at = "/recipients"
+kind = "people"
+label = { en = "To", fr = "À" }
+[[engine.tools.card]]
+at = "/copy"
+kind = "people"
+label = { en = "Cc", fr = "Copie" }
+[[engine.tools.card]]
+at = "/title"
+label = { en = "Title", fr = "Titre" }
+[[engine.tools.card]]
+at = "/message"
+kind = "text"
+"#,
+        )
+        .unwrap();
+        let mut engine = manifest.engine.unwrap();
+        let rules = ToolRules::try_from(engine.tools.remove(0)).unwrap();
+        let mut calls = [PlannedCall {
+            call: ToolCall {
+                id: ToolCallId::new("c1"),
+                plugin_id: PluginId::new("jarvis.post"),
+                tool: "post.deliver".to_owned(),
+                arguments: json!({
+                    "recipients": ["paul@example.com"],
+                    "copy": ["lea@example.com"],
+                    "title": "Bonjour",
+                    "message": "Salut",
+                    "extra": 42,
+                }),
+                decision: Some(Decision::Ask),
+                summary: None,
+                label: None,
+            },
+            summary: "Poster".to_owned(),
+            read_only: false,
+            reason: None,
+            effect: EACH_TIME,
+            needs_validation: true,
+            value: None,
+            folder: None,
+            always: AlwaysOffer::Never,
+            connection: None,
+        }];
+        let mut said = ["Poster".to_owned()];
+        word(&mut calls, &mut said, Lang::Fr, |_| {
+            Some(Cow::Owned(rules.clone()))
+        });
+        assert_eq!(said, ["Poster à paul@example.com, lea@example.com"]);
+        assert_eq!(
+            calls[0].value.as_deref(),
+            Some(
+                "À : paul@example.com\nCopie : lea@example.com\nTitre : Bonjour\n\
+                 extra : 42\n\nSalut"
+            )
+        );
+    }
+
+    #[test]
+    fn a_plugin_tool_that_declares_card_fields_shows_them() {
+        let manifest = PluginManifest::from_toml(
+            r#"
+[plugin]
+id = "jarvis.post"
+name = "Post"
+description = "Posts a message."
+version = "0.1.0"
+api = "1"
+[engine]
+mcp = [{ name = "post", bin = "jarvis-post" }]
+[[engine.tools]]
+name = "post.draft"
+label = { en = "Draft", fr = "Brouillon" }
+[[engine.tools.card]]
+at = "/title"
+label = { en = "Title", fr = "Titre" }
+"#,
+        )
+        .unwrap();
+        let mut engine = manifest.engine.unwrap();
+        let rules = ToolRules::try_from(engine.tools.remove(0)).unwrap();
+        let mut calls = [PlannedCall {
+            call: ToolCall {
+                id: ToolCallId::new("c1"),
+                plugin_id: PluginId::new("jarvis.post"),
+                tool: "post.draft".to_owned(),
+                arguments: json!({ "title": "Bonjour", "raw": true }),
+                decision: Some(Decision::Ask),
+                summary: None,
+                label: None,
+            },
+            summary: "Brouillon".to_owned(),
+            read_only: false,
+            reason: None,
+            effect: ONLINE,
+            needs_validation: false,
+            value: None,
+            folder: None,
+            always: AlwaysOffer::Never,
+            connection: None,
+        }];
+        let mut said = ["Brouillon".to_owned()];
+        word(&mut calls, &mut said, Lang::Fr, |_| {
+            Some(Cow::Owned(rules.clone()))
+        });
+        assert_eq!(said, ["Brouillon"]);
+        assert_eq!(
+            calls[0].value.as_deref(),
+            Some("Titre : Bonjour\nraw : true")
+        );
+    }
+
+    #[test]
     fn a_field_takes_the_colon_of_its_language() {
         let arguments = Map::from_iter([("to".to_owned(), json!("paul@example.com"))]);
-        assert_eq!(whole(&arguments, Lang::En), "To: paul@example.com");
-        assert_eq!(whole(&arguments, Lang::Fr), "À : paul@example.com");
+        let card = [CardField {
+            at: "/to".to_owned(),
+            kind: CardFieldKind::People,
+            label: Some(Localized::en_fr("To", "À")),
+        }];
+        assert_eq!(whole(&arguments, &card, Lang::En), "To: paul@example.com");
+        assert_eq!(whole(&arguments, &card, Lang::Fr), "À : paul@example.com");
     }
 
     #[test]
     fn another_services_tool_shows_every_argument_it_has() {
         let (call, said) = worded(
             "send_chat",
-            PermissionReason::OnlineIrreversible,
+            EACH_TIME,
             json!({ "channel": "général", "text": "Salut", "urgent": true }),
         );
         assert_eq!(said, "Utiliser « send_chat » en ligne");
@@ -295,14 +520,10 @@ mod tests {
             ("send_money", "paul@example.com"),
             ("forward_port", "8080"),
         ] {
-            let (call, said) = worded(
-                tool,
-                PermissionReason::OnlineIrreversible,
-                json!({ "to": to }),
-            );
+            let (call, said) = worded(tool, EACH_TIME, json!({ "to": to }));
             assert_eq!(said, format!("Utiliser « {tool} » en ligne"));
             assert_eq!(call.summary, said);
-            assert_eq!(call.value, Some(format!("À : {to}")));
+            assert_eq!(call.value, Some(format!("to : {to}")));
         }
     }
 
@@ -310,7 +531,7 @@ mod tests {
     fn a_mail_forwarded_says_so() {
         let (call, said) = worded(
             gmail::FORWARD,
-            PermissionReason::SendMail,
+            EACH_TIME,
             json!({ "to": ["paul@example.com"], "messageId": "m1" }),
         );
         assert_eq!(said, "Transférer un mail à paul@example.com");
@@ -321,7 +542,7 @@ mod tests {
     fn a_tool_that_can_be_taken_back_is_shown_whole_and_keeps_its_words() {
         let (call, said) = worded(
             "create_draft",
-            PermissionReason::OnlineService,
+            ONLINE,
             json!({ "to": ["paul@example.com"], "body": "Bonjour." }),
         );
         assert_eq!(
@@ -339,7 +560,7 @@ mod tests {
         let (call, _) = worded_for(
             &connection,
             "create_label",
-            None,
+            ONLINE,
             json!({ "name": "Devis" }),
         );
         assert_eq!(call.value.as_deref(), Some("name : Devis"));
@@ -347,10 +568,7 @@ mod tests {
 
     #[test]
     fn a_call_without_arguments_has_no_block() {
-        for reason in [
-            PermissionReason::OnlineService,
-            PermissionReason::OnlineIrreversible,
-        ] {
+        for reason in [ONLINE, EACH_TIME] {
             let (call, _) = worded("empty_trash", reason, json!({}));
             assert_eq!(call.value, None);
         }
@@ -361,7 +579,7 @@ mod tests {
         let (call, said) = worded_for(
             "jarvis.files",
             "files.delete",
-            Some(PermissionReason::OnlineIrreversible),
+            EACH_TIME,
             json!({ "path": "notes.txt" }),
         );
         assert_eq!((call.value, said.as_str()), (None, "Utiliser un outil"));
@@ -369,11 +587,7 @@ mod tests {
 
     #[test]
     fn only_jarviss_outlook_event_is_titled_by_its_step() {
-        let (mut call, said) = worded(
-            outlook::CREATE_EVENT,
-            PermissionReason::OnlineIrreversible,
-            json!({}),
-        );
+        let (mut call, said) = worded(outlook::CREATE_EVENT, EACH_TIME, json!({}));
         // Another server's tool, which has no label.
         assert_eq!(said, "Utiliser « outlook_create_event » en ligne");
 

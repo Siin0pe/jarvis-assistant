@@ -27,6 +27,7 @@
   import { coreMode } from "../fullscreen/core/mode";
   import RecentExchanges from "../fullscreen/exchanges/RecentExchanges.svelte";
   import { linkPoints } from "../fullscreen/links";
+  import { unit } from "../design/scale";
   import { activityRows } from "../fullscreen/panels/activity";
   import {
     NARROW_PANELS,
@@ -38,13 +39,14 @@
     stageOffset,
     stageScale,
   } from "../fullscreen/stage";
-  import { answerLines } from "../fullscreen/answer/size";
+  import { answerLines, lineChars } from "../fullscreen/answer/size";
   import FunctionBar from "../fullscreen/edges/FunctionBar.svelte";
   import Header from "../fullscreen/edges/Header.svelte";
   import Telemetry from "../fullscreen/edges/Telemetry.svelte";
   import VoiceOutput from "../fullscreen/edges/VoiceOutput.svelte";
   import { machineClock } from "../fullscreen/edges/clock";
   import { activeFunction, functionEntries, loadPlugins, unlisted, windowed } from "../fullscreen/edges/functions";
+  import { creditUrls } from "../fullscreen/edges/home";
   import Suggestions from "../fullscreen/Suggestions.svelte";
   import { suggestionsFor } from "../fullscreen/suggestions";
   import FunctionWindow from "../function-window/FunctionWindow.svelte";
@@ -257,6 +259,9 @@
   });
   const entries = $derived(functionEntries(plugins, states, hud?.settings?.language));
   const side = $derived(hud?.settings?.functionBar ?? "left");
+  const homeLines = $derived(hud?.home ?? []);
+  const hiddenHomeLines = $derived(hud?.settings?.display.hiddenHomeLines ?? []);
+  const homeCredits = $derived(creditUrls(plugins));
   // A plugin started since the list was read: read it again, once per change.
   const missing = $derived(listed !== null && unlisted(listed, states).length > 0);
   $effect(() => {
@@ -301,6 +306,16 @@
     }),
   );
 
+  /** Opens `id`'s window beside `anchor`, where it was left when known. */
+  function openAt(id: PluginId, anchor: HTMLElement): void {
+    const base = root?.getBoundingClientRect() ?? { left: 0, top: 0 };
+    const box = anchor.getBoundingClientRect();
+    const place = { x: box.left - base.left, y: box.top - base.top, width: box.width, height: box.height };
+    const at = places.get(id) ?? besideIcon(side, place, size, room);
+    windows = [...windows, { id, at: inside(at, size, room) }];
+    stack = [...stack, id];
+  }
+
   /**
    * Opens `id`'s window where it was left, or beside its icon; closes it
    * when open.
@@ -310,12 +325,17 @@
       close(id);
       return;
     }
-    const base = root?.getBoundingClientRect() ?? { left: 0, top: 0 };
-    const icon = button.getBoundingClientRect();
-    const box = { x: icon.left - base.left, y: icon.top - base.top, width: icon.width, height: icon.height };
-    const at = places.get(id) ?? besideIcon(side, box, size, room);
-    windows = [...windows, { id, at: inside(at, size, room) }];
-    stack = [...stack, id];
+    openAt(id, button);
+  }
+
+  /** Opens the window a line under the clock names, when its function has one. */
+  function openLine(id: PluginId, anchor: HTMLElement): void {
+    if (!windowed(plugins, states).some((p) => p.manifest.plugin.id === id)) return;
+    if (windows.some((w) => w.id === id)) {
+      front(id);
+      return;
+    }
+    openAt(id, anchor);
   }
 
   /** Closes `id`'s window and gives the focus back to its icon. */
@@ -345,12 +365,14 @@
   // core: the panels keep their own size, and only the core shrinks to fit
   // between them. A tall window keeps the mockup's sizes.
   const narrow = $derived(width > 0 && linkPoints("right", width) === null);
-  const smallCore = $derived(narrow && stageScale(height) < 1 ? narrowCore(width, height) : null);
-  const scale = $derived(smallCore === null ? stageScale(height) : 1);
-  const offset = $derived(smallCore === null ? stageOffset(height) : 0);
-  const panelsTop = $derived(smallCore === null ? panelTop(height) : PANEL_MIN_TOP);
+  // The unit the sheet's sizes follow (`main.ts`): the screen is the window.
+  const p = $derived(unit(width, height));
+  const smallCore = $derived(narrow && stageScale(height, p) < 1 ? narrowCore(width, height, p) : null);
+  const scale = $derived(smallCore === null ? stageScale(height, p) : 1);
+  const offset = $derived(smallCore === null ? stageOffset(height, p) : 0);
+  const panelsTop = $derived(smallCore === null ? panelTop(height, p) : PANEL_MIN_TOP);
   const panelsMaxHeight = $derived(
-    smallCore === null ? panelMaxHeight(height) : Math.max(0, height - chipsFromBottom(height) - PANEL_MIN_TOP),
+    smallCore === null ? panelMaxHeight(height, p) : Math.max(0, height - chipsFromBottom(height, p) - PANEL_MIN_TOP),
   );
   // Screen-space geometry of the right-hand panel slot for recent exchanges.
   const exchangesTop = $derived(offset + panelsTop * scale);
@@ -365,8 +387,6 @@
   const updateReady = $derived(readyVersion(hud?.update ?? null) !== null);
   let closedUpdate = $state<string | null>(storedClosedVersion.read());
   const updateNoticeShown = $derived(send !== undefined && noticeVersion(hud?.update ?? null, closedUpdate) !== null);
-  // Shown only when the core says the line is not hidden, as the telemetry.
-  const upcoming = $derived(hud?.settings?.display.hideUpcoming === false ? hud.upcoming : null);
   const exchangesBlocked = $derived(
     hud?.turn?.permission != null || (hud?.notices.length ?? 0) > 0 || updateNoticeShown,
   );
@@ -380,7 +400,7 @@
   bind:this={root}
   bind:clientHeight={height}
   bind:clientWidth={width}
-  style:--chips-from-bottom="{chipsFromBottom(height)}px"
+  style:--chips-from-bottom="{chipsFromBottom(height, p)}px"
 >
   {#if store !== null}
     <!-- First, so the edges below paint over it. -->
@@ -409,8 +429,10 @@
     {minimal}
     problem={display.problem?.text ?? null}
     {updateReady}
-    {upcoming}
-    weather={hud?.weather ?? null}
+    lines={homeLines}
+    hidden={hiddenHomeLines}
+    credits={homeCredits}
+    onopenline={openLine}
   />
 
   {#if children !== undefined}
@@ -443,7 +465,7 @@
 
   <div class="bottom">
     {#if store !== null}
-      <Answer {turn} {partial} clock={store.clock} {reducedMotion} lines={answerLines(height)} />
+      <Answer {turn} {partial} clock={store.clock} {reducedMotion} lines={answerLines(height)} perLine={lineChars(p)} />
       {#if showSuggestions}
         <Suggestions {suggestions} send={send ?? coreSend} />
       {/if}
@@ -552,8 +574,8 @@
 
   .content {
     position: absolute;
-    left: var(--space-48);
-    right: var(--space-48);
+    left: var(--edge-x);
+    right: var(--edge-x);
     top: 140px;
     bottom: var(--chips-from-bottom);
     overflow: auto;
@@ -563,8 +585,8 @@
      of lines, never reach the footer. */
   .bottom {
     position: absolute;
-    left: max(var(--space-48), calc(50% - 420px));
-    right: max(var(--space-48), calc(50% - 420px));
+    left: max(var(--edge-x), calc(50% - 420px));
+    right: max(var(--edge-x), calc(50% - 420px));
     top: calc(100% - var(--chips-from-bottom));
     display: flex;
     flex-direction: column;
@@ -612,7 +634,7 @@
 
   /* Over the function windows and the answer frame (`PopupFrame`). */
   .approval {
-    z-index: 100;
+    z-index: var(--layer-approval);
     position: absolute;
     right: var(--space-32);
     bottom: 140px;
@@ -620,7 +642,7 @@
 
   .notices {
     position: absolute;
-    right: var(--space-48);
+    right: var(--edge-x);
     top: 120px;
   }
 
@@ -629,13 +651,13 @@
    * centred answer panel open, whose close button they would cover.
    */
   :global(body:not(:has(dialog.center))) .approval:not(:empty) ~ .notices {
-    z-index: 100;
+    z-index: var(--layer-approval);
   }
 
   footer {
     position: absolute;
-    left: var(--space-48);
-    right: var(--space-48);
+    left: var(--edge-x);
+    right: var(--edge-x);
     /* Low enough that the two lines of telemetry stay under the
        longest answer's box. */
     bottom: var(--space-12);

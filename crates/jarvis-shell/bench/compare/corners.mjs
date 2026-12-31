@@ -11,7 +11,20 @@ const ICON = pair("corner.icon", "#main .corner .ib .icon", ".fullscreen header 
 ]);
 const CLOCK = pair("clock.text", "#main .infos time", ".fullscreen header .clock .time", [...RECT, ...TYPE]);
 const DATE = pair("date.text", "#main .infos time + p", ".fullscreen header .clock .date", [...RECT, "font-size", "color"]);
+const LINE_FIRST = pair(
+  "lines.first",
+  "#main .infos .line:nth-child(3)",
+  ".fullscreen header .home-lines .line:nth-child(1)",
+  ["text"],
+);
+const LINE_LAST = pair(
+  "lines.last",
+  "#main .infos .line:nth-child(4)",
+  ".fullscreen header .home-lines .line:nth-child(2)",
+  ["text"],
+);
 const BASE = [CORNER, ICON, CLOCK, DATE];
+const LINES = [LINE_FIRST, LINE_LAST];
 const STATE = pair("model.line", "#main .infos .state", ".fullscreen header .end .model", [...RECT, ...TYPE]);
 const MARK = pair("update.mark", "#main .corner .ib:first-child .dot", ".fullscreen header .corner .action:first-child .mark", [
   ...RECT,
@@ -29,7 +42,7 @@ const full = (fixture, t) => ({ demo: "edges", query: { fixture }, t });
 export default {
   name: "corners",
   states: [
-    { name: "rest", mockup: "rest", demo: full("rest", 2000), pairs: BASE },
+    { name: "rest", mockup: "rest", demo: full("rest", 2000), pairs: [...BASE, ...LINES] },
     { name: "help", mockup: "help", demo: null, pairs: [...BASE, HELP] },
     { name: "update", mockup: "update", demo: full("updates", 5000), pairs: [...BASE, MARK] },
     { name: "starting", mockup: "starting", demo: full("model_starting", 2000), pairs: [...BASE, STATE] },

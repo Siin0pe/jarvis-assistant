@@ -18,8 +18,8 @@ use fakes::{FakeTools, says};
 use jarvis_core::{EventBus, Orchestrator, PluginLink};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
-    EngineEvent, EngineSurface, Event, EventEnvelope, Lang, PlanId, PluginId, ToolAccess, ToolCall,
-    ToolCallId, ToolLabel, ToolPlan, ToolPolicy, TurnId, TurnStatus, VoiceEvent,
+    EngineEvent, EngineSurface, Event, EventEnvelope, Lang, PlanId, PluginId, ToolAsk, ToolCall,
+    ToolCallId, ToolEffect, ToolLabel, ToolPlan, ToolPolicy, TurnId, TurnStatus, VoiceEvent,
 };
 use mcp::{FakeLauncher, FakePluginStore};
 use support::{
@@ -82,9 +82,14 @@ fn reminders() -> plugin_host::Setup {
         skills: None,
         tools: vec![ToolPolicy {
             name: "reminders.create".to_owned(),
-            confirm: None,
+            effect: ToolEffect {
+                changes: true,
+                reversible: true,
+                leaves: false,
+                ask: ToolAsk::Never,
+            },
             confirm_when: None,
-            access: ToolAccess::Changes,
+            shallow: false,
             summary: None,
             label: Some(ToolLabel::en_fr("Create a reminder", "Créer un rappel")),
             paths: Vec::new(),
@@ -99,6 +104,7 @@ fn reminders() -> plugin_host::Setup {
             slow: None,
             receipt: None,
             suggestion: None,
+            card: Vec::new(),
         }],
     });
     plugin_host::setup(

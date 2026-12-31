@@ -13,7 +13,7 @@ import { find, render } from "../../ui/test/mount";
 import Answer from "./Answer.svelte";
 import Composer from "./Composer.svelte";
 import { canAnswer } from "./entry";
-import { FULL_SIZE_CHARS, answerSize } from "./size";
+import { FULL_SIZE_CHARS, answerSize, lineChars } from "./size";
 import { liveProps, liveState } from "./test/live.svelte";
 
 /** The state at `atMs` after a fixture's first event, and a clock stopped there. */
@@ -123,6 +123,17 @@ describe("the answer", () => {
     const { state, clock } = await replay("answer_stream", 10_000);
     const root = render(Answer, { turn: turnOf(state), clock });
     expect(find(root, ".answer").classList.contains("compact")).toBe(false);
+  });
+
+  it("counts fewer characters on a line when the title grows, its box keeping its width", async () => {
+    expect(lineChars(1)).toBe(58);
+    expect(lineChars(1.2)).toBe(48);
+    const { state, clock } = await replay("answer_stream", 10_000);
+    const root = render(Answer, { turn: turnOf(state), clock, perLine: 1 });
+    expect(find(root, ".answer").classList.contains("compact")).toBe(true);
+    const words = [{ text: "a".repeat(225) }];
+    expect(answerSize(words, 4, 0, lineChars(1))).toBe("full");
+    expect(answerSize(words, 4, 0, lineChars(1.2))).toBe("compact");
   });
 
   it("writes a long answer smaller, and it stays reachable by the keyboard", async () => {

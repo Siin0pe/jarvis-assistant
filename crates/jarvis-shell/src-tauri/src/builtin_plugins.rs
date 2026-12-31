@@ -232,7 +232,7 @@ mod tests {
                 "[plugin]\nid = \"{id}\"\nname = \"N\"\ndescription = \"D\"\n\
                  version = \"0.1.0\"\napi = \"1\"\ndefaultEnabled = {on}\n\
                  [engine]\nmcp = [{{ name = \"main\", bin = \"{bin}\" }}]\n\
-                 tools = [{{ name = \"x.read\", access = \"reads\" }}]\n"
+                 tools = [{{ name = \"x.read\", effect = {{ changes = false, reversible = true, leaves = false, ask = \"never\" }} }}]\n"
             ),
         )
         .unwrap();
@@ -278,7 +278,7 @@ mod tests {
         assert!(command.is_absolute(), "{}", command.display());
         assert_eq!(command.file_stem().unwrap(), "jarvis-here");
         assert_eq!(engine.tools[0].name, "x.read");
-        assert!(engine.tools[0].access.reads_only());
+        assert!(!engine.tools[0].effect.changes);
     }
 
     #[test]

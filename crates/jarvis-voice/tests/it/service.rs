@@ -305,11 +305,12 @@ async fn a_call_at_rest_wakes_jarvis_with_its_request() {
 }
 
 #[tokio::test]
-async fn jarvis_spoken_of_at_rest_opens_nothing() {
-    // EF-25: the name was heard, but not called.
-    let (seen, fed) = heard_at_rest("Jarvis a dit qu'il pleuvrait", &CoreSettings::default()).await;
-    assert_eq!(seen, []);
-    assert!(fed > 0, "at rest, every utterance is transcribed");
+async fn the_name_anywhere_at_rest_sends_the_whole_sentence() {
+    let (seen, _) = heard_at_rest("Jarvis a dit qu'il pleuvrait", &CoreSettings::default()).await;
+    assert!(
+        matches!(&seen[..], [VoiceEvent::Wake, VoiceEvent::Final { text, .. }] if text == "Jarvis a dit qu'il pleuvrait"),
+        "{seen:?}"
+    );
 }
 
 #[tokio::test]
@@ -343,8 +344,9 @@ async fn a_call_in_a_conversation_opens_the_window_again() {
 
 #[tokio::test]
 async fn a_sentence_without_the_name_at_rest_opens_nothing() {
-    let (seen, _) = heard_at_rest("j'arrive dans cinq minutes", &CoreSettings::default()).await;
+    let (seen, fed) = heard_at_rest("j'arrive dans cinq minutes", &CoreSettings::default()).await;
     assert_eq!(seen, []);
+    assert!(fed > 0, "at rest, every utterance is transcribed");
 }
 
 #[tokio::test]

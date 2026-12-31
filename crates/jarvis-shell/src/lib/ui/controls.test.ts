@@ -7,7 +7,12 @@ import RadioCard from "./RadioCard.svelte";
 import Select from "./Select.svelte";
 import Switch from "./Switch.svelte";
 import TextField from "./TextField.svelte";
-import SettingRowFixture from "./test/SettingRowFixture.svelte";
+import RowFixture from "./test/RowFixture.svelte";
+import functionRow from "../settings/FunctionRow.svelte?raw";
+import restartRow from "../settings/RestartJourneyRow.svelte?raw";
+import shortcutRow from "../settings/ShortcutCard.svelte?raw";
+import toolList from "../settings/ToolList.svelte?raw";
+import row from "./Row.svelte?raw";
 import { find, render, text } from "./test/mount";
 
 describe("Switch", () => {
@@ -135,16 +140,53 @@ describe("TextField", () => {
   });
 });
 
-describe("SettingRow", () => {
-  it("names its control by its label, and describes it by its help", () => {
-    const root = render(SettingRowFixture, { help: "Lit les réponses." });
+describe("Row", () => {
+  it("names its control by its title, and describes it by its help, read after the title", () => {
+    const root = render(RowFixture, { help: "Lit les réponses." });
     const input = find<HTMLInputElement>(root, "input");
     expect(input.labels?.[0]?.textContent).toBe("Répondre à voix haute");
-    expect(find(root, `#${input.getAttribute("aria-describedby")}`).textContent).toBe("Lit les réponses.");
+    const help = find(root, `#${input.getAttribute("aria-describedby")}`);
+    expect(help.textContent).toBe("Lit les réponses.");
+    expect(input.labels?.[0]?.nextElementSibling).toBe(help);
   });
 
   it("describes nothing without help", () => {
-    const input = find(render(SettingRowFixture, {}), "input");
+    const input = find(render(RowFixture, {}), "input");
     expect(input.hasAttribute("aria-describedby")).toBe(false);
+  });
+
+  it("asks for a switch's move on a click on its title, and leaves the switch where it is", () => {
+    const onchange = vi.fn();
+    const root = render(RowFixture, { onchange });
+    find<HTMLLabelElement>(root, "label").click();
+    flushSync();
+    expect(onchange).toHaveBeenCalledWith(true);
+    expect(find<HTMLInputElement>(root, "input").checked).toBe(false);
+  });
+
+  it("makes no label of a button's title, which describes the button", () => {
+    const root = render(RowFixture, { button: true });
+    expect(root.querySelector("label")).toBeNull();
+    const button = find(root, "button");
+    expect(find(root, `#${button.getAttribute("aria-describedby")}`).textContent).toBe("Répondre à voix haute");
+  });
+});
+
+// Layout, which happy-dom does not compute: the rules themselves are held.
+describe("Row in a narrow window", () => {
+  it("shrinks a list, and wraps keys, rather than cover or crush the title", () => {
+    expect(row).toMatch(/\.end > :global\(select\) \{\s*max-width: 100%;/);
+    expect(row).not.toContain("min-width: min-content");
+    expect(shortcutRow).toMatch(/\.waiting \{\s*flex-wrap: wrap;/);
+    expect(toolList).toMatch(/li\.tool > \.end\) \{\s*flex-shrink: 0;\s*max-width: none;/);
+  });
+
+  it("keeps a function's line clickable to its edges, and dim when it is off", () => {
+    expect(functionRow).toMatch(/\.choose\) \{\s*min-height: var\(--target-min\);\s*padding: var\(--space-12\);/);
+    expect(functionRow).toMatch(/\.off \.help:not\(\.problem\)\) \{\s*color: var\(--color-text-muted\);/);
+  });
+
+  it("gives the restart demo the row it scrolls to", () => {
+    expect(restartRow).toContain('<Row class="restart"');
   });
 });

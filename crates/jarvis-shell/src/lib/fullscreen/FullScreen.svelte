@@ -19,7 +19,8 @@
   import { activityMoves, panelMotion } from "./panels/motion";
   import SourcesPanel from "./panels/SourcesPanel.svelte";
   import { sourcesOf, type Source } from "./panels/sources";
-  import { LAYOUT, LINK_DROP, linkPoints, type Link } from "./links";
+  import { LAYOUT, LINK_DROP, linkPoints } from "./links";
+  import Links from "../ui/drawing/Links.svelte";
   import { NARROW_PANELS, type NarrowCore } from "./stage";
 
   let {
@@ -149,13 +150,6 @@
   }
 </script>
 
-{#snippet line(link: Link, shown: number)}
-  <g opacity={shown === 1 ? null : shown}>
-    <polyline points={link.points} pathLength="1" stroke-dasharray="1" stroke-dashoffset={1 - entry.links}></polyline>
-    <circle cx={link.dot.x} cy={link.dot.y} r="3" opacity={entry.links > 0 ? 1 : 0}></circle>
-  </g>
-{/snippet}
-
 <div
   class="screen"
   class:bare={framed}
@@ -166,15 +160,13 @@
   style:--panel-margin="{narrowCore === null ? LAYOUT.panelMargin : NARROW_PANELS.margin}px"
   style:--panel-width="{narrowCore === null ? LAYOUT.panelWidth : NARROW_PANELS.width}px"
 >
-  <svg
-    class="links"
+  <Links
     {width}
     height={Math.max(LAYOUT.coreTop + LAYOUT.coreSize, Math.ceil(panelTop + LINK_DROP))}
-    aria-hidden="true"
-  >
-    {#if showSources && left !== null}{@render line(left, sourcesPanel.opacity)}{/if}
-    {#if showActivity && right !== null}{@render line(right, activityPanel.opacity)}{/if}
-  </svg>
+    progress={entry.links}
+    left={showSources && left !== null ? { link: left, shown: sourcesPanel.opacity } : null}
+    right={showActivity && right !== null ? { link: right, shown: activityPanel.opacity } : null}
+  />
 
   <div
     class="core"
@@ -229,21 +221,6 @@
     top: var(--core-top);
     transform: translateX(-50%);
     transform-origin: 50% 0;
-  }
-  .links {
-    position: absolute;
-    left: 0;
-    top: 0;
-    pointer-events: none;
-  }
-  polyline {
-    fill: none;
-    stroke: var(--color-accent);
-    stroke-opacity: 0.55;
-    stroke-width: 1;
-  }
-  circle {
-    fill: var(--color-accent);
   }
   .side {
     position: absolute;

@@ -12,11 +12,11 @@ use jarvis_core::{
     EventBus, ObjectReader, OwnFolders, PermissionGate, PlanFacts, PlanGate, Reviewed,
     ToolRegistry, Verdict,
 };
-use jarvis_protocol::connection::gmail;
+use jarvis_protocol::connection::{gmail, outlook};
 use jarvis_protocol::{
-    CallCard, CallObject, CallRefusal, CardDetail, Lang, McpSession, ObjectKind, ObjectTool,
-    PermissionReason, PermissionSettings, PluginId, ProcessExit, ToolAccess, ToolCall, ToolCallId,
-    ToolContent, ToolOutcome, ToolPolicy, ToolResult, ToolSpec, TurnId,
+    CallCard, CallObject, CallRefusal, CardDetail, CatalogueId, Lang, MailUse, McpSession,
+    ObjectKind, ObjectTool, PermissionSettings, PluginId, ProcessExit, ToolAsk, ToolCall,
+    ToolCallId, ToolContent, ToolEffect, ToolOutcome, ToolPolicy, ToolResult, ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
 use serde_json::{Value, json};
@@ -187,37 +187,76 @@ impl McpSession for DriveSession {
 }
 
 pub(crate) fn policy(tool: &str) -> ToolPolicy {
+    let online = ToolEffect {
+        changes: true,
+        reversible: true,
+        leaves: true,
+        ask: ToolAsk::Default,
+    };
+    let each_time = ToolEffect {
+        changes: true,
+        reversible: false,
+        leaves: true,
+        ask: ToolAsk::EachTime,
+    };
     let lower = tool.to_lowercase();
     let irreversible = [
         "send", "reply", "forward", "delete", "share", "trash", "clear", "formula", "replace",
     ]
     .iter()
     .any(|word| lower.contains(word));
+    let known = jarvis_protocol::mock::known_services();
+    let service = match tool {
+        gmail::SEND_MESSAGE | gmail::FORWARD | gmail::CREATE_DRAFT => Some("gmail"),
+        outlook::SEND_MESSAGE | outlook::CREATE_DRAFT => Some("outlook"),
+        _ => None,
+    };
+    let declared = service
+        .and_then(|id| known.service(&CatalogueId::new(id)))
+        .and_then(|server| server.tool(tool));
+    let fallback = if matches!(
+        tool,
+        gmail::SEND_MESSAGE | gmail::FORWARD | outlook::SEND_MESSAGE
+    ) || irreversible
+    {
+        each_time
+    } else {
+        online
+    };
+    let effect = declared.map_or(fallback, |declared| declared.effect);
+    let mail = if ["send", "reply", "forward"]
+        .iter()
+        .any(|word| lower.contains(word))
+    {
+        Some(MailUse::Sends)
+    } else if ["create_draft", "update_draft"]
+        .iter()
+        .any(|word| lower.contains(word))
+    {
+        Some(MailUse::Drafts)
+    } else {
+        None
+    };
     ToolPolicy {
         ids: Vec::new(),
         name: tool.to_owned(),
-        confirm: Some(if matches!(tool, gmail::SEND_MESSAGE | gmail::FORWARD) {
-            PermissionReason::SendMail
-        } else if irreversible {
-            PermissionReason::OnlineIrreversible
-        } else {
-            PermissionReason::OnlineService
-        }),
+        effect,
         confirm_when: None,
-        access: ToolAccess::Changes,
+        shallow: false,
         summary: None,
-        label: None,
+        label: declared.and_then(|declared| declared.label.clone()),
         paths: Vec::new(),
         path_lookup: None,
         always_allow_by: None,
         content_by: None,
         untrusted_output: true,
         hears_request: false,
-        mail: None,
+        mail,
         opens: Vec::new(),
         slow: None,
         receipt: None,
         suggestion: None,
+        card: declared.map_or_default(|declared| declared.card.clone()),
     }
 }
 

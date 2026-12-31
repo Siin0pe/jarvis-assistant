@@ -6,17 +6,16 @@
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
     AlwaysOffer, Command, CommandOutcome, ConnectionId, ConnectionState, EVENT_TYPES, Event,
-    EventEnvelope, Exchange, Hello, InstallPhase, LatencyStats, ListenState, ModelHealth,
-    ModelInstall, ModelProfile, ModelProfileId, ModelsFolderInfo, ModelsFolderMove,
-    ModelsFolderState, PROTOCOL_VERSION, PermissionReason, PermissionRequest, PipeFrame, PlanId,
-    PlannedCall, PluginId, PluginState, ProfileOrigin, ToolCall, ToolCallId, ToolContent, ToolPlan,
-    ToolResult, TurnId, TurnStatus, UpcomingItem, UserDecision, UserInput, VoiceEvent,
-    check_version,
+    EventEnvelope, Exchange, Hello, HomeEntry, HomeOpen, InstallPhase, LatencyStats, ListenState,
+    ModelHealth, ModelInstall, ModelProfile, ModelProfileId, ModelsFolderInfo, ModelsFolderMove,
+    ModelsFolderState, PROTOCOL_VERSION, PermissionRequest, PipeFrame, PlanId, PlannedCall,
+    PluginId, PluginState, ProfileOrigin, ToolAsk, ToolCall, ToolCallId, ToolContent, ToolEffect,
+    ToolPlan, ToolResult, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent, check_version,
 };
 use jarvis_protocol::{
-    Appearance, CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, OnboardingState,
-    OnboardingStep, ShortcutAction, ShortcutState, ShortcutStatus, Theme, Undo, UpdateState,
-    VoiceHealth, VoiceMode, WakeSource,
+    Appearance, CoreSettings, HudView, Lang, Localized, Notice, NoticeId, NoticeLevel,
+    OnboardingState, OnboardingStep, ShortcutAction, ShortcutState, ShortcutStatus, Theme, Undo,
+    UpdateState, VoiceHealth, VoiceMode, WakeSource,
 };
 use serde_json::json;
 
@@ -39,7 +38,13 @@ fn planned() -> PlannedCall {
         call: call(),
         summary: "Supprimer a.txt".into(),
         read_only: false,
-        reason: Some(PermissionReason::DeleteFile),
+        reason: None,
+        effect: ToolEffect {
+            changes: true,
+            reversible: false,
+            leaves: false,
+            ask: ToolAsk::Default,
+        },
         needs_validation: true,
         value: Some("C:\\Users\\me\\a.txt".into()),
         folder: None,
@@ -238,13 +243,16 @@ fn events_use_spec_names() {
             "notice.closed",
         ),
         (
-            Event::UpcomingChanged {
-                next: Some(UpcomingItem {
-                    at_ms: jarvis_protocol::Timestamp::new(1_796_636_000_000),
-                    title: "Appeler Alex".into(),
-                }),
+            Event::HomeChanged {
+                lines: vec![HomeEntry {
+                    source: PluginId::new("jarvis.reminders"),
+                    lead: Some(Localized::en_fr("10:30", "10:30")),
+                    text: Localized::en_fr("Call Alex", "Appeler Alex"),
+                    until_ms: Some(jarvis_protocol::Timestamp::new(1_796_636_000_000)),
+                    open: Some(HomeOpen::Window),
+                }],
             },
-            "upcoming.changed",
+            "home.changed",
         ),
         (
             Event::SessionChanged {
@@ -338,7 +346,6 @@ fn events_use_spec_names() {
             },
             "modelsFolder.state",
         ),
-        (Event::WeatherChanged { reading: None }, "weather.changed"),
     ];
     let names: Vec<String> = cases.iter().map(|(event, _)| type_of(event)).collect();
     for (event, name) in &cases {

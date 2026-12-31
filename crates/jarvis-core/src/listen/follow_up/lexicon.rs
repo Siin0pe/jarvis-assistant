@@ -1,5 +1,4 @@
-//! The words [`FollowUp::read`](super::FollowUp::read) and
-//! [`Exchange::taken_up_by`](super::Exchange::taken_up_by) read, folded as
+//! The words [`FollowUp::read`](super::FollowUp::read) reads, folded as
 //! `words` folds them: lower case, without accents, apostrophes written `'`.
 //! Each language's words live in its own module (`fr.rs`, `en.rs`); the rule
 //! reads the words of both, as a transcript may be in either language.
@@ -17,4 +16,3 @@ macro_rules! both {
 }
 
 both!(SOUNDS);
-both!(COMMON);

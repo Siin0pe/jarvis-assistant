@@ -53,6 +53,7 @@ export const pluginTexts = {
       get title() { return msg("functions-functions-access-title"); },
       get yes() { return msg("functions-functions-access-yes"); },
       get no() { return msg("functions-functions-access-no"); },
+      get allSites() { return msg("functions-functions-access-all-sites"); },
       rights: {
         get files() { return msg("functions-functions-access-rights-files"); },
         get network() { return msg("functions-functions-access-rights-network"); },
@@ -60,9 +61,6 @@ export const pluginTexts = {
         get clipboard() { return msg("functions-functions-access-rights-clipboard"); },
         get screen() { return msg("functions-functions-access-rights-screen"); },
         get system_commands() { return msg("functions-functions-access-rights-system_commands"); },
-        get office() { return msg("functions-functions-access-rights-office"); },
-        get mail() { return msg("functions-functions-access-rights-mail"); },
-        get agenda() { return msg("functions-functions-access-rights-agenda"); },
         get conversation() { return msg("functions-functions-access-rights-conversation"); },
       } satisfies Record<PluginPermission, string>,
     },
@@ -116,6 +114,7 @@ export const pluginTexts = {
   general: {
     /** The journey opened again from the settings (ADR-0072 point 6). */
     restart: {
+      get title() { return msg("functions-general-restart-title"); },
       get action() { return msg("functions-general-restart-action"); },
       get opening() { return msg("functions-general-restart-opening"); },
       get refused() { return msg("functions-general-restart-refused"); },

@@ -1,6 +1,7 @@
 //! The `screen.look` tool: its arguments, the screens it captures, the zone
 //! it cuts, and the MCP result the model reads.
 
+use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use base64::Engine as _;
@@ -22,13 +23,12 @@ const MIME_PNG: &str = "image/png";
 /// What a cancelled call tells the model, if it reads the result at all.
 pub(crate) const CANCELLED: &str = "the call was cancelled";
 
-/// The tool's arguments: a screen, a zone of it, or neither.
-#[derive(Debug, Default, Deserialize)]
+/// The tool's arguments: the screen to look at, and an optional zone of it.
+#[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Arguments {
-    /// A screen's number from `screen.list`, or `"all"`.
-    #[serde(default)]
-    screen: Option<ChoiceArgument>,
+    /// Which screen to look at.
+    target: Target,
     /// Left edge of the zone, in pixels.
     x: Option<i64>,
     /// Top edge of the zone, in pixels.
@@ -39,16 +39,36 @@ struct Arguments {
     height: Option<u32>,
 }
 
-/// The `screen` argument, read through [`Choice`]'s own rule.
+/// The screen target, as the model writes it.
 #[derive(Debug, Deserialize)]
-#[serde(try_from = "Value")]
-struct ChoiceArgument(Choice);
+#[serde(deny_unknown_fields)]
+struct Target {
+    kind: TargetKind,
+    /// Required for `"screen"`, refused for the other kinds.
+    #[serde(default)]
+    number: Option<NonZeroU32>,
+}
 
-impl TryFrom<Value> for ChoiceArgument {
-    type Error = ScreenError;
+/// The kind of screen target.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum TargetKind {
+    ActiveWindow,
+    Screen,
+    All,
+}
 
-    fn try_from(value: Value) -> Result<Self, Self::Error> {
-        Choice::try_from(value).map(Self)
+impl Target {
+    /// The choice this target names.
+    fn choice(self) -> Result<Choice, ArgumentError> {
+        match (self.kind, self.number) {
+            (TargetKind::ActiveWindow, None) => Ok(Choice::ActiveWindow),
+            (TargetKind::Screen, Some(number)) => Ok(Choice::Number(number)),
+            (TargetKind::All, None) => Ok(Choice::All),
+            (TargetKind::Screen, None) | (TargetKind::ActiveWindow | TargetKind::All, Some(_)) => {
+                Err(ArgumentError::TargetShape)
+            }
+        }
     }
 }
 
@@ -66,11 +86,12 @@ impl Arguments {
     ///
     /// # Errors
     ///
-    /// [`ArgumentError::Zone`] when only some of the four values are given,
-    /// or when [`Zone::validate`] refuses them, and
+    /// [`ArgumentError::TargetShape`] when the target's kind and number do
+    /// not agree, [`ArgumentError::Zone`] when only some of the four values
+    /// are given or when [`Zone::validate`] refuses them, and
     /// [`ArgumentError::ZoneOnAll`] for a zone on every screen.
     fn into_request(self) -> Result<Request, ArgumentError> {
-        let choice = self.screen.map_or(Choice::Current, |screen| screen.0);
+        let choice = self.target.choice()?;
         let zone = match (self.x, self.y, self.width, self.height) {
             (None, None, None, None) => Zone::Whole,
             (Some(x), Some(y), Some(width), Some(height)) => {
@@ -104,6 +125,11 @@ pub(crate) enum ArgumentError {
     /// A zone asked of every screen at once.
     #[error("a zone is in one screen's pixels: give that screen's number, not \"all\"")]
     ZoneOnAll,
+    /// A target whose kind and number do not agree.
+    #[error(
+        "target has kind \"active_window\" or \"all\", or kind \"screen\" with its number from screen.list"
+    )]
+    TargetShape,
 }
 
 /// The JSON schema of the tool's arguments, as `tools/list` returns it.
@@ -112,12 +138,22 @@ pub(crate) fn schema() -> Arc<JsonObject> {
     Arc::new(rmcp::object!({
         "type": "object",
         "properties": {
-            "screen": {
-                "anyOf": [
-                    { "type": "integer", "minimum": 1 },
-                    { "type": "string", "enum": [screens::ALL] }
-                ],
-                "description": "A screen's number from screen.list, or \"all\" for every screen. Omit it for the screen of the active window."
+            "target": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string",
+                        "enum": ["active_window", "screen", screens::ALL]
+                    },
+                    "number": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "A screen's number from screen.list, for kind \"screen\"."
+                    }
+                },
+                "required": ["kind"],
+                "additionalProperties": false,
+                "description": "\"active_window\" for the screen of the window in use, \"screen\" with its number from screen.list, or \"all\" for every screen."
             },
             "x": {
                 "type": "integer",
@@ -140,6 +176,7 @@ pub(crate) fn schema() -> Arc<JsonObject> {
                 "description": "Height of the zone, in pixels."
             }
         },
+        "required": ["target"],
         "additionalProperties": false,
         "description": "Omit x, y, width and height to look at the whole screen."
     }))
@@ -285,11 +322,8 @@ fn described(
 /// [`ArgumentError`] when the JSON has another shape, an unknown field or
 /// values that do not make a request.
 pub(crate) fn parse(arguments: Option<&Map<String, Value>>) -> Result<Request, ArgumentError> {
-    let arguments: Arguments = if let Some(arguments) = arguments {
-        serde_json::from_value(Value::Object(arguments.clone()))?
-    } else {
-        Arguments::default()
-    };
+    let arguments = arguments.cloned().unwrap_or_default();
+    let arguments: Arguments = serde_json::from_value(Value::Object(arguments))?;
     arguments.into_request()
 }
 

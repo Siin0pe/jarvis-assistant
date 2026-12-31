@@ -1,5 +1,7 @@
+// @vitest-environment happy-dom
 // What « Fonctions » reads from a plugin's manifest and state.
 import { describe, expect, it } from "vitest";
+import { setLanguage } from "../language.svelte";
 import type { PluginInfo } from "../protocol/PluginInfo";
 import type { PluginMeta } from "../protocol/PluginMeta";
 import { accesses, alsoOn, isOn, isUsable, pluginRefusal, stateLine } from "./functions";
@@ -26,24 +28,32 @@ describe("accesses", () => {
     ]);
   });
 
-  it("names the hosts of a plugin that connects outside, in amber", () => {
+  it("names the hosts of a plugin that connects outside, or every site when it lists none, in amber", () => {
     const network = accesses(meta(["network"], ["api.search.brave.com"]))[1];
     expect(network).toMatchObject({ value: "api.search.brave.com", granted: true, outside: true });
-    expect(accesses(meta(["network"]))[1]).toMatchObject({ value: "oui", outside: true });
+    expect(accesses(meta(["network"]))[1]).toMatchObject({ value: "Tous les sites", outside: true });
+    try {
+      setLanguage("en");
+      expect(accesses(meta(["network"]))[1]).toMatchObject({ title: "Network", value: "All sites" });
+    } finally {
+      setLanguage("fr");
+    }
   });
 
-  it("adds any other right the manifest declares, mail and agenda as leaving the computer", () => {
-    const listed = accesses(meta(["files", "screen", "mail"]));
+  it("adds any other right the manifest declares, only the network leaving the computer", () => {
+    const listed = accesses(meta(["files", "network", "screen", "conversation"]));
     expect(listed.map((a) => a.title)).toEqual([
       "Fichiers",
       "Réseau",
       "Notifications",
       "Presse-papiers",
       "Capture d'écran",
-      "Messagerie",
+      "Conversation",
     ]);
     expect(listed[0]).toMatchObject({ value: "oui", outside: false });
-    expect(listed[5]).toMatchObject({ value: "oui", outside: true });
+    expect(listed[1]).toMatchObject({ value: "Tous les sites", outside: true });
+    expect(listed[5]).toMatchObject({ value: "oui", outside: false });
+    expect(listed.filter((one) => one.outside).map((one) => one.right)).toEqual(["network"]);
   });
 });
 

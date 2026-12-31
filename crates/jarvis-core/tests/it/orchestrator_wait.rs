@@ -19,7 +19,8 @@ use jarvis_core::{EVENTS_KEPT, EventBus, Orchestrator};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
     AlwaysOffer, Command, EngineEvent, Event, EventEnvelope, Lang, PlanId, PlannedCall, PluginId,
-    ToolCall, ToolCallId, ToolOutcome, ToolPlan, ToolResult, TurnId, TurnStatus, VoiceEvent,
+    ToolAsk, ToolCall, ToolCallId, ToolEffect, ToolOutcome, ToolPlan, ToolResult, TurnId,
+    TurnStatus, VoiceEvent,
 };
 use serde_json::json;
 use support::{DrivenEngine, ask, done, setup_engine_on};
@@ -178,6 +179,12 @@ fn plan(id: &str, announcement: &str, needs_validation: bool) -> Event {
                 summary: announcement.into(),
                 read_only: false,
                 reason: None,
+                effect: ToolEffect {
+                    changes: true,
+                    reversible: false,
+                    leaves: false,
+                    ask: ToolAsk::Default,
+                },
                 needs_validation,
                 value: None,
                 folder: None,

@@ -16,6 +16,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::chat::{ChatError, ChatEvent, ChatRequest};
 use crate::gpu::GraphicsChoice;
+use crate::home::PluginHomeLine;
 use crate::ids::{PluginId, ToolCallId, TurnId};
 use crate::model::{ModelHealth, ModelProfile};
 use crate::notice::{PluginNotice, PluginNoticeClear};
@@ -24,9 +25,7 @@ use crate::screen_reading::ScreenReading;
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{Turn, TurnStatus};
-use crate::upcoming::PluginUpcoming;
 use crate::voice::{Lang, ListenState, VoiceEvent, VoiceInfo, VoiceLevels, VoiceMode};
-use crate::weather::PluginWeather;
 
 mod stores;
 
@@ -197,10 +196,8 @@ pub enum PluginNoticeMessage {
     Show(PluginNotice),
     /// [`crate::notice::PLUGIN_NOTICE_CLEAR_METHOD`].
     Clear(PluginNoticeClear),
-    /// [`crate::upcoming::PLUGIN_UPCOMING_METHOD`].
-    Upcoming(PluginUpcoming),
-    /// [`crate::weather::PLUGIN_WEATHER_METHOD`].
-    Weather(PluginWeather),
+    /// [`crate::home::PLUGIN_HOME_LINE_METHOD`].
+    Home(PluginHomeLine),
 }
 
 /// Errors of an [`Engine`].

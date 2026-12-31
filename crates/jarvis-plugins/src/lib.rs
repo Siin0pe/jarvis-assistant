@@ -60,13 +60,13 @@ mod texts;
 pub use connection::{
     AUTHORIZATION_WAIT, AccountLookup, Browser, CLIENT_METADATA_URL, CLIENT_NAME, HttpConnector,
     McpRegistry, MicrosoftClient, RegisteredClient, RegisteredServer, SystemBrowser,
-    google_agenda_next_event, google_servers, known_services, microsoft_client,
+    google_agenda_home_line, google_servers, known_services, microsoft_client,
 };
 use notices::Notices;
 pub use object_lookup::{ObjectCards, ObjectLookup};
 pub use offered::{Kept, Offered, Reworded, Translated};
 use session::RmcpSession;
-pub use session::{NextEventReader, PLUGIN_EXIT_GRACE};
+pub use session::{HomeLineReader, PLUGIN_EXIT_GRACE};
 
 /// Starts each MCP server as a child process and speaks MCP over its
 /// standard input and output (the stdio transport).

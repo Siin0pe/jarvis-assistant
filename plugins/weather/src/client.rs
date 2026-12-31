@@ -4,9 +4,7 @@
 
 use std::time::Duration;
 
-use jarvis_protocol::Sky;
-
-use crate::forecast::{self, Place};
+use crate::forecast::{self, PLACES_MAX, Place, Sky};
 
 /// The city's name goes here.
 const GEOCODING: &str = "https://geocoding-api.open-meteo.com/v1/search";
@@ -87,11 +85,16 @@ impl OpenMeteo {
         Ok(Self { client, config })
     }
 
-    /// The first place named `city`; `None` when there is none.
-    pub(crate) async fn place(&self, city: &str) -> Result<Option<Place>, ReadError> {
-        let query = [("name", city), ("count", "1"), ("language", "fr")];
+    /// The places named `city`, with their region and country.
+    pub(crate) async fn places(&self, city: &str) -> Result<Vec<Place>, ReadError> {
+        let count = PLACES_MAX.to_string();
+        let query = [
+            ("name", city),
+            ("count", count.as_str()),
+            ("language", "fr"),
+        ];
         let request = self.client.get(&self.config.geocoding).query(&query);
-        Ok(forecast::place(&body(request).await?)?)
+        Ok(forecast::places(&body(request).await?)?)
     }
 
     /// The weather at `place` now.

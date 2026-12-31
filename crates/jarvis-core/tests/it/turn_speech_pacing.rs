@@ -22,17 +22,17 @@ use fakes::{Answer, Behavior, FakeTools, calls, finished, model, returns, says, 
 use jarvis_core::{AgentLoop, EventBus, Orchestrator, OwnFolders, PermissionGate};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
-    ChatEvent, Engine, FinishReason, Localized, PermissionReason, PluginEngineSpec, PluginId,
-    RequestedToolCall, ToolAccess, ToolPolicy, UserDecision,
+    ChatEvent, Engine, FinishReason, Localized, PluginEngineSpec, PluginId, RequestedToolCall,
+    ToolEffect, ToolPolicy, UserDecision,
 };
 use support::{ask, setup_engine_on, until_ended};
 
-fn policy_changes(name: &str, fr_summary: &str, confirm: Option<PermissionReason>) -> ToolPolicy {
+fn policy_changes(name: &str, fr_summary: &str, effect: ToolEffect) -> ToolPolicy {
     ToolPolicy {
         name: name.to_owned(),
-        confirm,
+        effect,
         confirm_when: None,
-        access: ToolAccess::Changes,
+        shallow: false,
         summary: Some(Localized::en_fr(fr_summary, fr_summary)),
         paths: Vec::new(),
         path_lookup: None,
@@ -47,15 +47,16 @@ fn policy_changes(name: &str, fr_summary: &str, confirm: Option<PermissionReason
         receipt: None,
         suggestion: None,
         label: None,
+        card: Vec::new(),
     }
 }
 
 fn policy_slow_read(name: &str, fr_slow: &str) -> ToolPolicy {
     ToolPolicy {
         name: name.to_owned(),
-        confirm: None,
+        effect: perm::READ_EFFECT,
         confirm_when: None,
-        access: ToolAccess::Reads,
+        shallow: false,
         summary: None,
         paths: Vec::new(),
         path_lookup: None,
@@ -70,6 +71,7 @@ fn policy_slow_read(name: &str, fr_slow: &str) -> ToolPolicy {
         label: None,
         receipt: None,
         suggestion: None,
+        card: Vec::new(),
     }
 }
 
@@ -175,8 +177,8 @@ async fn a_short_multi_tool_turn_speaks_only_the_final_answer() {
         says(&["Ta note est créée et taguée."]),
     ];
     let policies = vec![
-        policy_changes("notes.create", "Créer la note", None),
-        policy_changes("notes.tag", "Taguer la note", None),
+        policy_changes("notes.create", "Créer la note", perm::CHANGE_EFFECT),
+        policy_changes("notes.tag", "Taguer la note", perm::CHANGE_EFFECT),
     ];
 
     let (orchestrator, voice, _gate, mut events) = wire(answers, tools, policies).await;
@@ -219,8 +221,8 @@ async fn a_long_multi_tool_turn_speaks_only_the_answer() {
         says(&["C'est prêt."]),
     ];
     let policies = vec![
-        policy_changes("notes.create", "Créer la note", None),
-        policy_changes("notes.tag", "Taguer la note", None),
+        policy_changes("notes.create", "Créer la note", perm::CHANGE_EFFECT),
+        policy_changes("notes.tag", "Taguer la note", perm::CHANGE_EFFECT),
     ];
 
     let (orchestrator, voice, _gate, mut events) = wire(answers, tools, policies).await;
@@ -255,7 +257,7 @@ async fn a_slow_tool_says_its_sentence_once_per_turn() {
     ];
     let policies = vec![
         policy_slow_read("screen.look", "Je regarde ton écran."),
-        policy_changes("notes.create", "Créer la note", None),
+        policy_changes("notes.create", "Créer la note", perm::CHANGE_EFFECT),
     ];
 
     let (orchestrator, voice, _gate, mut events) = wire(answers, tools, policies).await;
@@ -299,7 +301,7 @@ async fn a_tool_needing_confirmation_is_still_spoken_aloud_before_the_card() {
     let policies = vec![policy_changes(
         "files.delete",
         "Supprimer a.txt",
-        Some(PermissionReason::DeleteFile),
+        perm::DELETE_EFFECT,
     )];
 
     let (orchestrator, voice, gate, mut events) = wire(answers, tools, policies).await;

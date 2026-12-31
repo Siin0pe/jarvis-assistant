@@ -28,7 +28,7 @@ mod timers;
 mod transition;
 mod utterance;
 
-pub(crate) use follow_up::{Exchange, FLOW_CHARS, Heard};
+pub(crate) use follow_up::{FLOW_CHARS, Heard};
 pub use follow_up::{FollowUp, Said};
 use journal::{Marks, OnSpeech, OnTranscript};
 use schedule::{Deadline, Key, Opener, Timers, Utterance};
@@ -183,8 +183,8 @@ impl ListenController {
     /// The wake word is read from the utterance's transcript (ADR-0080):
     /// `voice.wake` comes once that utterance ended, and the request it
     /// carried (« Jarvis, quelle heure est-il ? ») comes right after as
-    /// `voice.final`, inside the window just opened. « Jarvis » said alone
-    /// sends no `voice.final`, so no transcript is awaited after it.
+    /// `voice.final`, inside the window just opened. A request is the whole
+    /// transcript, the name included, « Jarvis » said alone too.
     ///
     /// Each wake is published as `listen.woke`, after the `listen.state` it
     /// caused if any: a wake in a conversation already listening changes no

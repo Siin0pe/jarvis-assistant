@@ -1,15 +1,14 @@
 //! A short word said alone, recovered when the stream gave no text for it.
 //!
-//! A word of one syllable said alone, « oui », « non » or « stop », often
-//! comes out of the streaming model with no text: too little audio for its
-//! chunk (Nemotron gives text for 4 of the 47 short-word clips). While Jarvis
-//! speaks or waits for an answer, the [`Endpointer`](super::Endpointer)
-//! keeps the last seconds of audio in a [`ShortTake`]; when speech ended
-//! with no text, the speech is transcribed on its own
-//! ([`SttEngine::start_short`]) and read as a [`ShortAnswer`], which
-//! counts as the rule says ([`short_answer`]). At rest, the name said
-//! alone often gives no text either: its take wakes Jarvis when one of
-//! its copies reads as a call ([`name_said`]).
+//! A word of one syllable said alone, often comes out of the streaming model
+//! with no text: too little audio for its chunk (Nemotron gives text for 4 of
+//! the 47 short-word clips). While Jarvis speaks or waits for an answer, the
+//! [`Endpointer`](super::Endpointer) keeps the last seconds of audio in a
+//! [`ShortTake`]; when speech ended with no text, the speech is transcribed on
+//! its own ([`SttEngine::start_short`]) and gives `voice.final` with its text
+//! as heard, which the echo filter and the core read like a phrase. At rest,
+//! the name said alone often gives no text either: its take wakes Jarvis when
+//! one of its copies says the name ([`names_jarvis`]).
 
 use std::collections::VecDeque;
 use std::ops::{Range, RangeInclusive};
@@ -17,10 +16,10 @@ use std::time::Duration;
 
 use jarvis_protocol::Lang;
 
-use super::ports::{ShortStep, SttEngine, SttError, Transcript};
-use crate::answer::{JarvisVoice, ShortAnswer};
+use super::ports::{ShortStep, SttEngine, SttError};
+use crate::answer::JarvisVoice;
 use crate::vad::{SAMPLE_RATE, samples_in};
-use crate::wake::Addressing;
+use crate::wake::names_jarvis;
 
 /// The last audio kept: a short word, its margins and the wait for the end
 /// of an utterance after it (1.05 s) fit.
@@ -111,32 +110,17 @@ const SPEAKING_PIECES: usize = 3;
 /// What a short word said alone is listened for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ShortWord {
-    /// An answer to Jarvis, while his voice is as it says: « stop »,
-    /// « oui », « non ».
+    /// A word said while Jarvis's voice is as it says: its short take is read
+    /// as heard, and the echo filter and the core decide what it is.
     Answer(JarvisVoice),
     /// His name, at rest: « Jarvis » said alone wakes him.
     Name,
 }
 
-/// The word a take of the name gives as its `voice.final`, read again as
-/// a call by the listening thread.
+/// The word a take of the name gives as its `voice.final`, which wakes
+/// Jarvis. The take is given to the model several times: one copy heard
+/// right is enough.
 const NAME: &str = "Jarvis";
-
-/// Whether a take's `text` says the name: the take is given to the model
-/// several times, so each copy, cut at its punctuation, is read alone, and
-/// one read as a call ([`Addressing`]) is enough. The whole take is never
-/// read: the comma between two copies is no comma after a call.
-fn name_said(text: &str) -> bool {
-    text.split([',', '.', '!', '?', ';'])
-        .any(|copy| matches!(Addressing::read(copy), Addressing::Call { .. }))
-}
-
-/// The short answer `transcript` says, if that answer counts while the
-/// voice is as `voice` says, read in `lang`, the user's language setting,
-/// which the take is transcribed in.
-fn short_answer(transcript: &Transcript, lang: Lang, voice: JarvisVoice) -> Option<ShortAnswer> {
-    ShortAnswer::read(&transcript.text, lang).filter(|answer| answer.counts(voice))
-}
 
 /// Short words recovered as [`ShortWord`] says: the last audio,
 /// and the take being transcribed, a chunk per block of the stream, so the
@@ -150,12 +134,11 @@ pub(super) struct ShortRecovery {
     speech_end: Option<u64>,
 }
 
-/// A short word recovered: what it says, and where its speech ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// A short word recovered: what was heard, and where its speech ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Recovered {
-    /// The word its `voice.final` carries ([`ShortAnswer::word_heard`], or
-    /// the name).
-    pub(super) word: &'static str,
+    /// The text its `voice.final` carries, as heard (or the name).
+    pub(super) text: String,
     pub(super) speech_end: u64,
 }
 
@@ -224,8 +207,8 @@ impl ShortRecovery {
     }
 
     /// Decodes one more chunk of the take under way ([`SttEngine::step_short`]),
-    /// and reads its text in `lang` once it is over: the answer it says, if
-    /// one counts. `None` while it goes on, or with no take under way.
+    /// and gives its text as heard once it is over, or the name when it says
+    /// it at rest. `None` while it goes on, or with no take under way.
     ///
     /// # Errors
     ///
@@ -233,7 +216,6 @@ impl ShortRecovery {
     pub(super) fn step(
         &mut self,
         engine: &mut (impl SttEngine + ?Sized),
-        lang: Lang,
     ) -> Result<Option<Recovered>, SttError> {
         let Some(speech_end) = self.speech_end else {
             return Ok(None);
@@ -249,13 +231,21 @@ impl ShortRecovery {
         self.speech_end = None;
         let word = self.word;
         Ok(heard.and_then(|heard| {
-            let word = match word {
-                ShortWord::Answer(voice) => {
-                    short_answer(&heard, lang, voice)?.word_heard(&heard.text, lang)
+            let text = match word {
+                ShortWord::Answer(_) => {
+                    if heard.text.trim().is_empty() {
+                        return None;
+                    }
+                    heard.text
                 }
-                ShortWord::Name => name_said(&heard.text).then_some(NAME)?,
+                ShortWord::Name => {
+                    if !names_jarvis(&heard.text) {
+                        return None;
+                    }
+                    NAME.to_owned()
+                }
             };
-            Some(Recovered { word, speech_end })
+            Some(Recovered { text, speech_end })
         }))
     }
 }

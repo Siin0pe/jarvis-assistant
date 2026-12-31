@@ -9,7 +9,7 @@ use jarvis_protocol::Lang;
 
 use crate::answer::ShortAnswer;
 use crate::echo::{EchoFilter, Heard, SHORT_PHRASE_WORDS, after_words, words};
-use crate::wake::Addressing;
+use crate::wake::names_jarvis;
 
 /// What follows the words of an utterance judged Jarvis's echo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,9 +47,9 @@ pub(super) fn after_echo(
 }
 
 /// Whether the user's words `said`, in `lang`, stop Jarvis however few they
-/// are: « stop » in one of its spellings, or his name.
+/// are: « stop », or his name.
 fn cuts_at_once(said: &str, lang: Lang) -> bool {
-    Addressing::names(said)
+    names_jarvis(said)
         || words(said, lang)
             .iter()
             .any(|word| ShortAnswer::of_word(word) == Some(ShortAnswer::Stop))

@@ -18,11 +18,18 @@ import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import FunctionsSection from "./FunctionsSection.svelte";
 
-const tool = (name: string, fr: string, readOnly: boolean, confirm: ToolPolicy["confirm"] = null): ToolPolicy => ({
+const tool = (
+  name: string,
+  fr: string,
+  readOnly: boolean,
+  ask: "never" | "default" | "each-time" = "never",
+  reversible = true,
+  leaves = false,
+): ToolPolicy => ({
   name,
-  confirm,
+  effect: { changes: !readOnly, reversible, leaves, ask },
   confirmWhen: null,
-  access: readOnly ? "reads" : "changes",
+  shallow: false,
   summary: null,
   label: { en: name, fr },
   paths: [],
@@ -67,7 +74,7 @@ const WEB = plugin("jarvis.websearch", "Recherche web", [
 const FILES = plugin(
   "jarvis.files",
   "Fichiers",
-  [tool("files.write", "Écrire un fichier", false), tool("files.delete", "Supprimer un fichier", false, "delete_file")],
+  [tool("files.write", "Écrire un fichier", false), tool("files.delete", "Supprimer un fichier", false, "default", false, false)],
   ["files"],
   [],
   { status: "disabled" },
@@ -136,15 +143,15 @@ function levels(root: HTMLElement, title: string): string[] {
 }
 
 function row(root: HTMLElement, name: string): HTMLButtonElement {
-  const found = [...root.querySelectorAll<HTMLButtonElement>("button.row")].find(
-    (one) => one.querySelector(".name")?.textContent === name,
+  const found = [...root.querySelectorAll<HTMLButtonElement>("button.choose")].find(
+    (one) => one.querySelector(".title")?.textContent === name,
   );
   if (found === undefined) throw new Error(`no row ${name}`);
   return found;
 }
 
 function rowNames(root: HTMLElement): string[] {
-  return [...root.querySelectorAll(".row .name")].map((name) => name.textContent ?? "");
+  return [...root.querySelectorAll(".item .title")].map((name) => name.textContent ?? "");
 }
 
 describe("FunctionsSection", () => {
@@ -177,7 +184,7 @@ describe("FunctionsSection", () => {
     expect(find(root, ".card").classList.contains("off")).toBe(true);
 
     publish(store, { type: "plugin.state", pluginId: "jarvis.websearch", state: { status: "failed", reason: "crashed" } });
-    expect(find(root, ".item .detail").classList.contains("problem")).toBe(true);
+    expect(find(root, ".item .help").classList.contains("problem")).toBe(true);
   });
 
   it("switches a function from its line in the list, and shows its page", async () => {
@@ -275,7 +282,7 @@ describe("FunctionsSection", () => {
   });
 
   it("names what a plugin's switch turns on too, and turns them on with one command", async () => {
-    const office = plugin("jarvis.office", "Bureautique", [], ["office"], [], { status: "disabled" });
+    const office = plugin("jarvis.office", "Bureautique", [], ["files"], [], { status: "disabled" });
     const study = plugin("jarvis.study", "Révisions", [], ["files"], [], { status: "disabled" });
     study.manifest.plugin.requires = ["jarvis.office"];
     const { root, sent } = mount({
@@ -292,7 +299,7 @@ describe("FunctionsSection", () => {
   });
 
   it("turns off a plugin others on need straight away, without asking first", async () => {
-    const office = plugin("jarvis.office", "Bureautique", [], ["office"], []);
+    const office = plugin("jarvis.office", "Bureautique", [], ["files"], []);
     const study = plugin("jarvis.study", "Révisions", [], ["files"], []);
     study.manifest.plugin.requires = ["jarvis.office"];
     const { root, sent } = mount({

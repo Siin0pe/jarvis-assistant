@@ -9,7 +9,7 @@
   import ProgressBar from "../ui/ProgressBar.svelte";
   import RadioCard from "../ui/RadioCard.svelte";
   import Select from "../ui/Select.svelte";
-  import SettingRow from "../ui/SettingRow.svelte";
+  import Row from "../ui/Row.svelte";
   import StatusBadge from "../ui/StatusBadge.svelte";
   import Switch from "../ui/Switch.svelte";
   import TextField from "../ui/TextField.svelte";
@@ -44,18 +44,18 @@
       <div>
         <h4 class="text-title">Voix</h4>
         <div>
-          <SettingRow label="Réveiller Jarvis en disant son nom">
+          <Row title="Réveiller Jarvis en disant son nom">
             {#snippet control(id)}<Checkbox {id} bind:checked={wake} />{/snippet}
-          </SettingRow>
-          <SettingRow label="Répondre à voix haute">
+          </Row>
+          <Row title="Répondre à voix haute">
             {#snippet control(id)}<Checkbox {id} bind:checked={speak} />{/snippet}
-          </SettingRow>
-          <SettingRow label="Voix de Jarvis">
+          </Row>
+          <Row title="Voix de Jarvis">
             {#snippet control(id)}<Select {id} options={VOICES} bind:value={voice} />{/snippet}
-          </SettingRow>
-          <SettingRow label="Micro">
+          </Row>
+          <Row title="Micro">
             {#snippet control(id)}<Select {id} options={MICROPHONES} bind:value={microphone} />{/snippet}
-          </SettingRow>
+          </Row>
         </div>
         <div class="after"><Button>Tester la voix</Button></div>
       </div>
@@ -65,12 +65,12 @@
   <section class="board" aria-labelledby="b-features">
     <h3 id="b-features" class="text-caption">Réglages · Fonctions</h3>
     <div>
-      <SettingRow label="Recherche web" help="Cherche sur le web et lit les pages utiles quand tu poses une question d'actualité.">
+      <Row title="Recherche web" help="Cherche sur le web et lit les pages utiles quand tu poses une question d'actualité.">
         {#snippet control(id, helpId)}<Switch {id} aria-describedby={helpId} bind:checked={web} />{/snippet}
-      </SettingRow>
-      <SettingRow label="Thème clair">
+      </Row>
+      <Row title="Thème clair">
         {#snippet control(id, helpId)}<Switch {id} aria-describedby={helpId} bind:checked={lightTheme} />{/snippet}
-      </SettingRow>
+      </Row>
     </div>
   </section>
 

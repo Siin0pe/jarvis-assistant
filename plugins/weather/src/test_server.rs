@@ -14,6 +14,7 @@ struct State {
     requests: Vec<String>,
     status: Option<&'static str>,
     no_place: bool,
+    several: bool,
 }
 
 pub(crate) struct Server {
@@ -48,6 +49,8 @@ impl Server {
                         r#"{"current":{"temperature_2m":4.2,"weather_code":3}}"#
                     } else if state.no_place {
                         "{}"
+                    } else if state.several {
+                        r#"{"results":[{"name":"Saint-Denis","latitude":-20.9,"longitude":55.5,"admin1":"La Réunion","country":"France"},{"name":"Saint-Denis","latitude":48.9,"longitude":2.3,"admin1":"Île-de-France","country":"France"}]}"#
                     } else {
                         r#"{"results":[{"name":"Lyon","latitude":45.7,"longitude":4.8,"country":"France"}]}"#
                     };
@@ -79,6 +82,10 @@ impl Server {
 
     pub(crate) fn find_no_place(&self) {
         self.state.lock().no_place = true;
+    }
+
+    pub(crate) fn find_several(&self) {
+        self.state.lock().several = true;
     }
 
     pub(crate) fn requests(&self) -> Vec<String> {

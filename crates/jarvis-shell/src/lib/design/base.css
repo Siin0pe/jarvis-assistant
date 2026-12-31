@@ -102,13 +102,6 @@ a:hover {
 
 /* Text styles of the mockups. */
 
-.text-display {
-  font-size: var(--text-display);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-display);
-  line-height: var(--leading-tight);
-}
-
 .text-title {
   font-size: var(--text-title);
   font-weight: var(--weight-semibold);
@@ -157,12 +150,6 @@ a:hover {
   letter-spacing: var(--tracking-condensed);
 }
 
-.text-figure {
-  font-size: var(--text-display);
-  font-weight: var(--weight-light);
-  line-height: 1;
-}
-
 /*
  * A framed surface (a panel, a dialog): an opaque ground and a hairline, the
  * top left and bottom right corners cut. Drawn on `::before` and `::after`, so
@@ -176,7 +163,7 @@ a:hover {
 .chamfered::after {
   content: "";
   position: absolute;
-  z-index: -1;
+  z-index: var(--layer-under);
   clip-path: var(--clip-chamfer-md);
 }
 

@@ -85,21 +85,18 @@ async fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{Lang, PermissionReason, PluginManifest, PluginPermission};
+    use jarvis_protocol::{Lang, PluginManifest, PluginPermission, ToolAsk};
 
     #[test]
-    fn the_manifest_declares_the_office_tools_and_its_right() {
+    fn the_manifest_declares_the_office_tools_and_its_files_right() {
         let manifest = PluginManifest::from_toml(include_str!("../jarvis-plugin.toml"))
             .expect("the office manifest is valid");
         assert_eq!(manifest.plugin.id.as_str(), "jarvis.office");
         // The user turns it on: it drives Office and changes the documents.
         assert!(!manifest.plugin.default_enabled);
-        assert!(
-            manifest
-                .plugin
-                .permissions
-                .contains(&PluginPermission::Office)
-        );
+        // Before, the manifest declared `office`; the retired right becomes
+        // the files it reads and changes.
+        assert_eq!(manifest.plugin.permissions, [PluginPermission::Files]);
         let engine = manifest.engine.expect("an engine surface");
         let tool = |name: &str| {
             engine
@@ -117,7 +114,7 @@ mod tests {
             "xlsx.read_file",
             "pptx.read_file",
         ] {
-            assert!(tool(name).access.reads_only(), "{name}");
+            assert!(!tool(name).effect.changes, "{name}");
         }
         for name in [
             "docx.read",
@@ -163,12 +160,8 @@ mod tests {
             "xlsx.write_file",
             "pptx.edit_file",
         ] {
-            assert!(!tool(name).access.reads_only(), "{name}");
-            assert_eq!(
-                tool(name).confirm,
-                Some(PermissionReason::EditDocument),
-                "{name}"
-            );
+            assert!(tool(name).effect.changes, "{name}");
+            assert_eq!(tool(name).effect.ask, ToolAsk::Default, "{name}");
         }
     }
 
@@ -185,12 +178,8 @@ mod tests {
                 .expect("the tool is declared")
         };
         for name in ["xlsx.write_formula", "xlsx.write_formula_file"] {
-            assert!(!tool(name).access.reads_only(), "{name}");
-            assert_eq!(
-                tool(name).confirm,
-                Some(PermissionReason::WriteFormula),
-                "{name}"
-            );
+            assert!(tool(name).effect.changes, "{name}");
+            assert_eq!(tool(name).effect.ask, ToolAsk::EachTime, "{name}");
             assert!(tool(name).receipt.is_some(), "{name}");
         }
         for (name, target, content) in [

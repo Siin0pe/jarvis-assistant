@@ -22,7 +22,7 @@
   /* The full screen's backdrop: a glow behind the core. */
   --color-bg-glow-center: #08202c;
   --color-bg-glow-mid: #04111a;
-  /* The ground of cards and messages over the HUD, and behind a dialog. */
+  /* The ground of cards and messages over the HUD. */
   --color-scrim: rgb(3 10 16 / 0.92);
 
   /* Text */
@@ -40,14 +40,6 @@
 
   --color-danger-line: rgb(255 138 122 / 0.5);
   --color-danger-fill: rgb(255 138 122 / 0.12);
-
-  /* A diff (« fichier modifié »): a removed line and an added one, each text on its ground. */
-  --color-diff-removed: #3a1a14;
-  --color-diff-removed-text: #ffb3aa;
-  --color-diff-added: #0e3242;
-  --color-diff-added-text: #9fe6fa;
-  /* What lies outside a selection of the screen (`PopupEcran`). */
-  --color-dim: rgb(0 0 0 / 0.32);
 
   /* Shadows */
   --shadow-popup: 0 30px 80px rgb(0 0 0 / 0.16);
@@ -79,12 +71,6 @@
   --color-danger-line: rgb(179 38 30 / 0.5);
   --color-danger-fill: rgb(179 38 30 / 0.08);
 
-  --color-diff-removed: #fbe3df;
-  --color-diff-removed-text: #8c1d13;
-  --color-diff-added: #dcf0f7;
-  --color-diff-added-text: #064a61;
-  --color-dim: rgb(11 31 41 / 0.24);
-
   --shadow-popup: 0 30px 80px rgb(11 31 41 / 0.12);
   --shadow-card: 0 24px 60px rgb(11 31 41 / 0.14);
   --shadow-window: 0 20px 50px rgb(11 31 41 / 0.2);
@@ -97,33 +83,66 @@
  */
 :root,
 [data-theme] {
-  /* Lines: the accent at three strengths. */
+  /* The veil behind a centred window. */
+  --color-backdrop: color-mix(in srgb, var(--color-bg) 82%, transparent);
+  /* Lines and rings: the accent at its strengths. */
   --color-line-faint: rgb(var(--color-accent-rgb) / 0.16);
+  --color-line-soft: rgb(var(--color-accent-rgb) / 0.2);
+  --color-line-mid: rgb(var(--color-accent-rgb) / 0.25);
   --color-line: rgb(var(--color-accent-rgb) / 0.3);
   --color-line-strong: rgb(var(--color-accent-rgb) / 0.35);
+  /* The corner icons at rest, the warning's edge and ground, the progress
+     bar's sweep and the telemetry curves. */
+  --color-accent-rest: rgb(var(--color-accent-rgb) / var(--icon-rest-alpha));
+  --color-warning-line: color-mix(in srgb, var(--color-warning) 45%, transparent);
+  --color-warning-fill: color-mix(in srgb, var(--color-warning) 12%, transparent);
+  --color-shine: color-mix(in srgb, var(--color-text) 70%, transparent);
+  --color-sparkline: color-mix(in srgb, var(--color-text) 18%, transparent);
   --shadow-glow: 0 0 80px rgb(var(--color-accent-rgb) / 0.16);
+  --shadow-glow-wait: 0 0 80px color-mix(in srgb, var(--color-warning) 16%, transparent);
   /* A hovered outlined control: the accent, faint. */
   --color-accent-fill: rgb(var(--color-accent-rgb) / 0.12);
   --focus-ring: 1px solid var(--color-accent);
 }
 
 :root {
-  /* Spacing: a 4 px grid, each step named by its size. */
-  --space-4: 4px;
-  --space-8: 8px;
-  --space-12: 12px;
-  --space-16: 16px;
-  --space-24: 24px;
-  --space-32: 32px;
-  --space-48: 48px;
-  --space-64: 64px;
+  /*
+   * The unit: 1 px at 1440 × 900, then following the window. The HUD writes it
+   * on the root (`design/scale.ts`); sizes never read the viewport, so a
+   * function's page, which gets their values, draws them as the HUD does.
+   */
+  --p: 1px;
+  /* Spacing: a 4 px grid, each step named by its size at 1440 × 900. */
+  --space-4: calc(4 * var(--p));
+  --space-8: calc(8 * var(--p));
+  --space-12: calc(12 * var(--p));
+  --space-16: calc(16 * var(--p));
+  --space-24: calc(24 * var(--p));
+  --space-32: calc(32 * var(--p));
+  --space-48: calc(48 * var(--p));
+  /* The screen's margins. */
+  --edge-x: calc(56 * var(--p));
+  --edge-y: calc(36 * var(--p));
+
+  /* The fades of the answer and of the history use only this mask's alpha, never its colour. */
+  --color-mask: #000;
+
+  /* Layers: the chamfers' own ground, the HUD's raised parts, their popovers,
+     a centred dialog, and the approval card over all. */
+  --layer-under: -1;
+  --layer-raised: 1;
+  --layer-popover: 2;
+  --layer-dialog: 90;
+  --layer-approval: 100;
 
   /* Shapes: corners stay sharp, 2 px at most; panels cut a corner instead. */
   --radius: 2px;
   --chamfer-sm: 6px;
   --chamfer-md: 8px;
   --stroke-hairline: 1px;
-  --stroke-ring: 3px;
+  --stroke-mark: 2px;
+  /* The line icons. */
+  --stroke-icon: 1.5px;
   --focus-offset: 2px;
   /* The full screen's and the cards' chamfered controls sit 3 px from their ring. */
   --focus-offset-chamfer: 3px;
@@ -159,16 +178,23 @@
     0 100%,
     0 var(--chamfer-md)
   );
-  /* A control that cannot be used yet. */
+  /* A control that cannot be used yet, a beating mark, the full screen's
+     links and the reduced window's core. */
   --opacity-disabled: 0.45;
+  --opacity-beat: 0.35;
+  --opacity-link: 0.55;
+  --opacity-core: 0.6;
   /* The full screen's corner actions: the accent at this opacity at rest,
      full on hover or focus (`contrast.test.mjs` checks both themes). */
   --icon-rest-alpha: 0.7;
-  /* WCAG 2.5.5 target size, as the mockups' buttons. */
-  --target-min: 44px;
-  --field-min: 40px;
-  /* A button in a list row (« Oublier »): under 44 px, over WCAG 2.5.8's 24 px. */
-  --target-compact: 36px;
+  /* Click targets, each with its floor: a button, then a field or a button in
+     a list row, then a link inside a text (WCAG 2.5.8 asks 24 px). */
+  --target-min: max(34px, 40 * var(--p));
+  --target-compact: max(28px, 32 * var(--p));
+  --target-inline: 24px;
+  --field-min: var(--target-compact);
+  --icon: max(16px, 18 * var(--p));
+  --icon-small: max(12px, 14 * var(--p));
   /* Checkbox and radio boxes, and the switch: the mockups' sizes. */
   --control-size: 20px;
   --switch-width: 44px;
@@ -183,16 +209,15 @@
   --duration-word: 0.25s;
   --duration-fade: 0.6s;
   --duration-enter: 0.4s;
-  --duration-draw: 0.8s;
   --duration-caret: 1s;
-  --duration-boot: 1.2s;
+  --duration-turn: 1s;
   --duration-beat: 1.6s;
   --duration-shine: 1.8s;
 
   /* Type */
   --font-sans: "Saira", system-ui, sans-serif;
   --font-condensed: "Saira Condensed", "Saira", system-ui, sans-serif;
-  /* Code (a diff): the system's own, as the mockups; no font is shipped for it. */
+  /* Code (a tool's call): the system's own, as the mockups; no font is shipped for it. */
   --font-mono: ui-monospace, "SF Mono", Consolas, monospace;
   --weight-light: 300;
   --weight-regular: 400;
@@ -201,17 +226,14 @@
   --tracking-condensed: 0.06em;
   --tracking-button: 0.04em;
   --tracking-title: -0.015em;
-  --tracking-display: -0.02em;
 
-  --text-micro: 12px;
-  --text-small: 14px;
-  --text-body: 16px;
-  --text-heading: 20px;
-  --text-title: 28px;
-  --text-display: 44px;
-  --text-clock: 57px;
+  /* Five text sizes, each with its floor. */
+  --text-small: max(12px, 12 * var(--p));
+  --text-body: max(13px, 14 * var(--p));
+  --text-heading: max(15px, 17 * var(--p));
+  --text-subtitle: max(18px, 21 * var(--p));
+  --text-title: max(23px, 28 * var(--p));
 
-  --leading-tight: 1.1;
   --leading-title: 1.2;
   --leading-list: 1.35;
   --leading-answer: 1.4;

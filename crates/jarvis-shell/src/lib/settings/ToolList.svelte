@@ -9,6 +9,8 @@
   import { texts } from "../texts";
   import type { ToolLevel } from "../texts/plugins";
   import Button from "../ui/Button.svelte";
+  import Row from "../ui/Row.svelte";
+  import Segmented from "../ui/Segmented.svelte";
   import { LEVELS, toolLines } from "./tools";
 
   let {
@@ -46,26 +48,23 @@
 {:else}
   <ul class="tools">
     {#each lines as line (line.policy.name)}
-      <li class="tool">
-        <p class="what">
-          <span class="title">{line.title}</span>
-          <span class="risk" class:changes={line.risk !== "read"}>{line.riskText}</span>
-        </p>
-        <div class="levels" role="group" aria-label={line.title}>
-          {#each LEVELS as wanted (wanted)}
-            <button
-              type="button"
-              aria-pressed={line.level === wanted}
-              aria-disabled={busy}
-              onclick={() => {
-                if (!busy && line.level !== wanted) onlevel(line.policy, wanted);
-              }}
-            >
-              {texts.functions.levels[wanted]}
-            </button>
-          {/each}
-        </div>
-      </li>
+      <Row
+        as="li"
+        class="tool"
+        title={line.title}
+        help={line.riskText}
+        tone={line.risk === "read" ? null : "warning"}
+      >
+        {#snippet actions()}
+          <Segmented
+            options={LEVELS.map((wanted) => ({ value: wanted, label: texts.functions.levels[wanted] }))}
+            value={line.level}
+            disabled={busy}
+            onchoose={(wanted) => onlevel(line.policy, wanted)}
+            label={line.title}
+          />
+        {/snippet}
+      </Row>
     {/each}
   </ul>
   <div class="foot">
@@ -94,68 +93,10 @@
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
-  .tool {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-16);
-    align-items: center;
-    padding: var(--space-12) 0;
-    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .what {
-    margin: 0;
-    font-size: var(--text-body);
-  }
-
-  .title,
-  .risk {
-    display: block;
-  }
-
-  .risk {
-    font-size: var(--text-small);
-    color: var(--color-text-muted);
-  }
-
-  .risk.changes {
-    color: var(--color-warning);
-  }
-
-  .levels {
-    display: inline-flex;
-    border: var(--stroke-hairline) solid var(--color-line);
-    border-radius: var(--radius);
-  }
-
-  .levels button {
-    min-height: var(--target-compact);
-    padding: 0 var(--space-12);
-    font: inherit;
-    font-size: var(--text-small);
-    color: var(--color-text-soft);
-    background: transparent;
-    border: 0;
-    cursor: pointer;
-  }
-
-  .levels button + button {
-    border-left: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .levels button:hover {
-    background: var(--color-surface-raised);
-  }
-
-  .levels button[aria-pressed="true"] {
-    color: var(--color-on-accent);
-    font-weight: var(--weight-medium);
-    background: var(--color-accent);
-  }
-
-  .levels button[aria-disabled="true"] {
-    cursor: default;
-    opacity: var(--opacity-disabled);
+  /* The three choices cannot shrink: they narrow the title, never cover it. */
+  .tools :global(li.tool > .end) {
+    flex-shrink: 0;
+    max-width: none;
   }
 
   .foot {
@@ -172,11 +113,5 @@
 
   .problem {
     color: var(--color-danger);
-  }
-
-  @media (max-width: 520px) {
-    .tool {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 </style>

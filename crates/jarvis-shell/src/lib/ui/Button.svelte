@@ -1,13 +1,14 @@
 <script lang="ts" module>
   /** How strongly the button asks to be pressed. */
-  export type ButtonVariant = "primary" | "secondary" | "danger" | "warning";
-  /** `regular` is the mockups' 44 px target; `compact` sits in a list row. */
+  export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger" | "warning";
+  /** `compact` is the button of a screen; `regular` is the large one of an answer to give. */
   export type ButtonSize = "regular" | "compact";
 </script>
 
 <script lang="ts">
   // A button of the HUD: primary (cyan, filled), secondary (outlined) or danger
-  // (outlined in the error color), with chamfered corners. It holds no state:
+  // (outlined in the error color), with chamfered corners; quiet is a word in
+  // the accent, with no outline. It holds no state:
   // it shows what it is given and calls `onclick`. Its face is the condensed
   // one; a frame that sets `--button-font` and `--button-tracking` gives every
   // button inside it another.
@@ -25,15 +26,16 @@
 
   let {
     variant = "secondary",
-    size = "regular",
+    size = "compact",
     type = "button",
     children,
     ref = $bindable(),
+    class: extra,
     ...rest
   }: Props = $props();
 </script>
 
-<button bind:this={ref} {type} class="button {variant} {size}" {...rest}>
+<button bind:this={ref} {type} class={["button", variant, size, extra]} {...rest}>
   {@render children()}
 </button>
 
@@ -65,7 +67,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    z-index: -1;
+    z-index: var(--layer-under);
     border: var(--stroke-hairline) solid var(--button-edge, var(--color-line-strong));
     background: transparent;
     clip-path: var(--clip-chamfer-sm);
@@ -76,7 +78,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    z-index: -1;
+    z-index: var(--layer-under);
     background: var(--button-edge, var(--color-line-strong));
     clip-path: var(--clip-chamfer-edge-sm);
   }
@@ -95,7 +97,27 @@
   .compact {
     min-height: var(--target-compact);
     padding: 0 var(--space-12);
+    font-size: var(--text-body);
+  }
+
+  .quiet {
+    min-width: var(--target-inline);
+    min-height: var(--target-inline);
+    padding: 0;
+    color: var(--color-accent);
+    font-family: var(--font-sans);
     font-size: var(--text-small);
+    font-weight: var(--weight-regular);
+    letter-spacing: normal;
+  }
+
+  .quiet::before,
+  .quiet::after {
+    display: none;
+  }
+
+  .quiet:hover:not(:disabled, [aria-disabled="true"]) {
+    text-decoration: underline;
   }
 
   .primary {
@@ -135,7 +157,7 @@
   }
 
   .warning:hover::before {
-    background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+    background: var(--color-warning-fill);
   }
 
   .button:disabled,

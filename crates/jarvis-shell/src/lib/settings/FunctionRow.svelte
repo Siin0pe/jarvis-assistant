@@ -1,9 +1,10 @@
 <script lang="ts">
-  // One line of the list in « Fonctions », shaped as a `SwitchRow`: the
+  // One line of the list in « Fonctions »: the
   // name and « N outils · activée » open the function's page, and its
   // switch sits on the right. A connection's line has no switch: it is
   // connected from its page. The chosen line is filled.
-  import Switch from "../ui/Switch.svelte";
+  import CoreSwitch from "../ui/CoreSwitch.svelte";
+  import Row from "../ui/Row.svelte";
 
   let {
     name,
@@ -30,87 +31,53 @@
     /** The user moved the switch to `on`. */
     onswitch?: (on: boolean) => void;
   } = $props();
-
-  /**
-   * The drawn position: the core's. A move is put back at once and only
-   * asked for; the switch moves when `on` does.
-   */
-  let shown = $derived(on ?? false);
 </script>
 
-<li class="item" class:chosen class:off={on === false}>
-  <button type="button" class="row" aria-current={chosen ? "true" : undefined} onclick={onchoose}>
-    <span class="name">{name}</span>
-    <span class="detail" class:problem>{line}</span>
-  </button>
-  {#if on !== null}
-    <Switch
-      bind:checked={shown}
-      label={name}
-      pending={switching}
-      onchange={() => {
-        const wanted = shown;
-        shown = on ?? false;
-        onswitch?.(wanted);
-      }}
-    />
-  {/if}
-</li>
+{#snippet toggle()}
+  <CoreSwitch checked={on ?? false} label={name} pending={switching} onchange={(wanted) => onswitch?.(wanted)} />
+{/snippet}
+
+<Row
+  as="li"
+  class={["function-row", "item", { chosen, off: on === false }]}
+  title={name}
+  help={line}
+  tone={problem ? "problem" : null}
+  current={chosen}
+  {onchoose}
+  control={on === null ? undefined : toggle}
+/>
 
 <style>
-  .item {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-16);
-    align-items: center;
-    padding-right: var(--space-12);
-    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
-    border-radius: var(--radius);
+  /* Over the row's own padding and ground: the chosen line is filled, and
+     its button reaches the line's edges. */
+  :global(li.row.function-row) {
+    padding: 0 var(--space-12) 0 0;
   }
 
-  .item:hover {
-    background: var(--color-surface-raised);
-  }
-
-  .item.chosen {
-    background: var(--color-accent-fill);
-  }
-
-  .row {
-    display: block;
+  :global(li.row.function-row .choose) {
     min-height: var(--target-min);
     padding: var(--space-12);
-    font: inherit;
-    color: var(--color-text);
-    text-align: left;
-    background: transparent;
-    border: 0;
-    border-radius: var(--radius);
-    cursor: pointer;
   }
 
-  .row:focus-visible {
-    outline: var(--focus-ring);
+  :global(li.row.function-row .choose:focus-visible) {
     outline-offset: calc(-1 * var(--focus-offset));
   }
 
-  .name {
-    display: block;
-    font-size: var(--text-body);
-    font-weight: var(--weight-semibold);
-  }
-
-  .detail {
-    display: block;
-    font-size: var(--text-small);
+  :global(li.row.function-row .help:not(.problem)) {
     color: var(--color-text-soft);
   }
 
-  .off .detail {
+  /* A function switched off reads quieter than one that is on. */
+  :global(li.row.function-row.off .help:not(.problem)) {
     color: var(--color-text-muted);
   }
 
-  .detail.problem {
-    color: var(--color-danger);
+  :global(li.row.function-row:hover) {
+    background: var(--color-accent-fill);
+  }
+
+  :global(li.row.function-row.chosen) {
+    background: var(--color-surface-raised);
   }
 </style>

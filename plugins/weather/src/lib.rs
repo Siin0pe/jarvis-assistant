@@ -1,6 +1,7 @@
-//! `jarvis.weather`, Jarvis's weather plugin (JAR-542, ADR-0185): an MCP
-//! server with no tool, which reads the weather of the user's city from
-//! Open-Meteo and pushes it to the core, repeated each minute.
+//! `jarvis.weather`, Jarvis's weather plugin (JAR-542, ADR-0185, ADR-0210):
+//! an MCP server with no tool, which reads the weather of the user's city
+//! from Open-Meteo and pushes its line under the clock, repeated each
+//! minute.
 
 #![forbid(unsafe_code)]
 
@@ -16,8 +17,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub use client::{Config, ReadError};
 use jarvis_protocol::{
-    NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PLUGIN_WEATHER_METHOD,
-    PluginNotice, PluginNoticeClear, PluginWeather, Timestamp,
+    HomeLine, HomeOpen, Localized, NoticeLevel, PLUGIN_HOME_LINE_METHOD,
+    PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PluginHomeLine, PluginNotice,
+    PluginNoticeClear, Timestamp,
 };
 use rmcp::model::{
     CustomNotification, ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
@@ -29,11 +31,14 @@ use tokio::sync::Mutex;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
 use client::OpenMeteo;
-use watch::{Turn, Watch};
+use watch::{Reading, Turn, Watch};
 
 /// The pause between two turns: the core keeps a reading a full queue
 /// dropped until the next one (ADR-0151, point 4).
 const TURN: Duration = Duration::from_secs(60);
+
+/// A reading this old is no longer the weather (docs/rules/numbers.md).
+const STALE_AFTER_MS: u64 = 60 * 60 * 1_000;
 
 /// The weather plugin's MCP server.
 #[derive(Debug, Clone)]
@@ -91,21 +96,29 @@ impl ServerHandler for WeatherServer {
 
 /// Takes a turn each [`TURN`] until the client is gone.
 async fn run(mut watch: Watch, peer: Peer<RoleServer>) {
-    // An earlier run may have said that its city names no place.
-    let mut clear = notification(
-        PLUGIN_NOTICE_CLEAR_METHOD,
-        &PluginNoticeClear {
-            tag: UNKNOWN_CITY.to_owned(),
-        },
-    );
+    // An earlier run may have said that its city names no place or several.
+    let mut clear = vec![clear_notice(UNKNOWN_CITY), clear_notice(SEVERAL_CITIES)];
     loop {
         let (cleared, pushed) = match watch.turn(now()).await {
-            Turn::Nothing => (None, None),
+            Turn::Nothing => (Vec::new(), None),
             Turn::Reading(reading) => (
-                clear.take(),
-                notification(PLUGIN_WEATHER_METHOD, &PluginWeather { reading }),
+                std::mem::take(&mut clear).into_iter().flatten().collect(),
+                notification(
+                    PLUGIN_HOME_LINE_METHOD,
+                    &PluginHomeLine {
+                        line: Some(home_line(&reading)),
+                    },
+                ),
             ),
-            Turn::UnknownCity => (None, notification(PLUGIN_NOTICE_METHOD, &unknown_city())),
+            // The other city notice, left by an earlier run, goes.
+            Turn::UnknownCity => (
+                clear_notice(SEVERAL_CITIES).into_iter().collect(),
+                notification(PLUGIN_NOTICE_METHOD, &unknown_city()),
+            ),
+            Turn::SeveralCities(places) => (
+                clear_notice(UNKNOWN_CITY).into_iter().collect(),
+                notification(PLUGIN_NOTICE_METHOD, &several_cities(&places)),
+            ),
         };
         for notification in cleared.into_iter().chain(pushed) {
             let sent = peer
@@ -119,8 +132,36 @@ async fn run(mut watch: Watch, peer: Peer<RoleServer>) {
     }
 }
 
+/// The line under the clock: the reading's time as its marker, the
+/// temperature, sky and place as its text, the licence's link on a click,
+/// and the hour after which the reading is too old.
+fn home_line(reading: &Reading) -> HomeLine {
+    let lead = jiff::Timestamp::from_millisecond(
+        i64::try_from(reading.read_at_ms.get()).unwrap_or(i64::MAX),
+    )
+    .ok()
+    .map(|time| {
+        let time = time
+            .to_zoned_datetime(jiff::tz::TimeZone::system())
+            .strftime("%H:%M")
+            .to_string();
+        Localized::en_fr(time.clone(), time)
+    });
+    HomeLine {
+        lead,
+        text: words::line(reading.temperature_c, reading.sky, &reading.place),
+        until_ms: Some(Timestamp::new(
+            reading.read_at_ms.get().saturating_add(STALE_AFTER_MS),
+        )),
+        open: Some(HomeOpen::Credit),
+    }
+}
+
 /// The tag of the notice of a city no place has.
 const UNKNOWN_CITY: &str = "unknown-city";
+
+/// The tag of the notice of a city several places bear.
+const SEVERAL_CITIES: &str = "several-cities";
 
 /// The notice of a city no place has.
 fn unknown_city() -> PluginNotice {
@@ -131,6 +172,27 @@ fn unknown_city() -> PluginNotice {
         actions: Vec::new(),
         tag: Some(UNKNOWN_CITY.to_owned()),
     }
+}
+
+/// The notice of a city several places bear, with their labels.
+fn several_cities(places: &[String]) -> PluginNotice {
+    PluginNotice {
+        level: NoticeLevel::Error,
+        text: words::several_cities(places),
+        spoken: true,
+        actions: Vec::new(),
+        tag: Some(SEVERAL_CITIES.to_owned()),
+    }
+}
+
+/// The removal of the notice tagged `tag`.
+fn clear_notice(tag: &str) -> Option<CustomNotification> {
+    notification(
+        PLUGIN_NOTICE_CLEAR_METHOD,
+        &PluginNoticeClear {
+            tag: tag.to_owned(),
+        },
+    )
 }
 
 fn notification(method: &str, params: &impl serde::Serialize) -> Option<CustomNotification> {

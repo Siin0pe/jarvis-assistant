@@ -3,11 +3,10 @@
 //! vision projector (EF-09).
 //!
 //! `screen.list` gives the screens, numbered left to right with their name,
-//! size and place. `screen.look { screen, x, y, width, height }` captures one
-//! screen (the active window's by default, or a number from the list) or
-//! `"all"` of them; the four other arguments give a zone in pixels from the
-//! chosen screen's top-left corner, and leaving them out captures the whole
-//! screen. The arguments are parsed with `deny_unknown_fields`, the zone is
+//! size and place. `screen.look { target, x, y, width, height }` captures the
+//! screen of the active window, one screen by its number, or all of them; the
+//! four other arguments give a zone in pixels from the chosen screen's
+//! top-left corner, and leaving them out captures the whole screen. The arguments are parsed with `deny_unknown_fields`, the zone is
 //! checked against the captured screen before it is cut, and each capture is
 //! brought within its share of the look's visual tokens ([`shrink`]) before
 //! it goes as an MCP image content holding a PNG.
@@ -80,9 +79,9 @@ mod tests {
                 .expect("the tool is declared")
         };
         let look = tool("screen.look");
-        assert!(look.access.reads_only());
+        assert!(!look.effect.changes);
         assert!(look.untrusted_output);
         let list = tool("screen.list");
-        assert!(list.access.reads_only());
+        assert!(!list.effect.changes);
     }
 }

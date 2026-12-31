@@ -12,6 +12,7 @@
   import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import ProgressBar from "../ui/ProgressBar.svelte";
+  import Row from "../ui/Row.svelte";
   import StatusBadge from "../ui/StatusBadge.svelte";
   import { installRows, progressText, progressValue, remainingText, rowSize } from "./onboarding";
 
@@ -116,16 +117,15 @@
 
   <ul class="items">
     {#each rows as row (row.key)}
-      <li>
-        <div class="row">
-          <span class="name">{row.label}</span>
-          <span class="bytes num">{rowSize(row)}</span>
-          <StatusBadge badge={row.state} still={true} />
-        </div>
+      <Row as="li" title={row.label}>
         {#if row.reason !== null}
           <p class="reason" role="alert">{row.reason}</p>
         {/if}
-      </li>
+        {#snippet actions()}
+          <span class="bytes num">{rowSize(row)}</span>
+          <StatusBadge badge={row.state} still={true} />
+        {/snippet}
+      </Row>
     {/each}
   </ul>
 
@@ -211,10 +211,6 @@
     margin-top: var(--space-12);
   }
 
-  .compact .items li {
-    padding: var(--space-8) 0;
-  }
-
   .compact .state-line,
   .compact .problem {
     margin-top: var(--space-12);
@@ -234,23 +230,6 @@
     margin: var(--space-32) 0 0;
     padding: 0;
     list-style: none;
-  }
-
-  .items li {
-    padding: var(--space-16) 0;
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .items li:last-child {
-    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: baseline;
-    gap: var(--space-16);
-    line-height: 22px;
   }
 
   .bytes {

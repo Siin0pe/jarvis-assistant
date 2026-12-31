@@ -21,7 +21,7 @@
   import Button from "../ui/Button.svelte";
   import Checkbox from "../ui/Checkbox.svelte";
   import Select from "../ui/Select.svelte";
-  import SettingRow from "../ui/SettingRow.svelte";
+  import Row from "../ui/Row.svelte";
   import Switch from "../ui/Switch.svelte";
   import { newest } from "./revision";
   import { playSample as playShippedSample, type PlaySample } from "./voice-sample";
@@ -224,7 +224,7 @@
   {:else}
     {#key resets}
       <div class="rows">
-        <SettingRow label={texts.voice.wakeWord} help={wakeWordHelp}>
+        <Row title={texts.voice.wakeWord} help={wakeWordHelp}>
           {#snippet control(id, helpId)}
             <Checkbox
               {id}
@@ -233,8 +233,8 @@
               onchange={(event) => void change({ wakeWord: checked(event) })}
             />
           {/snippet}
-        </SettingRow>
-        <SettingRow label={texts.voice.pushToTalk} help={texts.voice.pushToTalkHelp}>
+        </Row>
+        <Row title={texts.voice.pushToTalk} help={texts.voice.pushToTalkHelp}>
           {#snippet control(id, helpId)}
             <Checkbox
               {id}
@@ -243,13 +243,13 @@
               onchange={(event) => void change({ pushToTalk: checked(event) })}
             />
           {/snippet}
-        </SettingRow>
-        <SettingRow label={texts.voice.voiceOutput}>
+        </Row>
+        <Row title={texts.voice.voiceOutput}>
           {#snippet control(id)}
             <Switch {id} bind:checked={outputShown} onchange={moveOutput} />
           {/snippet}
-        </SettingRow>
-        <SettingRow label={texts.voice.voice} help={voiceHelp}>
+        </Row>
+        <Row title={texts.voice.voice} help={voiceHelp}>
           {#snippet control(id, helpId)}
             <Select
               {id}
@@ -260,8 +260,8 @@
               onchange={(event) => void change({ voices: withVoice(shown, valueOf(event)) })}
             />
           {/snippet}
-        </SettingRow>
-        <SettingRow label={texts.voice.microphone} help={microphoneHelp}>
+        </Row>
+        <Row title={texts.voice.microphone} help={microphoneHelp}>
           {#snippet control(id, helpId)}
             <div class="devices">
               <Select
@@ -277,7 +277,7 @@
               {/if}
             </div>
           {/snippet}
-        </SettingRow>
+        </Row>
         {#if processed}
           <div class="warning">
             <ProcessedMicrophone
@@ -331,7 +331,6 @@
     flex-direction: column;
     align-items: center;
     text-align: center;
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
   .warning :global(.processed) {

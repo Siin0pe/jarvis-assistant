@@ -1,12 +1,11 @@
 //! The audio of the utterance under way, kept for the second pass of the
 //! medium and heavy recognition models (ADR-0100): once the stream ends a
 //! request, the second pass transcribes that audio again, and its text is
-//! the request. A short answer keeps the stream's text, which is told the
-//! user's language and which the short answers' rules read; so does a stop,
-//! obeyed without waiting; so does an utterance past
-//! [`SECOND_PASS_LONGEST`], whose second pass would hold the listening
-//! thread too long, and one that began on Jarvis's echo, whose words after
-//! the echo only the stream's text tells apart.
+//! the request (ADR-0211). The stream's text stands for a stop, obeyed
+//! without waiting; for an utterance past [`SECOND_PASS_LONGEST`], whose
+//! second pass would hold the listening thread too long; for one that began
+//! on Jarvis's echo, whose words after the echo only the stream's text tells
+//! apart; and when the second pass hears no word.
 
 use std::time::Duration;
 
@@ -17,7 +16,7 @@ use jarvis_protocol::stop_words::STOP;
 use crate::echo::words;
 use crate::stt::{Endpointer, SttEngine};
 use crate::vad::{SAMPLE_RATE, samples_in};
-use crate::wake::Addressing;
+use crate::wake::keys;
 
 /// The longest utterance the second pass transcribes again: Canary takes
 /// about 1.2 s for it with two threads on a Ryzen 5 5500X3D, well within
@@ -27,14 +26,10 @@ use crate::wake::Addressing;
 /// [stt-models.md]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/research/stt-models.md
 pub(super) const SECOND_PASS_LONGEST: Duration = Duration::from_secs(8);
 
-/// The fewest words of the stream's text the second pass transcribes
-/// again: « stop », « oui » or « non merci » keep the stream's.
-pub(super) const SECOND_PASS_FEWEST_WORDS: usize = 3;
-
 /// Whether `text` is nothing but « stop » and Jarvis's name, one stop at
 /// least: « Jarvis, stop, stop ».
 fn only_stops(text: &str) -> bool {
-    let said = Addressing::keys(text);
+    let said = keys(text);
     said.iter().any(|word| word == STOP)
         && said.iter().all(|word| word == STOP || is_spoken_name(word))
 }
@@ -43,7 +38,7 @@ fn only_stops(text: &str) -> bool {
 /// « Jarvis, stop le minuteur ».
 #[must_use]
 pub fn opens_on_stop(text: &str) -> bool {
-    let said = Addressing::keys(text);
+    let said = keys(text);
     let name = said.iter().take_while(|word| is_spoken_name(word)).count();
     said.get(name).is_some_and(|word| word == STOP)
 }
@@ -90,47 +85,23 @@ impl Whole {
         self.audio.extend_from_slice(samples);
     }
 
-    /// The second pass's text for the utterance whose stream text is
-    /// `text`, in `lang`; `None` when the stream's text stands. `echo_words`
-    /// of Jarvis's echo were taken out of it.
-    pub(super) fn again(
-        &self,
-        endpointer: &mut Endpointer<Box<dyn SttEngine>>,
-        text: &str,
-        lang: Lang,
-        echo_words: usize,
-    ) -> Option<String> {
-        if self.over || self.audio.is_empty() || echo_words > 0 {
-            return None;
-        }
-        if words(text, lang).len() < SECOND_PASS_FEWEST_WORDS || only_stops(text) {
-            return None;
-        }
-        endpointer.retranscribe(&self.audio)
-    }
-
-    /// The request of a call whose stream text is `text` and whose request
-    /// the stream read as `request`: the second pass's, when it reads a
-    /// call with a request too, otherwise `request`. A request that is
-    /// only a stop is not read again, whatever greets Jarvis before it.
+    /// The request of the utterance whose stream text is `text`, in `lang`:
+    /// the second pass's text, or `text` where it stands. `echo_words` of
+    /// Jarvis's echo were taken out of it.
     pub(super) fn request(
         &self,
         endpointer: &mut Endpointer<Box<dyn SttEngine>>,
         text: &str,
         lang: Lang,
         echo_words: usize,
-        request: String,
     ) -> String {
-        if only_stops(&request) {
-            return request;
+        if self.over || self.audio.is_empty() || echo_words > 0 || only_stops(text) {
+            return text.to_owned();
         }
-        match self
-            .again(endpointer, text, lang, echo_words)
-            .map(|again| Addressing::read(&again))
-        {
-            Some(Addressing::Call { request: again }) if !again.is_empty() => again,
-            _ => request,
-        }
+        endpointer
+            .retranscribe(&self.audio)
+            .filter(|again| !words(again, lang).is_empty())
+            .unwrap_or_else(|| text.to_owned())
     }
 }
 

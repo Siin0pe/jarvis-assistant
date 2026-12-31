@@ -1,7 +1,7 @@
 //! The manifest is what the permission gate reads: every tool listed, the
 //! readers read-only, nothing asked on a card, no right outside its own file.
 
-use jarvis_protocol::PluginManifest;
+use jarvis_protocol::{PluginManifest, ToolAsk};
 
 const MANIFEST: &str = include_str!("../../jarvis-plugin.toml");
 
@@ -24,9 +24,9 @@ fn the_readers_read_and_the_plugin_sends_nothing() {
         .map(|tool| {
             (
                 tool.name.as_str(),
-                tool.access.reads_only(),
+                !tool.effect.changes,
                 tool.untrusted_output,
-                tool.confirm.is_some(),
+                tool.effect.ask != ToolAsk::Never,
             )
         })
         .collect();

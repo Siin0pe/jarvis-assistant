@@ -23,7 +23,7 @@ use super::Orchestrator;
 use super::spoken::SpokenAt;
 use super::state::{OpenRequest, Shared};
 use super::turn_log::TurnLog;
-use crate::direct_command::{Refusal, StepVerb, without_hesitations, without_name};
+use crate::direct_command::{without_hesitations, without_name};
 use crate::sessions::only_loads;
 
 /// Longest time from a turn's start to speech that goes on with its
@@ -46,13 +46,6 @@ fn cuts(word: &str) -> bool {
 
 /// Whether `rest`, in `lang`, takes back the request it follows.
 fn takes_back(rest: &str, lang: Lang) -> bool {
-    // « ne le supprime pas », « tu peux annuler ».
-    if matches!(
-        Refusal::recognize(rest),
-        Some(Refusal::Plain | Refusal::Verb(StepVerb::Cancel))
-    ) {
-        return true;
-    }
     let heard = without_hesitations(rest);
     let words: Vec<&str> = heard
         .iter()

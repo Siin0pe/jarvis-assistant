@@ -2,8 +2,8 @@ use std::io;
 use std::path::PathBuf;
 
 use jarvis_protocol::{
-    Localized, PathLookup, PermissionRule, PluginId, ToolAccess, ToolCallId, ToolLabel, ToolPolicy,
-    ToolRules,
+    Localized, PathLookup, PermissionRule, PluginId, ToolAsk, ToolCallId, ToolEffect, ToolLabel,
+    ToolPolicy, ToolRules,
 };
 use serde_json::json;
 
@@ -12,6 +12,34 @@ use super::*;
 mod asked;
 mod filled;
 mod said;
+
+const READ_EFFECT: ToolEffect = ToolEffect {
+    changes: false,
+    reversible: true,
+    leaves: false,
+    ask: ToolAsk::Never,
+};
+
+const CHANGE_EFFECT: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: true,
+    leaves: false,
+    ask: ToolAsk::Never,
+};
+
+const DELETE_EFFECT: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: false,
+    leaves: false,
+    ask: ToolAsk::Default,
+};
+
+const EACH_TIME_EFFECT: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: false,
+    leaves: true,
+    ask: ToolAsk::EachTime,
+};
 
 /// Resolves a path to itself, after the folder `/real` stands in for
 /// the link `/link`; refuses a relative path.
@@ -118,9 +146,9 @@ fn delete_policy() -> ToolPolicy {
     ToolPolicy {
         ids: Vec::new(),
         name: "files.delete".to_owned(),
-        confirm: Some(PermissionReason::DeleteFile),
+        effect: DELETE_EFFECT,
         confirm_when: None,
-        access: ToolAccess::Changes,
+        shallow: false,
         summary: Some(summary("Delete {/path}", "Supprimer {/path}")),
         paths: vec!["/path".to_owned()],
         path_lookup: None,
@@ -134,6 +162,7 @@ fn delete_policy() -> ToolPolicy {
         receipt: None,
         suggestion: None,
         label: None,
+        card: Vec::new(),
     }
 }
 
@@ -246,7 +275,7 @@ fn jarvis_data_folder_is_refused_whatever_the_rules_and_the_list() {
     let assessed = assess_in(
         delete("/data/jarvis/permissions.toml"),
         &ToolPolicy {
-            confirm: None,
+            effect: CHANGE_EFFECT,
             ..delete_policy()
         },
         &settings(&[allow]),
@@ -270,7 +299,8 @@ fn the_tool_gets_the_canonical_path_that_was_checked() {
     ));
     assert_eq!(planned.call.arguments, json!({ "path": "/real/a.txt" }));
     assert_eq!(planned.summary, "Supprimer /real/a.txt");
-    assert_eq!(planned.reason, Some(PermissionReason::DeleteFile));
+    assert_eq!(planned.reason, None);
+    assert_eq!(planned.effect, DELETE_EFFECT);
     assert!(planned.needs_validation);
     assert_eq!(planned.call.decision, Some(Decision::Ask));
 }
@@ -306,7 +336,7 @@ fn each_tool_asks_by_default_only_with_a_reason_to_confirm() {
     // Neither confirms: one only reads, one changes something.
     let read = plain("files.read");
     let write = ToolPolicy {
-        access: ToolAccess::Changes,
+        effect: CHANGE_EFFECT,
         ..plain("files.write")
     };
     // Its default, then « Toujours », then « Demander ».
@@ -348,13 +378,9 @@ fn an_allow_rule_skips_the_card_and_a_deny_rule_refuses() {
 fn reads_policy(shallow: bool) -> ToolPolicy {
     ToolPolicy {
         name: "files.list".to_owned(),
-        access: if shallow {
-            ToolAccess::ReadsShallow
-        } else {
-            ToolAccess::Reads
-        },
+        effect: READ_EFFECT,
+        shallow,
         summary: Some(summary("Read {/path}", "Lire {/path}")),
-        confirm: None,
         ..delete_policy()
     }
 }
@@ -449,9 +475,9 @@ fn plain(name: &str) -> ToolPolicy {
     ToolPolicy {
         ids: Vec::new(),
         name: name.to_owned(),
-        confirm: None,
+        effect: READ_EFFECT,
         confirm_when: None,
-        access: ToolAccess::Reads,
+        shallow: false,
         summary: None,
         paths: Vec::new(),
         path_lookup: None,
@@ -465,6 +491,7 @@ fn plain(name: &str) -> ToolPolicy {
         receipt: None,
         suggestion: None,
         label: None,
+        card: Vec::new(),
     }
 }
 
@@ -492,8 +519,7 @@ impl PathResolver for SpokenPaths {
 fn open_folder_policy() -> ToolPolicy {
     ToolPolicy {
         name: "folder.open".to_owned(),
-        access: ToolAccess::Changes,
-        confirm: None,
+        effect: CHANGE_EFFECT,
         path_lookup: Some(PathLookup::SpokenFolders),
         summary: Some(summary("Open {/path}", "Ouvrir {/path}")),
         ..delete_policy()
@@ -513,8 +539,7 @@ fn reads_and_declared_spoken_lookup_resolve_dictated_folders() {
     let off = settings(&[]);
     let search_policy = ToolPolicy {
         name: "files.search".to_owned(),
-        access: ToolAccess::ChangesNothing,
-        confirm: None,
+        effect: READ_EFFECT,
         summary: Some(summary("Search {/path}", "Chercher dans {/path}")),
         ..delete_policy()
     };
@@ -562,12 +587,12 @@ fn changing_tools_without_declared_spoken_lookup_stay_exact() {
     // when named `system.open_folder`: the manifest decides, never a tool name.
     let write_policy = ToolPolicy {
         name: "files.write".to_owned(),
-        confirm: None,
+        effect: CHANGE_EFFECT,
         ..delete_policy()
     };
     let move_policy = ToolPolicy {
         name: "files.move".to_owned(),
-        confirm: None,
+        effect: CHANGE_EFFECT,
         paths: vec!["/from".to_owned(), "/to".to_owned()],
         ..delete_policy()
     };

@@ -1,6 +1,6 @@
 # ADR-0193: Remove follow-up journal cues and account-relinking verbs
 
-- Status: Proposed
+- Status: Proposed; the last sentence of point 1 superseded by [ADR-0209](ADR-0209-no-word-rule-for-a-request-asked-again.md)
 - Date: 2026-12-29
 - Ticket: JAR-717
 - Amends: point 4 of [ADR-0097](ADR-0097-follow-up-hears-every-reply.md), point 8 of [ADR-0134](ADR-0134-account-linked-for-a-request.md), and point 4 of [ADR-0171](ADR-0171-remove-keyword-guesses.md)

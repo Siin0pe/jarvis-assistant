@@ -2,8 +2,8 @@
 //! it to the core.
 
 use jarvis_protocol::{
-    Lang, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PluginNoticeClear, PluginNoticeMessage,
-    UpcomingItem,
+    HomeLine, HomeOpen, Lang, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PluginNoticeClear,
+    PluginNoticeMessage,
 };
 use serde_json::json;
 
@@ -261,14 +261,14 @@ async fn reminders_not_shown_to_a_client_gone_stay_due() {
 }
 
 /// The next message that says what comes next, the notices rung aside.
-async fn pushed(notices: &mut mpsc::Receiver<PluginNoticeMessage>) -> Option<UpcomingItem> {
+async fn pushed(notices: &mut mpsc::Receiver<PluginNoticeMessage>) -> Option<HomeLine> {
     loop {
         let message = tokio::time::timeout(MAX_SLEEP * 2, notices.recv())
             .await
             .expect("a message")
             .expect("open");
-        if let PluginNoticeMessage::Upcoming(upcoming) = message {
-            return upcoming.next;
+        if let PluginNoticeMessage::Home(home) = message {
+            return home.line;
         }
     }
 }
@@ -305,12 +305,17 @@ async fn the_next_reminder_is_pushed() {
     }
     let (_folder, mut notices, stop) = scheduled(&store, 0);
     let next = pushed(&mut notices).await.expect("something to come");
-    assert_eq!(next.title, "payer le loyer");
+    assert_eq!(next.text.get(Lang::Fr), "payer le loyer");
+    assert_eq!(next.open, Some(HomeOpen::Window));
+    assert!(next.lead.is_some());
     let expected = "2026-12-02T08:00:00+01:00"
         .parse::<jiff::Timestamp>()
         .expect("a time")
         .as_millisecond();
-    assert_eq!(i64::try_from(next.at_ms.get()), Ok(expected));
+    assert_eq!(
+        i64::try_from(next.until_ms.expect("an end").get()),
+        Ok(expected)
+    );
     stop.cancel();
 }
 
@@ -386,7 +391,7 @@ async fn an_unreadable_reminder_sends_one_error_notice_per_episode_and_keeps_run
             .expect("created");
     }
     let next = pushed(&mut notices).await.expect("scheduler recovered");
-    assert_eq!(next.title, "appeler Paul");
+    assert_eq!(next.text.get(Lang::Fr), "appeler Paul");
 
     // A new failure after recovery sends a new error notice (episode rearmed).
     reminders
@@ -467,7 +472,7 @@ async fn a_failed_save_sends_one_error_notice_and_retries_until_it_succeeds() {
         .expect("upcoming still sent")
         .expect("open");
     assert!(
-        matches!(&upcoming, PluginNoticeMessage::Upcoming(u) if u.next.is_none()),
+        matches!(&upcoming, PluginNoticeMessage::Home(home) if home.line.is_none()),
         "{upcoming:?}"
     );
 
@@ -478,7 +483,7 @@ async fn a_failed_save_sends_one_error_notice_and_retries_until_it_succeeds() {
         .expect("next turn")
         .expect("open");
     assert!(
-        matches!(next_turn, PluginNoticeMessage::Upcoming(_)),
+        matches!(next_turn, PluginNoticeMessage::Home(_)),
         "expected no duplicate error notice, got {next_turn:?}"
     );
 
@@ -492,7 +497,7 @@ async fn a_failed_save_sends_one_error_notice_and_retries_until_it_succeeds() {
         .expect("turn after restore")
         .expect("open");
     assert!(
-        matches!(saved_turn, PluginNoticeMessage::Upcoming(_)),
+        matches!(saved_turn, PluginNoticeMessage::Home(_)),
         "{saved_turn:?}"
     );
     let loaded = Store::load(&path).expect("saved on retry");

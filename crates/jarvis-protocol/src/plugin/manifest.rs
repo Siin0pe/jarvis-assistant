@@ -9,19 +9,15 @@
 //! spec's example used `snake_case`, see ADR-0012). Unknown fields are
 //! refused so a typo never silently drops a setting.
 
-use std::fmt;
-
-use serde::de::value::MapAccessDeserializer;
-use serde::de::{MapAccess, Visitor};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::access::{MailUse, PathLookup, ToolAccess};
-use super::interface::FrontSurface;
+use super::access::{MailUse, PathLookup, ToolEffect};
+use super::card::CardField;
+use super::interface::{FrontSurface, HomeSurface, english_or_table};
 use super::settings::SettingDecl;
 use crate::ids::PluginId;
 use crate::tool::{Localized, ToolLabel};
-use crate::verdict::PermissionReason;
 
 /// Plugin API line supported by this build (ENF-06). A plugin of API 1 stays
 /// compatible across the whole 1.x line.
@@ -29,33 +25,6 @@ pub const PLUGIN_API: &str = "1";
 
 /// The longest suggestion phrase of a tool, in characters (JAR-544).
 pub const SUGGESTION_MAX_CHARS: usize = 32;
-
-/// A text written as one English string, as a plugin without translations
-/// does, or as a table per language.
-fn english_or_table<'de, D>(deserializer: D) -> Result<Localized, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    struct Text;
-
-    impl<'de> Visitor<'de> for Text {
-        type Value = Localized;
-
-        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-            formatter.write_str("a string or a table of texts per language")
-        }
-
-        fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<Localized, E> {
-            Ok(Localized::new(text))
-        }
-
-        fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Localized, A::Error> {
-            Localized::deserialize(MapAccessDeserializer::new(map))
-        }
-    }
-
-    deserializer.deserialize_any(Text)
-}
 
 /// A plugin manifest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -68,6 +37,10 @@ pub struct PluginManifest {
     pub engine: Option<EngineSurface>,
     /// Front surface: the plugin's window.
     pub front: Option<FrontSurface>,
+    /// The line the function declares under the clock (`[home]`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub home: Option<HomeSurface>,
     /// Settings the user fills in the HUD (`[[settings]]`).
     #[serde(default)]
     pub settings: Vec<SettingDecl>,
@@ -153,12 +126,6 @@ pub enum PluginPermission {
     Screen,
     /// System commands.
     SystemCommands,
-    /// Word, `PowerPoint` and Excel documents.
-    Office,
-    /// The mailbox.
-    Mail,
-    /// The agenda.
-    Agenda,
     /// The clipboard (selected text).
     Clipboard,
     /// The conversation: requests and answers, and notices.
@@ -192,20 +159,21 @@ pub struct EngineSurface {
 pub struct ToolPolicy {
     /// Tool name, as listed by the MCP server.
     pub name: String,
-    /// Why the tool needs confirmation, if it does (rule 2). It gives the
-    /// tool's default permission: « Demander » with a reason, « Toujours »
-    /// without (ADR-0084).
-    pub confirm: Option<PermissionReason>,
-    /// Confirm only when this argument is present and not empty, for
-    /// example `/attendees` for an event that invites people; needs
-    /// `confirm`.
-    pub confirm_when: Option<String>,
-    /// What the tool does to the user's data: one value, so a combination
-    /// the gate cannot judge (a shallow tool that writes, a read that changes
-    /// nothing besides) cannot be written. A tool that changes something is
-    /// the default.
+    /// What the tool does, in neutral terms: whether it changes something,
+    /// whether that change is reversible, whether it leaves the computer and
+    /// when it asks. An absent or unreadable effect reads as a change that
+    /// cannot be taken back, leaves the computer and asks every time.
     #[serde(default)]
-    pub access: ToolAccess,
+    pub effect: ToolEffect,
+    /// Confirm only when this argument is present and not empty, for
+    /// example `/attendees` for an event that invites people; needs an
+    /// effect that asks (`effect.ask` is not `never`).
+    pub confirm_when: Option<String>,
+    /// Whether the tool reads one level only, the path it is given and what
+    /// is directly in it, never what is below (ADR-0054). Only for a tool
+    /// that does not change anything (`effect.changes` is `false`).
+    #[serde(default)]
+    pub shallow: bool,
     /// Template of the sentence shown on the plan and the card, in each
     /// language, with arguments as JSON pointers in braces, for example
     /// `{ en = "Delete {/path}", fr = "Supprimer {/path}" }`. It names what
@@ -216,8 +184,8 @@ pub struct ToolPolicy {
     /// done, in the past, for example
     /// `{ en = "Reminder cancelled", fr = "Rappel annulé" }`. The core adds
     /// the name of an object the call names by its id (ADR-0132). Only for a
-    /// tool that changes something (`changes`); without it, the receipt
-    /// says the summary is done.
+    /// tool that changes something (`effect.changes`); without it, the
+    /// receipt says the summary is done.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub receipt: Option<Localized>,
@@ -229,19 +197,18 @@ pub struct ToolPolicy {
     pub label: Option<ToolLabel>,
     /// JSON pointers of the arguments that are paths, for example `/path`.
     /// The gate canonicalizes them, checks the protected folders (rule 1) and
-    /// sends the canonical values to the tool. For a tool whose access is not
-    /// `readsShallow`, a path that holds a guarded folder is judged too
+    /// sends the canonical values to the tool. For a tool that is not
+    /// `shallow`, a path that holds a guarded folder is judged too
     /// (ADR-0054): give the paths the tool changes or walks, not their
     /// parent.
     #[serde(default)]
     pub paths: Vec<String>,
     /// How the gate resolves a missing folder segment in `paths` (ADR-0092):
-    /// `exact` or `spokenFolders`. Without it, reading tools (`reads`,
-    /// `readsShallow`, `changesNothing`) use `spokenFolders` and changing
-    /// tools (`changes`) stay `exact`; a tool that changes state without
-    /// modifying files on disk (for example opening an existing folder)
-    /// declares `pathLookup = "spokenFolders"`. Requires `paths` and no
-    /// `confirm`.
+    /// `exact` or `spokenFolders`. Without it, reading tools (`changes =
+    /// false`) use `spokenFolders` and changing tools stay `exact`; a tool
+    /// that changes state without modifying files on disk (for example
+    /// opening an existing folder) declares `pathLookup = "spokenFolders"`.
+    /// Requires `paths` and an effect that does not ask (`ask = "never"`).
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub path_lookup: Option<PathLookup>,
@@ -278,8 +245,8 @@ pub struct ToolPolicy {
     pub hears_request: bool,
     /// What the tool does for the user's mails: `reads`, `drafts` or `sends`.
     /// Without it, the tool is taken to touch no mail. A tool that sends
-    /// names its recipients in `to` and `cc`, so an address nothing gave is
-    /// refused before the card.
+    /// names its recipients in its `card` fields of kind `people`, so an
+    /// address nothing gave is refused before the card.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub mail: Option<MailUse>,
@@ -294,8 +261,8 @@ pub struct ToolPolicy {
     /// the tool takes long enough for the user to wonder, for example
     /// `{ en = "I'm looking at your screen.", fr = "Je regarde ton écran." }`.
     /// The core says it at the call, never the model (ADR-0108). Only for
-    /// a tool that only reads (`reads`, `readsShallow`): any other has its
-    /// plan announced already.
+    /// a tool that does not change anything (`effect.changes` is `false`):
+    /// any other has its plan announced already.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub slow: Option<Localized>,
@@ -306,6 +273,12 @@ pub struct ToolPolicy {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub suggestion: Option<Localized>,
+    /// The fields of the tool's approval card, in the order they read: the
+    /// labels, the people an action goes to (`people`) and the long texts
+    /// (`text`), last after an empty line. An argument no field names is
+    /// shown raw after them. Only for a tool that changes something.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub card: Vec<CardField>,
 }
 
 /// One MCP server of a plugin.
@@ -322,15 +295,19 @@ pub struct McpServerDecl {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::plugin::ToolAsk;
 
     #[test]
-    fn a_tool_policy_defaults_to_changing_something() {
+    fn a_tool_policy_defaults_to_the_cautious_effect() {
         let policy: ToolPolicy = toml::from_str("name = \"files.delete\"").unwrap();
         assert_eq!(policy.name, "files.delete");
-        assert_eq!(policy.confirm, None);
+        assert_eq!(policy.effect, ToolEffect::cautious());
+        assert_eq!(policy.effect.ask, ToolAsk::EachTime);
+        assert!(policy.effect.changes);
+        assert!(!policy.effect.reversible);
+        assert!(policy.effect.leaves);
         assert_eq!(policy.confirm_when, None);
-        assert!(!policy.access.reads_only());
-        assert!(!policy.access.shallow());
+        assert!(!policy.shallow);
         assert_eq!(policy.summary, None);
         assert_eq!(policy.paths, Vec::<String>::new());
         assert_eq!(policy.path_lookup, None);

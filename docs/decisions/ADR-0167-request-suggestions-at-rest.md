@@ -24,7 +24,7 @@ The full screen at rest shows only the last request and answer, and a new user d
 - The full screen tells the user what works now without a table of plugins in the HUD or reading the user's history.
 - A plugin or account set to « Jamais » disappears from the suggestions; a manifest with a phrase over 32 characters is refused.
 - A new suggestion for a plugin is a line in its manifest, and for an account a phrase in the known services of `jarvis-plugins`.
-- The row occupies the 36 px already reserved under the answer by `stage.ts`, so three 32-character buttons fit the 840 px of the bottom without covering the longest answer or the footer.
+- The row occupies the chips' height (32 px at 1440 × 900) already reserved under the answer by `stage.ts`, so three 32-character buttons fit the 840 px of the bottom without covering the longest answer or the footer.
 
 ## Rejected
 

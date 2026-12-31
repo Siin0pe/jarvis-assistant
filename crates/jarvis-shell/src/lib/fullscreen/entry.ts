@@ -23,7 +23,8 @@ interface Part {
 
 /**
  * The mockup's parts: `.boot`, `.draw`, `.fromL` and `.fromR`, with the
- * motion tokens' curves and durations (`tokens.css`, checked by the tests).
+ * motion tokens' curves and the durations that still have tokens
+ * (`tokens.css`, checked by the tests).
  * The panels take 0.4 s, not the mockup's 0.7 s (JAR-574).
  */
 export const ENTRY = {

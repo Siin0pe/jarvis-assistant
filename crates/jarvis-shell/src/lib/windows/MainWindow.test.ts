@@ -349,7 +349,7 @@ describe("MainWindow outside the demo", () => {
     flushSync();
 
     const rows = [...root.querySelectorAll(".shortcuts .row")].map((row) => ({
-      action: row.querySelector(".action")?.textContent,
+      action: row.querySelector(".title")?.textContent,
       spoken: row.querySelector(".visually-hidden")?.textContent,
     }));
     expect(rows).toEqual([
@@ -476,6 +476,7 @@ describe("Waiting layer on settings and history", () => {
             summary: "ajouter une note",
             readOnly: false,
             reason: null,
+            effect: { changes: true, reversible: true, leaves: false, ask: "never" as const },
             needsValidation: true,
             value: null,
             folder: null,

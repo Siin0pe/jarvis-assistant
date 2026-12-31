@@ -4,6 +4,7 @@
 
 use std::num::NonZeroU32;
 
+use crate::ids::PluginId;
 use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -68,9 +69,10 @@ pub struct DisplaySettings {
     /// size Jarvis is designed for.
     #[serde(deserialize_with = "crate::required::option")]
     pub window_size: Option<PixelSize>,
-    /// Keeps what comes next off the full screen, for a shared screen
-    /// (JAR-543). It grants no right.
-    pub hide_upcoming: bool,
+    /// The sources whose line under the clock is hidden, for a shared
+    /// screen. A source left out is shown; a hidden connected source is
+    /// not read online. It grants no right.
+    pub hidden_home_lines: Vec<PluginId>,
     /// Leaves only the orb, the request and the answer on the full screen,
     /// with what asks for the user.
     pub minimal_view: bool,
@@ -118,7 +120,7 @@ mod tests {
                 "screen": null,
                 "resolution": null,
                 "windowSize": null,
-                "hideUpcoming": false,
+                "hiddenHomeLines": [],
                 "minimalView": false,
             })
         );

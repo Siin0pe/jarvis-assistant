@@ -11,8 +11,9 @@ use super::address::ConnectionUrl;
 use super::catalogue::CatalogueEntry;
 use super::record::Connection;
 use crate::ids::CatalogueId;
+use crate::plugin::access::ToolEffect;
+use crate::plugin::card::CardField;
 use crate::tool::{Localized, ToolLabel};
-use crate::verdict::PermissionReason;
 
 /// One MCP server of the catalogue, with its previous address.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,7 +25,7 @@ pub struct KnownServer {
     pub before: Option<ConnectionUrl>,
     /// The request the full screen offers at rest for this server (ADR-0167).
     pub suggestion: Option<KnownSuggestion>,
-    /// The tools of the service whose words and reasons Jarvis knows.
+    /// The tools of the service whose words and effect Jarvis knows.
     pub tools: Vec<KnownTool>,
     /// Which arguments name an object by an id only the server gives.
     pub ids: KnownIds,
@@ -35,8 +36,7 @@ pub struct KnownServer {
 }
 
 /// What Jarvis knows of one tool of a catalogue service: its words for the
-/// user and, where the tool needs another reason than its name gives, why it
-/// asks.
+/// user, the neutral effect it declares, and its approval card.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KnownTool {
     /// The tool's name, as the server lists it.
@@ -45,8 +45,11 @@ pub struct KnownTool {
     pub label: Option<ToolLabel>,
     /// What was done, for a change; `None` for a lookup.
     pub receipt: Option<Localized>,
-    /// Why it asks, when its name alone would not say.
-    pub confirm: Option<PermissionReason>,
+    /// What the tool does, in neutral terms: a change online that asks by
+    /// default, or one that asks each time.
+    pub effect: ToolEffect,
+    /// The fields of its approval card, in order (`CardField`).
+    pub card: Vec<CardField>,
 }
 
 /// The rule of a catalogue service's id arguments: those ending in `Id`,

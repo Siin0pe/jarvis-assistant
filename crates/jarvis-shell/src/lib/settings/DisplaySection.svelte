@@ -1,17 +1,22 @@
 <script lang="ts">
   // « Affichage »: how the main window takes the screen, the screen it is
   // on, and its resolution or its size as the mode asks. A change applies at
-  // once. Two switches follow: the minimal view, and what comes next on the
-  // full screen. The screens come from the shell (`display.screens`), read again
-  // when the window gets the focus back, as one may have been plugged in; a
-  // system that places the windows itself (Wayland) offers no screen.
+  // once. A switch follows for the minimal view, then one for each source of
+  // the lines under the clock (`plugin.list`, `connection.list`). The screens
+  // come from the shell (`display.screens`), read again when the window gets
+  // the focus back, as one may have been plugged in; a system that places the
+  // windows itself (Wayland) offers no screen.
   import type { Send } from "../bridge/send";
+  import type { ConnectionInfo } from "../protocol/ConnectionInfo";
   import type { DisplayMode } from "../protocol/DisplayMode";
+  import type { PluginInfo } from "../protocol/PluginInfo";
   import type { HudState } from "../stores/hud";
   import { texts } from "../texts";
+  import CoreSwitch from "../ui/CoreSwitch.svelte";
+  import Row from "../ui/Row.svelte";
   import type { SelectOption } from "../ui/Select.svelte";
   import DisplayRow from "./DisplayRow.svelte";
-  import SwitchRow from "./SwitchRow.svelte";
+  import { homeLineSources, withLineShown } from "./home-lines";
   import {
     DisplayChoice,
     FOLLOWS,
@@ -27,6 +32,7 @@
   let { hud, send }: { hud: HudState; send: Send } = $props();
 
   const words = texts.display;
+  const titleId = $props.id();
   const MODES: readonly DisplayMode[] = ["fullscreen", "borderless", "windowed"];
   const modes: SelectOption<DisplayMode>[] = $derived(MODES.map((mode) => ({ value: mode, label: words.mode.names[mode] })));
 
@@ -35,6 +41,11 @@
   const choice = new DisplayChoice(send, () => hud.settings);
   let known = $state<Screens | null>(null);
   let unread = $state(false);
+  let listedPlugins = $state<PluginInfo[]>([]);
+  let listedConnections = $state<ConnectionInfo[]>([]);
+  const sources = $derived(
+    homeLineSources(listedPlugins, listedConnections, hud.plugins, hud.settings?.language ?? "fr"),
+  );
 
   const shown = $derived(choice.shown);
   const mode = $derived(shown?.mode ?? "fullscreen");
@@ -63,8 +74,24 @@
     await readScreens();
   }
 
+  async function readSources(): Promise<void> {
+    try {
+      const outcome = await send({ type: "plugin.list" });
+      if (outcome.status === "plugins") listedPlugins = outcome.plugins;
+    } catch (e: unknown) {
+      console.warn("the plugins could not be read", e);
+    }
+    try {
+      const outcome = await send({ type: "connection.list" });
+      if (outcome.status === "connections") listedConnections = outcome.connections;
+    } catch (e: unknown) {
+      console.warn("the connections could not be read", e);
+    }
+  }
+
   void choice.load();
   void readScreens();
+  void readSources();
 </script>
 
 <svelte:window onfocus={() => void readScreens()} />
@@ -114,23 +141,45 @@
     {/if}
   {/if}
   {#if shown !== null}
-    <SwitchRow
+    <Row
       title={words.minimalView.title}
-      description={words.minimalView.help}
+      help={words.minimalView.help}
       status={choice.problem?.field === "minimalView" ? choice.problem.text : null}
       problem
-      checked={shown.minimalView}
-      onchange={(on) => void choice.choose("minimalView", { minimalView: on })}
-    />
-    <SwitchRow
-      title={words.upcoming.title}
-      description={words.upcoming.help}
-      note={words.upcoming.calendarNote}
-      status={choice.problem?.field === "hideUpcoming" ? choice.problem.text : null}
-      problem
-      checked={!shown.hideUpcoming}
-      onchange={(on) => void choice.choose("hideUpcoming", { hideUpcoming: !on })}
-    />
+    >
+      {#snippet control(id, helpId)}
+        <CoreSwitch
+          {id}
+          aria-describedby={helpId}
+          checked={shown.minimalView}
+          onchange={(on) => void choice.choose("minimalView", { minimalView: on })}
+        />
+      {/snippet}
+    </Row>
+    <section class="home-lines" aria-labelledby="{titleId}">
+      <h2 id={titleId}>{words.homeLines.title}</h2>
+      <p class="help">{words.homeLines.help}</p>
+      {#each sources as source (source.id)}
+        <Row
+          title={source.name}
+          help={source.disabled ? words.homeLines.disabled : null}
+          status={choice.problem?.field === `home:${source.id}` ? choice.problem.text : null}
+          problem
+        >
+          {#snippet control(id, helpId)}
+            <CoreSwitch
+              {id}
+              aria-describedby={helpId}
+              checked={!shown.hiddenHomeLines.includes(source.id)}
+              onchange={(on) =>
+                void choice.choose(`home:${source.id}`, {
+                  hiddenHomeLines: withLineShown(shown.hiddenHomeLines, source.id, on),
+                })}
+            />
+          {/snippet}
+        </Row>
+      {/each}
+    </section>
   {/if}
 </div>
 {#if unread}<p class="text-caption unread" role="status">{words.screensUnknown}</p>{/if}
@@ -140,6 +189,24 @@
     display: flex;
     flex-direction: column;
     margin-top: var(--space-16);
+  }
+
+  .home-lines {
+    display: flex;
+    flex-direction: column;
+    margin-top: var(--space-24);
+  }
+
+  .home-lines h2 {
+    margin: 0;
+    font-size: var(--text-heading);
+    font-weight: var(--weight-semibold);
+  }
+
+  .help {
+    margin: var(--space-4) 0 0;
+    font-size: var(--text-small);
+    color: var(--color-text-muted);
   }
 
   .unread {

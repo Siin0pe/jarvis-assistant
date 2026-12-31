@@ -9,7 +9,7 @@ use jarvis_core::{
 };
 use jarvis_protocol::mock::{MockMemoryStore, MockSessionStore, MockSettingsStore, MockVoiceLink};
 use jarvis_protocol::{Engine, EventEnvelope, PermissionSettings, PluginEngineSpec, PluginId};
-use jarvis_protocol::{ToolAccess, ToolPolicy};
+use jarvis_protocol::{ToolAsk, ToolEffect, ToolPolicy};
 use tokio::sync::broadcast;
 
 use crate::support::fakes::{self, Answer, FakeTools, MockChatModel, calls, returns};
@@ -94,9 +94,14 @@ pub(crate) async fn setup_with_engine<P: Profiles + 'static>(
             skills: Vec::new(),
             tools: vec![ToolPolicy {
                 name: "web.fetch".to_owned(),
-                confirm: None,
+                effect: ToolEffect {
+                    changes: true,
+                    reversible: true,
+                    leaves: true,
+                    ask: ToolAsk::Never,
+                },
                 confirm_when: None,
-                access: ToolAccess::Changes,
+                shallow: false,
                 summary: None,
                 paths: Vec::new(),
                 path_lookup: None,
@@ -111,6 +116,7 @@ pub(crate) async fn setup_with_engine<P: Profiles + 'static>(
                 receipt: None,
                 suggestion: None,
                 label: None,
+                card: Vec::new(),
             }],
         })
         .await

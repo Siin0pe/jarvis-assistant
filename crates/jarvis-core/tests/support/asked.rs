@@ -9,8 +9,8 @@ use jarvis_core::{EventBus, Orchestrator, SessionManager};
 use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
 use jarvis_protocol::{
     AlwaysOffer, Awaits, Command, CommandOutcome, EngineEvent, Event, EventEnvelope, Lang,
-    PermissionReason, PermissionRequest, PlanId, PlannedCall, PluginId, Timestamp, ToolCall,
-    ToolCallId, ToolOutcome, ToolPlan, ToolResult, TurnId, TurnStatus, UserDecision, VoiceEvent,
+    PermissionRequest, PlanId, PlannedCall, PluginId, Timestamp, ToolAsk, ToolCall, ToolCallId,
+    ToolEffect, ToolOutcome, ToolPlan, ToolResult, TurnId, TurnStatus, UserDecision, VoiceEvent,
 };
 use serde_json::json;
 use tokio::sync::broadcast::Receiver;
@@ -56,7 +56,13 @@ pub(crate) fn plan() -> ToolPlan {
             },
             summary: "Supprimer notes.txt".into(),
             read_only: false,
-            reason: Some(PermissionReason::DeleteFile),
+            reason: None,
+            effect: ToolEffect {
+                changes: true,
+                reversible: false,
+                leaves: false,
+                ask: ToolAsk::Default,
+            },
             needs_validation: true,
             value: None,
             folder: None,

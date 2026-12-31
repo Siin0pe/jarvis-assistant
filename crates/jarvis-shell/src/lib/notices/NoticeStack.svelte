@@ -19,6 +19,8 @@
   import type { UpdateState } from "../protocol/UpdateState";
   import { commandRefusal } from "../settings/updates";
   import Button from "../ui/Button.svelte";
+  import FoldedMessage from "../ui/FoldedMessage.svelte";
+  import IconButton from "../ui/IconButton.svelte";
   import { texts } from "../texts";
   import { stackOf } from "./stack";
   import { noticeVersion, storedClosedVersion, type ClosedVersion } from "./update";
@@ -151,17 +153,16 @@
       {#if installRefused !== null}
         <p class="refused">{installRefused}</p>
       {/if}
-      <button
-        type="button"
+      <IconButton
         class="dismiss"
+        size="small"
+        label={texts.notices.dismiss(title)}
+        icon="close"
         aria-disabled={installing}
-        aria-label={texts.notices.dismiss(title)}
         onclick={() => {
           if (!installing) closeUpdate(version);
         }}
-      >
-        <span aria-hidden="true">×</span>
-      </button>
+      />
     </article>
   {/if}
 </section>
@@ -171,14 +172,7 @@
   <article class="notice {notice.level}" class:folded>
     {#if word !== undefined}<p class="level">{word}</p>{/if}
     {#if folded}
-      <button
-        type="button"
-        class="unfold"
-        title={texts.notices.unfold}
-        onclick={() => (unfolded = notice.id)}
-      >
-        {notice.text}
-      </button>
+      <FoldedMessage message={notice.text} hint={texts.notices.unfold} onclick={() => (unfolded = notice.id)} />
     {:else}
       <p class="text">{notice.text}</p>
       {#if actions && send !== undefined && notice.pluginId !== null && notice.actions.length > 0}
@@ -196,15 +190,14 @@
       <p class="refused">{refused.get(notice.id)}</p>
     {/if}
     {#if send !== undefined}
-      <button
-        type="button"
+      <IconButton
         class="dismiss"
+        size="small"
+        label={texts.notices.dismiss(notice.text)}
+        icon="close"
         aria-disabled={pending.has(notice.id)}
-        aria-label={texts.notices.dismiss(notice.text)}
         onclick={() => dismiss(notice)}
-      >
-        <span aria-hidden="true">×</span>
-      </button>
+      />
     {/if}
   </article>
 {/snippet}
@@ -232,8 +225,8 @@
     box-sizing: border-box;
     padding: var(--space-12) calc(var(--space-12) + var(--target-compact)) var(--space-12) var(--space-16);
     background: var(--color-scrim);
-    border: var(--stroke-hairline) solid rgb(var(--color-accent-rgb) / 0.2);
-    border-left: 2px solid var(--level);
+    border: var(--stroke-hairline) solid var(--color-line-soft);
+    border-left: var(--stroke-mark) solid var(--level);
     animation: up var(--duration-enter) var(--ease-out) both;
   }
 
@@ -259,7 +252,7 @@
 
   .text {
     margin: 0;
-    font-size: var(--text-small);
+    font-size: var(--text-body);
     color: var(--color-text);
   }
 
@@ -270,22 +263,6 @@
 
   .folded .level {
     display: none;
-  }
-
-  .unfold {
-    display: block;
-    width: 100%;
-    padding: 0;
-    border: 0;
-    background: none;
-    text-align: left;
-    font: inherit;
-    font-size: var(--text-small);
-    color: var(--color-text-soft);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    cursor: pointer;
   }
 
   .refused {
@@ -300,30 +277,13 @@
     margin-top: var(--space-8);
   }
 
-  .dismiss {
+  .notice > :global(button.dismiss) {
     position: absolute;
     top: 0;
     right: 0;
-    width: var(--target-compact);
-    height: var(--target-compact);
-    padding: 0;
-    border: 0;
-    background: none;
-    font-size: var(--text-body);
-    color: var(--color-text-muted);
-    cursor: pointer;
   }
 
-  .dismiss:hover {
-    color: var(--color-text);
-  }
-
-  .dismiss[aria-disabled="true"] {
-    color: var(--color-text-muted);
-    cursor: default;
-  }
-
-  .folded .dismiss {
+  .folded > :global(button.dismiss) {
     top: 50%;
     transform: translateY(-50%);
   }

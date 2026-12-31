@@ -94,13 +94,6 @@ for (const [theme, selector] of Object.entries(THEMES)) {
     }
   });
 
-  test(`${theme}: a diff's removed and added lines read on their grounds`, () => {
-    for (const kind of ["removed", "added"]) {
-      const ratio = contrast(colors[`diff-${kind}-text`], colors[`diff-${kind}`]);
-      assert.ok(ratio >= MINIMUM, `${theme}: --color-diff-${kind}-text on --color-diff-${kind} is ${ratio.toFixed(2)}:1`);
-    }
-  });
-
   test(`${theme}: text on the accent, and on a filled success or danger, reads`, () => {
     // A tool's held permission is filled with the accent, the success or the danger colour.
     for (const fill of ["accent", "success", "danger"]) {

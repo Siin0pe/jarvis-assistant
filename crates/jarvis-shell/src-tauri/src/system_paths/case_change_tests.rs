@@ -8,7 +8,7 @@ use std::sync::Arc;
 use jarvis_core::{EventBus, OwnFolders, PermissionGate, PlanFacts, PlanGate, Verdict};
 use jarvis_protocol::{
     AlwaysOffer, Command, Event, Lang, Localized, PermissionReason, PermissionSettings, PluginId,
-    ToolAccess, ToolCall, ToolCallId, ToolPolicy, TurnId, UserDecision,
+    ToolAsk, ToolCall, ToolCallId, ToolEffect, ToolPolicy, TurnId, UserDecision,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -20,9 +20,14 @@ fn files_move() -> ToolPolicy {
     ToolPolicy {
         ids: Vec::new(),
         name: "files.move".to_owned(),
-        confirm: None,
+        effect: ToolEffect {
+            changes: true,
+            reversible: true,
+            leaves: false,
+            ask: ToolAsk::Never,
+        },
         confirm_when: None,
-        access: ToolAccess::Changes,
+        shallow: false,
         summary: Some(Localized::en_fr(
             "Move {/from} to {/to}",
             "Déplacer {/from} vers {/to}",
@@ -39,6 +44,7 @@ fn files_move() -> ToolPolicy {
         receipt: None,
         suggestion: None,
         label: None,
+        card: Vec::new(),
     }
 }
 
@@ -126,27 +132,21 @@ async fn a_move_that_changes_only_the_case_gives_the_tool_the_new_name() {
     }
 }
 
+#[cfg(target_os = "linux")]
 #[tokio::test]
-async fn any_other_move_gives_the_tool_the_disk_spelling() {
+async fn a_wrong_case_name_is_kept_as_written() {
     let temp = tempfile::tempdir().unwrap();
     let dir = soft_canonicalize::soft_canonicalize(temp.path()).unwrap();
     std::fs::write(dir.join("Report.txt"), "").unwrap();
-    std::fs::write(dir.join("other.txt"), "").unwrap();
-    let disk = text(&dir.join("Report.txt"));
-    // A source in the wrong case, its target written as the disk has it.
+    // A source in the wrong case is not corrected to the file on disk.
     assert_eq!(
-        moved(&dir, &dir.join("report.txt"), &dir.join("Report.txt")).await,
-        (disk.clone(), disk.clone())
+        moved(&dir, &dir.join("report.txt"), &dir.join("other.txt")).await,
+        (text(&dir.join("report.txt")), text(&dir.join("other.txt")))
     );
-    // The same wrong-case name written twice keeps the disk spelling.
+    // The same wrong-case name written twice stays as written.
     assert_eq!(
         moved(&dir, &dir.join("report.txt"), &dir.join("report.txt")).await,
-        (disk.clone(), disk.clone())
-    );
-    // Onto another file, which keeps its own spelling.
-    assert_eq!(
-        moved(&dir, &dir.join("other.txt"), &dir.join("report.txt")).await,
-        (text(&dir.join("other.txt")), disk)
+        (text(&dir.join("report.txt")), text(&dir.join("report.txt")))
     );
 }
 

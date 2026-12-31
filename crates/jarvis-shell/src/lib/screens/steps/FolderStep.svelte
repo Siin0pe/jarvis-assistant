@@ -9,6 +9,7 @@
   import type { OnboardingState } from "../../protocol/OnboardingState";
   import { type Sentence, texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
+  import Row from "../../ui/Row.svelte";
   import { pickFolder, type PickFolder } from "../pick";
   import { volumeText } from "../volume";
 
@@ -63,30 +64,27 @@
 {#if report === null}
   <p class="reading">{texts.journey.folderStep.reading}</p>
 {:else}
-  <dl class="parts">
-    <div class="part">
-      <dt class="label">{texts.journey.folderStep.disk}</dt>
-      <dd class="value">{report.disk}</dd>
-    </div>
-    <div class="part">
-      <dt class="label">{texts.journey.folderStep.folder}</dt>
-      <dd class="value path">{report.folder}</dd>
-    </div>
-    <div class="part">
-      <dt class="label">{texts.journey.folderStep.free}</dt>
-      <dd class="value">
-        {report.freeBytes === null ? texts.journey.folderStep.unknown : volumeText(report.freeBytes)}
-      </dd>
-    </div>
+  {#snippet part(title: string, value: string, path = false)}
+    <Row as="li" {title}>
+      {#snippet actions()}
+        <span class="value" class:path>{value}</span>
+      {/snippet}
+    </Row>
+  {/snippet}
+  <ul class="parts">
+    {@render part(texts.journey.folderStep.disk, report.disk)}
+    {@render part(texts.journey.folderStep.folder, report.folder, true)}
+    {@render part(
+      texts.journey.folderStep.free,
+      report.freeBytes === null ? texts.journey.folderStep.unknown : volumeText(report.freeBytes),
+    )}
     {#if report.neededBytes !== null}
-      <div class="part">
-        <dt class="label">{texts.journey.folderStep.needed}</dt>
-        <dd class="value">
-          {report.neededBytes === 0 ? texts.journey.folderStep.nothing : volumeText(report.neededBytes)}
-        </dd>
-      </div>
+      {@render part(
+        texts.journey.folderStep.needed,
+        report.neededBytes === 0 ? texts.journey.folderStep.nothing : volumeText(report.neededBytes),
+      )}
     {/if}
-  </dl>
+  </ul>
 
   {#if report.lighterModel}
     <p class="lighter" role="status">{texts.journey.folderStep.lighter}</p>
@@ -108,40 +106,16 @@
   .parts {
     max-width: 560px;
     margin: var(--space-24) 0 0;
-  }
-
-  .part {
-    display: grid;
-    grid-template-columns: 150px minmax(0, 1fr);
-    gap: var(--space-24);
-    align-items: baseline;
-    padding: var(--space-16) 0;
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .part:last-child {
-    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .label {
-    font-size: var(--text-small);
-    line-height: var(--leading-list);
-    color: var(--color-text-muted);
+    padding: 0;
+    list-style: none;
   }
 
   .value {
-    margin: 0;
-    font-size: var(--text-heading);
-    font-weight: var(--weight-medium);
-    line-height: var(--leading-list);
-    color: var(--color-text);
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
 
   .path {
-    font-size: var(--text-body);
-    font-weight: var(--weight-regular);
     color: var(--color-text-soft);
   }
 

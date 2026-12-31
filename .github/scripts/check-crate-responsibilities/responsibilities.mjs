@@ -372,12 +372,6 @@ export const RESPONSIBILITIES = [
     reason: "the CPU probe: the telemetry's load, the journey's processor and memory",
   },
   {
-    pkg: "jarvis-shell",
-    crate: "sysinfo",
-    module: "jarvis_shell_lib::system_paths::drives",
-    reason: "the removable drives a path names as a USB key (« ma clé USB »), read when it names one",
-  },
-  {
     pkg: "jarvis-files",
     crate: "dua_trash",
     module: "jarvis_files::bin",

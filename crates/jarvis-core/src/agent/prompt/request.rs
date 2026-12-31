@@ -1,9 +1,8 @@
 //! A request with its files, as the model reads it (ADR-0126).
 
-use jarvis_protocol::{Lang, ToolContent, UserInput};
+use jarvis_protocol::{ToolContent, UserInput};
 
 use super::messages::{input_text, text_part};
-use super::numbers;
 
 /// What the note on the files attached to a request starts with, whatever it
 /// says next: how [`is_attached_paths`] knows it.
@@ -57,18 +56,14 @@ pub(crate) fn attached_request(input: &UserInput) -> &str {
     }
 }
 
-/// A request as the model reads it: what the user wrote in `lang`, each number
-/// read one way ([`numbers::plain`]), then the paths of the files attached to
-/// it, in a part of their own.
+/// A request as the model reads it: what the user wrote, then the paths of the
+/// files attached to it, in a part of their own.
 ///
 /// # Errors
 ///
 /// The reason the paths cannot be written as JSON.
-pub(in crate::agent) fn request_parts(
-    input: &UserInput,
-    lang: Lang,
-) -> Result<Vec<ToolContent>, String> {
-    let text = &*numbers::plain(attached_request(input), lang);
+pub(in crate::agent) fn request_parts(input: &UserInput) -> Result<Vec<ToolContent>, String> {
+    let text = attached_request(input);
     let Some(files) = input.attachments() else {
         return Ok(vec![text_part(text)]);
     };

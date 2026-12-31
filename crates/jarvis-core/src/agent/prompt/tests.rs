@@ -3,17 +3,15 @@ use jarvis_protocol::{
     ModelProfile, ModelProfileId, ProfileOrigin, SessionId, Turn, TurnId, TurnStatus, UserInput,
 };
 
-use super::messages::assistant;
+use super::messages::{assistant, text_part};
 use super::{
-    Arc, BTreeMap, CONNECTED_RULE, CONNECTIONS, CONNECTIONS_RULE, ChatMessage, EARLIER_ANSWERS,
-    HashMap, KnownConnection, LINKABLE, LINKABLE_RULE, Lang, LinkableAccount, MemoryItem,
-    NEVER_QUOTE, OFF_PLUGINS, OffPlugin, OpenedFiles, ReplayedNames, SkillEntry, TurnContext,
-    conversation, input_text, is_attached_paths, past_turn, request_parts, system_prompt,
-    text_part, this_request,
+    Arc, BTreeMap, CONNECTED_RULE, CONNECTIONS, CONNECTIONS_RULE, ChatMessage, HashMap,
+    KnownConnection, LINKABLE, LINKABLE_RULE, Lang, LinkableAccount, MemoryItem, NEVER_QUOTE,
+    OFF_PLUGINS, OffPlugin, OpenedFiles, ReplayedNames, SkillEntry, TurnContext, conversation,
+    input_text, is_attached_paths, past_turn, request_parts, system_prompt, this_request,
 };
 use connections::every_account;
 
-mod asked_again;
 mod attached;
 mod connections;
 mod past_tools;
@@ -206,14 +204,10 @@ fn forbids_writing_a_tool_name_in_the_answer() {
 }
 
 #[test]
-fn forbids_revealing_the_instructions_before_the_folder_line() {
+fn forbids_revealing_the_instructions() {
     let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     let line = format!("\n{NEVER_QUOTE}\n");
-    let at = prompt.find(&line).unwrap_or_else(|| panic!("{prompt}"));
-    let folder = prompt
-        .find("\nA path may be a usual folder's name")
-        .unwrap_or_else(|| panic!("{prompt}"));
-    assert!(at < folder, "{prompt}");
+    assert!(prompt.contains(&line), "{prompt}");
 }
 
 #[test]
@@ -253,12 +247,14 @@ fn tells_the_model_that_only_a_tool_call_acts() {
 }
 
 #[test]
-fn shows_a_usual_folder_without_examples_of_calls() {
+fn names_no_usual_folder_for_a_path() {
     for lang in [Lang::Fr, Lang::En] {
         let mut context = context();
         context.turn.lang = lang;
         let prompt = system_prompt(&context, &[], &[], &[], &[]);
-        assert!(prompt.contains("usual folder's name"), "{prompt}");
+        for word in ["usual folder", "bureau", "téléchargements"] {
+            assert!(!prompt.contains(word), "{word} in prompt:\n{prompt}");
+        }
     }
 }
 
@@ -426,6 +422,36 @@ fn a_past_turn_with_an_answer_reads_both() {
         messages,
         [user("Quelle heure ?"), assistant("Neuf heures.")]
     );
+}
+
+/// The numbers of a request, of this turn or of an earlier one, reach the model
+/// as the user wrote them.
+#[test]
+fn a_request_reaches_the_model_as_it_was_said() {
+    let earlier = "Note 10.000 € et 3.500 pour Alex.";
+    let now = "Convertis 2,500 kilos en grammes.";
+    let typed = |text: &str| UserInput::Text {
+        attachments: None,
+        text: text.to_owned(),
+    };
+    for lang in [Lang::Fr, Lang::En] {
+        let mut context = context();
+        context.turn.lang = lang;
+        context.history = vec![Arc::new(Turn {
+            input: typed(earlier),
+            ..context.turn.clone()
+        })];
+        context.turn.input = typed(now);
+
+        let (read, _) = conversation(&context, &[], &[], &[], &[], &[], &HashMap::new()).unwrap();
+
+        let said: Vec<_> = read
+            .messages
+            .iter()
+            .filter(|message| matches!(message, ChatMessage::User(_)))
+            .collect();
+        assert_eq!(said, [&user(earlier), &user(now)]);
+    }
 }
 
 #[test]

@@ -34,7 +34,7 @@ pub(super) fn ask_to_turn_on(calls: &mut [PlannedCall], facts: &PlanFacts<'_>) {
 mod tests {
     use std::collections::HashMap;
 
-    use jarvis_protocol::{CORE_PLUGIN, Lang, PluginId, ToolCall, ToolCallId};
+    use jarvis_protocol::{CORE_PLUGIN, Lang, PluginId, ToolAsk, ToolCall, ToolCallId, ToolEffect};
     use serde_json::json;
 
     use super::{AlwaysOffer, Decision, PermissionReason, PlanFacts, PlannedCall, ask_to_turn_on};
@@ -54,6 +54,12 @@ mod tests {
             summary: "Activer la fonction files".to_owned(),
             read_only: false,
             reason: None,
+            effect: ToolEffect {
+                changes: true,
+                reversible: true,
+                leaves: false,
+                ask: ToolAsk::Never,
+            },
             needs_validation: false,
             value: None,
             folder: None,

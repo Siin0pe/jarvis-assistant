@@ -11,8 +11,8 @@ use std::sync::Arc;
 use jarvis_core::{EventBus, OwnFolders, PermissionGate, PlanFacts, PlanGate, Reviewed, Verdict};
 use jarvis_protocol::{
     AlwaysOffer, Command, Decision, Event, Lang, Localized, PathLookup, PermissionReason,
-    PermissionRule, PermissionSettings, PluginId, ToolAccess, ToolCall, ToolCallId, ToolPlan,
-    ToolPolicy, TurnId, UserDecision,
+    PermissionRule, PermissionSettings, PluginId, ToolAsk, ToolCall, ToolCallId, ToolEffect,
+    ToolPlan, ToolPolicy, TurnId, UserDecision,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -32,16 +32,16 @@ fn text(path: &Path) -> String {
 
 fn tool_policy(
     name: &str,
-    access: ToolAccess,
+    effect: ToolEffect,
     paths: &[&str],
     summary: (&str, &str),
 ) -> ToolPolicy {
     ToolPolicy {
         ids: Vec::new(),
         name: name.to_owned(),
-        confirm: None,
+        effect,
         confirm_when: None,
-        access,
+        shallow: name == "files.list",
         summary: Some(Localized::en_fr(summary.0, summary.1)),
         paths: paths.iter().map(|p| (*p).to_owned()).collect(),
         path_lookup: None,
@@ -55,6 +55,7 @@ fn tool_policy(
         receipt: None,
         suggestion: None,
         label: None,
+        card: Vec::new(),
     }
 }
 
@@ -64,43 +65,78 @@ fn register_tools(gate: &PermissionGate) {
         vec![
             tool_policy(
                 "files.list",
-                ToolAccess::ReadsShallow,
+                ToolEffect {
+                    changes: false,
+                    reversible: true,
+                    leaves: false,
+                    ask: ToolAsk::Never,
+                },
                 &["/path"],
                 ("List {/path}", "Lister {/path}"),
             ),
             tool_policy(
                 "files.read",
-                ToolAccess::Reads,
+                ToolEffect {
+                    changes: false,
+                    reversible: true,
+                    leaves: false,
+                    ask: ToolAsk::Never,
+                },
                 &["/path"],
                 ("Read {/path}", "Lire {/path}"),
             ),
             tool_policy(
                 "files.search",
-                ToolAccess::ChangesNothing,
+                ToolEffect {
+                    changes: false,
+                    reversible: true,
+                    leaves: false,
+                    ask: ToolAsk::Never,
+                },
                 &["/path"],
                 ("Search {/path}", "Chercher dans {/path}"),
             ),
             tool_policy(
                 "files.write",
-                ToolAccess::Changes,
+                ToolEffect {
+                    changes: true,
+                    reversible: true,
+                    leaves: false,
+                    ask: ToolAsk::Never,
+                },
                 &["/path"],
                 ("Write {/path}", "Écrire {/path}"),
             ),
             tool_policy(
                 "files.rename",
-                ToolAccess::Changes,
+                ToolEffect {
+                    changes: true,
+                    reversible: true,
+                    leaves: false,
+                    ask: ToolAsk::Never,
+                },
                 &["/folder"],
                 ("Rename in {/folder}", "Renommer dans {/folder}"),
             ),
             tool_policy(
                 "files.move",
-                ToolAccess::Changes,
+                ToolEffect {
+                    changes: true,
+                    reversible: true,
+                    leaves: false,
+                    ask: ToolAsk::Never,
+                },
                 &["/from", "/to"],
                 ("Move {/from} to {/to}", "Déplacer {/from} vers {/to}"),
             ),
             tool_policy(
                 "files.delete",
-                ToolAccess::Changes,
+                ToolEffect {
+                    changes: true,
+                    reversible: true,
+                    leaves: false,
+                    ask: ToolAsk::Never,
+                },
                 &["/path"],
                 ("Delete {/path}", "Supprimer {/path}"),
             ),
@@ -112,7 +148,12 @@ fn register_tools(gate: &PermissionGate) {
             path_lookup: Some(PathLookup::SpokenFolders),
             ..tool_policy(
                 "system.open_folder",
-                ToolAccess::Changes,
+                ToolEffect {
+                    changes: true,
+                    reversible: true,
+                    leaves: false,
+                    ask: ToolAsk::Never,
+                },
                 &["/path"],
                 ("Open {/path}", "Ouvrir {/path}"),
             )

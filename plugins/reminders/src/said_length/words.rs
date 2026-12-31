@@ -1,5 +1,6 @@
 //! A sentence made of comparable words, its numbers in digits.
 
+use jarvis_protocol::spoken_name::is_spoken_name;
 use text2num::{Language, replace_numbers_in_text};
 
 use super::numbers::corrected;
@@ -99,6 +100,16 @@ pub(super) fn words(text: &str) -> Vec<String> {
             {
                 words.pop();
                 words.pop_if(|last| AT.contains(&last.as_str()));
+            }
+            // The lists hold one spelling of the name, and a request carries
+            // the one heard (ADR-0197).
+            name if is_spoken_name(name) => words.push("jarvis".to_owned()),
+            // « J'arvis » comes cut at its apostrophe.
+            rest if words.last().is_some_and(|last| last == "j")
+                && is_spoken_name(&format!("j{rest}")) =>
+            {
+                words.pop();
+                words.push("jarvis".to_owned());
             }
             // text2num leaves « neuf » alone where it may mean « new ».
             number if number == fr::NINE.0 => words.push(fr::NINE.1.to_owned()),

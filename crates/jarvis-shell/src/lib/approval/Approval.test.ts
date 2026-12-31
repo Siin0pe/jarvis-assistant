@@ -17,6 +17,7 @@ import PopupFrame from "../popups/PopupFrame.svelte";
 import frameSource from "../popups/PopupFrame.svelte?raw";
 import fullscreenSource from "../screens/Fullscreen.svelte?raw";
 import waitingSource from "../screens/Waiting.svelte?raw";
+import tokens from "../design/tokens.css?raw";
 import Approval from "./Approval.svelte";
 import { ENTER_MS, LEAVE_MS, progress } from "./card";
 
@@ -443,9 +444,13 @@ describe("the approval card", () => {
 
   it("is drawn over a popup that stood aside, on every screen", () => {
     // happy-dom paints nothing: the layers are read in the styles.
-    const layer = (source: string, selector: string) =>
-      Number(source.split(`\n  ${selector} {`)[1]?.split("}")[0].match(/z-index: (\d+);/)?.[1]);
+    const value = (name: string) => Number(new RegExp(`--${name}:\\s*(-?\\d+);`).exec(tokens)?.[1]);
+    const layer = (source: string, selector: string) => {
+      const token = source.split(`\n  ${selector} {`)[1]?.split("}")[0].match(/z-index: var\((--[a-z-]+)\);/)?.[1];
+      return token === undefined ? NaN : value(token.slice(2));
+    };
     const popup = layer(frameSource, ".center");
+    expect(popup).toBeGreaterThan(0);
     expect(layer(fullscreenSource, ".approval")).toBeGreaterThan(popup);
     // Same layer, later in the page: the notices are drawn over the card.
     expect(layer(fullscreenSource, ":global(body:not(:has(dialog.center))) .approval:not(:empty) ~ .notices")).toBe(layer(fullscreenSource, ".approval"));
@@ -542,6 +547,7 @@ describe("the approval card", () => {
           summary: "ajouter une note",
           readOnly: false,
           reason: null,
+          effect: { changes: true, reversible: true, leaves: false, ask: "never" as const },
           needsValidation: true,
           value: null,
           folder: null,

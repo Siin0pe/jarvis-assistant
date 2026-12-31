@@ -17,6 +17,7 @@
   import Button from "../ui/Button.svelte";
   import Checkbox from "../ui/Checkbox.svelte";
   import ProgressBar from "../ui/ProgressBar.svelte";
+  import Row from "../ui/Row.svelte";
   import {
     checkedAtText,
     commandRefusal,
@@ -274,9 +275,11 @@
       <p class="note" role="status">{texts.updates.loadingSettings}</p>
     {:else}
       {#key resets}
-        <Checkbox checked={autoCheck} onchange={(event) => void setAutoCheck(checked(event))}>
-          {texts.updates.autoCheck}
-        </Checkbox>
+        <Row title={texts.updates.autoCheck}>
+          {#snippet control(id)}
+            <Checkbox {id} checked={autoCheck} onchange={(event) => void setAutoCheck(checked(event))} />
+          {/snippet}
+        </Row>
       {/key}
     {/if}
   </div>

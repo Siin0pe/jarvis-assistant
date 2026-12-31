@@ -6,16 +6,15 @@
 //! and the transcripts of the [`SttEngine`], and decides with the silences
 //! the transcription bench chose ([ADR-0034]) when the request is over: a
 //! pause shorter than [`EndpointSettings::end_silence`] in the middle of a
-//! question does not end it, and a text that stops in the middle of a
-//! sentence ([`unfinished`]) waits longer. At the end it flushes the recognizer, so the
-//! last words come at once instead of waiting for the model's next chunk
-//! (lead 2 of `docs/research/s2-voice-chain.md`).
+//! question does not end it, whatever word the text stops on. At the end it
+//! flushes the recognizer, so the last words come at once instead of waiting
+//! for the model's next chunk (lead 2 of `docs/research/s2-voice-chain.md`).
 //!
 //! While Jarvis speaks or waits for an answer, or listens for his name
 //! ([`Endpointer::recover_short_words`]), speech that ends with no text is
 //! transcribed again on its own ([`ShortTake`](super::ShortTake)) when an utterance with text
-//! would end: « oui », « non », « stop » or the name said alone gives its
-//! `voice.final`. The take is decoded a chunk per block while the
+//! would end: its text goes as `voice.final` as heard, or « Jarvis » at
+//! rest. The take is decoded a chunk per block while the
 //! stream goes on, so the listening thread never waits for it, but
 //! for its first 3 chunks while Jarvis speaks.
 //!
@@ -26,7 +25,6 @@ use tracing::debug;
 
 pub use self::settings::EndpointSettings;
 use self::state::{Limits, Utterance};
-use self::unfinished::{is_unfinished, is_whole_order};
 use super::ports::{SttEngine, SttError};
 use super::short::{Recovered, ShortRecovery, ShortWord};
 use crate::speech::SpeechEvent;
@@ -97,8 +95,7 @@ impl<E: SttEngine> Endpointer<E> {
     /// # Errors
     ///
     /// [`SttError::InvalidSettings`] when a silence is zero or
-    /// `max_utterance` is not longer than `unfinished_silence`, or that one
-    /// is shorter than `end_silence`.
+    /// `max_utterance` is not longer than `end_silence`.
     pub fn new(mut engine: E, settings: &EndpointSettings, lang: Lang) -> Result<Self, SttError> {
         let limits = settings.in_samples()?;
         engine.set_language(lang);
@@ -127,14 +124,13 @@ impl<E: SttEngine> Endpointer<E> {
     }
 
     /// Recovers short words said alone, as `word` says: speech that ends
-    /// with no text is transcribed again on its own, and gives
-    /// `voice.final` with the word it says when that word counts (« stop »
-    /// while Jarvis speaks; « oui », « non » and « stop » once he has
-    /// finished; the name at rest). `None` stops it, and keeps no audio:
-    /// call it with `None` when Jarvis neither speaks, waits for an answer
-    /// (the « Je continue ? » card, the follow-up window) nor listens for
-    /// his name; a take being transcribed is then dropped. A take
-    /// transcribed while `word` changes is read as it is once it is over.
+    /// with no text is transcribed again on its own, and its text gives
+    /// `voice.final` as heard, or « Jarvis » at rest when a copy says the
+    /// name. `None` stops it, and keeps no audio: call it with `None` when
+    /// Jarvis neither speaks nor waits for a request (the « Je continue ? »
+    /// card, the follow-up window) nor listens for his name; a take being
+    /// transcribed is then dropped. A take transcribed while `word` changes
+    /// is read as it is once it is over.
     pub fn recover_short_words(&mut self, word: Option<ShortWord>) {
         match (word, &mut self.answers) {
             (Some(word), Some(answers)) => answers.set_word(word),
@@ -270,24 +266,22 @@ impl<E: SttEngine> Endpointer<E> {
         }
     }
 
-    /// Decodes one more chunk of the short take under way, and gives the
-    /// short answer it says once it is over: in the block that ends it, so
-    /// a « stop » cuts the voice as soon as its text is known (§6.2).
-    /// `None` while the take goes on, or when it gave no answer.
+    /// Decodes one more chunk of the short take under way, and gives its
+    /// text as heard once it is over: in the block that ends it, so a
+    /// « stop » cuts the voice as soon as its text is known (§6.2). `None`
+    /// while the take goes on, or when it heard no word.
     ///
     /// Speech heard meanwhile does not drop the take: a cough or an echo
     /// would otherwise cancel a « stop ». A request the stream heard
-    /// meanwhile wins over the answer (« non… mets plutôt un minuteur »),
+    /// meanwhile wins over the short take (« non… mets plutôt un minuteur »),
     /// and its text is kept.
     fn step_recovery(&mut self, block: &Block<'_>) -> Option<Result<Option<VoiceEvent>, SttError>> {
         let answers = self.answers.as_mut()?;
         let lang = self.lang;
-        let (word, end) = match answers.step(&mut self.engine, lang) {
+        let (text, end) = match answers.step(&mut self.engine) {
             Ok(None) => return None,
             Ok(Some(_)) if self.utterance.has_text() => return None,
-            Ok(Some(Recovered {
-                word, speech_end, ..
-            })) => (word, speech_end),
+            Ok(Some(Recovered { text, speech_end })) => (text, speech_end),
             Err(error) => {
                 // As for any error of the engine: the stream holds the
                 // same word, never let it come later.
@@ -302,7 +296,7 @@ impl<E: SttEngine> Endpointer<E> {
         self.engine.reset();
         self.reopen(block.end);
         Some(Ok(Some(VoiceEvent::Final {
-            text: word.to_owned(),
+            text,
             lang,
             speech_start_ms: Some(ms_at(start, block)),
             speech_end_ms: ms_at(end, block),
@@ -331,12 +325,7 @@ impl<E: SttEngine> Endpointer<E> {
             // Without a speech end from the detector, the text's last change.
             let end = u.speech_end.or(u.text_at)?;
             let silence = now.saturating_sub(end);
-            // The text is read only once the shorter silence is over.
-            let over = silence >= self.limits.end_wait
-                && (silence >= self.limits.unfinished_wait
-                    || !is_unfinished(u.last_text(), self.lang)
-                    || is_whole_order(&u.text(), self.lang));
-            over.then_some(Ending::Close(end))
+            (silence >= self.limits.end_wait).then_some(Ending::Close(end))
         } else {
             // A short answer waits as long as a request would: speech that
             // goes on after a pause (« non… mets plutôt un minuteur ») is one
@@ -441,4 +430,3 @@ mod short_tests;
 mod state;
 #[cfg(test)]
 mod tests;
-mod unfinished;

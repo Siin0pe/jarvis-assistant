@@ -274,94 +274,30 @@ fn a_noise_without_text_is_dropped_and_the_recognizer_keeps_its_audio() {
 }
 
 #[test]
-fn a_text_that_stops_on_a_hesitation_waits_2_s_and_what_follows_joins_it() {
-    // « mets un minuteur de euh », its speech over at 1.8 s; the recognizer
-    // ends a segment there, and the user goes on 1.6 s later, past the
-    // 800 ms.
-    let stt = engine(
-        vec![
-            utterance("mets un minuteur de euh", Some(Lang::Fr), 500),
-            utterance("dix minutes", Some(Lang::Fr), 1_000),
-        ],
-        300,
-        800,
-    );
-    let mut endpointer = endpointer(stt, Lang::Fr);
-    let events = [start(400), end(2_300), start(3_400), end(4_900)];
-    let finals = run(&mut endpointer, 0, 8_000, &events);
-    assert_eq!(
-        finals,
-        [(
-            5_450,
-            fin("mets un minuteur de euh dix minutes", Lang::Fr, 400..4_400)
-        )]
-    );
-}
-
-#[test]
-fn an_unfinished_text_with_nothing_after_it_ends_after_2_s() {
-    let stt = engine(
-        vec![utterance("ouvre le dossier de", Some(Lang::Fr), 500)],
-        300,
-        10_000,
-    );
-    let mut endpointer = endpointer(stt, Lang::Fr);
-    let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(1_300)]);
-    // 800 ms + 2 s, and the detector's 250 ms.
-    assert_eq!(
-        finals,
-        [(3_050, fin("ouvre le dossier de", Lang::Fr, 400..800))]
-    );
-}
-
-#[test]
-fn an_order_with_its_pronoun_ends_as_soon_as_any_finished_text() {
-    // « oui » and « supprime le » in one piece, or in two.
-    let whole = vec![utterance("oui supprime le", Some(Lang::Fr), 500)];
-    let pieces = vec![
-        utterance("oui", Some(Lang::Fr), 500),
-        utterance("supprime le", Some(Lang::Fr), 50),
-    ];
-    let alone = vec![utterance("ouvre le", Some(Lang::Fr), 500)];
-    for (script, end_ms, text) in [
-        (whole, 10_000, "oui supprime le"),
-        (pieces, 50, "oui supprime le"),
-        (alone, 10_000, "ouvre le"),
-    ] {
-        let mut endpointer = endpointer(engine(script, 100, end_ms), Lang::Fr);
-        let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(1_600)]);
-        assert_eq!(finals, [(2_150, fin(text, Lang::Fr, 400..1_100))]);
+fn the_end_silence_alone_ends_an_utterance_whatever_its_last_word() {
+    for end_silence_ms in [800, 1_500] {
+        for (text, lang) in [
+            ("quelle heure est-il", Lang::Fr),
+            ("mets un minuteur euh", Lang::Fr),
+            ("ouvre le dossier de", Lang::Fr),
+            ("set a timer for the", Lang::En),
+        ] {
+            let stt = engine(vec![utterance(text, Some(lang), 500)], 100, 10_000);
+            let settings = EndpointSettings {
+                end_silence: Duration::from_millis(end_silence_ms),
+                ..settings()
+            };
+            let mut endpointer = Endpointer::new(stt, &settings, lang).unwrap();
+            let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(1_600)]);
+            // Speech over at 1.1 s, then the silence, and the detector's
+            // 250 ms.
+            assert_eq!(
+                finals,
+                [(1_350 + end_silence_ms, fin(text, lang, 400..1_100))],
+                "{text}"
+            );
+        }
     }
-}
-
-#[test]
-fn a_word_that_comes_late_and_finishes_the_text_ends_it_at_once() {
-    // At 1.85 s the text stops on « mon », and « salon » comes at 2 s from
-    // audio already heard (the recognizer's chunk).
-    let stt = engine(
-        vec![utterance("éteins mon salon", Some(Lang::Fr), 500)],
-        750,
-        10_000,
-    );
-    let mut endpointer = endpointer(stt, Lang::Fr);
-    let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(1_300)]);
-    assert_eq!(
-        finals,
-        [(2_000, fin("éteins mon salon", Lang::Fr, 400..800))]
-    );
-}
-
-#[test]
-fn a_released_key_ends_an_unfinished_text_at_once() {
-    let stt = engine(
-        vec![utterance("ouvre le dossier de", Some(Lang::Fr), 500)],
-        300,
-        10_000,
-    );
-    let mut endpointer = endpointer(stt, Lang::Fr);
-    assert_eq!(run(&mut endpointer, 0, 1_500, &[start(400)]), []);
-    let last = endpointer.finish(1_500 * MS, T0 + 1_500).unwrap();
-    assert_eq!(last, Some(fin("ouvre le dossier de", Lang::Fr, 400..1_500)));
 }
 
 #[test]
@@ -422,17 +358,12 @@ fn settings_out_of_range_are_refused() {
             ..settings()
         },
         EndpointSettings {
-            max_utterance: Duration::from_secs(2),
-            ..settings()
-        },
-        EndpointSettings {
-            unfinished_silence: Duration::from_millis(799),
+            max_utterance: Duration::from_millis(800),
             ..settings()
         },
         // A sum of durations that overflows: an error, never a panic.
         EndpointSettings {
             end_silence: Duration::from_secs(u64::MAX / 2),
-            unfinished_silence: Duration::from_secs(u64::MAX / 2),
             max_utterance: Duration::MAX,
             detector_start: Duration::from_secs(u64::MAX / 2 + 1),
             ..settings()

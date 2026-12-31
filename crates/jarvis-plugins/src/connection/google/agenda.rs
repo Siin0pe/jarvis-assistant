@@ -1,14 +1,15 @@
 //! Reads the nearest upcoming event from Google Agenda's `list_events` tool
-//! without the model (ADR-0151). Only timed events that have not started yet,
-//! within the next 7 days, titled, neither cancelled nor declined by the user
-//! are kept; titles are cleaned for display and never logged.
+//! without the model and builds its line under the clock (ADR-0210). Only
+//! timed events that have not started yet, within the next 7 days, titled,
+//! neither cancelled nor declined by the user are kept; titles are cleaned
+//! for display and never logged.
 
-use jarvis_protocol::{NextEventRequest, Timestamp, UpcomingItem};
+use jarvis_protocol::{HomeLine, HomeLineRequest, Localized, Timestamp};
 use rmcp::model::CallToolResult;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::session::NextEventReader;
+use crate::session::HomeLineReader;
 
 /// The Google Agenda MCP tool called in the background when set to « Toujours ».
 pub(crate) const LIST_EVENTS: &str = "list_events";
@@ -18,20 +19,20 @@ pub(crate) const LIST_EVENTS: &str = "list_events";
 /// <https://developers.google.com/workspace/calendar/api/v3/reference/mcp/tools_list/list_events>).
 const SEVEN_DAYS_MS: u64 = 7 * 24 * 60 * 60 * 1_000;
 
-/// Google Agenda's upcoming-event reader, plugged into its
+/// Google Agenda's home-line reader, plugged into its
 /// [`RegisteredServer`](crate::RegisteredServer).
-pub(super) const READER: NextEventReader = NextEventReader { request, extract };
+pub(super) const READER: HomeLineReader = HomeLineReader { request, extract };
 
-/// Google Agenda's upcoming-event reader, for wiring a test server like Google Agenda.
+/// Google Agenda's home-line reader, for wiring a test server like Google Agenda.
 #[must_use]
-pub fn google_agenda_next_event() -> NextEventReader {
+pub fn google_agenda_home_line() -> HomeLineReader {
     READER
 }
 
 /// The `list_events` call run when the user set the whole tool to « Toujours ».
 /// `startTime` defaults to now and `endTime` to +7 days on Google's server.
-fn request() -> NextEventRequest {
-    NextEventRequest {
+fn request() -> HomeLineRequest {
+    HomeLineRequest {
         tool: LIST_EVENTS,
         arguments: json!({ "orderBy": "startTime" }),
     }
@@ -71,8 +72,8 @@ struct RawAttendee {
 }
 
 /// Picks the earliest qualifying event still to start after `now`, within 7
-/// days, from `list_events`'s `structuredContent`; `Ok(None)` when nothing
-/// qualifies.
+/// days, from `list_events`'s `structuredContent`, as the line under the
+/// clock; `Ok(None)` when nothing qualifies.
 ///
 /// # Errors
 ///
@@ -81,7 +82,7 @@ struct RawAttendee {
 pub(crate) fn extract(
     result: &CallToolResult,
     now: Timestamp,
-) -> Result<Option<UpcomingItem>, &'static str> {
+) -> Result<Option<HomeLine>, &'static str> {
     if result.is_error.unwrap_or(false) {
         return Err("the server answered an error");
     }
@@ -97,11 +98,11 @@ pub(crate) fn extract(
         .events
         .unwrap_or_default()
         .into_iter()
-        .filter_map(|raw| parse_event(raw, now_ms, latest_ms))
-        .min_by_key(|item| item.at_ms))
+        .filter_map(|raw| parse_event(raw, now, latest_ms))
+        .min_by_key(|line| line.until_ms.map(Timestamp::get)))
 }
 
-fn parse_event(raw: Value, now_ms: u64, latest_ms: u64) -> Option<UpcomingItem> {
+fn parse_event(raw: Value, now: Timestamp, latest_ms: u64) -> Option<HomeLine> {
     let event: RawEvent = serde_json::from_value(raw).ok()?;
     if event
         .status
@@ -123,13 +124,36 @@ fn parse_event(raw: Value, now_ms: u64, latest_ms: u64) -> Option<UpcomingItem> 
     }
     let title = crate::name::cleaned(event.summary.as_deref()?)?;
     let at_ms = parse_start(event.start?)?;
-    if at_ms <= now_ms || at_ms > latest_ms {
+    if at_ms <= now.get() || at_ms > latest_ms {
         return None;
     }
-    Some(UpcomingItem {
-        at_ms: Timestamp::new(at_ms),
-        title,
+    let at = Timestamp::new(at_ms);
+    Some(HomeLine {
+        lead: lead_of(at, now).map(Localized::new),
+        text: Localized::new(title),
+        until_ms: Some(at),
+        open: None,
     })
+}
+
+/// The time of `at_ms` in the system's time zone: the hour alone when it is
+/// today at `now`, with the day otherwise.
+fn lead_of(at_ms: Timestamp, now: Timestamp) -> Option<String> {
+    let at = local(at_ms)?;
+    let now = local(now)?;
+    let format = if at.date() == now.date() {
+        "%H:%M"
+    } else {
+        "%d/%m %H:%M"
+    };
+    Some(at.strftime(format).to_string())
+}
+
+fn local(ms: Timestamp) -> Option<jiff::ZonedDateTime> {
+    let ms = i64::try_from(ms.get()).ok()?;
+    jiff::Timestamp::from_millisecond(ms)
+        .ok()
+        .map(|time| time.to_zoned_datetime(jiff::tz::TimeZone::system()))
 }
 
 /// Parses an RFC 3339 instant with time and offset; all-day `date` values
@@ -145,7 +169,9 @@ fn parse_start(start: RawStart) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CallToolResult, Timestamp, UpcomingItem, Value, extract, json, request};
+    use jarvis_protocol::{HomeLine, Localized};
+
+    use super::{CallToolResult, Timestamp, Value, extract, json, lead_of, request};
 
     fn ms(iso: &str) -> u64 {
         let Ok(instant) = iso.parse::<jiff::Timestamp>() else {
@@ -155,6 +181,16 @@ mod tests {
             panic!("timestamp after epoch: {iso}");
         };
         ms
+    }
+
+    fn line(at: &str, title: &str, now: Timestamp) -> HomeLine {
+        let at = Timestamp::new(ms(at));
+        HomeLine {
+            lead: lead_of(at, now).map(Localized::new),
+            text: Localized::new(title),
+            until_ms: Some(at),
+            open: None,
+        }
     }
 
     fn answer(structured: &Value, is_error: bool) -> CallToolResult {
@@ -202,10 +238,7 @@ mod tests {
         );
         assert_eq!(
             extract(&result, now),
-            Ok(Some(UpcomingItem {
-                at_ms: Timestamp::new(ms("2026-12-25T13:30:00Z")),
-                title: "Dentiste".to_owned(),
-            }))
+            Ok(Some(line("2026-12-25T13:30:00Z", "Dentiste", now)))
         );
     }
 
@@ -272,10 +305,11 @@ mod tests {
         );
         assert_eq!(
             extract(&result, now),
-            Ok(Some(UpcomingItem {
-                at_ms: Timestamp::new(ms("2026-12-25T13:00:00Z")),
-                title: "Refusé par un autre".to_owned(),
-            }))
+            Ok(Some(line(
+                "2026-12-25T13:00:00Z",
+                "Refusé par un autre",
+                now
+            )))
         );
     }
 
@@ -293,10 +327,7 @@ mod tests {
         );
         assert_eq!(
             extract(&result, now),
-            Ok(Some(UpcomingItem {
-                at_ms: Timestamp::new(ms("2026-12-25T11:00:00Z")),
-                title: "Point équipe 2026".to_owned(),
-            }))
+            Ok(Some(line("2026-12-25T11:00:00Z", "Point équipe 2026", now)))
         );
     }
 

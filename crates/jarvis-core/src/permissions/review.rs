@@ -3,12 +3,13 @@
 //! learnt and forgotten.
 
 use std::convert::Infallible;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CONNECTION_OWNER_PREFIX, CallCard, CallObject, CallRefusal, Decision, Event, HudView, Lang,
-    MailUse, McpSession, ObjectKind, ObjectTool, PlanId, PlannedCall, PluginId, ToolCall,
-    ToolCallId, ToolOutcome, ToolPlan, ToolPolicy, ToolRules, TurnId,
+    CONNECTION_OWNER_PREFIX, CallCard, CallObject, CallRefusal, CardField, CardFieldKind, Decision,
+    Event, HudView, Lang, MailUse, McpSession, ObjectKind, ObjectTool, PlanId, PlannedCall,
+    PluginId, ToolCall, ToolCallId, ToolOutcome, ToolPlan, ToolPolicy, ToolRules, TurnId,
 };
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
@@ -16,6 +17,7 @@ use uuid::Uuid;
 
 use super::assess::{self, Assessed};
 use super::spoken::announcement;
+use super::state::State;
 use super::{
     PermissionGate, connections_card, named_card, plugins_card, sending_card, session_card,
     settings_card, untrusted,
@@ -23,6 +25,17 @@ use super::{
 use crate::account_tool;
 use crate::agent::{PlanFacts, PlanGate, Reviewed, TOOL_TIMEOUT, Verdict};
 use crate::messages;
+
+/// Whether a call names recipients its card shows or its tool sends mail to.
+fn keeps_recipients(state: &State, call: &ToolCall) -> bool {
+    state.policy(call).is_some_and(|rules| {
+        rules.mail == Some(MailUse::Sends)
+            || rules
+                .card
+                .iter()
+                .any(|field| field.kind == CardFieldKind::People)
+    })
+}
 
 /// The place of the HUD's settings where the user lets Jarvis delete a
 /// folder that is not empty: « Accès aux dossiers », in « Confidentialité »
@@ -123,7 +136,10 @@ impl PlanGate for PermissionGate {
         facts: &PlanFacts<'_>,
         cancel: &CancellationToken,
     ) -> Vec<Reviewed> {
-        let assessed = self.assess(calls, facts.lang).await;
+        let state = self.inner.state.load_full();
+        let assessed = self
+            .assess_with(Arc::clone(&state), calls, facts.lang)
+            .await;
         let (mut planned, mut said, mut reviewed) = self.sort(turn_id, assessed, facts);
         // A procedure cannot be created or changed after text from outside
         // (ADR-0183): refused without a card.
@@ -165,9 +181,11 @@ impl PlanGate for PermissionGate {
                 cancel,
             )
             .await;
-        // Every call of a connection, and every mail a plugin sends, is shown
-        // whole (ADR-0122).
-        sending_card::word(&mut planned, &mut said, facts.lang);
+        // Every call of a connection, and every tool whose card declares its
+        // fields, is shown whole (ADR-0122).
+        sending_card::word(&mut planned, &mut said, facts.lang, |call| {
+            state.policy(call)
+        });
         // A connection's change cards say what its server worded (ADR-0145,
         // ADR-0146, ADR-0148).
         session_card::word(&mut planned, &mut said, cards, facts.lang);
@@ -191,7 +209,9 @@ impl PlanGate for PermissionGate {
 
         let plan = ToolPlan {
             id: PlanId::new(Uuid::now_v7().to_string()),
-            announcement: announcement(facts, &planned, &said),
+            announcement: announcement(facts, &planned, &said, &|call| {
+                keeps_recipients(&state, call)
+            }),
             calls: planned,
             untrusted_sources: {
                 let state = self.inner.state.load();
@@ -297,6 +317,14 @@ impl PlanGate for PermissionGate {
 
     fn mail(&self, plugin: &PluginId, tool: &str) -> Option<MailUse> {
         self.inner.state.load().mail(plugin, tool)
+    }
+
+    fn card(&self, call: &ToolCall) -> Vec<CardField> {
+        self.inner
+            .state
+            .load()
+            .policy(call)
+            .map_or_default(|policy| policy.card.clone())
     }
 
     fn hears(&self, plugin: &PluginId, tool: &str) -> bool {

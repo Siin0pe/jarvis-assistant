@@ -63,7 +63,7 @@ export const ALLOWED = [
   { from: "jarvis-study", to: "jarvis-protocol", reason: "the answer the quiz waits for" },
   { from: "jarvis-weather", to: "jarvis-plugin-kit", reason: "stdio start" },
   { from: "jarvis-weather", to: "jarvis-protocol", reason: "the reading and the notice it pushes" },
-  { from: "jarvis-websearch", to: "jarvis-protocol", reason: "the turn's language carried in MCP `_meta` (`Lang`, `MCP_META_LANG`, ADR-0169)" },
+  { from: "jarvis-websearch", to: "jarvis-protocol", reason: "the language the model gives a search (`Lang`, ADR-0208)" },
   { from: "jarvis-notes", to: "jarvis-protocol", reason: "the names in MCP `_meta` for the permission card (`MCP_META_NAMES`, ADR-0112)" },
   { from: "jarvis-system", to: "jarvis-protocol", reason: "the names in MCP `_meta` for the permission card (`MCP_META_NAMES`, ADR-0112)" },
   { from: "jarvis-office", to: "jarvis-protocol", reason: "refuses invisible and reordering characters on Excel cell arguments (`reorders_text`, `is_invisible`)" },

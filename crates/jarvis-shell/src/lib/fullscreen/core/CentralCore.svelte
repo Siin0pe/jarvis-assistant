@@ -140,7 +140,7 @@
     background: radial-gradient(circle, var(--color-surface-raised) 0%, var(--color-surface) 70%);
     box-shadow:
       var(--shadow-glow),
-      inset 0 0 0 1px rgb(var(--color-accent-rgb) / 0.25);
+      inset 0 0 0 var(--stroke-hairline) var(--color-line-mid);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -152,8 +152,8 @@
   }
   .mode-waiting .center {
     box-shadow:
-      0 0 80px color-mix(in srgb, var(--color-warning) 16%, transparent),
-      inset 0 0 0 1px color-mix(in srgb, var(--color-warning) 45%, transparent);
+      var(--shadow-glow-wait),
+      inset 0 0 0 var(--stroke-hairline) var(--color-warning-line);
   }
   .text {
     margin: 0;
@@ -165,7 +165,7 @@
     text-align: center;
   }
   .title {
-    font-size: var(--text-heading);
+    font-size: var(--text-subtitle);
     font-weight: var(--weight-light);
     line-height: var(--leading-title);
     color: var(--color-text);
@@ -180,7 +180,7 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
-    font-size: var(--text-small);
+    font-size: var(--text-body);
     color: var(--color-text-muted);
   }
 </style>

@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use jarvis_core::{EventBus, OwnFolders, PermissionGate, PlanFacts, PlanGate, Reviewed, Verdict};
 use jarvis_protocol::{
-    AlwaysOffer, Command, Event, Lang, PermissionReason, PermissionSettings, PluginId, ToolAccess,
-    ToolCall, ToolCallId, ToolPlan, ToolPolicy, TurnId, UserDecision,
+    AlwaysOffer, Command, Event, Lang, PermissionReason, PermissionSettings, PluginId, ToolAsk,
+    ToolCall, ToolCallId, ToolEffect, ToolPlan, ToolPolicy, TurnId, UserDecision,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -29,13 +29,13 @@ fn text(path: &Path) -> String {
     path.to_str().unwrap().to_owned()
 }
 
-fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
+fn policy(name: &str, effect: ToolEffect, shallow: bool) -> ToolPolicy {
     ToolPolicy {
         ids: Vec::new(),
         name: name.to_owned(),
-        confirm: None,
+        effect,
         confirm_when: None,
-        access,
+        shallow,
         summary: None,
         paths: vec!["/path".to_owned()],
         path_lookup: None,
@@ -49,6 +49,7 @@ fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
         receipt: None,
         suggestion: None,
         label: None,
+        card: Vec::new(),
     }
 }
 
@@ -89,10 +90,37 @@ fn machine() -> Machine {
     gate.register(
         &PluginId::new("jarvis.files"),
         vec![
-            policy("files.delete", ToolAccess::Changes),
-            policy("files.list", ToolAccess::ReadsShallow),
+            policy(
+                "files.delete",
+                ToolEffect {
+                    changes: true,
+                    reversible: true,
+                    leaves: false,
+                    ask: ToolAsk::Never,
+                },
+                false,
+            ),
+            policy(
+                "files.list",
+                ToolEffect {
+                    changes: false,
+                    reversible: true,
+                    leaves: false,
+                    ask: ToolAsk::Never,
+                },
+                true,
+            ),
             // A read that may walk the tree below its folder.
-            policy("files.tree", ToolAccess::Reads),
+            policy(
+                "files.tree",
+                ToolEffect {
+                    changes: false,
+                    reversible: true,
+                    leaves: false,
+                    ask: ToolAsk::Never,
+                },
+                false,
+            ),
         ],
     );
     Machine {
@@ -156,16 +184,15 @@ impl Machine {
         (card, reviewed.remove(0))
     }
 
-    /// The parent folder spelled as it is, in another case (which Windows
-    /// and macOS take for the same), through `..`, and through a link.
+    /// The parent folder spelled as it is (and in another case on a system
+    /// that ignores case), through `..`, and through a link.
     fn spellings(&self, parent: &str) -> Vec<PathBuf> {
-        // Only Unix adds a link below.
-        #[cfg_attr(not(unix), expect(unused_mut, reason = "no link to add"))]
         let mut spellings = vec![
             self.dir.join(parent),
-            self.dir.join(parent.to_uppercase()),
             self.dir.join("music").join("..").join(parent),
         ];
+        #[cfg(any(windows, target_os = "macos"))]
+        spellings.push(self.dir.join(parent.to_uppercase()));
         #[cfg(unix)]
         {
             let link = self.dir.join(format!("link-to-{parent}"));

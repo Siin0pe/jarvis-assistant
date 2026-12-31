@@ -4,8 +4,8 @@
 //! model's answer, so they hold when the answer is wrong.
 
 use jarvis_protocol::{
-    CONNECTION_OWNER_PREFIX, KnownServices, Lang, PermissionReason, ToolCall, ToolEffect,
-    ToolLabel, ToolOutcome, ToolRules,
+    CONNECTION_OWNER_PREFIX, KnownServices, Lang, MailUse, ToolCall, ToolLabel, ToolOutcome,
+    ToolRules,
 };
 
 use super::assess::brief;
@@ -25,14 +25,13 @@ pub(super) fn receipt(
     lang: Lang,
     known: &KnownServices,
 ) -> Option<String> {
-    let ToolEffect::Changes { receipt, confirm } = &rules.effect else {
+    if !rules.effect.changes {
         return None;
-    };
+    }
+    let receipt = &rules.receipt;
     let done = outcome == ToolOutcome::Done;
     let online = call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX);
-    let sends = confirm
-        .as_ref()
-        .is_some_and(|confirm| confirm.reason == PermissionReason::SendMail);
+    let sends = rules.mail == Some(MailUse::Sends);
     // A lookup of a server Jarvis knows (`connections/words.rs`).
     if online && receipt.is_none() {
         return None;
@@ -43,17 +42,22 @@ pub(super) fn receipt(
     if let Some(said) = own {
         return Some(said);
     }
-    // A mail names who gets it, as its card did.
-    let mail = sends.then(|| sending_card::mail_of(call, lang)).flatten();
-    if let Some(mail) = mail {
+    // A sending tool names who gets the action, as its card did.
+    let label = rules.label.as_ref().or(call.label.as_ref());
+    let title = sends
+        .then(|| sending_card::sending_title(call, &rules.card, label, lang))
+        .flatten();
+    if let Some(title) = title {
         if !done {
-            return Some(mail);
+            return Some(title);
         }
         // « Mail envoyé à … », in the tool's own words.
-        return Some(match (receipt, sending_card::recipients_of(call)) {
-            (Some(own), Some(to)) => sent(own.get(lang), &to, lang),
-            _ => finished(&mail, lang),
-        });
+        return Some(
+            match (receipt, sending_card::people_of(call, &rules.card)) {
+                (Some(own), Some(to)) => sent(own.get(lang), &to, lang),
+                _ => finished(&title, lang),
+            },
+        );
     }
     let step = step(call, rules, name, lang);
     if !done {
@@ -72,9 +76,9 @@ pub(super) fn receipt(
     Some(settings_tool::changed(call, lang).unwrap_or_else(|| finished(&step, lang)))
 }
 
-/// `done`, what was done with a mail, and who got it.
+/// `done`, what was done, and who it went to.
 fn sent(done: &str, to: &str, lang: Lang) -> String {
-    messages::receipt_sent(lang, done, to)
+    messages::with_people(lang, done, to)
 }
 
 /// `step`, once done, for a call with no receipt of its own.
@@ -113,13 +117,10 @@ fn step(call: &ToolCall, rules: &ToolRules, name: Option<&str>, lang: Lang) -> S
     {
         return summary.clone();
     }
-    let local = matches!(
-        &rules.effect,
-        ToolEffect::Changes {
-            receipt: Some(template),
-            ..
-        } if template.get(Lang::En) == messages::local_action_done(Lang::En)
-    );
+    let local = rules.effect.changes
+        && rules.receipt.as_ref().is_some_and(|template| {
+            template.get(Lang::En) == messages::local_action_done(Lang::En)
+        });
     match &rules.label {
         Some(label) => labelled(label, lang).to_owned(),
         None if online && !local => messages::action_online(lang),

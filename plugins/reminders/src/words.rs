@@ -12,12 +12,13 @@ use icu_datetime::{FixedCalendarDateTimeFormatter, NoCalendarFormatter};
 use icu_list::ListFormatter;
 use icu_list::options::ListFormatterOptions;
 use icu_locale_core::Locale;
-use jarvis_protocol::{Catalogues, Lang, Localized, MessageArgs};
+use jarvis_protocol::{Catalogues, HomeLine, HomeOpen, Lang, Localized, MessageArgs, Timestamp};
 use jiff::ZonedDateTime;
 use jiff_icu::ConvertFrom as _;
 
 use crate::model::{self, Reminder, Repeat};
 use crate::period::Period;
+use crate::store::Next;
 use crate::wanted::Ring;
 
 type Dates<F> = FixedCalendarDateTimeFormatter<Gregorian, F>;
@@ -194,6 +195,35 @@ impl Words {
             .map(|day| self.weekday.format(&Weekday::convert_from(day)).to_string());
         Some(self.and.format(names).to_string())
     }
+}
+
+/// The line under the clock of the reminder that rings first, in each
+/// language: the moment as its marker, the reminder's text, its end at the
+/// moment it rings and its window on a click.
+pub(crate) fn home_line(next: &Next, now_ms: u64) -> Option<HomeLine> {
+    let at = model::local(next.at_ms, &next.time_zone).ok()?;
+    let now = model::local(now_ms, &next.time_zone).ok()?;
+    let mut lead: Option<Localized> = None;
+    for lang in Lang::ALL {
+        let words = Words::new(lang)?;
+        let moment = words.moment(&at, &now);
+        lead = Some(match lead {
+            None if lang == Lang::En => Localized::new(moment),
+            None => Localized::new(Words::new(Lang::En)?.moment(&at, &now)).with(lang, moment),
+            Some(lead) => lead.with(lang, moment),
+        });
+    }
+    let lead = lead?;
+    let mut text = Localized::new(next.text.clone());
+    for lang in Lang::ALL {
+        text = text.with(lang, next.text.clone());
+    }
+    Some(HomeLine {
+        lead: Some(lead),
+        text,
+        until_ms: Some(Timestamp::new(next.at_ms)),
+        open: Some(HomeOpen::Window),
+    })
 }
 
 /// The text of the notice that rings `text`, ended by a period.

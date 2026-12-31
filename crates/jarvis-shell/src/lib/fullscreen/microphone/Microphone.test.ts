@@ -54,7 +54,9 @@ describe("the microphone's button", () => {
       expect(toggle.getAttribute("aria-label")).toBe("Couper le micro");
       toggle.click();
       await settle();
-      expect(toggle.getAttribute("aria-label")).toBe("Rétablir le micro");
+      // A pressed toggle keeps its name; the tooltip says the next press.
+      expect(toggle.getAttribute("aria-label")).toBe("Couper le micro");
+      expect(toggle.getAttribute("aria-pressed")).toBe("true");
       expect(find(toggle, ".tooltip").textContent).toBe("Rétablir le micro");
       toggle.click();
       await settle();

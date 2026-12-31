@@ -120,7 +120,7 @@ async function runMockupAction(page, action) {
  * Opens one HUD demo page at one viewport and theme. Call `close` when done.
  *
  * @param {import("playwright").Browser} browser
- * @param {{ base: string, demo: { demo: string, query?: Record<string, string>, t: number, flags?: string[] }, width: number, height: number, theme: string }} input
+ * @param {{ base: string, demo: { demo: string, query?: Record<string, string>, t: number, flags?: string[], click?: string }, width: number, height: number, theme: string }} input
  */
 export async function openHudPage(browser, { base, demo, width, height, theme }) {
   const origin = new URL(base).origin;
@@ -152,6 +152,8 @@ export async function openHudPage(browser, { base, demo, width, height, theme })
     );
     const alert = await page.locator("main > [role=alert]").textContent({ timeout: 1 }).catch(() => null);
     if (alert !== null) throw new Error(`HUD demo did not render: ${alert}`);
+    // A window the demo opens only on a click.
+    if (demo.click !== undefined) await page.click(demo.click, { timeout: RENDER_TIMEOUT_MS });
     // The plugin page of a function window is a frame of its own, and marks
     // itself busy while it loads its data.
     for (const frame of page.frames()) {

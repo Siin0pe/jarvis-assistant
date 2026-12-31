@@ -192,13 +192,16 @@ function checkDemo(where, demo) {
   if (demo === null) return;
   if (typeof demo !== "object") throw new Error(`${where}: demo must be an object or null`);
   for (const key of Object.keys(demo)) {
-    if (!["demo", "query", "t", "flags"].includes(key)) throw new Error(`${where}: unknown demo field ${key}`);
+    if (!["demo", "query", "t", "flags", "click"].includes(key)) throw new Error(`${where}: unknown demo field ${key}`);
   }
   if (typeof demo.demo !== "string" || !/^[a-z0-9_]+$/.test(demo.demo)) {
     throw new Error(`${where}: demo.demo must be a demo page or fixture name`);
   }
   if (!Number.isInteger(demo.t) || demo.t < 0) {
     throw new Error(`${where}: demo.t must be a whole number of ms, 0 or more`);
+  }
+  if (demo.click !== undefined && (typeof demo.click !== "string" || demo.click === "")) {
+    throw new Error(`${where}: demo.click must be a selector`);
   }
   if (demo.query !== undefined) {
     if (typeof demo.query !== "object" || demo.query === null) {

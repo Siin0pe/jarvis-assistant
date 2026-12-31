@@ -355,6 +355,12 @@ jobs:
   tauri-build:
     name: Tauri build
     runs-on: windows-latest
+    env:
+      # Without link-time optimization, the build is shorter; releases keep
+      # `[profile.release]`, and `Release profile` builds it on `main`. On the
+      # job, before the cache step: `main` saves the cache pull requests read.
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -571,6 +577,10 @@ jobs:
   tauri-build-linux:
     name: Tauri build (Linux)
     runs-on: ubuntu-latest
+    env:
+      # As on the Windows Tauri build job.
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -659,6 +669,58 @@ jobs:
           name: jarvis-dev-linux
           path: target/release/bundle/deb/*.deb
           if-no-files-found: error
+
+  # The application and the published plugins with the release profile as it is,
+  # link-time optimization included, which the Tauri build jobs turn off. On
+  # `main` only and never a required check: it holds no pull request, and a
+  # failure turns `main`'s run red. No Rust cache: it would not fit the 10 GB.
+  release-profile:
+    name: Release profile
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+
+      - name: Install Tauri Linux dependencies
+        if: runner.os == 'Linux'
+        uses: ./.github/actions/tauri-linux-deps
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Prepare sherpa-onnx
+        uses: ./.github/actions/sherpa-onnx
+
+      - name: Build the shipped and offered plugins
+        shell: bash
+        run: |
+          arguments="$(node .github/scripts/plugins-release.mjs packages)"
+          read -ra packages <<< "$arguments"
+          cargo build --release --locked "${packages[@]}"
+
+      # Without the bundle: the Tauri build jobs check the installers.
+      - name: Build the application
+        run: npm run tauri build -- --no-bundle
 
   # Code coverage is informative only: no threshold, never a required
   # check. It runs on pushes to `main` and manual runs (not on pull requests)

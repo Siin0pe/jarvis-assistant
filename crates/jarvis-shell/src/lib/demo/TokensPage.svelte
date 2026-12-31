@@ -9,7 +9,7 @@
 <div class="page">
   <header>
     <p class="text-section">JARVIS</p>
-    <h1 class="text-display">Jetons de design</h1>
+    <h1 class="text-title">Jetons de design</h1>
     <p class="text-caption">Valeurs relevées dans les maquettes ; thème clair proposé, contraste d'au moins 4,5:1.</p>
   </header>
 
@@ -27,7 +27,7 @@
   .page {
     box-sizing: border-box;
     min-height: 100%;
-    padding: var(--space-32) var(--space-48) var(--space-64);
+    padding: var(--space-32) var(--space-48) var(--space-48);
     background: radial-gradient(
       circle at 50% 0%,
       var(--color-bg-glow-center) 0%,

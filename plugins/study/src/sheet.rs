@@ -4,9 +4,7 @@
 use jarvis_protocol::Lang;
 use serde::Deserialize;
 
-use crate::document::{
-    Callout, CodeExample, DEFAULT_LANGUAGE, Definition, Document, Format, Labels, Part, Tone,
-};
+use crate::document::{Callout, CodeExample, Definition, Document, Format, Labels, Part, Tone};
 use crate::error::StudyError;
 
 /// The most text a sheet may hold, all its fields together: 32 KiB, proposed.
@@ -27,8 +25,7 @@ pub(crate) struct SheetArgs {
     #[serde(default = "opens")]
     pub(crate) open: bool,
     /// The language of the labels the plugin adds.
-    #[serde(default)]
-    pub(crate) language: Option<Lang>,
+    pub(crate) language: Lang,
     /// The sheet's title.
     pub(crate) title: String,
     /// The course it comes from.
@@ -103,7 +100,7 @@ impl SheetArgs {
     /// section or one without content, or when the whole text is past
     /// [`MAX_SHEET_BYTES`].
     pub(crate) fn document(&self) -> Result<Document, StudyError> {
-        let language = self.language.unwrap_or(DEFAULT_LANGUAGE);
+        let language = self.language;
         let labels = Labels::new(language);
         let mut budget = Budget::new("sheet", MAX_SHEET_BYTES);
         let title = checked_title(&self.title, "sheet")?;
@@ -354,6 +351,7 @@ mod tests {
     fn a_sheet_is_laid_out_in_its_parts() {
         let sheet = args(json!({
             "path": "/cours/fiche.pdf",
+            "language": "fr",
             "title": "  Les pointeurs ",
             "course": "TP Pointeurs",
             "keyPoints": ["Un pointeur garde une adresse.", "  "],
@@ -433,10 +431,10 @@ mod tests {
     #[test]
     fn a_sheet_without_content_is_refused() {
         for value in [
-            json!({ "path": "/c/f.pdf", "title": " ", "sections": [{ "heading": "A", "points": ["x"] }] }),
-            json!({ "path": "/c/f.pdf", "title": "T", "sections": [] }),
-            json!({ "path": "/c/f.pdf", "title": "T", "sections": [{ "heading": "A" }] }),
-            json!({ "path": "/c/f.pdf", "title": "T", "sections": [{ "heading": " ", "points": ["x"] }] }),
+            json!({ "path": "/c/f.pdf", "language": "fr", "title": " ", "sections": [{ "heading": "A", "points": ["x"] }] }),
+            json!({ "path": "/c/f.pdf", "language": "fr", "title": "T", "sections": [] }),
+            json!({ "path": "/c/f.pdf", "language": "fr", "title": "T", "sections": [{ "heading": "A" }] }),
+            json!({ "path": "/c/f.pdf", "language": "fr", "title": "T", "sections": [{ "heading": " ", "points": ["x"] }] }),
         ] {
             let error = args(value).document().expect_err("the sheet is refused");
             assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
@@ -447,8 +445,8 @@ mod tests {
     fn a_sheet_past_its_limits_is_refused() {
         let long = "x".repeat(MAX_SHEET_BYTES);
         for value in [
-            json!({ "path": "/c/f.pdf", "title": "T", "sections": [{ "heading": "A", "points": [long] }] }),
-            json!({ "path": "/c/f.pdf", "title": long, "sections": [{ "heading": "A", "points": ["x"] }] }),
+            json!({ "path": "/c/f.pdf", "language": "fr", "title": "T", "sections": [{ "heading": "A", "points": [long] }] }),
+            json!({ "path": "/c/f.pdf", "language": "fr", "title": long, "sections": [{ "heading": "A", "points": ["x"] }] }),
         ] {
             let error = args(value).document().expect_err("the sheet is refused");
             assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
@@ -458,8 +456,8 @@ mod tests {
     #[test]
     fn an_unknown_format_or_field_is_refused() {
         for value in [
-            json!({ "path": "/c/f.odt", "format": "odt", "title": "T", "sections": [] }),
-            json!({ "path": "/c/f.pdf", "title": "T", "content": "x", "sections": [] }),
+            json!({ "path": "/c/f.odt", "language": "fr", "format": "odt", "title": "T", "sections": [] }),
+            json!({ "path": "/c/f.pdf", "language": "fr", "title": "T", "content": "x", "sections": [] }),
         ] {
             assert!(serde_json::from_value::<SheetArgs>(value).is_err());
         }

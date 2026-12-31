@@ -166,7 +166,7 @@ describe("FunctionsSection after lost events", () => {
     expect(connectionCalls).toBe(3);
     // `asked` was cleared, so clearing `hud.plugins` does not resurrect the old switch.
     expect(find<HTMLInputElement>(root.querySelectorAll(".item")[1], "input[role=switch]").checked).toBe(false);
-    expect(find(root, ".item .detail").classList.contains("problem")).toBe(true);
+    expect(find(root, ".item .help").classList.contains("problem")).toBe(true);
     expect(root.textContent).not.toContain("Gmail");
 
     // Stale answers from lag #1 arrive last and must not overwrite the newer lists.
@@ -174,7 +174,7 @@ describe("FunctionsSection after lost events", () => {
     resolveStaleConnections({ status: "connections", connections: [gmailConnected] });
     await settle();
     expect(find<HTMLInputElement>(root.querySelectorAll(".item")[1], "input[role=switch]").checked).toBe(false);
-    expect(find(root, ".item .detail").classList.contains("problem")).toBe(true);
+    expect(find(root, ".item .help").classList.contains("problem")).toBe(true);
     expect(root.textContent).not.toContain("Gmail");
   });
 });

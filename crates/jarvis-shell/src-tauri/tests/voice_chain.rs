@@ -1,7 +1,7 @@
 //! The recette of the whole voice chain on files: Jarvis
 //! assembled by the shell, on the real models (echo cancellation, Silero
 //! VAD v6, Nemotron and its endpointer, « Jarvis » found in its transcript
-//! and the call rule (ADR-0080), the orchestrator, the voice), with a fake llama-server that
+//! and the look for the name (ADR-0080), the orchestrator, the voice), with a fake llama-server that
 //! answers a fixed text. A [`Room`] plays synthetic clips into a fake
 //! microphone at a sound card's pace and renders the voice in real time,
 //! its echo sent back into the microphone.
@@ -254,16 +254,8 @@ async fn run_request(chain: &Chain, clip: &Clip, stop: Option<&Clip>) -> Value {
     let Some((started_at, (transcript, lang))) = started else {
         return result;
     };
-    // The call rule hands the core the request without the name.
-    let reference = clip
-        .entry
-        .text
-        .strip_prefix("Jarvis")
-        .map_or(clip.entry.text.as_str(), |rest| {
-            rest.trim_start_matches(|c: char| c.is_ascii_punctuation() || c.is_whitespace())
-        });
     let wer = word_errors(
-        &normalize(reference, clip.entry.lang.into()),
+        &normalize(&clip.entry.text, clip.entry.lang.into()),
         &normalize(&transcript, clip.entry.lang.into()),
     );
     result["transcript"] = json!(transcript);

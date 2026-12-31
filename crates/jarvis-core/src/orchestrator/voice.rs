@@ -26,6 +26,7 @@ use super::said::Speech;
 use super::spoken::SpokenAt;
 use super::voice_replies::is_test_speech;
 use crate::DirectCommand;
+use crate::direct_command::{without_hesitations, without_name};
 use crate::listen::{FollowUp, Heard, Said};
 
 impl Orchestrator {
@@ -157,7 +158,10 @@ impl Orchestrator {
     /// A final transcript: judged while Jarvis is busy, else a rest, a
     /// request or a stop outside a window, then the partial text cleared.
     async fn on_final(self: &Arc<Self>, text: String, lang: Lang, spoken: SpokenAt) {
-        if self.judged_while_busy(&text).await {
+        if self.calls_over_a_card(&text).await {
+            // No answer to the card and no request to take its place.
+            self.await_answer().await;
+        } else if self.judged_while_busy(&text).await {
             self.judge_spoken(text, lang, spoken);
         } else {
             let heard = self.hears(&text, spoken).await;
@@ -185,17 +189,24 @@ impl Orchestrator {
         self.listen.settle().await;
     }
 
+    /// Whether `text` is Jarvis's name and nothing else, said while a card
+    /// waits: he is called back to it (ADR-0197).
+    async fn calls_over_a_card(&self, text: &str) -> bool {
+        let said = without_hesitations(text);
+        !said.is_empty() && without_name(&said).is_empty() && self.open_card().await.is_some()
+    }
+
     /// What `text`, said at `spoken`, is to Jarvis: the rest of the last
     /// request, or one the listening window hears.
     pub(super) async fn hears(&self, text: &str, spoken: SpokenAt) -> Heard {
-        match DirectCommand::recognize(text) {
-            // « Le fichier notes.txt… tu peux le supprimer »: with no card
-            // to answer, these words are for the model, joined or not. What is
-            // begun once a card asked is never joined (`opens_card`).
-            None | Some(DirectCommand::ConfirmStep(_)) => {}
-            Some(_) => self.close_request(),
+        // A direct command closes the request it would go on with. Words that
+        // are not one go on with the last request (« Le fichier notes.txt… tu
+        // peux le supprimer »), joined or not. What is begun once a card asked
+        // is never joined (`opens_card`).
+        if DirectCommand::recognize(text).is_some() {
+            self.close_request();
         }
-        let said = self.said(text).await;
+        let said = Self::said(text);
         // A flow of speech or a sound is left to the window's own rules.
         if matches!(said.follow_up, FollowUp::Command | FollowUp::Reply)
             && self.goes_on(spoken.start_ms)
@@ -279,14 +290,10 @@ impl Orchestrator {
     }
 
     /// What `text` is if a window an answer opened hears it: a direct
-    /// command always answers (« merci », « stop », « oui »), and so does
-    /// what answers the open card only (« d'accord », « annule »); anything
-    /// else is read by [`Said::read`].
-    async fn said(&self, text: &str) -> Said {
-        if DirectCommand::recognize(text).is_some()
-            || self.agreement(text).await.is_some()
-            || self.refusal(text).await.is_some()
-        {
+    /// command always answers (« merci », « stop », « oui »); anything else is
+    /// read by [`Said::read`].
+    fn said(text: &str) -> Said {
+        if DirectCommand::recognize(text).is_some() {
             return Said::as_read(text, FollowUp::Command);
         }
         Said::read(text)

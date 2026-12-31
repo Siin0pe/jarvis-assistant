@@ -18,9 +18,8 @@ export const TRIPLE = "x86_64-pc-windows-msvc";
  * first start (`ggml/src/ggml-cuda/CMakeLists.txt`; ADR-0070). A
  * CUDA 13.x application runs on a Windows NVIDIA driver 580 or later (NVIDIA's
  * CUDA Toolkit release notes, table 2: CUDA 13.0 is the R580 branch, and
- * "existing CUDA 13.x applications run on drivers >=580"); `jarvis-model` says so
- * when llama-server cannot start for lack of it. The cudart archive has no
- * version in its name: the digest is what pins it.
+ * "existing CUDA 13.x applications run on drivers >=580"). The cudart archive has
+ * no version in its name: the digest is what pins it.
  */
 export const RELEASE = {
   tag: "b13551",

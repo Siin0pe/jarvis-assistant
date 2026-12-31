@@ -1,21 +1,20 @@
 <script lang="ts">
-  // A service's icon, drawn in the stroke of `ui/FunctionIcon.svelte`, never
+  // A service's icon, drawn by `ui/Icon.svelte`, never
   // its brand's logo; a server found by a search has the letter it is given,
   // one given by its address a globe.
   // Decorative: the service's name is written beside it.
-  let { icon, letter }: { icon: string | null; letter?: string } = $props();
+  import Icon from "../../ui/Icon.svelte";
 
-  const GLOBE =
-    "M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 1 1 0-17M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17";
+  let { icon, letter }: { icon: string | null; letter?: string } = $props();
 </script>
 
 <span class="icon">
   {#if icon === null && letter}
     <span class="letter" aria-hidden="true">{letter}</span>
   {:else}
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d={icon ?? GLOBE}></path>
-    </svg>
+    <span class="drawing">
+      {#if icon === null}<Icon name="globe" />{:else}<Icon path={icon} />{/if}
+    </span>
   {/if}
 </span>
 
@@ -36,13 +35,8 @@
     text-transform: uppercase;
   }
 
-  svg {
-    width: var(--space-16);
-    height: var(--space-16);
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+  .drawing {
+    width: var(--icon-small);
+    height: var(--icon-small);
   }
 </style>

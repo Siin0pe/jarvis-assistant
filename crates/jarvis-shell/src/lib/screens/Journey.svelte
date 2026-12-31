@@ -28,6 +28,7 @@
   import { stillMotion } from "../still";
   import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
+  import ListItem from "../ui/ListItem.svelte";
   import logo from "../../../src-tauri/icons/icon.svg";
   import { mayFinish, mayGoNext, nextStep, previousStep, stepPosition } from "./journey";
   import DownloadBar from "./journey/DownloadBar.svelte";
@@ -228,14 +229,9 @@
         {#each journey.steps as step, index (step)}
           <li>
             {#if index < at}
-              <button
-                type="button"
-                class="step done"
-                aria-disabled={pending !== null}
-                onclick={() => void go(step)}
-              >
+              <ListItem class="step done" aria-disabled={pending !== null} onclick={() => void go(step)}>
                 <span class="mark" aria-hidden="true"></span>{texts.journey.steps[step]}
-              </button>
+              </ListItem>
             {:else}
               <span
                 class="step"
@@ -363,7 +359,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-32);
-    padding: var(--space-32) var(--space-32) var(--space-64);
+    padding: var(--space-32) var(--space-32) var(--space-48);
     box-sizing: border-box;
     border-right: var(--stroke-hairline) solid var(--color-line-faint);
   }
@@ -393,39 +389,21 @@
     gap: var(--space-4);
   }
 
-  .step {
+  /* A step done is a `ListItem`; the others are words in the same place. */
+  .steps :global(.step) {
     display: flex;
     align-items: center;
     gap: var(--space-12);
+    box-sizing: border-box;
     width: 100%;
-    min-height: var(--target-min);
-    padding: 0;
-    font: inherit;
+    padding: var(--space-8) var(--space-12);
     font-size: var(--text-body);
-    line-height: var(--leading-list);
     color: var(--color-text-muted);
     text-align: left;
-    background: none;
-    border: 0;
   }
 
-  .step.current {
+  .steps .step.current {
     color: var(--color-text);
-    font-weight: var(--weight-medium);
-  }
-
-  .step.done {
-    color: var(--color-text-soft);
-    cursor: pointer;
-  }
-
-  .step.done:hover {
-    color: var(--color-text);
-  }
-
-  .step.done[aria-disabled="true"] {
-    color: var(--color-text-muted);
-    cursor: not-allowed;
   }
 
   .mark {
@@ -442,7 +420,7 @@
     background: var(--color-accent);
   }
 
-  .step.done .mark {
+  .steps :global(.step.done .mark) {
     border-color: var(--color-accent);
   }
 
@@ -464,7 +442,7 @@
     max-width: 760px;
     min-height: 100%;
     margin: 0 auto;
-    padding: var(--space-64);
+    padding: var(--space-48);
     box-sizing: border-box;
   }
 
@@ -485,7 +463,7 @@
     align-items: center;
     gap: var(--space-16);
     min-height: calc(var(--target-min) + 2 * var(--space-16));
-    padding: var(--space-16) var(--space-64);
+    padding: var(--space-16) var(--space-48);
     box-sizing: border-box;
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
   }

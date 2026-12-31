@@ -34,9 +34,14 @@
           "tools": [
             {
               "name": "websearch.search",
-              "confirm": null,
+              "effect": {
+                "changes": false,
+                "reversible": true,
+                "leaves": false,
+                "ask": "never"
+              },
               "confirmWhen": null,
-              "access": "reads",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "websearch.search",
@@ -55,9 +60,14 @@
             },
             {
               "name": "websearch.read",
-              "confirm": null,
+              "effect": {
+                "changes": false,
+                "reversible": true,
+                "leaves": false,
+                "ask": "never"
+              },
               "confirmWhen": null,
-              "access": "reads",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "websearch.read",
@@ -112,9 +122,14 @@
           "tools": [
             {
               "name": "files.search",
-              "confirm": null,
+              "effect": {
+                "changes": false,
+                "reversible": true,
+                "leaves": false,
+                "ask": "never"
+              },
               "confirmWhen": null,
-              "access": "changesNothing",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "files.search",
@@ -129,9 +144,14 @@
             },
             {
               "name": "files.read",
-              "confirm": null,
+              "effect": {
+                "changes": false,
+                "reversible": true,
+                "leaves": false,
+                "ask": "never"
+              },
               "confirmWhen": null,
-              "access": "reads",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "files.read",
@@ -146,9 +166,14 @@
             },
             {
               "name": "files.write",
-              "confirm": null,
+              "effect": {
+                "changes": true,
+                "reversible": true,
+                "leaves": false,
+                "ask": "never"
+              },
               "confirmWhen": null,
-              "access": "changes",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "files.write",
@@ -163,9 +188,14 @@
             },
             {
               "name": "files.delete",
-              "confirm": "delete_file",
+              "effect": {
+                "changes": true,
+                "reversible": false,
+                "leaves": false,
+                "ask": "default"
+              },
               "confirmWhen": null,
-              "access": "changes",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "files.delete",
@@ -180,9 +210,14 @@
             },
             {
               "name": "system.run",
-              "confirm": "system_command",
+              "effect": {
+                "changes": true,
+                "reversible": true,
+                "leaves": true,
+                "ask": "default"
+              },
               "confirmWhen": null,
-              "access": "changes",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "system.run",
@@ -197,9 +232,14 @@
             },
             {
               "name": "files.recent",
-              "confirm": null,
+              "effect": {
+                "changes": false,
+                "reversible": true,
+                "leaves": false,
+                "ask": "never"
+              },
               "confirmWhen": null,
-              "access": "reads",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "files.recent",
@@ -239,7 +279,7 @@
           "api": "1",
           "defaultEnabled": true,
           "permissions": [
-            "office"
+            "files"
           ],
           "hosts": [],
           "requires": [],
@@ -256,9 +296,14 @@
           "tools": [
             {
               "name": "docx.read",
-              "confirm": null,
+              "effect": {
+                "changes": false,
+                "reversible": true,
+                "leaves": false,
+                "ask": "never"
+              },
               "confirmWhen": null,
-              "access": "reads",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "docx.read",
@@ -273,9 +318,14 @@
             },
             {
               "name": "docx.edit",
-              "confirm": "edit_document",
+              "effect": {
+                "changes": true,
+                "reversible": true,
+                "leaves": false,
+                "ask": "default"
+              },
               "confirmWhen": null,
-              "access": "changes",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "docx.edit",
@@ -291,6 +341,57 @@
           ]
         },
         "front": null,
+        "settings": []
+      },
+      "state": {
+        "status": "running"
+      }
+    },
+    {
+      "manifest": {
+        "plugin": {
+          "id": "jarvis.weather",
+          "name": {
+            "en": "Météo"
+          },
+          "description": {
+            "en": "Reads the weather of the city you typed from Open-Meteo and pushes its line under the clock."
+          },
+          "version": "0.1.0",
+          "api": "1",
+          "defaultEnabled": false,
+          "permissions": [
+            "network",
+            "notify"
+          ],
+          "hosts": [
+            "geocoding-api.open-meteo.com",
+            "api.open-meteo.com"
+          ],
+          "requires": [],
+          "icon": "document"
+        },
+        "engine": {
+          "mcp": [
+            {
+              "name": "weather",
+              "bin": "jarvis-weather"
+            }
+          ],
+          "skills": "skills/",
+          "tools": []
+        },
+        "front": null,
+        "home": {
+          "line": true,
+          "credit": {
+            "text": {
+              "en": "Data: Open-Meteo.com (CC BY 4.0)",
+              "fr": "Données : Open-Meteo.com (CC BY 4.0)"
+            },
+            "url": "https://open-meteo.com/"
+          }
+        },
         "settings": []
       },
       "state": {
@@ -328,9 +429,14 @@
           "tools": [
             {
               "name": "reminders.list",
-              "confirm": null,
+              "effect": {
+                "changes": false,
+                "reversible": true,
+                "leaves": false,
+                "ask": "never"
+              },
               "confirmWhen": null,
-              "access": "reads",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "reminders.list",
@@ -349,9 +455,14 @@
             },
             {
               "name": "reminders.create",
-              "confirm": null,
+              "effect": {
+                "changes": true,
+                "reversible": true,
+                "leaves": false,
+                "ask": "never"
+              },
               "confirmWhen": null,
-              "access": "changes",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "reminders.create",
@@ -366,9 +477,14 @@
             },
             {
               "name": "reminders.update",
-              "confirm": null,
+              "effect": {
+                "changes": true,
+                "reversible": true,
+                "leaves": false,
+                "ask": "never"
+              },
               "confirmWhen": null,
-              "access": "changes",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "reminders.update",
@@ -383,9 +499,14 @@
             },
             {
               "name": "reminders.done",
-              "confirm": null,
+              "effect": {
+                "changes": true,
+                "reversible": true,
+                "leaves": false,
+                "ask": "never"
+              },
               "confirmWhen": null,
-              "access": "changes",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "reminders.done",
@@ -404,6 +525,9 @@
           "window": {
             "page": "window/index.html"
           }
+        },
+        "home": {
+          "line": true
         },
         "settings": []
       },
@@ -440,9 +564,14 @@
           "tools": [
             {
               "name": "mail_templates.list",
-              "confirm": null,
+              "effect": {
+                "changes": false,
+                "reversible": true,
+                "leaves": false,
+                "ask": "never"
+              },
               "confirmWhen": null,
-              "access": "reads",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "mail_templates.list",
@@ -457,9 +586,14 @@
             },
             {
               "name": "mail_templates.add",
-              "confirm": null,
+              "effect": {
+                "changes": true,
+                "reversible": true,
+                "leaves": false,
+                "ask": "never"
+              },
               "confirmWhen": null,
-              "access": "changes",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "mail_templates.add",
@@ -474,9 +608,14 @@
             },
             {
               "name": "mail_templates.update",
-              "confirm": null,
+              "effect": {
+                "changes": true,
+                "reversible": true,
+                "leaves": false,
+                "ask": "never"
+              },
               "confirmWhen": null,
-              "access": "changes",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "mail_templates.update",
@@ -491,9 +630,14 @@
             },
             {
               "name": "mail_templates.remove",
-              "confirm": null,
+              "effect": {
+                "changes": true,
+                "reversible": false,
+                "leaves": false,
+                "ask": "default"
+              },
               "confirmWhen": null,
-              "access": "changes",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "mail_templates.remove",
@@ -548,9 +692,14 @@
           "tools": [
             {
               "name": "notes.add",
-              "confirm": null,
+              "effect": {
+                "changes": true,
+                "reversible": true,
+                "leaves": false,
+                "ask": "never"
+              },
               "confirmWhen": null,
-              "access": "changes",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "notes.add",
@@ -565,9 +714,14 @@
             },
             {
               "name": "notes.list",
-              "confirm": null,
+              "effect": {
+                "changes": false,
+                "reversible": true,
+                "leaves": false,
+                "ask": "never"
+              },
               "confirmWhen": null,
-              "access": "reads",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "notes.list",
@@ -586,9 +740,14 @@
             },
             {
               "name": "notes.read",
-              "confirm": null,
+              "effect": {
+                "changes": false,
+                "reversible": true,
+                "leaves": false,
+                "ask": "never"
+              },
               "confirmWhen": null,
-              "access": "reads",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "notes.read",
@@ -603,9 +762,14 @@
             },
             {
               "name": "notes.update",
-              "confirm": null,
+              "effect": {
+                "changes": true,
+                "reversible": true,
+                "leaves": false,
+                "ask": "never"
+              },
               "confirmWhen": null,
-              "access": "changes",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "notes.update",
@@ -620,9 +784,14 @@
             },
             {
               "name": "notes.remove",
-              "confirm": "delete_data",
+              "effect": {
+                "changes": true,
+                "reversible": false,
+                "leaves": false,
+                "ask": "default"
+              },
               "confirmWhen": null,
-              "access": "changes",
+              "shallow": false,
               "summary": null,
               "label": {
                 "en": "notes.remove",

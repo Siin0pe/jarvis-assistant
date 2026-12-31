@@ -9,6 +9,7 @@ import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { Navigator } from "../nav/navigator.svelte";
 import type { PermissionSettings } from "../protocol/PermissionSettings";
+import type { PluginInfo } from "../protocol/PluginInfo";
 import { find, render } from "../ui/test/mount";
 import PrivacySection from "./PrivacySection.svelte";
 
@@ -65,6 +66,7 @@ function permissionCore(updates: Answer[], listed: PermissionSettings[] = [SETTI
       const settings = listed.length > 1 ? (listed.shift() as PermissionSettings) : listed[0];
       return { status: "permission_settings", settings, dataFolder: DATA };
     }
+    if (command.type === "plugin.list") return { status: "plugins", plugins: [] };
     const answer = updates.shift() ?? { status: "accepted" };
     return typeof answer === "function" ? answer(command) : answer;
   });
@@ -80,6 +82,7 @@ function waitingCore(): { send: Send; sent: Command[]; answer: (outcome: Command
     if (command.type === "permission.settings") {
       return Promise.resolve({ status: "permission_settings", settings: SETTINGS, dataFolder: DATA });
     }
+    if (command.type === "plugin.list") return Promise.resolve({ status: "plugins", plugins: [] });
     return new Promise((resolve) => (held.answer = resolve));
   });
   return { send, sent, answer: (outcome) => held.answer(outcome) };
@@ -95,7 +98,7 @@ function updates(sent: Command[]): PermissionSettings[] {
 }
 
 function paths(root: HTMLElement): string[] {
-  return [...root.querySelectorAll(".path")].map((element) => element.textContent?.trim() ?? "");
+  return [...root.querySelectorAll(".path .title")].map((element) => element.textContent?.trim() ?? "");
 }
 
 function labelled(root: HTMLElement, label: string): HTMLButtonElement {
@@ -292,5 +295,45 @@ describe("PrivacySection", () => {
     find<HTMLButtonElement>(root, ".access button").click();
     await settle();
     expect(paths(root)[0]).toBe("/home/lea/Banque");
+  });
+
+  it("cites the data a function uses from its manifest's credit", async () => {
+    const weather: PluginInfo = {
+      manifest: {
+        plugin: {
+          id: "jarvis.weather",
+          name: { en: "Météo", fr: "Météo" },
+          description: { en: "Weather" },
+          version: "0.1.2",
+          api: "1",
+          defaultEnabled: false,
+          permissions: ["network", "notify"],
+          hosts: [],
+          requires: [],
+          icon: "document",
+        },
+        engine: null,
+        front: null,
+        home: {
+          line: true,
+          credit: {
+            text: { en: "Data: Open-Meteo.com (CC BY 4.0)", fr: "Données : Open-Meteo.com (CC BY 4.0)" },
+            url: "https://open-meteo.com/",
+          },
+        },
+        settings: [],
+      },
+      state: { status: "running" },
+    };
+    const { send } = core({
+      "plugin.list": { status: "plugins", plugins: [weather] },
+      "permission.settings": { status: "permission_settings", settings: SETTINGS, dataFolder: DATA },
+    });
+    const root = permissionMount(send);
+    await settle();
+    expect(root.textContent).toContain("Données utilisées");
+    expect(root.textContent).toContain("Météo");
+    const link = find<HTMLAnchorElement>(root, `a[href="https://open-meteo.com/"]`);
+    expect(link.textContent?.trim()).toBe("Données : Open-Meteo.com (CC BY 4.0)");
   });
 });

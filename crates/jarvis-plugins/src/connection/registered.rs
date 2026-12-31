@@ -8,7 +8,7 @@ use reqwest::Url;
 
 use crate::object_lookup::{ObjectCards, ObjectLookup};
 use crate::offered::Offered;
-use crate::session::NextEventReader;
+use crate::session::HomeLineReader;
 
 use super::account::AccountLookup;
 
@@ -46,8 +46,8 @@ pub struct RegisteredServer {
     pub object_lookup: Option<ObjectLookup>,
     /// How to word the cards of its changes.
     pub cards: Option<ObjectCards>,
-    /// How to read the nearest upcoming item without the model.
-    pub next_event: Option<NextEventReader>,
+    /// How to build the line under the clock without the model.
+    pub home_line: Option<HomeLineReader>,
     /// Where its provider gives the address of the account signed in to.
     pub account: Option<AccountLookup>,
 }
@@ -83,7 +83,7 @@ mod tests {
             offered: Offered::default(),
             object_lookup: None,
             cards: None,
-            next_event: None,
+            home_line: None,
             account: None,
         }
     }

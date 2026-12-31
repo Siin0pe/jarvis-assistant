@@ -4,7 +4,7 @@
 use std::fmt::Write as _;
 use std::future::Future;
 
-use jarvis_protocol::{Lang, MCP_META_LANG};
+use jarvis_protocol::Lang;
 use jarvis_protocol_derive::WireName;
 use jiff::ZonedDateTime;
 use rmcp::ServerHandler;
@@ -54,13 +54,10 @@ impl WebSearchServer {
         Self { engine }
     }
 
-    async fn search(
-        &self,
-        arguments: &Map<String, Value>,
-        lang: Lang,
-    ) -> Result<CallToolResponse, ErrorData> {
+    async fn search(&self, arguments: &Map<String, Value>) -> Result<CallToolResponse, ErrorData> {
         let arguments: SearchArgs = parse(arguments)?;
         let query = arguments.query.trim();
+        let lang = arguments.language;
         let content = match self.engine.search(query, lang).await {
             Ok(hits) => vec![ContentBlock::text(search_text(query, &hits))],
             Err(Error::Unavailable(failure)) => vec![
@@ -128,7 +125,7 @@ impl ServerHandler for WebSearchServer {
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
-        context: RequestContext<RoleServer>,
+        _context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let arguments = request.arguments.clone().unwrap_or_default();
         let Some(tool) = WebSearchTool::from_name(request.name.as_ref()) else {
@@ -138,23 +135,11 @@ impl ServerHandler for WebSearchServer {
             ));
         };
         match tool {
-            WebSearchTool::Search => {
-                let lang = lang_from_meta(context.meta.get(MCP_META_LANG));
-                self.search(&arguments, lang).await
-            }
+            WebSearchTool::Search => self.search(&arguments).await,
             WebSearchTool::Read => self.read(&arguments).await,
             WebSearchTool::QueryApi => self.query_api(&arguments).await,
         }
     }
-}
-
-/// The language carried in `_meta["jarvis/lang"]` (ADR-0169), defaulting to
-/// French when absent or unreadable (for example from a standalone client).
-fn lang_from_meta(value: Option<&Value>) -> Lang {
-    value
-        .and_then(Value::as_str)
-        .and_then(Lang::from_code)
-        .unwrap_or(Lang::Fr)
 }
 
 /// The arguments of `websearch.search`, from the model.
@@ -162,6 +147,7 @@ fn lang_from_meta(value: Option<&Value>) -> Lang {
 #[serde(deny_unknown_fields)]
 struct SearchArgs {
     query: String,
+    language: Lang,
 }
 
 /// The arguments of `websearch.read`, from the model.
@@ -206,9 +192,14 @@ fn tools() -> Vec<Tool> {
             "query": {
                 "type": "string",
                 "description": "The words to search for."
+            },
+            "language": {
+                "type": "string",
+                "enum": Lang::ALL.map(|lang| lang.code()),
+                "description": "The language of the search: the user's."
             }
         },
-        "required": ["query"],
+        "required": ["query", "language"],
         "additionalProperties": false
     });
     let read = rmcp::object!({
@@ -259,13 +250,6 @@ fn parse<T: DeserializeOwned>(arguments: &Map<String, Value>) -> Result<T, Error
         .map_err(|error| ErrorData::invalid_params(error.to_string(), None))
 }
 
-/// What the model does with results that are only addresses. In the tool's
-/// description alone it is forgotten once the results are there: a page was
-/// read 1 time of 12 for the news of the day, against 12 of 12 with it here.
-const READ_NEXT: &str = "These are addresses, not the answer. If the snippets above do not state \
-                         it, call websearch.read on one of them now, then answer with what the \
-                         page says.";
-
 /// The results as the model reads them.
 fn search_text(query: &str, hits: &[SearchHit]) -> String {
     if hits.is_empty() {
@@ -279,8 +263,6 @@ fn search_text(query: &str, hits: &[SearchHit]) -> String {
             write!(text, "\n   {}", hit.snippet).ok();
         }
     }
-    text.push_str("\n\n");
-    text.push_str(READ_NEXT);
     text
 }
 
@@ -334,14 +316,6 @@ fn page_content(page: &Page) -> Vec<ContentBlock> {
     vec![ContentBlock::text(text), ContentBlock::resource_link(link)]
 }
 
-/// How the model reads an API's figures. At the end of the answer, where it
-/// is followed (as [`READ_NEXT`]): « oui, il va pleuvoir » was said of a 12 %
-/// chance, with 1.9 mm forecast by the same answer.
-const READ_FIGURES: &str = "Give these figures as they are, and none from memory. A chance in % \
-                            is neither yes nor no: say the figure. If two figures disagree, or \
-                            none answers the question, say so. Name the place the figures \
-                            are for.";
-
 /// What an API answered, under the local date: « le prochain jour férié » is
 /// worked out from it.
 fn api_text(answer: &ApiAnswer, now: &ZonedDateTime) -> String {
@@ -359,8 +333,6 @@ fn api_text(answer: &ApiAnswer, now: &ZonedDateTime) -> String {
     if answer.truncated {
         text.push_str("\n[The answer was cut: call again with the fields you need.]");
     }
-    text.push_str("\n\n");
-    text.push_str(READ_FIGURES);
     text
 }
 

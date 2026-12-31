@@ -1,12 +1,12 @@
 # Jarvis's weather plugin (JAR-542, ADR-0185): reads the weather of the city
-# the user typed from Open-Meteo and pushes it to the full screen. It has no
+# the user typed from Open-Meteo and pushes its line under the clock. It has no
 # tool. Off until the user turns it on, and not started without a city, so
 # nothing goes online before that choice; the position is never guessed.
 [plugin]
 id = "jarvis.weather"
 name = { en = "Weather", fr = "Météo" }
-description = { en = "Shows the weather of your city under the date. Sends the city name, then its coordinates, to Open-Meteo (location data based on GeoNames).", fr = "Affiche la météo de ta ville sous la date. Envoie le nom de la ville, puis ses coordonnées, à Open-Meteo (lieux d'après GeoNames)." }
-version = "0.1.0"
+description = { en = "Shows the weather of your city under the clock. Sends the city name, then its coordinates, to Open-Meteo (location data based on GeoNames).", fr = "Affiche la météo de ta ville sous l'heure. Envoie le nom de la ville, puis ses coordonnées, à Open-Meteo (lieux d'après GeoNames)." }
+version = "0.1.2"
 api = "1"
 defaultEnabled = false
 permissions = ["network", "notify"]
@@ -14,6 +14,13 @@ hosts = ["geocoding-api.open-meteo.com", "api.open-meteo.com"]
 
 [engine]
 mcp = [{ name = "weather", bin = "jarvis-weather" }]
+
+[home]
+line = true
+
+[home.credit]
+text = { en = "Data: Open-Meteo.com (CC BY 4.0)", fr = "Données : Open-Meteo.com (CC BY 4.0)" }
+url = "https://open-meteo.com/"
 
 [[settings]]
 key = "city"

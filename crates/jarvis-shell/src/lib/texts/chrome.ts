@@ -5,7 +5,6 @@
 import { msg } from "../language.svelte";
 import type { OrbState } from "../orb/state";
 import type { Lang } from "../protocol/Lang";
-import type { Sky } from "../protocol/Sky";
 import type { NoticeLevel } from "../protocol/NoticeLevel";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
 import type { VoiceMode } from "../protocol/VoiceMode";
@@ -31,21 +30,6 @@ export const chrome = {
   },
   brand: {
     get name() { return msg("chrome-brand-name"); },
-  },
-  /** The line under the full screen's date. */
-  upcoming: {
-    /** Read before the time and the title by a screen reader. */
-    get label() { return msg("chrome-upcoming-label"); },
-  },
-  /** The weather under the full screen's date. */
-  weather: {
-    /** Read before the temperature by a screen reader. */
-    get label() { return msg("chrome-weather-label"); },
-    /** Read before the time of the reading by a screen reader. */
-    get readAt() { return msg("chrome-weather-readAt"); },
-    /** The service's name, which links to it. */
-    get service() { return msg("chrome-weather-service"); },
-    sky: (sky: Sky) => msg(`chrome-weather-sky-${sky}`),
   },
   /** The model's state in the full screen's header. */
   modelState: {

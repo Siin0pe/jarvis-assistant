@@ -7,17 +7,17 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures::future::{self, Either};
 use jarvis_protocol::{
-    CORE_TOOLS, EngineError, Lang, McpLauncher, McpSession, NextEventRequest, PluginEngineSpec,
-    PluginId, PluginNoticeMessage, ProcessExit, SaidResult, SaidTurn, Timestamp, ToolCall,
-    ToolResult, TurnId, UpcomingItem,
+    CORE_TOOLS, EngineError, HomeLine, HomeLineRequest, HomeLineSource, Lang, McpLauncher,
+    McpSession, PluginEngineSpec, PluginId, PluginNoticeMessage, ProcessExit, SaidResult, SaidTurn,
+    Timestamp, ToolCall, ToolResult, TurnId,
 };
 use parking_lot::{Mutex, RwLock};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::agent::{RegisteredTool, ToolExecutor, error_result};
+use crate::home::HomeReader;
 use crate::permissions::ObjectReader;
-use crate::upcoming::UpcomingReader;
 
 /// Plugin notices waiting for the core, at most; a notice past them is
 /// dropped and logged by the MCP client ([ADR-0029]; the
@@ -328,15 +328,16 @@ impl ObjectReader for ToolRegistry {
 }
 
 #[async_trait]
-impl UpcomingReader for ToolRegistry {
-    fn upcoming_requests(&self) -> Vec<(PluginId, NextEventRequest)> {
+impl HomeReader for ToolRegistry {
+    fn home_requests(&self) -> Vec<(PluginId, HomeLineRequest)> {
         let plugins = self.plugins.read();
         let mut found = Vec::new();
         for (owner, hosted) in plugins.iter() {
             if let Some(request) = hosted
                 .sessions
                 .iter()
-                .find_map(|session| session.next_event_request())
+                .filter_map(|session| session.home_line_source())
+                .find_map(HomeLineSource::request)
             {
                 found.push((owner.clone(), request));
             }
@@ -344,27 +345,28 @@ impl UpcomingReader for ToolRegistry {
         found
     }
 
-    fn upcoming_request(&self, owner: &PluginId) -> Option<NextEventRequest> {
+    fn home_request(&self, owner: &PluginId) -> Option<HomeLineRequest> {
         let plugins = self.plugins.read();
         let hosted = plugins.get(owner)?;
         hosted
             .sessions
             .iter()
-            .find_map(|session| session.next_event_request())
+            .filter_map(|session| session.home_line_source())
+            .find_map(HomeLineSource::request)
     }
 
-    async fn next_event(
+    async fn home_line(
         &self,
         call: &ToolCall,
         now: Timestamp,
         cancel: CancellationToken,
-    ) -> Option<UpcomingItem> {
+    ) -> Option<HomeLine> {
         let session = {
             let plugins = self.plugins.read();
             let hosted = plugins.get(&call.plugin_id)?;
             let &index = hosted.tools.get(&call.tool)?;
             Arc::clone(&hosted.sessions[index])
         };
-        session.next_event(call, now, cancel).await
+        session.home_line_source()?.line(call, now, cancel).await
     }
 }

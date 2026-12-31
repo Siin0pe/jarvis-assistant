@@ -31,7 +31,7 @@ fn retired_surfaces_are_refused_with_their_name() {
         ("engine.hooks", "[engine]\nhooks = [\"turn.before\"]\n"),
         (
             "engine.tools.liveData",
-            "[engine]\ntools = [{ name = \"x.a\", access = \"reads\" }, { name = \"x.b\", access = \"reads\", liveData = true }]\n",
+            "[engine]\ntools = [{ name = \"x.a\", effect = { changes = false, reversible = true, leaves = false, ask = \"never\" } }, { name = \"x.b\", effect = { changes = false, reversible = true, leaves = false, ask = \"never\" }, liveData = true }]\n",
         ),
         (
             "engine.tools.liveData",
@@ -44,6 +44,33 @@ fn retired_surfaces_are_refused_with_their_name() {
             "{extra}: {error:?}"
         );
         assert!(error.to_string().contains(expected), "{extra}: {error}");
+    }
+}
+
+#[test]
+fn retired_permissions_are_refused_with_the_access_to_declare() {
+    for (permission, instead) in [
+        ("mail", "network with its hosts"),
+        ("agenda", "network with its hosts"),
+        ("office", "files"),
+    ] {
+        let extra = format!("permissions = [\"{permission}\"]\n[engine]\nskills = \"skills/\"\n");
+        let error = manifest(&extra).expect_err(permission);
+        assert!(
+            matches!(
+                &error,
+                ManifestError::RetiredPermission {
+                    permission: name,
+                    instead: access,
+                } if name.as_str() == permission && *access == instead
+            ),
+            "{permission}: {error:?}"
+        );
+        assert!(
+            error.to_string().contains(permission),
+            "{permission}: {error}"
+        );
+        assert!(error.to_string().contains(instead), "{permission}: {error}");
     }
 }
 

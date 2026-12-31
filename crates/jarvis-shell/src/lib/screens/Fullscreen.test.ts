@@ -17,11 +17,11 @@ import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { Event } from "../protocol/Event";
 import type { Feed } from "../protocol/Feed";
+import type { HomeEntry } from "../protocol/HomeEntry";
 import type { OnboardingState } from "../protocol/OnboardingState";
 import { HudStore } from "../stores/hud.svelte";
 import type { Snapshot } from "../stores/source";
 import { settings } from "../stores/test/settings";
-import type { UpcomingItem } from "../protocol/UpcomingItem";
 import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import Fullscreen from "./Fullscreen.svelte";
@@ -358,39 +358,54 @@ describe("the request spoken live", () => {
   });
 });
 
-describe("what comes next, under the clock", () => {
+describe("the lines under the clock", () => {
   const NOW = new Date(2026, 11, 1, 9, 42).getTime();
   const at = (day: number, hour: number, minute: number) => new Date(2026, 11, day, hour, minute).getTime();
+  const line = (source: string, text: string, untilMs: number | null = null, lead: HomeEntry["lead"] = null): HomeEntry => ({
+    source,
+    lead,
+    text: { en: text, fr: text },
+    untilMs,
+    open: null,
+  });
 
-  /** The full screen at `NOW` on a core with `settings` recorded, then `next` pushed. */
-  function shown(next: UpcomingItem | null, hideUpcoming = false): HTMLElement {
+  /** The full screen at `NOW` with `lines` pushed and `hidden` sources. */
+  function shown(lines: HomeEntry[], hidden: string[] = []): HTMLElement {
     const store = new HudStore({ now: () => 0 });
     const recorded = settings();
-    store.state.settings = { ...recorded, display: { ...recorded.display, hideUpcoming } };
+    store.state.settings = { ...recorded, display: { ...recorded.display, hiddenHomeLines: hidden } };
     const root = render(Fullscreen, { nav: navigator(), store, send: async () => noPlugins(), wallClock: { now: () => NOW } });
-    store.receive({ seq: 1, tsMs: 0, turnId: null, event: { type: "upcoming.changed", next } });
+    store.receive({ seq: 1, tsMs: 0, turnId: null, event: { type: "home.changed", lines } });
     flushSync();
     return root;
   }
 
-  const line = (root: HTMLElement) => root.querySelector("header .upcoming")?.textContent?.replace(/\s+/g, " ").trim();
+  const textsOf = (root: HTMLElement) =>
+    [...root.querySelectorAll("header .home-lines .line")].map((one) => one.textContent?.replace(/\s+/g, " ").trim());
 
-  it("a_reminder_is_pushed_and_shown", () => {
-    const today = shown({ atMs: at(1, 10, 30), title: "Appeler <b>Alex</b>" });
-    expect(line(today)).toBe(`${texts.upcoming.label} 10:30 Appeler <b>Alex</b>`);
-    expect(today.querySelector("header .upcoming b")).toBeNull();
-    expect(line(shown({ atMs: at(2, 9, 0), title: "Payer" }))).toContain("2 déc. 09:00 Payer");
+  it("shows one line per source in the order sent, with its marker and text", () => {
+    const root = shown([
+      line("jarvis.reminders", "Appeler <b>Alex</b>", at(1, 10, 30), { en: "10:30", fr: "10:30" }),
+      line("jarvis.weather", "4 °C, nuageux", at(1, 10, 30)),
+    ]);
+    expect(textsOf(root)).toEqual(["10:30 Appeler <b>Alex</b>", "4 °C, nuageux"]);
+    expect(root.querySelector("header .home-lines b")?.textContent).toBe("10:30");
   });
 
-  it("nothing_to_come_shows_nothing", () => {
-    expect(shown(null).querySelector("header .upcoming")).toBeNull();
-    expect(shown({ atMs: at(1, 9, 41), title: "Passé" }).querySelector("header .upcoming")).toBeNull();
+  it("shows nothing for a line past its end or for no line", () => {
+    expect(shown([]).querySelector("header .home-lines")).toBeNull();
+    expect(shown([line("jarvis.reminders", "Passé", at(1, 9, 41))]).querySelector("header .home-lines")).toBeNull();
   });
 
-  it("a_hidden_line_shows_nothing", () => {
-    const root = shown({ atMs: at(1, 10, 30), title: "Appeler Alex" }, true);
-    expect(root.querySelector("header .upcoming")).toBeNull();
+  it("hides a source the settings hide", () => {
+    const root = shown([line("jarvis.reminders", "Appeler Alex")], ["jarvis.reminders"]);
+    expect(root.querySelector("header .home-lines")).toBeNull();
     expect(root.textContent).not.toContain("Appeler Alex");
+  });
+
+  it("shows three lines at most", () => {
+    const root = shown(["a", "b", "c", "d"].map((id) => line(id, `Ligne ${id}`)));
+    expect(textsOf(root)).toEqual(["Ligne a", "Ligne b", "Ligne c"]);
   });
 });
 
@@ -610,6 +625,11 @@ describe("the minimal view", () => {
   const button = (root: HTMLElement, label: string) => root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
   const ctrlE = (more: KeyboardEventInit = {}) => press("keydown", { key: "e", ctrlKey: true, ...more });
   const { minimalView: MINIMAL, showAll: ALL, settings: SETTINGS } = texts.nav;
+  // The toggle keeps its name; its tooltip says what the next press does.
+  const viewButton = (root: HTMLElement, says: string) => {
+    const found = button(root, MINIMAL);
+    return found?.querySelector(".tooltip")?.textContent === says ? found : null;
+  };
 
   it("is switched during an answer, the text and the draft kept", async () => {
     const { root } = mid(false, "Et dem");
@@ -630,7 +650,7 @@ describe("the minimal view", () => {
     expect(find<HTMLInputElement>(root, ".entry input")).toBe(field);
     expect(field.value).toBe("Et dem");
 
-    button(root, ALL)!.click();
+    viewButton(root, ALL)!.click();
     await settle();
     expect(button(root, SETTINGS)).not.toBeNull();
     expect(find(root, ".side").hidden).toBe(false);
@@ -659,10 +679,10 @@ describe("the minimal view", () => {
     // Once the first is taken: a change on its way would ignore it anyway.
     ctrlE({ repeat: true });
     await settle();
-    expect(button(root, ALL)).not.toBeNull();
+    expect(viewButton(root, ALL)).not.toBeNull();
     ctrlE();
     await settle();
-    expect(button(root, MINIMAL)).not.toBeNull();
+    expect(viewButton(root, MINIMAL)).not.toBeNull();
     const updates = sent.filter((command) => command.type === "settings.update") as Extract<Command, { type: "settings.update" }>[];
     expect(updates.map((command) => command.settings.display.minimalView)).toEqual([true, false]);
     expect(updates.map((command) => command.settings.revision)).toEqual([4, 5]);
@@ -682,7 +702,7 @@ describe("the minimal view", () => {
 
   it("is on from the start when the settings recorded it", () => {
     const { root } = mid(true);
-    expect(button(root, ALL)).not.toBeNull();
+    expect(viewButton(root, ALL)).not.toBeNull();
     expect(button(root, SETTINGS)).toBeNull();
     expect(root.querySelector(".entry .open")).toBeNull();
   });
@@ -893,7 +913,7 @@ describe("the suggestions at rest", () => {
 
     const state = {
       status: "connected" as const,
-      tools: [{ name: "search_threads", description: "", confirm: "online_service" as const, suggestion: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" } }],
+      tools: [{ name: "search_threads", description: "", effect: { changes: true, reversible: true, leaves: true, ask: "default" as const }, suggestion: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" } }],
     };
     connections = {
       status: "connections",
@@ -929,7 +949,7 @@ describe("the suggestions at rest", () => {
           connection: { kind: "online", id: "gmail", name: "Gmail", url: "https://example.test/mcp/v1", publisher: "Google" },
           state: {
             status: "connected",
-            tools: [{ name: "search_threads", description: "", confirm: "online_service", suggestion: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" } }],
+            tools: [{ name: "search_threads", description: "", effect: { changes: true, reversible: true, leaves: true, ask: "default" as const }, suggestion: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" } }],
           },
         },
       ],
@@ -1037,7 +1057,7 @@ describe("the suggestions at rest", () => {
       connections: [
         {
           connection: { kind: "online", id: "gmail", name: "Gmail", url: "https://example.test/mcp/v1", publisher: "Google" },
-          state: { status: "connected", tools: [{ name: "search_threads", description: "", confirm: "online_service", suggestion: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" } }] },
+          state: { status: "connected", tools: [{ name: "search_threads", description: "", effect: { changes: true, reversible: true, leaves: true, ask: "default" as const }, suggestion: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" } }] },
         },
       ],
     };

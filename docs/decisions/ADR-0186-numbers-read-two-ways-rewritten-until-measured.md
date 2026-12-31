@@ -1,6 +1,6 @@
 # ADR-0186: A number that reads two ways stays rewritten before the model until a measure shows it is not needed
 
-- Status: Proposed
+- Status: Proposed; the word table of point 1 and the refusal of `3.500` superseded by [ADR-0212](ADR-0212-calculation-in-symbols-only.md); points 2 and 3 superseded by [ADR-0206](ADR-0206-the-model-reads-a-request-as-it-is.md)
 - Date: 2026-12-29
 - Ticket: JAR-744
 - Supersedes: point 7 of [ADR-0092](ADR-0092-paths-as-a-model-writes-them-and-system-plugin.md)

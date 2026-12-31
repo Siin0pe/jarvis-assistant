@@ -5,39 +5,45 @@
 // core sits in the middle of the room between the header and the chips.
 // The bottom keeps room for a long request and a long answer,
 // each in its own box, so the core moves up a little to leave it.
+import { sized } from "../design/scale";
 import { REQUEST_LINES, answerLines } from "./answer/size";
 import { LAYOUT } from "./links";
 
-/** The parts of the full screen's bottom, in px, from the chips down to the window's bottom. */
-export const BOTTOM = {
-  /** The function chips' height. */
-  chips: 36,
-  /** The gap between the chips, the request and the answer (`--space-12`). */
-  gap: 12,
-  /** The request's box: `REQUEST_LINES` lines of 16 px (`--text-body`) at a leading of 1.5. */
-  request: REQUEST_LINES * 16 * 1.5,
-  /** One line of the answer: 28 px (`--text-title`) at a leading of 1.4. */
-  answerLine: 28 * 1.4,
-  /** The footer's two lines of telemetry (60 px from the bottom), and 12 px above them. */
-  footer: 60 + 12,
-} as const;
+/**
+ * The parts of the full screen's bottom at the unit `p`, in px, from the chips
+ * down to the window's bottom.
+ */
+function bottomParts(p: number) {
+  return {
+    /** The function chips' height. */
+    chips: sized("--target-compact", p),
+    /** The gap between the chips, the request and the answer. */
+    gap: sized("--space-12", p),
+    /** The request's box: `REQUEST_LINES` lines of the body text at a leading of 1.5. */
+    request: REQUEST_LINES * sized("--text-body", p) * 1.5,
+    /** One line of the answer: the title's size at a leading of 1.4. */
+    answerLine: sized("--text-title", p) * 1.4,
+    /** The footer's two lines of telemetry (60 px from the bottom), and 12 px above them. */
+    footer: (60 + 12) * p,
+  };
+}
 
 /**
  * The chips' top, from the bottom of a window `height` px high, in px: the
  * chips, the request's box and the answer's, each scrolling past its height,
  * the gaps between them, and the footer. The boxes are `Answer.svelte`'s.
  */
-export function chipsFromBottom(height: number): number {
-  const answer = answerLines(height) * BOTTOM.answerLine;
-  return Math.ceil(BOTTOM.chips + BOTTOM.gap + BOTTOM.request + BOTTOM.gap + answer + BOTTOM.footer);
+export function chipsFromBottom(height: number, p = 1): number {
+  const bottom = bottomParts(p);
+  const answer = answerLines(height) * bottom.answerLine;
+  return Math.ceil(bottom.chips + bottom.gap + bottom.request + bottom.gap + answer + bottom.footer);
 }
 /** The space kept between the core's bottom and the chips, in px. */
 const GAP = 8;
 
 /**
- * The highest screen y (in px) where Sources and Activity may start: 8 px
- * below the clock column's 173 px reserved height, and below the right
- * corner's actions and model state.
+ * The highest screen y (in px) where Sources and Activity may start: below
+ * the clock column and the right corner's actions and model state.
  */
 export const PANEL_MIN_TOP = 181;
 
@@ -45,14 +51,14 @@ export const PANEL_MIN_TOP = 181;
 const NEEDED = LAYOUT.coreTop + LAYOUT.coreSize + GAP;
 
 /** The room above the chips on a window `height` px high, or `null` before it has a height. */
-function room(height: number): number | null {
-  const above = height - chipsFromBottom(height);
+function room(height: number, p: number): number | null {
+  const above = height - chipsFromBottom(height, p);
   return above > 0 ? above : null;
 }
 
 /** The layer's scale for a window `height` px high: 1 once the core fits above the chips. */
-export function stageScale(height: number): number {
-  const above = room(height);
+export function stageScale(height: number, p = 1): number {
+  const above = room(height, p);
   if (above === null) return 1;
   return Math.min(1, above / NEEDED);
 }
@@ -62,8 +68,8 @@ export function stageScale(height: number): number {
  * the room the core does not need, so it sits as far from the header as
  * from the chips; 0 on a window where it shrinks.
  */
-export function stageOffset(height: number): number {
-  const above = room(height);
+export function stageOffset(height: number, p = 1): number {
+  const above = room(height, p);
   if (above === null) return 0;
   return Math.max(0, (above - NEEDED) / 2);
 }
@@ -72,9 +78,9 @@ export function stageOffset(height: number): number {
  * The panels' top, in the layer's px: `LAYOUT.panelTop`, or lower when
  * scaling the layer would lift them above `PANEL_MIN_TOP` on screen.
  */
-export function panelTop(height: number): number {
-  const scale = stageScale(height);
-  const offset = stageOffset(height);
+export function panelTop(height: number, p = 1): number {
+  const scale = stageScale(height, p);
+  const offset = stageOffset(height, p);
   return Math.max(LAYOUT.panelTop, (PANEL_MIN_TOP - offset) / scale);
 }
 
@@ -82,12 +88,12 @@ export function panelTop(height: number): number {
  * The panels' maximum height, in the layer's px, so they stay above the
  * request and scroll on a short window; `null` before the window has a height.
  */
-export function panelMaxHeight(height: number): number | null {
-  const above = room(height);
+export function panelMaxHeight(height: number, p = 1): number | null {
+  const above = room(height, p);
   if (above === null) return null;
-  const scale = stageScale(height);
-  const offset = stageOffset(height);
-  return Math.max(0, (above - offset) / scale - panelTop(height));
+  const scale = stageScale(height, p);
+  const offset = stageOffset(height, p);
+  return Math.max(0, (above - offset) / scale - panelTop(height, p));
 }
 
 /**
@@ -107,11 +113,11 @@ export interface NarrowCore {
  * The core where the panels keep their own size: small enough to fit between
  * them and above the chips. `null` before the window has a height.
  */
-export function narrowCore(width: number, height: number): NarrowCore | null {
-  const above = room(height);
+export function narrowCore(width: number, height: number, p = 1): NarrowCore | null {
+  const above = room(height, p);
   if (above === null) return null;
   const between = width - 2 * (NARROW_PANELS.margin + NARROW_PANELS.width);
-  const scale = Math.min(stageScale(height), Math.max(0, between) / LAYOUT.coreSize);
+  const scale = Math.min(stageScale(height, p), Math.max(0, between) / LAYOUT.coreSize);
   const spare = Math.max(0, above - NEEDED * scale);
   return { top: LAYOUT.coreTop * scale + spare / 2, scale };
 }

@@ -43,7 +43,7 @@ const AGENDA: ConnectionInfo = {
 
 const CONNECTED: ConnectionState = {
   status: "connected",
-  tools: [{ name: "events.create", description: "Crée un événement.", confirm: "online_service" }],
+  tools: [{ name: "events.create", description: "Crée un événement.", effect: { changes: true, reversible: true, leaves: true, ask: "default" } }],
 };
 
 const PERMISSIONS: CommandOutcome = {
@@ -104,7 +104,7 @@ function hasButton(root: ParentNode, label: string): boolean {
 async function openAgenda(answers: Answers = {}): Promise<ReturnType<typeof mount>> {
   const mounted = mount(answers);
   await settle();
-  const row = [...mounted.root.querySelectorAll<HTMLButtonElement>("button.row")].find((one) =>
+  const row = [...mounted.root.querySelectorAll<HTMLButtonElement>("button.choose")].find((one) =>
     one.textContent?.includes("Agenda"),
   );
   row?.click();
@@ -127,7 +127,7 @@ describe("connections in « Fonctions »", () => {
     const { root, store } = mount();
     await settle();
     const rows = [...root.querySelectorAll(".row")];
-    expect(rows.map((row) => row.querySelector(".name")?.textContent)).toEqual(["Recherche web", "Agenda"]);
+    expect(rows.map((row) => row.querySelector(".title")?.textContent)).toEqual(["Recherche web", "Agenda"]);
     expect(rows[1].textContent).toContain("Connexion · Déconnectée");
     expect(root.textContent).toContain("1 activée sur 2");
 
@@ -143,7 +143,7 @@ describe("connections in « Fonctions »", () => {
     };
     const { root } = mount({ "connection.list": { status: "connections", connections: [notes] } });
     await settle();
-    const row = [...root.querySelectorAll<HTMLButtonElement>("button.row")].find((one) =>
+    const row = [...root.querySelectorAll<HTMLButtonElement>("button.choose")].find((one) =>
       one.textContent?.includes("Notes"),
     );
     expect(row?.textContent).toContain(texts.connections.local.failures.timed_out);

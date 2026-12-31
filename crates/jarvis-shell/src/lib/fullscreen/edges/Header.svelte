@@ -1,25 +1,25 @@
 <script lang="ts">
-  // The full screen's header: the clock (57 px) and date (20 px) in the top
+  // The full screen's header: the clock and date in the top
   // left corner, and the corner actions in the top right one, with the
   // model's state under them, small, while it is not ready.
   // No brand nor tagline on screen: the
   // brand stays as the hidden heading a screen reader lands on. The orb is
   // reached by a corner action, by Escape and by the tray icon's « Passer en
   // mode orbe ». The minimal view keeps the model's state and drops the
-  // clock, the weather and what comes next.
+  // clock and the lines under it.
   import type { Clock } from "../../clock";
   import { focusOnMount } from "../../nav/focus";
+  import type { HomeEntry } from "../../protocol/HomeEntry";
   import type { Lang } from "../../protocol/Lang";
   import type { ModelHealth } from "../../protocol/ModelHealth";
-  import type { UpcomingItem } from "../../protocol/UpcomingItem";
-  import type { WeatherReading } from "../../protocol/WeatherReading";
+  import type { PluginId } from "../../protocol/PluginId";
   import { texts } from "../../texts";
   import { formatClock, untilNextMinute } from "./clock";
+  import { nextLineExpiry } from "./home";
   import type { KeyHint } from "../keys";
   import CornerActions from "./CornerActions.svelte";
+  import HomeLines from "./HomeLines.svelte";
   import { modelLine } from "./model";
-  import Upcoming from "./Upcoming.svelte";
-  import Weather from "./Weather.svelte";
 
   let {
     lang,
@@ -33,8 +33,10 @@
     problem = null,
     hints = [],
     updateReady = false,
-    upcoming = null,
-    weather = null,
+    lines = [],
+    hidden = [],
+    credits = {},
+    onopenline,
   }: {
     /** Jarvis's language, for the date. */
     lang: Lang;
@@ -58,20 +60,27 @@
     hints?: readonly KeyHint[];
     /** Whether a downloaded update waits: the gear carries its mark. */
     updateReady?: boolean;
-    /** What comes next, under the date; `null` shows nothing. */
-    upcoming?: UpcomingItem | null;
-    /** The weather, under the date; `null` shows nothing. */
-    weather?: WeatherReading | null;
+    /** The lines under the clock, in the order of the settings. */
+    lines?: readonly HomeEntry[];
+    /** The sources whose line is hidden by the settings. */
+    hidden?: readonly PluginId[];
+    /** The credit links the manifests declare, by source. */
+    credits?: Readonly<Record<PluginId, string>>;
+    /** Opens the window of the source a line names. */
+    onopenline?: (source: PluginId, anchor: HTMLElement) => void;
   } = $props();
 
   let now = $state(0);
 
-  // Read now, then once a minute, at the minute: the clock shows no seconds.
+  // Read now, then once a minute, at the minute (the clock shows no
+  // seconds), or when a shown line reaches its end.
   $effect.pre(() => {
     let timer: ReturnType<typeof setTimeout>;
     const tick = () => {
       now = wallClock.now();
-      timer = setTimeout(tick, untilNextMinute(now));
+      const expiry = nextLineExpiry(now, lines, hidden);
+      const wait = expiry === null ? untilNextMinute(now) : Math.min(untilNextMinute(now), expiry - now);
+      timer = setTimeout(tick, Math.max(1, wait));
     };
     tick();
     // A timer does not count a sleep, and a hidden page's runs late: read
@@ -99,8 +108,7 @@
         <span class="time num">{clock.time}</span>
         <span class="date">{clock.date}</span>
       </time>
-      <Weather reading={weather} {now} {lang} />
-      <Upcoming next={upcoming} {now} {lang} />
+      <HomeLines {lines} {hidden} {now} {lang} {credits} onopen={onopenline} />
     {/if}
   </div>
   <div class="end">
@@ -126,9 +134,9 @@
 <style>
   header {
     position: absolute;
-    left: var(--space-48);
-    right: var(--space-48);
-    top: var(--space-32);
+    left: var(--edge-x);
+    right: var(--edge-x);
+    top: var(--edge-y);
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
@@ -143,11 +151,11 @@
     max-width: 320px;
   }
 
-  /* The actions' 44 px targets reach past the header's right edge, so their
-     20 px icons line up with the margin, 48 px in like the clock. */
+  /* The actions' targets reach past the header's right edge, so their icons
+     line up with the margin, like the clock. */
   .actions {
-    margin-right: calc(-1 * (var(--target-min) - 20px) / 2);
-    margin-top: calc(-1 * (var(--target-min) - 20px) / 2);
+    margin-right: calc(-1 * (var(--target-min) - var(--icon)) / 2);
+    margin-top: calc(-1 * (var(--target-min) - var(--icon)) / 2);
   }
 
   .end {
@@ -203,7 +211,7 @@
 
   @keyframes beat {
     50% {
-      opacity: 0.35;
+      opacity: var(--opacity-beat);
     }
   }
 
@@ -214,7 +222,7 @@
   }
 
   .time {
-    font-size: var(--text-clock);
+    font-size: var(--text-title);
     font-weight: var(--weight-light);
     line-height: 1;
   }

@@ -3,13 +3,13 @@
 //! their state in memory, and the revision cards are the plugin's own record,
 //! shown in its window.
 
-use jarvis_protocol::{PermissionReason, PluginIcon, PluginId, PluginManifest};
+use jarvis_protocol::{PluginIcon, PluginId, PluginManifest, ToolAsk};
 
 const MANIFEST: &str = include_str!("../../jarvis-plugin.toml");
 
-/// A tool as the gate reads it: name, read-only, confirmation, paths,
+/// A tool as the gate reads it: name, read-only, when it asks, paths,
 /// untrusted output.
-type Tool<'a> = (&'a str, bool, Option<PermissionReason>, Vec<&'a str>, bool);
+type Tool<'a> = (&'a str, bool, ToolAsk, Vec<&'a str>, bool);
 
 #[test]
 fn every_path_is_declared_and_every_writer_asks() {
@@ -26,8 +26,8 @@ fn every_path_is_declared_and_every_writer_asks() {
             let paths = tool.paths.iter().map(String::as_str).collect();
             (
                 tool.name.as_str(),
-                tool.access.reads_only(),
-                tool.confirm,
+                !tool.effect.changes,
+                tool.effect.ask,
                 paths,
                 tool.untrusted_output,
             )
@@ -36,28 +36,34 @@ fn every_path_is_declared_and_every_writer_asks() {
     assert_eq!(
         tools,
         [
-            ("study.read_course", true, None, vec!["/path"], true),
+            (
+                "study.read_course",
+                true,
+                ToolAsk::Never,
+                vec!["/path"],
+                true
+            ),
             (
                 "study.write_sheet",
                 false,
-                Some(PermissionReason::EditDocument),
+                ToolAsk::Default,
                 vec!["/path"],
                 false
             ),
             (
                 "study.write_exercises",
                 false,
-                Some(PermissionReason::EditDocument),
+                ToolAsk::Default,
                 vec!["/path"],
                 false
             ),
-            ("study.quiz_start", false, None, vec![], false),
-            ("study.quiz_answer", false, None, vec![], false),
-            ("study.quiz_score", true, None, vec![], false),
-            ("study.decks", true, None, vec![], false),
-            ("study.cards_due", true, None, vec![], false),
-            ("study.add_card", false, None, vec![], false),
-            ("study.review_card", false, None, vec![], false),
+            ("study.quiz_start", false, ToolAsk::Never, vec![], false),
+            ("study.quiz_answer", false, ToolAsk::Never, vec![], false),
+            ("study.quiz_score", true, ToolAsk::Never, vec![], false),
+            ("study.decks", true, ToolAsk::Never, vec![], false),
+            ("study.cards_due", true, ToolAsk::Never, vec![], false),
+            ("study.add_card", false, ToolAsk::Never, vec![], false),
+            ("study.review_card", false, ToolAsk::Never, vec![], false),
         ]
     );
 }

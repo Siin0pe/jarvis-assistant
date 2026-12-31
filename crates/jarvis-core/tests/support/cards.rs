@@ -1,10 +1,10 @@
 //! A double of the orchestrator's validation cards (`Cards`), for its test
 //! files: included by `orchestrator.rs`, which re-exports it.
 
-use jarvis_core::{Cards, EventBus, SpokenAnswer, StepVerb};
+use jarvis_core::{Cards, EventBus, SpokenAnswer};
 use jarvis_protocol::{
-    AlwaysOffer, Event, PermissionReason, PermissionRequest, PlanId, PlannedCall, PluginId,
-    ToolCall, ToolCallId, ToolPlan, TurnId, UserDecision,
+    AlwaysOffer, Event, PermissionRequest, PlanId, PlannedCall, PluginId, ToolAsk, ToolCall,
+    ToolCallId, ToolEffect, ToolPlan, TurnId, UserDecision,
 };
 use parking_lot::Mutex;
 
@@ -15,8 +15,6 @@ pub(crate) struct FakeCards {
     decided: Mutex<Vec<(TurnId, UserDecision)>>,
     /// The plans said aloud that the last spoken answer came with.
     pub(crate) heard: Mutex<Vec<PlanId>>,
-    /// Whether the open card asks another step than the words name.
-    pub(crate) another_step: Mutex<bool>,
     /// What `pending` gives.
     pub(crate) pending: Mutex<Vec<PermissionRequest>>,
 }
@@ -62,7 +60,13 @@ fn deletion() -> ToolPlan {
             },
             summary: "Supprimer a.txt".to_owned(),
             read_only: false,
-            reason: Some(PermissionReason::DeleteFile),
+            reason: None,
+            effect: ToolEffect {
+                changes: true,
+                reversible: false,
+                leaves: false,
+                ask: ToolAsk::Default,
+            },
             needs_validation: true,
             value: None,
             folder: None,
@@ -93,13 +97,6 @@ impl Cards for FakeCards {
         *open = None;
         self.decided.lock().push((turn_id.clone(), decision));
         SpokenAnswer::Decided
-    }
-
-    fn confirm_step(&self, turn_id: &TurnId, _: StepVerb, heard: &[PlanId]) -> SpokenAnswer {
-        if *self.another_step.lock() || self.open.lock().as_ref() != Some(turn_id) {
-            return SpokenAnswer::AnotherStep;
-        }
-        self.decide_open(turn_id, UserDecision::AllowOnce, heard)
     }
 
     fn pending(&self) -> Vec<PermissionRequest> {

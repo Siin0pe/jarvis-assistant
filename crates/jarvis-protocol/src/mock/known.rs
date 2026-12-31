@@ -8,6 +8,7 @@ use crate::connection::{
     ConnectionText, ConnectionUrl, KnownIds, KnownServer, KnownServices, KnownSuggestion,
     KnownTool, OfficialService, ServiceIcon, ServiceLink, agenda, gmail, outlook,
 };
+use crate::plugin::card::CardField;
 use crate::tool::{Localized, ToolLabel};
 
 mod tools;
@@ -411,7 +412,16 @@ fn server(spec: &ServerSpec) -> Option<KnownServer> {
                     name: tool.name.to_owned(),
                     label: tool.label.map(|(en, fr)| ToolLabel::en_fr(en, fr)),
                     receipt: tool.receipt.map(|(en, fr)| Localized::en_fr(en, fr)),
-                    confirm: tool.confirm,
+                    effect: tool.effect,
+                    card: tool
+                        .card
+                        .iter()
+                        .map(|field| CardField {
+                            at: field.at.to_owned(),
+                            kind: field.kind,
+                            label: field.label.map(|(en, fr)| Localized::en_fr(en, fr)),
+                        })
+                        .collect(),
                 })
                 .collect(),
             ids: KnownIds {

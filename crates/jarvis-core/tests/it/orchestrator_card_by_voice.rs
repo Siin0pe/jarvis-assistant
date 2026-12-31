@@ -13,13 +13,7 @@ use time::after;
 
 #[tokio::test(start_paused = true)]
 async fn words_over_the_question_answer_its_card() {
-    for words in [
-        "Oui, supprime-le.",
-        "Euh, oui, supprime.",
-        "Oui.",
-        "Oui, d'accord.",
-        "Oui, Jarvis.",
-    ] {
+    for words in ["Oui.", "Euh, oui.", "Oui, Jarvis.", "Yes."] {
         let mut s = Asked::start(true).await;
         s.sounds(2_000).await;
         // The voice hears the user's first words, then the whole sentence.
@@ -34,16 +28,8 @@ async fn words_over_the_question_answer_its_card() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn an_agreement_after_the_question_accepts_its_card() {
-    for words in [
-        "D'accord.",
-        "Ok.",
-        "Euh, d'accord, merci.",
-        "All right.",
-        "Supprime-le.",
-        "Supprime.",
-        "D'accord, supprime-le.",
-    ] {
+async fn an_exact_yes_after_the_question_accepts_its_card() {
+    for words in ["Oui.", "Oui, Jarvis.", "Euh, oui.", "Yes."] {
         let mut s = Asked::start(true).await;
         s.sounds(500).await;
         s.clock.advance(1_000);
@@ -64,11 +50,11 @@ async fn an_agreement_after_the_question_accepts_its_card() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn an_agreement_that_names_another_step_is_a_request() {
+async fn a_phrase_that_names_a_step_is_a_request() {
     let mut s = Asked::start(true).await;
     s.sounds(500).await;
     s.is_silent().await;
-    s.hears(said("D'accord, envoie-le.", Lang::Fr)).await;
+    s.hears(said("Oui, supprime-le.", Lang::Fr)).await;
     assert_eq!(s.cards.decided(), []);
     let turn_id = s.turn_id.clone();
     assert!(ended(&s.seen(), &turn_id), "the model reads it");
@@ -89,7 +75,7 @@ async fn the_question_said_opens_a_window_for_its_answer() {
         .await;
     after(9_000).await;
     s.hears(VoiceEvent::SpeechStart).await;
-    s.hears(said("Oui, supprime-le.", Lang::Fr)).await;
+    s.hears(said("Oui.", Lang::Fr)).await;
     s.accepted();
 }
 
@@ -98,7 +84,7 @@ async fn a_question_only_shown_opens_a_window_too() {
     let s = Asked::start(false).await;
     assert_eq!(s.voice.spoken(), []);
     after(59_000).await;
-    s.hears(said("Oui, supprime-le.", Lang::Fr)).await;
+    s.hears(said("Oui.", Lang::Fr)).await;
     s.accepted();
 }
 
@@ -110,7 +96,7 @@ async fn a_yes_started_as_the_question_ends_answers_its_card() {
     s.hears(VoiceEvent::SpeechStart).await;
     s.is_silent().await;
     s.hears(VoiceEvent::BargeIn).await;
-    s.hears(said_at("Oui, d'accord.", 600)).await;
+    s.hears(said_at("Oui.", 600)).await;
     s.accepted();
     let turn_id = s.turn_id.clone();
     assert!(!ended(&s.seen(), &turn_id));
@@ -140,6 +126,21 @@ async fn other_words_over_the_question_end_the_turn_and_accept_nothing() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn the_name_alone_leaves_the_card_waiting_for_its_answer() {
+    let mut s = Asked::start(true).await;
+    s.sounds(500).await;
+    s.is_silent().await;
+    after(50_000).await;
+    s.hears(VoiceEvent::Wake).await;
+    s.hears(said("Jarvis.", Lang::Fr)).await;
+    assert_eq!(s.cards.decided(), []);
+    let turn_id = s.turn_id.clone();
+    assert!(!ended(&s.seen(), &turn_id), "the card still waits");
+    s.hears(said("Oui.", Lang::Fr)).await;
+    s.accepted();
+}
+
+#[tokio::test(start_paused = true)]
 async fn the_question_is_the_first_word_heard_of_its_turn() {
     let mut s = Asked::start(true).await;
     s.seen();
@@ -161,7 +162,7 @@ async fn the_last_request_without_the_name_has_its_card_answered_too() {
     s.hears(said("Il fait beau à Paris aujourd'hui.", Lang::Fr))
         .await;
     assert_eq!(s.cards.decided(), []);
-    s.hears(said("Euh, oui, supprime-le.", Lang::Fr)).await;
+    s.hears(said("Euh, oui.", Lang::Fr)).await;
     s.accepted();
 }
 
@@ -204,19 +205,10 @@ async fn one_word_said_as_jarvis_still_asked_is_his_echo() {
     s.sounds(500).await;
     s.clock.advance(3_000);
     s.is_silent().await;
-    s.hears(said_at("Ouais.", 2_900)).await;
+    s.hears(said_at("Oui.", 2_900)).await;
     assert_eq!(s.cards.decided(), []);
     let turn_id = s.turn_id.clone();
     assert!(!ended(&s.seen(), &turn_id), "the card still waits");
     s.hears(said_at("Oui.", 3_300)).await;
     s.accepted();
-
-    // With a word that he did not say, it is the user's.
-    let s = Asked::start(true).await;
-    s.sounds(500).await;
-    s.clock.advance(3_000);
-    s.is_silent().await;
-    s.hears(said_at("Oui, vas-y.", 2_900)).await;
-    s.accepted();
-    assert_eq!(*s.cards.heard.lock(), [], "not heard to its end");
 }

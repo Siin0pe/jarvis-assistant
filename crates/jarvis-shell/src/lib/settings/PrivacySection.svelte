@@ -8,12 +8,17 @@
   // asking for them, or a folder's deletion the core refused), it scrolls to
   // them once they are drawn.
   import type { Send } from "../bridge/send";
+  import { externalClick } from "../bridge/external";
+  import { language } from "../language.svelte";
+  import { localized } from "../localized";
   import type { Navigator } from "../nav/navigator.svelte";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { JarvisFolder } from "../protocol/JarvisFolder";
   import type { PermissionSettings } from "../protocol/PermissionSettings";
+  import type { PluginInfo } from "../protocol/PluginInfo";
   import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
+  import Row from "../ui/Row.svelte";
   import PermissionFolders from "./PermissionFolders.svelte";
   import { accepted, refusalText, withFolderDeletion, withForbidden, withoutForbidden } from "./permissions";
 
@@ -31,6 +36,22 @@
   const id = $props.id();
 
   let folderFailed = $state(false);
+  let listed = $state<PluginInfo[]>([]);
+  /** The credits the functions declare for the data they use. */
+  const credits = $derived(
+    listed.flatMap((plugin) => {
+      const credit = plugin.manifest.home?.credit;
+      if (credit === undefined) return [];
+      return [
+        {
+          id: plugin.manifest.plugin.id,
+          name: plugin.manifest.plugin.name,
+          text: credit.text,
+          url: credit.url,
+        },
+      ];
+    }),
+  );
 
   async function open(folder: JarvisFolder): Promise<void> {
     folderFailed = false;
@@ -132,39 +153,49 @@
     );
   }
 
+  async function readPlugins(): Promise<void> {
+    try {
+      const outcome = await send({ type: "plugin.list" });
+      if (outcome.status === "plugins") listed = outcome.plugins;
+    } catch {
+      // No list: no credit is shown rather than one guessed.
+    }
+  }
+
   void load();
+  void readPlugins();
 </script>
 
 <div class="page">
   <section aria-labelledby="{id}-erase">
     <h2 id="{id}-erase" class="text-heading">{texts.privacy.eraseTitle}</h2>
     <ul>
-      <li class="row">
-        <span id="{id}-memories">{texts.privacy.memories}</span>
-        <Button size="compact" aria-describedby="{id}-memories" onclick={() => nav.open({ name: "settings", section: "listening" })}>
-          {texts.privacy.open}
-        </Button>
-      </li>
-      <li class="row">
-        <span id="{id}-conversations">{texts.privacy.conversations}</span>
-        <Button size="compact" aria-describedby="{id}-conversations" onclick={() => nav.open({ name: "history" })}>
-          {texts.privacy.open}
-        </Button>
-      </li>
+      <Row as="li" title={texts.privacy.memories}>
+        {#snippet actions(titleId)}
+          <Button size="compact" aria-describedby={titleId} onclick={() => nav.open({ name: "settings", section: "listening" })}>{texts.privacy.open}</Button>
+        {/snippet}
+      </Row>
+      <Row as="li" title={texts.privacy.conversations}>
+        {#snippet actions(titleId)}
+          <Button size="compact" aria-describedby={titleId} onclick={() => nav.open({ name: "history" })}>{texts.privacy.open}</Button>
+        {/snippet}
+      </Row>
     </ul>
   </section>
 
   <section aria-labelledby="{id}-folders">
     <h2 id="{id}-folders" class="text-heading">{texts.privacy.foldersTitle}</h2>
     <ul>
-      <li class="row">
-        <span id="{id}-data">{texts.privacy.dataFolder}</span>
-        <Button size="compact" aria-describedby="{id}-data" onclick={() => void open("data")}>{texts.privacy.open}</Button>
-      </li>
-      <li class="row">
-        <span id="{id}-logs">{texts.privacy.logs}</span>
-        <Button size="compact" aria-describedby="{id}-logs" onclick={() => void open("logs")}>{texts.privacy.open}</Button>
-      </li>
+      <Row as="li" title={texts.privacy.dataFolder}>
+        {#snippet actions(titleId)}
+          <Button size="compact" aria-describedby={titleId} onclick={() => void open("data")}>{texts.privacy.open}</Button>
+        {/snippet}
+      </Row>
+      <Row as="li" title={texts.privacy.logs}>
+        {#snippet actions(titleId)}
+          <Button size="compact" aria-describedby={titleId} onclick={() => void open("logs")}>{texts.privacy.open}</Button>
+        {/snippet}
+      </Row>
     </ul>
     {#if folderFailed}
       <p class="problem" role="alert">{texts.privacy.openFailed}</p>
@@ -193,6 +224,28 @@
       {/if}
     </div>
   </div>
+
+  {#if credits.length > 0}
+    <section aria-labelledby="{id}-data-used">
+      <h2 id="{id}-data-used" class="text-heading">{texts.privacy.dataUsedTitle}</h2>
+      <ul>
+        {#each credits as credit (credit.id)}
+          <Row as="li" title={localized(credit.name, language())}>
+            {#snippet actions(titleId)}
+              <a
+                href={credit.url}
+                target="_blank"
+                rel="noreferrer"
+                aria-describedby={titleId}
+                onclick={externalClick(credit.url)}
+                onauxclick={externalClick(credit.url)}>{localized(credit.text, language())}</a
+              >
+            {/snippet}
+          </Row>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 </div>
 
 <style>
@@ -200,7 +253,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-32);
-    max-width: 560px;
   }
 
   h2 {
@@ -211,20 +263,6 @@
     list-style: none;
     margin: var(--space-12) 0 0;
     padding: 0;
-  }
-
-  .row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-16);
-    align-items: center;
-    padding: var(--space-8) 0;
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
-    font-size: var(--text-body);
-  }
-
-  .row:last-child {
-    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
   .problem {

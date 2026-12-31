@@ -1,10 +1,24 @@
 use std::sync::Arc;
 
-use jarvis_protocol::{PermissionReason, PlannedCall, PluginId, ToolCall};
+use jarvis_protocol::{PlannedCall, PluginId, ToolAsk, ToolCall, ToolEffect};
 
 use super::{
     AlwaysOffer, Answer, CancellationToken, CommandError, Event, EventBus, OpenCards,
-    PermissionRequest, PlanId, SpokenAnswer, StepVerb, ToolCallId, ToolPlan, TurnId, UserDecision,
+    PermissionRequest, PlanId, SpokenAnswer, ToolCallId, ToolPlan, TurnId, UserDecision,
+};
+
+const EDIT: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: true,
+    leaves: false,
+    ask: ToolAsk::Default,
+};
+
+const SEND: ToolEffect = ToolEffect {
+    changes: true,
+    reversible: false,
+    leaves: true,
+    ask: ToolAsk::EachTime,
 };
 
 fn plan() -> ToolPlan {
@@ -93,73 +107,8 @@ async fn a_mistyped_call_id_leaves_the_card_open() {
     assert_eq!(waiting.await.unwrap().unwrap().decision, UserDecision::Deny);
 }
 
-#[tokio::test]
-async fn words_that_name_a_step_answer_only_a_card_that_asks_just_it() {
-    use PermissionReason::{CloseWindow, DeleteData, DeleteFile, ProtectedFolder, SendMail};
-    use SpokenAnswer::{AnotherStep, Decided};
-
-    let cancel = "Annuler un rappel : « Prendre une douche »";
-    let mail = "Envoyer « Bonjour » à Paul";
-    let close = "Fermer une fenêtre : « Word: Rapport »";
-    for (steps, verb, answer) in [
-        (vec![(DeleteFile, "Supprimer a")], StepVerb::Delete, Decided),
-        (
-            vec![(DeleteFile, "Supprimer a"), (DeleteData, cancel)],
-            StepVerb::Delete,
-            Decided,
-        ),
-        (
-            vec![(ProtectedFolder, "Supprimer a")],
-            StepVerb::Delete,
-            Decided,
-        ),
-        (vec![(DeleteData, cancel)], StepVerb::Cancel, Decided),
-        (
-            vec![(DeleteData, "Cancel a reminder")],
-            StepVerb::Cancel,
-            Decided,
-        ),
-        (vec![(SendMail, mail)], StepVerb::Send, Decided),
-        (vec![(CloseWindow, close)], StepVerb::Close, Decided),
-        (vec![(CloseWindow, close)], StepVerb::Delete, AnotherStep),
-        (vec![(SendMail, mail)], StepVerb::Delete, AnotherStep),
-        // « oui, annule » to a mail: maybe a refusal, never a sending.
-        (vec![(SendMail, mail)], StepVerb::Cancel, AnotherStep),
-        // A mail among the deletions: these words do not cover it.
-        (
-            vec![(DeleteFile, "Supprimer a"), (SendMail, mail)],
-            StepVerb::Delete,
-            AnotherStep,
-        ),
-    ] {
-        let turn = TurnId::new("t1");
-        let cards = Arc::new(OpenCards::default());
-        let bus = EventBus::new();
-        let mut events = bus.subscribe();
-        let mut plan = plan();
-        plan.calls = steps
-            .iter()
-            .map(|(reason, question)| PlannedCall {
-                summary: (*question).to_owned(),
-                ..asked(*reason)
-            })
-            .collect();
-        let waiting = opened(&cards, &bus, &plan, &turn);
-        while !matches!(
-            events.recv().await.unwrap().event,
-            Event::PermissionRequest { .. }
-        ) {}
-        assert_eq!(cards.confirm_step(&turn, verb, &[]), answer, "{steps:?}");
-        if answer == AnotherStep {
-            assert_eq!(cards.pending().len(), 1, "still open");
-            cards.decide_spoken(&turn, UserDecision::Deny, &[]);
-        }
-        waiting.await.unwrap().unwrap();
-    }
-}
-
-/// A step the card asks for, for `reason`.
-fn asked(reason: PermissionReason) -> PlannedCall {
+/// A step the card asks for, with `effect`.
+fn asked(effect: ToolEffect) -> PlannedCall {
     PlannedCall {
         call: ToolCall {
             id: ToolCallId::new("t1.1"),
@@ -172,7 +121,8 @@ fn asked(reason: PermissionReason) -> PlannedCall {
         },
         summary: "Remplacer « hello world » par « Bonjour »".to_owned(),
         read_only: false,
-        reason: Some(reason),
+        reason: None,
+        effect,
         needs_validation: true,
         value: None,
         folder: None,
@@ -184,7 +134,7 @@ fn asked(reason: PermissionReason) -> PlannedCall {
 /// A card after text from outside, for a step that stays on the
 /// computer and is said in one sentence: it takes a spoken « oui ».
 fn local_after_untrusted() -> ToolPlan {
-    let call = asked(PermissionReason::EditDocument);
+    let call = asked(EDIT);
     ToolPlan {
         id: PlanId::new("p1"),
         calls: vec![call],
@@ -261,7 +211,7 @@ async fn a_spoken_yes_never_teaches_a_procedure() {
 #[tokio::test]
 async fn a_spoken_yes_never_sends_something_out_after_untrusted_text() {
     let mut plan = local_after_untrusted();
-    plan.calls[0].reason = Some(PermissionReason::SendMail);
+    plan.calls[0].effect = SEND;
     let heard = [plan.id.clone()];
     assert_eq!(
         spoken(plan.clone(), UserDecision::AllowOnce, &heard).await,
@@ -277,7 +227,7 @@ async fn a_spoken_yes_never_sends_something_out_after_untrusted_text() {
 async fn a_spoken_yes_answers_a_card_without_untrusted_text_heard_or_not() {
     let mut plan = local_after_untrusted();
     plan.untrusted_sources.clear();
-    plan.calls[0].reason = Some(PermissionReason::SendMail);
+    plan.calls[0].effect = SEND;
     assert_eq!(
         spoken(plan.clone(), UserDecision::AllowOnce, &[]).await,
         (SpokenAnswer::Decided, Some(UserDecision::AllowOnce))
@@ -359,40 +309,6 @@ async fn an_announcement_in_plain_words_takes_a_spoken_yes() {
     }
 }
 
-#[tokio::test]
-async fn a_step_confirmed_by_its_verb_needs_the_whole_announcement_too() {
-    for (announcement, answer) in [
-        (
-            "Je vais supprimer *.txt, je le fais ?",
-            SpokenAnswer::OnScreenOnly,
-        ),
-        (
-            "Je vais supprimer a.txt, je le fais ?",
-            SpokenAnswer::Decided,
-        ),
-    ] {
-        let turn = TurnId::new("t1");
-        let cards = Arc::new(OpenCards::default());
-        let bus = EventBus::new();
-        let mut events = bus.subscribe();
-        let mut plan = plan();
-        plan.calls = vec![asked(PermissionReason::DeleteFile)];
-        plan.announcement = announcement.to_owned();
-        let waiting = opened(&cards, &bus, &plan, &turn);
-        while !matches!(
-            events.recv().await.unwrap().event,
-            Event::PermissionRequest { .. }
-        ) {}
-        let heard = [plan.id.clone()];
-        assert_eq!(cards.confirm_step(&turn, StepVerb::Delete, &heard), answer);
-        if answer == SpokenAnswer::OnScreenOnly {
-            assert_eq!(cards.pending().len(), 1, "still open");
-            cards.decide_spoken(&turn, UserDecision::Deny, &[]);
-        }
-        waiting.await.unwrap().unwrap();
-    }
-}
-
 #[test]
 fn a_card_nobody_opened_is_unknown_and_pending_is_empty() {
     let cards = OpenCards::default();
@@ -430,6 +346,12 @@ async fn a_card_that_adds_a_connection_takes_only_a_no_by_voice() {
         summary: "Ajouter la connexion mcp.example.com".to_owned(),
         read_only: false,
         reason: None,
+        effect: ToolEffect {
+            changes: true,
+            reversible: true,
+            leaves: true,
+            ask: ToolAsk::Never,
+        },
         needs_validation: true,
         value: None,
         folder: None,

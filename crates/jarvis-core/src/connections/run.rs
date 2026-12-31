@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use jarvis_protocol::{
     AttachedServer, ConnectError, Connection, ConnectionFailure, ConnectionId, ConnectionState,
-    ConnectionTool, KnownServices, McpSession, PermissionReason, ToolPolicy, ToolSpec,
+    ConnectionTool, KnownServices, McpSession, ToolPolicy, ToolSpec,
 };
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
@@ -172,11 +172,11 @@ fn describe_tools(
         .map(|spec| ConnectionTool {
             name: spec.name.clone(),
             description: spec.description.clone(),
-            confirm: Some(if local {
-                PermissionReason::OnlineService
+            effect: if local {
+                policy::ONLINE_CHANGE
             } else {
-                policy::reason(server, &spec.name)
-            }),
+                policy::effect(server, &spec.name)
+            },
             suggestion: url.and_then(|url| known.suggestion(url, &spec.name)),
         })
         .collect();

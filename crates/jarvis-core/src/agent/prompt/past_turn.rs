@@ -48,7 +48,7 @@ pub(super) fn push(
     match &turn.input {
         UserInput::Notice { text, .. } => messages.push(assistant(text)),
         input @ (UserInput::Text { .. } | UserInput::Voice { .. } | UserInput::Action { .. }) => {
-            messages.push(ChatMessage::User(request_parts(input, turn.lang)?));
+            messages.push(ChatMessage::User(request_parts(input)?));
             push_calls(messages, turn, call_names, replayed);
             if !turn.output.is_empty() {
                 messages.push(assistant(&turn.output));

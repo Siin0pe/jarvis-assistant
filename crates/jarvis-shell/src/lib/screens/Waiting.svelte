@@ -109,7 +109,7 @@
 
   /* Over the answer frame (`PopupFrame`). */
   .bottom:has(.approval:not(:empty)) {
-    z-index: 100;
+    z-index: var(--layer-approval);
   }
 
   .approval:empty {
@@ -127,7 +127,7 @@
     padding: var(--space-8) var(--space-12) var(--space-8) var(--space-16);
     background: var(--color-scrim);
     border: var(--stroke-hairline) solid var(--color-line);
-    border-left: 2px solid var(--color-accent);
+    border-left: var(--stroke-mark) solid var(--color-accent);
     box-shadow: var(--shadow-card);
   }
 
@@ -138,7 +138,7 @@
 
   .text {
     margin: 0;
-    font-size: var(--text-small);
+    font-size: var(--text-body);
     color: var(--color-text);
   }
 

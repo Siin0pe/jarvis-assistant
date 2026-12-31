@@ -8,8 +8,8 @@
 //!
 //! The rules:
 //!
-//! - a [`ShortAnswer`] said alone in one word (« stop », « oui », « non »,
-//!   in any of their spellings) is the user's when it
+//! - a [`ShortAnswer`] said alone in one exact word (« stop », « oui »,
+//!   « non », « yes », « no », no other spelling) is the user's when it
 //!   [counts](ShortAnswer::counts):
 //!   « stop » always, « oui » and « non » once Jarvis has finished speaking;
 //!   while he speaks they are taken for echo;
@@ -202,8 +202,7 @@ impl EchoFilter {
 
     /// The words of `text`, heard in `lang`, and how many past its first
     /// `skip` are not Jarvis's: neither in what he says or has just said, or
-    /// « stop » in one of its spellings, which is the user's whatever he
-    /// said.
+    /// « stop », which is the user's whatever he said.
     #[must_use]
     pub fn unsaid_after(&self, text: &str, skip: usize, lang: Lang) -> (usize, usize) {
         let heard = words::words(text, lang);

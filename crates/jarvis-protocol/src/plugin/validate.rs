@@ -8,14 +8,13 @@ use std::collections::HashSet;
 // dependency too »), importing the siblings that declare it, never its
 // parent.
 use super::core::CORE_PLUGIN;
-use super::interface::PluginWindow;
+use super::interface::{HomeSurface, PluginWindow};
 use super::manifest::{
     EngineSurface, PLUGIN_API, PluginManifest, PluginPermission, SUGGESTION_MAX_CHARS, ToolPolicy,
 };
 use super::manifest_error::{DuplicateKind, ManifestError};
 use super::rules::ToolRules;
 use super::settings::SettingKind;
-use crate::PermissionReason;
 use crate::connection::is_invisible;
 use crate::ids::PluginId;
 use crate::tool::Localized;
@@ -50,6 +49,25 @@ fn retired_surface(table: &toml::Table) -> Option<&'static str> {
     None
 }
 
+/// A permission Jarvis no longer grants, with the technical access to
+/// declare instead, so a plugin author knows what to write.
+fn retired_permission(table: &toml::Table) -> Option<(&'static str, &'static str)> {
+    let plugin = table.get("plugin")?.as_table()?;
+    let permissions = plugin.get("permissions")?.as_array()?;
+    for value in permissions {
+        let Some(name) = value.as_str() else {
+            continue;
+        };
+        match name {
+            "mail" => return Some(("mail", "network with its hosts")),
+            "agenda" => return Some(("agenda", "network with its hosts")),
+            "office" => return Some(("office", "files")),
+            _ => {}
+        }
+    }
+    None
+}
+
 /// A window's page stays inside the plugin, is an HTML file, and sits in a
 /// folder of its own: the HUD serves that folder, so a page at the plugin's
 /// root would serve its manifest and skills with it.
@@ -75,12 +93,20 @@ impl PluginManifest {
     /// # Errors
     ///
     /// [`ManifestError::RetiredSurface`] for a section or field Jarvis no
-    /// longer reads, [`ManifestError::Parse`] for invalid TOML, a missing or an
-    /// unknown field; otherwise the errors of [`PluginManifest::validate`].
+    /// longer reads, [`ManifestError::RetiredPermission`] for a permission it
+    /// no longer grants, [`ManifestError::Parse`] for invalid TOML, a missing
+    /// or an unknown field; otherwise the errors of
+    /// [`PluginManifest::validate`].
     pub fn from_toml(text: &str) -> Result<Self, ManifestError> {
         let table: toml::Table = toml::from_str(text)?;
         if let Some(surface) = retired_surface(&table) {
             return Err(ManifestError::RetiredSurface(surface.to_owned()));
+        }
+        if let Some((permission, instead)) = retired_permission(&table) {
+            return Err(ManifestError::RetiredPermission {
+                permission: permission.to_owned(),
+                instead,
+            });
         }
         let manifest: Self = toml::from_str(text)?;
         manifest.validate()?;
@@ -135,9 +161,13 @@ impl PluginManifest {
             .as_ref()
             .filter(|e| !e.mcp.is_empty() || e.skills.is_some());
         let front = self.front.as_ref().filter(|f| f.window.is_some());
+        let home = self.home.as_ref().filter(|h| h.line || h.credit.is_some());
         // Settings alone are not a contribution.
-        if engine.is_none() && front.is_none() {
+        if engine.is_none() && front.is_none() && home.is_none() {
             return Err(ManifestError::NoSurface(meta.id.to_string()));
+        }
+        if let Some(home) = &self.home {
+            validate_home(&meta.id, home, &meta.permissions)?;
         }
         if let Some(engine) = &self.engine {
             validate_engine(&meta.id, engine)?;
@@ -200,6 +230,34 @@ impl PluginManifest {
         }
         Ok(())
     }
+}
+
+/// The line and credit a plugin declares under the clock: its line needs
+/// the `notify` right, and a credit is an https address with a text in each
+/// language.
+fn validate_home(
+    plugin: &PluginId,
+    home: &HomeSurface,
+    permissions: &[PluginPermission],
+) -> Result<(), ManifestError> {
+    if home.line && !permissions.contains(&PluginPermission::Notify) {
+        return Err(ManifestError::LineWithoutNotify(plugin.to_string()));
+    }
+    if let Some(credit) = &home.credit {
+        if credit.text.values().any(|text| text.trim().is_empty()) {
+            return Err(ManifestError::EmptyCreditText);
+        }
+        let https = url::Url::parse(&credit.url).is_ok_and(|url| {
+            url.scheme() == "https"
+                && url.host_str().is_some()
+                && url.username().is_empty()
+                && url.password().is_none()
+        });
+        if !https {
+            return Err(ManifestError::BadCreditUrl(credit.url.clone()));
+        }
+    }
+    Ok(())
 }
 
 /// Built-in plugins allowed to declare `hearsRequest` on their tools: they
@@ -323,7 +381,7 @@ fn writable_by_the_gate(tool: &ToolPolicy, pointer: &String) -> bool {
     let one_key = pointer
         .strip_prefix('/')
         .is_some_and(|key| !key.is_empty() && !key.contains(['/', '~']));
-    let deletes = tool.confirm.is_some_and(PermissionReason::deletes) && !tool.paths.is_empty();
+    let deletes = tool.effect.deletes() && !tool.paths.is_empty();
     let taken = tool
         .paths
         .iter()
@@ -427,5 +485,43 @@ mod tests {
                 "{en:?} / {fr:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_home_line_needs_notify_and_a_credit_is_https() {
+        let with = |home: &str| PluginManifest::from_toml(&format!("{BASE}{home}"));
+        assert!(
+            with("[home]\nline = true\n[home.credit]\ntext = { en = \"Data: Open-Meteo\", fr = \"Données : Open-Meteo\" }\nurl = \"https://open-meteo.com/\"\n").is_err(),
+            "no notify right"
+        );
+        let notified = "[plugin]\nid = \"jarvis.x\"\nname = \"X\"\ndescription = \"D\"\nversion = \"0.1.0\"\napi = \"1\"\npermissions = [\"notify\"]\n[home]\nline = true\n[home.credit]\ntext = { en = \"Data: Open-Meteo\", fr = \"Données : Open-Meteo\" }\nurl = \"{url}\"\n";
+        let ok = PluginManifest::from_toml(&notified.replace("{url}", "https://open-meteo.com/"));
+        assert!(ok.is_ok(), "{ok:?}");
+        for bad in [
+            "http://open-meteo.com/",
+            "ftp://open-meteo.com/",
+            "https://user:secret@open-meteo.com/",
+            "not a url",
+        ] {
+            assert!(
+                matches!(
+                    PluginManifest::from_toml(&notified.replace("{url}", bad)),
+                    Err(ManifestError::BadCreditUrl(_))
+                ),
+                "{bad}"
+            );
+        }
+        let blank = notified
+            .replace("{url}", "https://open-meteo.com/")
+            .replace("\"Données : Open-Meteo\"", "\" \"");
+        assert!(matches!(
+            PluginManifest::from_toml(&blank),
+            Err(ManifestError::EmptyCreditText)
+        ));
+        let unknown = format!("{BASE}[home]\nline = true\nextra = 1\n");
+        assert!(matches!(
+            with(&unknown[BASE.len()..]),
+            Err(ManifestError::Parse(_))
+        ));
     }
 }

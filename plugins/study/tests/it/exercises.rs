@@ -105,6 +105,7 @@ async fn an_exercise_without_an_answer_writes_neither_document() {
         json!({
             "path": path,
             "open": false,
+            "language": "fr",
             "title": "Chapitre 3",
             "exercises": [{ "level": "easy", "statement": "Une question", "answer": "  " }]
         }),
@@ -131,6 +132,7 @@ async fn an_existing_correction_is_never_replaced() {
             "path": path,
             "format": "docx",
             "open": false,
+            "language": "fr",
             "title": "Chapitre 3",
             "exercises": exercises()
         }),
@@ -162,6 +164,7 @@ async fn a_path_that_does_not_suit_the_format_is_refused() {
             "path": path,
             "format": "docx",
             "open": false,
+            "language": "fr",
             "title": "Chapitre 3",
             "exercises": exercises()
         }),

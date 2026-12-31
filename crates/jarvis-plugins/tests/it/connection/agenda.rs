@@ -1,14 +1,15 @@
-//! Real [`HttpConnector`] + `RmcpSession::next_event` against the fake MCP
-//! server over Streamable HTTP (ADR-0151): calls `list_events` with
-//! `{ "orderBy": "startTime" }`, reads `structuredContent.events`, never
-//! answers an approval prompt, and fails closed on errors, cancellation or
-//! another tool name.
+//! Real [`HttpConnector`] + `HomeLineSource` against the fake MCP server
+//! over Streamable HTTP (ADR-0210): calls `list_events` with
+//! `{ "orderBy": "startTime" }`, reads `structuredContent.events` as a
+//! [`HomeLine`](jarvis_protocol::HomeLine), never answers an approval prompt,
+//! and fails closed on errors, cancellation or another tool name.
 
 use std::sync::Arc;
 
-use jarvis_plugins::{HttpConnector, Offered, RegisteredServer, google_agenda_next_event};
+use jarvis_plugins::{HttpConnector, Offered, RegisteredServer, google_agenda_home_line};
 use jarvis_protocol::{
-    Lang, McpConnector, McpSession, NextEventRequest, Timestamp, ToolCall, ToolCallId, UpcomingItem,
+    HomeLine, HomeLineRequest, Lang, Localized, McpConnector, McpSession, Timestamp, ToolCall,
+    ToolCallId,
 };
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
@@ -24,6 +25,34 @@ fn ms(iso: &str) -> u64 {
         panic!("timestamp after epoch: {iso}");
     };
     ms
+}
+
+fn line(at: &str, title: &str, now: Timestamp) -> HomeLine {
+    let at = Timestamp::new(ms(at));
+    let local = |time: Timestamp| {
+        let ms = i64::try_from(time.get()).ok()?;
+        let time = jiff::Timestamp::from_millisecond(ms)
+            .ok()?
+            .to_zoned_datetime(jiff::tz::TimeZone::system());
+        Some(time)
+    };
+    let lead = match (local(at), local(now)) {
+        (Some(at), Some(now)) => {
+            let format = if at.date() == now.date() {
+                "%H:%M"
+            } else {
+                "%d/%m %H:%M"
+            };
+            Some(Localized::new(at.strftime(format).to_string()))
+        }
+        _ => None,
+    };
+    HomeLine {
+        lead,
+        text: Localized::new(title),
+        until_ms: Some(at),
+        open: None,
+    }
 }
 
 async fn agenda_session(
@@ -55,7 +84,7 @@ async fn agenda_session(
         offered: Offered::default(),
         object_lookup: None,
         cards: None,
-        next_event: Some(google_agenda_next_event()),
+        home_line: Some(google_agenda_home_line()),
         account: None,
     }]);
     let signed_in = connector.authorize(&conn, Lang::Fr).await;
@@ -66,7 +95,7 @@ async fn agenda_session(
     (fake, session, conn)
 }
 
-fn approved_call(conn: &jarvis_protocol::Connection, request: &NextEventRequest) -> ToolCall {
+fn approved_call(conn: &jarvis_protocol::Connection, request: &HomeLineRequest) -> ToolCall {
     ToolCall {
         id: ToolCallId::new("upcoming-1"),
         plugin_id: conn.id().owner(),
@@ -100,27 +129,23 @@ async fn reads_the_next_agenda_event_over_http() {
         ..Behaviour::default()
     })
     .await;
-    let request = session
-        .next_event_request()
-        .expect("Google Agenda offers next_event_request");
+    let source = session
+        .home_line_source()
+        .expect("Google Agenda offers a home line source");
+    let request = source.request().expect("Google Agenda offers a request");
     assert_eq!(request.tool, "list_events");
     assert_eq!(request.arguments, json!({ "orderBy": "startTime" }));
     let call = approved_call(&conn, &request);
     assert_eq!(
-        session
-            .next_event(&call, now, CancellationToken::new())
-            .await,
-        Some(UpcomingItem {
-            at_ms: Timestamp::new(ms("2026-12-25T14:00:00Z")),
-            title: "Point projet".to_owned(),
-        })
+        source.line(&call, now, CancellationToken::new()).await,
+        Some(line("2026-12-25T14:00:00Z", "Point projet", now))
     );
     // Another tool name is refused without calling the server.
     let mut wrong_tool = call;
     wrong_tool.tool = "delete_event".to_owned();
     assert_eq!(
-        session
-            .next_event(&wrong_tool, now, CancellationToken::new())
+        source
+            .line(&wrong_tool, now, CancellationToken::new())
             .await,
         None
     );
@@ -136,12 +161,11 @@ async fn returns_none_when_the_server_asks_approval_errors_or_is_cancelled() {
         ..Behaviour::default()
     })
     .await;
-    let request = session.next_event_request().expect("request");
+    let source = session.home_line_source().expect("source");
+    let request = source.request().expect("request");
     let call = approved_call(&conn, &request);
     assert_eq!(
-        session
-            .next_event(&call, now, CancellationToken::new())
-            .await,
+        source.line(&call, now, CancellationToken::new()).await,
         None
     );
     assert_eq!(*fake.behaviour.lock().ran, [] as [serde_json::Value; 0]);
@@ -160,12 +184,11 @@ async fn returns_none_when_the_server_asks_approval_errors_or_is_cancelled() {
         ..Behaviour::default()
     })
     .await;
-    let request = session.next_event_request().expect("request");
+    let source = session.home_line_source().expect("source");
+    let request = source.request().expect("request");
     let call = approved_call(&conn, &request);
     assert_eq!(
-        session
-            .next_event(&call, now, CancellationToken::new())
-            .await,
+        source.line(&call, now, CancellationToken::new()).await,
         None
     );
     session.stop().await;
@@ -183,8 +206,9 @@ async fn returns_none_when_the_server_asks_approval_errors_or_is_cancelled() {
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         soon.cancel();
     });
-    let request = session.next_event_request().expect("request");
+    let source = session.home_line_source().expect("source");
+    let request = source.request().expect("request");
     let call = approved_call(&conn, &request);
-    assert_eq!(session.next_event(&call, now, cancel).await, None);
+    assert_eq!(source.line(&call, now, cancel).await, None);
     session.stop().await;
 }

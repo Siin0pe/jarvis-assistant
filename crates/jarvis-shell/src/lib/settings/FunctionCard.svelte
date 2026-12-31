@@ -14,6 +14,7 @@
   import { texts } from "../texts";
   import type { ToolLevel } from "../texts/plugins";
   import Switch from "../ui/Switch.svelte";
+  import Tabs from "../ui/Tabs.svelte";
   import { accesses, stateLine } from "./functions";
   import { localized } from "../localized";
   import PluginSettingsForm from "./PluginSettingsForm.svelte";
@@ -74,13 +75,6 @@
   let shown = $derived(on);
   const id = $props.id();
 
-  /** Arrows move between the two tabs, as a tab list does. */
-  function onkey(event: KeyboardEvent): void {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    event.preventDefault();
-    tab = tab === "tools" ? "settings" : "tools";
-    document.getElementById(`${id}-tab-${tab}`)?.focus();
-  }
 </script>
 
 <section class="card" class:off={!on} aria-labelledby="{id}-name">
@@ -114,21 +108,15 @@
   </ul>
 
   {#if hasSettings}
-    <div class="tabs" role="tablist" aria-label={texts.functions.tabs.label}>
-      {#each ["tools", "settings"] as const as entry (entry)}
-        <button
-          type="button"
-          role="tab"
-          id="{id}-tab-{entry}"
-          aria-selected={tab === entry}
-          aria-controls="{id}-pane"
-          tabindex={tab === entry ? 0 : -1}
-          onclick={() => (tab = entry)}
-          onkeydown={onkey}
-        >
-          {texts.functions.tabs[entry]}
-        </button>
-      {/each}
+    <div class="tabs">
+      <Tabs
+        tabs={(["tools", "settings"] as const).map((value) => ({ value, label: texts.functions.tabs[value] }))}
+        selected={tab}
+        onselect={(value) => (tab = value)}
+        label={texts.functions.tabs.label}
+        {id}
+        panel="{id}-pane"
+      />
     </div>
   {:else}
     <h4 class="dims">{texts.functions.tabs.tools}</h4>
@@ -236,32 +224,7 @@
   }
 
   .tabs {
-    display: flex;
-    gap: var(--space-4);
     margin-top: var(--space-16);
-    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .tabs button {
-    min-height: var(--target-min);
-    padding: var(--space-8) var(--space-12);
-    font: inherit;
-    font-size: var(--text-body);
-    font-weight: var(--weight-semibold);
-    color: var(--color-text-muted);
-    background: transparent;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    cursor: pointer;
-  }
-
-  .tabs button:hover {
-    color: var(--color-text);
-  }
-
-  .tabs button[aria-selected="true"] {
-    color: var(--color-text);
-    border-bottom-color: var(--color-accent);
   }
 
   .tabs + .pane {

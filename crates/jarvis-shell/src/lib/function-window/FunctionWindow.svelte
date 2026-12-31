@@ -11,6 +11,7 @@
   import type { PluginInfo } from "../protocol/PluginInfo";
   import { texts } from "../texts";
   import FunctionIcon from "../ui/FunctionIcon.svelte";
+  import IconButton from "../ui/IconButton.svelte";
   import PluginFrame from "./PluginFrame.svelte";
   import type { Place } from "./host";
   import { KEY_STEP, type Point, type Size } from "./place";
@@ -118,13 +119,11 @@
 >
   <!-- svelte-ignore a11y_no_static_element_interactions: the mouse's way; the handle is the keyboard's -->
   <header {onpointerdown} {onpointermove} {onpointerup} onpointercancel={onpointerup}>
-    <button type="button" class="handle" aria-label={texts.functionWindow.move(name)} onkeydown={onhandlekeydown}>
+    <IconButton class="handle" label={texts.functionWindow.move(name)} onkeydown={onhandlekeydown}>
       {#if plugin.manifest.plugin.icon !== undefined}<FunctionIcon icon={plugin.manifest.plugin.icon} />{/if}
-    </button>
+    </IconButton>
     <h2 id={titleId} class="title">{name}</h2>
-    <button type="button" class="close" aria-label={texts.functionWindow.close(name)} onclick={onclose}>
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg>
-    </button>
+    <IconButton class="close" size="small" label={texts.functionWindow.close(name)} icon="close" onclick={onclose} />
   </header>
   <div class="page">
     <PluginFrame {plugin} {send} {listen} {lang} {appearance} {page} {onopen} />
@@ -158,7 +157,7 @@
   .window::after {
     content: "";
     position: absolute;
-    z-index: -1;
+    z-index: var(--layer-under);
     clip-path: var(--clip-chamfer-md);
   }
 
@@ -202,47 +201,9 @@
     white-space: nowrap;
   }
 
-  /* `CornerActions`' icon buttons: the accent dimmed at rest, lit on
-     hover or focus, a 44 px target around a 20 px drawing. */
-  .handle,
-  .close {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--target-min);
-    height: var(--target-min);
-    padding: calc((var(--target-min) - 20px) / 2);
-    border: 0;
-    background: transparent;
-    color: rgb(var(--color-accent-rgb) / var(--icon-rest-alpha));
+  /* The handle is grabbed as the title bar it sits in. */
+  header :global(.handle) {
     cursor: inherit;
-    transition: color var(--duration-switch) var(--ease-fade);
-  }
-
-  .close {
-    cursor: pointer;
-  }
-
-  .handle:hover,
-  .handle:focus-visible,
-  .close:hover,
-  .close:focus-visible {
-    color: var(--color-accent);
-  }
-
-  .handle:focus-visible,
-  .close:focus-visible {
-    outline-offset: calc(-1 * var(--focus-offset));
-  }
-
-  .close svg {
-    width: 100%;
-    height: 100%;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
-    stroke-linecap: round;
   }
 
   .page {

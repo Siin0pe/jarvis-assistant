@@ -17,9 +17,8 @@ use crate::traits::StoreError;
 /// Counted in bytes, not characters, so the recalled items' share of the
 /// system prompt is bounded whatever the script (2,500 tokens).
 ///
-/// The call rule's longest request when « Jarvis » opens the sentence
-/// (400 characters), about 380 characters of French; a
-/// longer typed text (a pasted document) is not a request to recall.
+/// 400 characters are about 380 characters of French; a longer typed text
+/// (a pasted document) is not a request to recall.
 pub const MEMORY_ITEM_MAX_BYTES: usize = 400;
 
 /// What a memory item records.

@@ -38,6 +38,7 @@
     partial = "",
     reducedMotion = false,
     lines = ANSWER_LINES,
+    perLine = undefined,
   }: {
     turn: TurnView | null;
     clock: Clock;
@@ -47,6 +48,8 @@
     reducedMotion?: boolean;
     /** The answer's lines at 28 px before it scrolls (`size.ts`). */
     lines?: number;
+    /** The characters one of those lines holds (`size.ts`'s `lineChars`). */
+    perLine?: number;
   } = $props();
 
   // The clock of a window does not change: read once.
@@ -72,7 +75,7 @@
   const brief = $derived(briefReceipts(receipts, room));
   // Together they keep to the room: a receipt alone has all of it.
   const receiptClamp = $derived(receipts.length > 1 ? 1 : room);
-  const size = $derived(answerSize(words, lines, Math.min(receipts.length, room)));
+  const size = $derived(answerSize(words, lines, Math.min(receipts.length, room), perLine));
   const running = $derived(isRunning(turn));
   // Frames only while a word is due or fading: the caret blinks in CSS, so
   // a turn waiting on a card asks for no frame (ENF-02).
@@ -313,13 +316,13 @@
     scrollbar-width: none;
     /* Words above the top, or below the bottom, are cut by a fade, not a
        hard edge: with no scroll bar, it says there is more. */
-    --top: black;
-    --bottom: black;
+    --top: var(--color-mask);
+    --bottom: var(--color-mask);
     mask-image: linear-gradient(
       to bottom,
       var(--top),
-      black var(--fade-top),
-      black calc(100% - var(--fade-bottom)),
+      var(--color-mask) var(--fade-top),
+      var(--color-mask) calc(100% - var(--fade-bottom)),
       var(--bottom)
     );
   }
@@ -390,12 +393,12 @@
 
   .answer.openable:hover {
     background-color: var(--color-accent-fill);
-    text-shadow: 0 0 var(--space-12) rgb(var(--color-accent-rgb) / 0.35);
+    text-shadow: 0 0 var(--space-12) var(--color-line-strong);
   }
 
   /* A long answer: smaller, so more of it fits in the same box. */
   .answer.compact {
-    --size: var(--text-heading);
+    --size: var(--text-subtitle);
   }
 
 

@@ -13,7 +13,7 @@ const LABEL = pair(
 const CONTROL = pair(
   "row.control",
   "#settings main .row > :last-child",
-  `${MAIN} .row > :last-child`,
+  `${MAIN} .row > :last-child > :last-child`,
   [...RECT, "font-size", "color"],
 );
 const ROWS = [ROW, LABEL, CONTROL];

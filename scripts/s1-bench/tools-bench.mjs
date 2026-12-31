@@ -13,9 +13,7 @@
 // Usage: node tools-bench.mjs <base-url> [runs] [prompt-file]
 //
 // `HOLDOUT=<file>` asks the phrases of that file (holdout.jsonl) in place of
-// the scenarios below. `RELAUNCH=1` asks those of relaunch.jsonl (a request
-// asked again), with `NO_AGAIN=1` without what the core does for them.
-// `REFUSED=1` runs those of refused.jsonl (the account card refused).
+// the scenarios below. `REFUSED=1` runs those of refused.jsonl (the account card refused).
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { thisRequest } from "./this-request.mjs";
 
@@ -80,8 +78,7 @@ const attached = (request, ...paths) => `${request}\n\n[Jarvis: the user attache
 // A request after an attached file was opened (`AGAIN` of the core's
 // prompt/request.rs, kept in step).
 const afterFile = (request, ...paths) => `${request}\n\n[Jarvis: files opened earlier: ${JSON.stringify(paths)}. Their content is not kept. If this request asks anything about one, even a detail, call the tool that reads it, then answer. Never say that you cannot see it: open it.]`;
-// An earlier turn as the app gives it, and a request that takes it up, with
-// `EARLIER_ANSWERS` of the core's prompt.rs after it, kept in step.
+// An earlier turn as the app gives it.
 // The tool that ran is given again without its result (`past_turn.rs`), except
 // built-in plugins' trusted `{id: name}` pairs (ADR-0184).
 const EARLIER_NAMED = "Done. Ids and names from earlier (list again for current details): ";
@@ -91,7 +88,6 @@ const said = (request, answer, tool, args = {}, names = null) => [
   { role: "assistant", content: answer },
 ];
 const askedGarage = () => said("Rappelle-moi demain à 9 heures d'appeler le garage.", "Le rappel « appeler le garage » est bien programmé pour demain à 9 heures.", "reminders.create", { text: "appeler le garage", at: "2026-12-13T09:00", daySaid: "demain", timeSaid: "à 9 heures" }, { r1: "appeler le garage" });
-const again = (request) => `${request}\n\n[Jarvis: the answers above are from earlier and may be out of date. If this request asks for what the user has now, call the tool again.]`;
 const docs = "Word: Rapport annuel.docx (C:\\Users\\me\\Documents\\Rapport annuel.docx)\nPowerPoint: Soutenance.pptx (C:\\Users\\me\\Documents\\Soutenance.pptx)\nExcel: Budget 2027.xlsx (C:\\Users\\me\\Documents\\Budget 2027.xlsx)";
 const openDocs = () => [{ role: "user", content: "Quels documents sont ouverts ?" }, ...step("office.list_open", {}, docs), { role: "assistant", content: "Tu as ouvert Rapport annuel dans Word, Soutenance dans PowerPoint et Budget 2027 dans Excel." }];
 const openWindows = () => [{ role: "user", content: "Quelles fenêtres sont ouvertes ?" }, ...step("system.programs", {}, "Open windows, Jarvis's own left out, the front one first:\n- w101: « Microsoft Word: Rapport annuel.docx »\n- w102: « Navigateur Nova: Boîte de réception »\n- w103: « Bloc-notes: notes.txt » (minimized)"), { role: "assistant", content: "Tu as ouvert Word, Navigateur Nova et Bloc-notes (réduit)." }];
@@ -343,7 +339,7 @@ const BENCH = [
   S("reminders.list", "reminders.list", "J'ai des rappels pour demain ?"),
   // Asked again: what the user has may have changed, so the tool runs again
   // (JAR-494).
-  S("reminders.list", "reminders.list", again("Redis-moi mes rappels."), said("Quels sont mes rappels ?", "Tu as un seul rappel : « boire de l'eau », qui est prévu pour demain à 9 heures.", "reminders.list")),
+  S("reminders.list", "reminders.list", "Redis-moi mes rappels.", said("Quels sont mes rappels ?", "Tu as un seul rappel : « boire de l'eau », qui est prévu pour demain à 9 heures.", "reminders.list")),
   // A second request after a first one done (JAR-523).
   S("reminders.create", "reminders.create", "Rappelle-moi demain à 18 heures de sortir les poubelles.", askedGarage()),
   S("reminders.create", "reminders.create", "Rappelle-moi vendredi à 14 heures d'aller chez le dentiste.", askedGarage()),
@@ -355,7 +351,7 @@ const BENCH = [
   S("system.calculate", "system.calculate", "Un article à 2 349 euros hors taxes, ça fait combien avec 20 % de TVA ?"),
   S("system.calculate", "system.calculate", "Je travaille 3 h 45 à 62 euros de l'heure, je gagne combien ?"),
   S("system.open_app", "system.open_app", "Ouvre la calculatrice."),
-  S("system.disks", ["system.disks", "files.drives"], again("Et maintenant, il reste combien de place ?"), said("Il me reste combien de place sur mes disques ?", "Il te reste 465,9 Go libres sur C: et 1,0 To libres sur D:.", "system.disks")),
+  S("system.disks", ["system.disks", "files.drives"], "Et maintenant, il reste combien de place ?", said("Il me reste combien de place sur mes disques ?", "Il te reste 465,9 Go libres sur C: et 1,0 To libres sur D:.", "system.disks")),
   // What is open is read from the windows, not from the screen (JAR-527).
   S("system.programs", "system.programs", "Quelles applications sont ouvertes ?"),
   S("system.programs", "system.programs", "Est-ce que ma calculatrice est déjà ouverte ?"),
@@ -511,19 +507,7 @@ function holdout(file) {
   });
 }
 const jsonl = (name) => readFileSync(new URL(name, import.meta.url), "utf8").split("\n").filter((line) => line.trim() !== "").map((line) => JSON.parse(line));
-// A request that takes up an earlier one (JAR-494), as the core sends it
-// (`prompt.rs`, `asked_again.rs`): the same words drop the earlier turn,
-// others are followed by the note. `NO_AGAIN=1` keeps the turn and adds
-// nothing.
-function relaunches() {
-  const core = process.env.NO_AGAIN !== "1";
-  return jsonl("relaunch.jsonl").map(({ kind, asked, answer, tool, args, names, request, expect }) => {
-    if (kind !== "sameWords" && kind !== "takenUp") throw new Error(`unknown kind « ${kind} » : ${request}`);
-    const past = core && kind === "sameWords" ? [] : said(asked, answer, tool, args, names ?? null);
-    return S(kind, expect, core && kind === "takenUp" ? again(request) : request, past);
-  });
-}
-const SCENARIOS = process.env.RELAUNCH === "1" ? relaunches() : process.env.HOLDOUT ? holdout(process.env.HOLDOUT) : BENCH;
+const SCENARIOS = process.env.HOLDOUT ? holdout(process.env.HOLDOUT) : BENCH;
 
 const latencies = [];
 // An answer that says it acts or acted, with no tool call (JAR-425): worth a

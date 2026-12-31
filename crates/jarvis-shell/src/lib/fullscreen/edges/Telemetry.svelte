@@ -7,7 +7,8 @@
   import type { Lang } from "../../protocol/Lang";
   import type { Reading, Telemetry } from "../../stores/hud";
   import { texts } from "../../texts";
-  import Sparkline from "./Sparkline.svelte";
+  import Tooltip from "../../ui/Tooltip.svelte";
+  import Sparkline from "../../ui/drawing/Sparkline.svelte";
   import { formatTelemetry, sparkPath } from "./telemetry";
 
   interface Props {
@@ -41,7 +42,7 @@
       <dt>{texts.telemetry[name]}</dt>
       <dd class="figure">{shown[name]}</dd>
       <dd><Sparkline path={curves[name]} /></dd>
-      {#if hardware !== null}<dd class="tooltip">{hardware}</dd>{/if}
+      {#if hardware !== null}<Tooltip side="above-start" as="dd" read>{hardware}</Tooltip>{/if}
     </div>
   {/each}
 </dl>
@@ -81,36 +82,5 @@
   .cpu,
   .gpu {
     position: relative;
-  }
-
-  /* As the corner actions' tooltips, above the load: against it, so the
-     pointer can move onto it (WCAG 1.4.13). Transparent rather than hidden:
-     a screen reader still reads the name. */
-  .tooltip {
-    position: absolute;
-    z-index: 1;
-    bottom: 100%;
-    left: 0;
-    padding: var(--space-4) var(--space-8);
-    border: var(--stroke-hairline) solid var(--color-line);
-    background: var(--color-surface-raised);
-    font-family: var(--font-condensed);
-    font-weight: var(--weight-medium);
-    letter-spacing: var(--tracking-condensed);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--duration-switch) var(--ease-fade);
-  }
-
-  div:hover .tooltip,
-  div:focus-visible .tooltip {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .tooltip {
-      transition: none;
-    }
   }
 </style>

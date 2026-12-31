@@ -14,7 +14,7 @@ import type { Snapshot } from "./source";
 /**
  * Replaces in `state` what the snapshot carries: the listening state, the
  * model, the voice, the microphone's mode, the profile, the theme, the update, the settings, the
- * version that runs, the shortcuts, the notices, what comes next, whether
+ * version that runs, the shortcuts, the notices, the lines under the clock, whether
  * Jarvis speaks, the first-launch journey, and the turn shown (the running one, else the last
  * one of the open conversation). When events were lost (`missed > 0`), the
  * event-only maps (`plugins`, `connections`, `modelsFolder`) clear so open
@@ -50,8 +50,7 @@ export function reload(state: HudState, snapshot: Snapshot): void {
   state.shortcuts = status.shortcuts;
   state.onboarding = status.onboarding;
   state.notices = [...status.notices];
-  state.upcoming = status.upcoming;
-  state.weather = status.weather;
+  state.home = status.home;
   if (state.speaking.value !== status.speaking) state.speaking = { value: status.speaking, sinceMs: tsMs };
   state.turn = turnShown(session, status.activeTurn, status.pendingRequests, tsMs);
   state.exchanges = exchangesFromSession(session);
