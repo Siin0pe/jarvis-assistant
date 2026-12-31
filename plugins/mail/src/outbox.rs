@@ -2,6 +2,7 @@
 //! SMTP (`smtp.rs`) is one way to send among others.
 
 use async_trait::async_trait;
+use serde::Deserialize;
 
 use crate::error::MailError;
 
@@ -12,13 +13,22 @@ pub(crate) const SUBJECT_MAX_CHARS: usize = 400;
 /// The longest text, in bytes: a thread's text.
 pub(crate) const BODY_MAX_BYTES: usize = 96 * 1024;
 
+/// One recipient of a mail: its address and, when given, its name.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Person {
+    #[serde(default)]
+    pub(crate) name: Option<String>,
+    pub(crate) email: String,
+}
+
 /// A mail to send, as the user approved it on the card.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct Outgoing {
-    /// The recipients, `Name <address>` or `address`, comma separated.
-    pub(crate) to: String,
-    /// The copies, the same way; empty for none.
-    pub(crate) cc: String,
+    /// The recipients, one person each.
+    pub(crate) to: Vec<Person>,
+    /// The copies, one person each; empty for none.
+    pub(crate) cc: Vec<Person>,
     /// The subject.
     pub(crate) subject: String,
     /// The text, plain.
@@ -37,7 +47,7 @@ impl Outgoing {
     ///
     /// [`MailError::Invalid`] saying which bound is passed.
     pub(crate) fn check(&self) -> Result<(), MailError> {
-        if self.to.trim().is_empty() {
+        if self.to.is_empty() {
             return Err(MailError::Invalid("a mail needs a recipient".to_owned()));
         }
         if self.subject.chars().count() > SUBJECT_MAX_CHARS {
@@ -76,12 +86,15 @@ pub(crate) trait Outbox: Send + Sync {
 
 #[cfg(test)]
 mod tests {
-    use super::{BODY_MAX_BYTES, Outgoing, SUBJECT_MAX_CHARS};
+    use super::{BODY_MAX_BYTES, Outgoing, Person, SUBJECT_MAX_CHARS};
 
     #[test]
     fn a_mail_needs_a_recipient_one_subject_line_and_a_bounded_text() {
         let mail = Outgoing {
-            to: "paul@example.org".into(),
+            to: vec![Person {
+                name: None,
+                email: "paul@example.org".into(),
+            }],
             subject: "Devis".into(),
             body: "Bonjour".into(),
             ..Outgoing::default()
@@ -89,7 +102,7 @@ mod tests {
         assert!(mail.check().is_ok());
         for bad in [
             Outgoing {
-                to: " ".into(),
+                to: Vec::new(),
                 ..mail.clone()
             },
             Outgoing {

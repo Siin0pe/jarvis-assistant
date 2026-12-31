@@ -17,7 +17,7 @@ use tokio_rustls::rustls::ServerConfig;
 use tokio_rustls::rustls::pki_types::PrivateKeyDer;
 
 use super::{
-    Account, Duration, MailError, Outbox, Outgoing, RECIPIENTS_MAX, SmtpOutbox, recipients,
+    Account, Duration, MailError, Outbox, Outgoing, Person, RECIPIENTS_MAX, SmtpOutbox, recipients,
 };
 
 /// The log's mark for the end of the TLS handshake.
@@ -219,8 +219,14 @@ const QUEUED: Script = Script {
 
 fn reply() -> Outgoing {
     Outgoing {
-        to: "\"Dupont, Paul\" <paul@example.org>".into(),
-        cc: "lea@example.org".into(),
+        to: vec![Person {
+            name: Some("Dupont, Paul".into()),
+            email: "paul@example.org".into(),
+        }],
+        cc: vec![Person {
+            name: None,
+            email: "lea@example.org".into(),
+        }],
         subject: "Re: Devis n° 42".into(),
         body: "Bonjour Paul,\nC'est d'accord.\n".into(),
         in_reply_to: Some("m1@example.org".into()),
@@ -368,29 +374,57 @@ async fn a_server_without_starttls_gets_no_password_and_no_mail() {
 }
 
 #[test]
-fn each_recipient_piece_holds_exactly_one_address() {
-    let parsed = recipients("\"Dupont, Paul\" <paul@example.org>; lea@example.org,").unwrap();
+fn each_recipient_holds_exactly_one_address() {
+    let parsed = recipients(&[
+        Person {
+            name: Some("Dupont, Paul".into()),
+            email: "paul@example.org".into(),
+        },
+        Person {
+            name: None,
+            email: "lea@example.org".into(),
+        },
+    ])
+    .unwrap();
     let emails: Vec<String> = parsed.iter().map(|a| a.email.to_string()).collect();
     assert_eq!(emails, ["paul@example.org", "lea@example.org"]);
+    assert_eq!(parsed[0].name.as_deref(), Some("Dupont, Paul"));
+    assert_eq!(parsed[1].name, None);
+}
+
+#[test]
+fn two_addresses_in_one_recipient_are_refused() {
     for bad in [
         "paul@example.org lea@example.org",
+        "paul@example.org, lea@example.org",
         "Paul <paul@example.org> lea@example.org",
+        "Paul <paul@example.org>",
         "paul",
         "paul@",
         "\"paul x\"@example.org",
     ] {
-        assert!(recipients(bad).is_err(), "{bad}");
+        assert!(
+            recipients(&[Person {
+                name: None,
+                email: bad.into(),
+            }])
+            .is_err(),
+            "{bad}"
+        );
     }
 }
 
 #[tokio::test]
 async fn too_many_recipients_send_nothing() {
-    let to: Vec<String> = (0..=RECIPIENTS_MAX)
-        .map(|n| format!("p{n}@example.org"))
+    let to: Vec<Person> = (0..=RECIPIENTS_MAX)
+        .map(|n| Person {
+            name: None,
+            email: format!("p{n}@example.org"),
+        })
         .collect();
     let mail = Outgoing {
-        to: to.join(", "),
-        cc: String::new(),
+        to,
+        cc: Vec::new(),
         ..reply()
     };
     // No server listens: the mail is refused before any connection.

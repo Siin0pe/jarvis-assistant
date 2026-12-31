@@ -345,8 +345,8 @@ fn a_mail_sent_says_to_whom_with_its_copies() {
     let rules = ToolRules::try_from(send).unwrap();
     let mut mail = call("jarvis.mail", "mail.send");
     mail.arguments = json!({
-        "to": "paul@example.com",
-        "cc": "lea@example.com",
+        "to": [{ "name": "Paul", "email": "paul@example.com" }],
+        "cc": [{ "name": "Léa", "email": "lea@example.com" }],
         "subject": "Devis",
         "body": "Bonjour Paul.",
     });
@@ -354,22 +354,22 @@ fn a_mail_sent_says_to_whom_with_its_copies() {
         (
             Done,
             Lang::Fr,
-            "Mail envoyé à paul@example.com, lea@example.com",
+            "Mail envoyé à Paul <paul@example.com>, Léa <lea@example.com>",
         ),
         (
             Done,
             Lang::En,
-            "Email sent to paul@example.com, lea@example.com",
+            "Email sent to Paul <paul@example.com>, Léa <lea@example.com>",
         ),
         (
             Failed,
             Lang::Fr,
-            "Envoyer un mail à paul@example.com, lea@example.com",
+            "Envoyer un mail à Paul <paul@example.com>, Léa <lea@example.com>",
         ),
         (
             Refused,
             Lang::En,
-            "Send an email to paul@example.com, lea@example.com",
+            "Send an email to Paul <paul@example.com>, Léa <lea@example.com>",
         ),
     ] {
         assert_eq!(

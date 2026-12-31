@@ -87,7 +87,7 @@ pub(super) fn made_up(call: &ToolCall, sends: bool, messages: &[ChatMessage]) ->
 }
 
 /// Whether a `people` field holds one or more readable addresses in text or
-/// in a non-empty list of readable addresses.
+/// in a non-empty list of readable people.
 fn readable_people(value: &Value) -> bool {
     match value {
         Value::String(text) => has_address(text),
@@ -97,9 +97,30 @@ fn readable_people(value: &Value) -> bool {
 }
 
 /// Whether a list item of a `people` field is a readable text with an
-/// address.
+/// address, or an object with an optional name and one address in `email`.
 fn readable_person(value: &Value) -> bool {
-    matches!(value, Value::String(text) if has_address(text))
+    match value {
+        Value::String(text) => has_address(text),
+        Value::Object(fields) => {
+            let known = fields.keys().all(|key| key == "name" || key == "email");
+            let name = fields.get("name").is_none_or(|name| name.is_string());
+            let email = fields
+                .get("email")
+                .and_then(Value::as_str)
+                .is_some_and(single_address);
+            known && name && email
+        }
+        _ => false,
+    }
+}
+
+/// Whether `text` is one bare address: a quoted local part or a second address
+/// in the same element is refused, as the plugin will refuse it.
+fn single_address(text: &str) -> bool {
+    let text = text.trim();
+    text.matches('@').count() == 1
+        && !text.contains(|c: char| c.is_whitespace() || ",;<>\"()".contains(c))
+        && address(text).is_some()
 }
 
 /// Whether `text` holds at least one address.
