@@ -70,21 +70,21 @@
 
 <div class="conversations" bind:this={scroller} aria-busy={busy} data-history-list>
   {#if list.loading}
-    <p class="note" role="status">{texts.history.loading}</p>
+    <p class="note text-caption" role="status">{texts.history.loading}</p>
   {:else if list.failure !== null}
     {#snippet retry()}
       <Button class="retry" onclick={() => void list.search(text)}>{texts.history.retry}</Button>
     {/snippet}
-    <Message as="div" class="history-failure" role="alert" action={retry}>
+    <Message as="div" class="history-failure text-body" role="alert" action={retry}>
       <p>{message(list.failure)}</p>
     </Message>
   {:else if list.sessions.length === 0}
-    <p class="note" role="status">
+    <p class="note text-caption" role="status">
       {list.query === null ? texts.history.empty : texts.history.noMatch(list.query)}
     </p>
   {:else}
     {#each groups as group (group.key)}
-      <h2>{group.label}</h2>
+      <h2 class="text-caption weight-medium">{group.label}</h2>
       <ul>
         {#each group.items as session (session.id)}
           <li data-session-id={session.id}>
@@ -95,14 +95,14 @@
               onclick={() => onselect(session.id)}
             >
               <span class="preview">{session.preview || texts.history.untitled}</span>
-              <span class="time">{timeLabel(session.updatedAtMs)}</span>
+              <span class="time text-caption weight-regular">{timeLabel(session.updatedAtMs)}</span>
             </ListItem>
           </li>
         {/each}
       </ul>
     {/each}
     {#if list.loadingMore}
-      <p class="note" role="status">{texts.history.loadingMore}</p>
+      <p class="note text-caption" role="status">{texts.history.loadingMore}</p>
     {:else if list.moreFailure !== null}
       {#snippet retryMore()}
         <Button variant="quiet" class="retry" onclick={() => void list.more()}>{texts.history.retry}</Button>
@@ -137,8 +137,6 @@
 
   h2 {
     margin: var(--space-12) var(--space-12) var(--space-4);
-    font-size: var(--text-small);
-    font-weight: var(--weight-medium);
     color: var(--color-text-muted);
   }
 
@@ -159,14 +157,11 @@
   }
 
   .time {
-    font-size: var(--text-small);
-    font-weight: var(--weight-regular);
     color: var(--color-text-muted);
   }
 
   .note {
     margin: var(--space-12);
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -181,7 +176,6 @@
 
   /* The mockup writes a history it cannot read as body text. */
   :global(.history-failure) {
-    font-size: var(--text-body);
     color: var(--color-text);
   }
 

@@ -141,14 +141,14 @@
     {@const version = updateVersion}
     {@const title = texts.updates.readyTitle(version)}
     <Card element="article" tone="info" class="notice update">
-      <p class="text">{title}</p>
+      <p class="text text-body">{title}</p>
       <div class="actions">
         <Button size="compact" aria-disabled={installing} onclick={() => void install()}>
           {installing ? texts.updates.installing : texts.updates.install}
         </Button>
       </div>
       {#if installRefused !== null}
-        <p class="refused">{installRefused}</p>
+        <p class="refused text-caption">{installRefused}</p>
       {/if}
       <IconButton
         class="dismiss"
@@ -167,11 +167,11 @@
 {#snippet item(notice: Notice, folded: boolean)}
   {@const word = levelWord(notice.level)}
   <Card element="article" tone={notice.level} class={["notice", { folded }]}>
-    {#if word !== undefined}<p class="level">{word}</p>{/if}
+    {#if word !== undefined}<p class="level text-caption">{word}</p>{/if}
     {#if folded}
       <FoldedMessage message={notice.text} hint={texts.notices.unfold} onclick={() => (unfolded = notice.id)} />
     {:else}
-      <p class="text">{notice.text}</p>
+      <p class="text text-body">{notice.text}</p>
       {#if actions && send !== undefined && notice.pluginId !== null && notice.actions.length > 0}
         <div class="actions">
           <!-- By position: a plugin may give two buttons one label. -->
@@ -184,7 +184,7 @@
       {/if}
     {/if}
     {#if refused.has(notice.id)}
-      <p class="refused">{refused.get(notice.id)}</p>
+      <p class="refused text-caption">{refused.get(notice.id)}</p>
     {/if}
     {#if send !== undefined}
       <IconButton
@@ -201,7 +201,7 @@
 
 <style>
   .notices {
-    width: 340px;
+    width: var(--width-notice);
     display: flex;
     flex-direction: column;
     gap: var(--space-8);
@@ -223,14 +223,12 @@
   .level {
     margin: 0 0 var(--space-4);
     font-family: var(--font-condensed);
-    font-size: var(--text-small);
     letter-spacing: var(--tracking-condensed);
     color: var(--level);
   }
 
   .text {
     margin: 0;
-    font-size: var(--text-body);
     color: var(--color-text);
   }
 
@@ -245,7 +243,6 @@
 
   .refused {
     margin: var(--space-8) 0 0;
-    font-size: var(--text-small);
     color: var(--color-danger);
   }
 

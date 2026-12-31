@@ -40,11 +40,11 @@
 </script>
 
 <div class="step">
-  <h2 class="label">{texts.journey.ready.shortcuts}</h2>
+  <h2 class="label text-body weight-semibold">{texts.journey.ready.shortcuts}</h2>
   {#if shortcuts === null}
-    <p class="note" role="status">{texts.journey.ready.loading}</p>
+    <p class="note text-caption" role="status">{texts.journey.ready.loading}</p>
   {:else if rows.length === 0}
-    <p class="note">{texts.journey.ready.none}</p>
+    <p class="note text-caption">{texts.journey.ready.none}</p>
   {:else}
     <ul class="shortcuts">
       {#each rows as row (row.action)}
@@ -56,11 +56,12 @@
             <span class="keys">
               <!-- One readable line for a screen reader; the drawn keys, read
                    apart, would run together as « CtrlShiftQ ». -->
-              <span class="visually-hidden"
+              <span
+                class="visually-hidden"
                 >{texts.listening.keys(row.labels.join(" + "))}</span
               >
               <span class="kbds" aria-hidden="true"
-                >{#each row.labels as label, index (index)}{#if index > 0}<span class="plus">+</span>{/if}<Kbd
+                >{#each row.labels as label, index (index)}{#if index > 0}<span class="plus text-caption">+</span>{/if}<Kbd
                     >{label}</Kbd
                   >{/each}</span
               >
@@ -72,12 +73,12 @@
   {/if}
 
   <div class="example">
-    <p class="note">{texts.journey.ready.exampleLabel}</p>
-    <p class="sentence">{texts.quoted(texts.journey.ready.example)}</p>
+    <p class="note text-caption">{texts.journey.ready.exampleLabel}</p>
+    <p class="sentence text-body">{texts.quoted(texts.journey.ready.example)}</p>
   </div>
 
   {#if wakeSkipped}
-    <p class="note">{texts.journey.ready.notTested}</p>
+    <p class="note text-caption">{texts.journey.ready.notTested}</p>
   {/if}
 </div>
 
@@ -88,15 +89,12 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    max-width: 460px;
+    max-width: var(--width-prose);
     margin-top: var(--space-32);
   }
 
   .label {
     margin: 0;
-    font-size: var(--text-body);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-body);
     color: var(--color-text);
   }
 
@@ -115,7 +113,6 @@
   }
 
   .plus {
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -125,15 +122,11 @@
 
   .sentence {
     margin: var(--space-4) 0 0;
-    font-size: var(--text-body);
-    line-height: var(--leading-body);
     color: var(--color-text);
   }
 
   .note {
     margin: var(--space-12) 0 0;
-    font-size: var(--text-small);
-    line-height: var(--leading-list);
     color: var(--color-text-muted);
   }
 
@@ -143,6 +136,5 @@
 
   :global(.shortcut-state) {
     margin: var(--space-12) 0 0;
-    line-height: var(--leading-list);
   }
 </style>

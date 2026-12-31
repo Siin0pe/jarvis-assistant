@@ -8,7 +8,7 @@
 
 <div class="page">
   <header>
-    <p class="text-section">JARVIS</p>
+    <p class="text-eyebrow">JARVIS</p>
     <h1 class="text-title">Jetons de design</h1>
     <p class="text-caption">Valeurs relevées dans les maquettes ; thème clair proposé, contraste d'au moins 4,5:1.</p>
   </header>

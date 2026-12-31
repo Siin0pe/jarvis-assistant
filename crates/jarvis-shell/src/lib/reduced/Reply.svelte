@@ -198,7 +198,7 @@
       <!-- Focusable once it scrolls, so a long request scrolls with the keyboard too. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
-        class="request scroll"
+        class="request scroll text-body leading-list"
         bind:this={requestBox}
         onscroll={updateRequestScroll}
         role="region"
@@ -214,7 +214,7 @@
       <!-- Focusable once it scrolls, so a long answer scrolls with the keyboard too. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
-        class="answer scroll"
+        class="answer scroll text-body"
         bind:this={box}
         onscroll={onAnswerScroll}
         role="region"
@@ -234,7 +234,7 @@
 <style>
   /* The card's frame; its size and its column are the bubble's. */
   :global(.reply) {
-    width: 340px;
+    width: var(--width-notice);
     display: flex;
     flex-direction: column;
     gap: var(--space-8);
@@ -257,8 +257,6 @@
   .request {
     --lines: var(--request-lines);
     --line: calc(var(--leading-list) * var(--text-body));
-    font-size: var(--text-body);
-    line-height: var(--leading-list);
     color: var(--color-text-muted);
   }
 
@@ -269,8 +267,6 @@
   .answer {
     --lines: var(--answer-lines);
     --line: calc(var(--leading-body) * var(--text-body));
-    font-size: var(--text-body);
-    line-height: var(--leading-body);
     color: var(--color-text);
   }
 

@@ -64,13 +64,13 @@
 {#if choice.shown !== null}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <fieldset class="context-size" {onkeydown}>
-    <legend class="text-label">{texts.contextSize.title}</legend>
-    <p class="note">{texts.contextSize.intro}</p>
+    <legend class="text-caption weight-medium">{texts.contextSize.title}</legend>
+    <p class="note text-caption">{texts.contextSize.intro}</p>
     {#if used !== null}
-      <p class="note">{texts.contextSize.used(used)}</p>
+      <p class="note text-caption">{texts.contextSize.used(used)}</p>
     {/if}
     {#if brought}
-      <p class="note">{texts.contextSize.brought}</p>
+      <p class="note text-caption">{texts.contextSize.brought}</p>
     {/if}
     {#each SIZES as size (size)}
       <RadioCard
@@ -109,6 +109,5 @@
 
   .note {
     margin: 0;
-    font-size: var(--text-small);
   }
 </style>

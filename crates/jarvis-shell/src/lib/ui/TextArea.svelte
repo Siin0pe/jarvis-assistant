@@ -34,7 +34,6 @@
 <style>
   textarea {
     min-height: var(--area-min);
-    line-height: var(--leading-body);
     resize: vertical;
   }
 

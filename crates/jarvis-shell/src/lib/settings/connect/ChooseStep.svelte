@@ -140,18 +140,17 @@
     selected={choice}
     onpick={pick}
   />
-  <p class="hint">{dialog.keys}</p>
+  <p class="hint text-caption">{dialog.keys}</p>
 {/if}
 {#if children !== undefined}
   {@render children()}
 {:else if !listed && value.trim() !== ""}
-  <p class="hint">{looksLikeAddress(value) ? dialog.enterAddress : dialog.enterName(value.trim())}</p>
+  <p class="hint text-caption">{looksLikeAddress(value) ? dialog.enterAddress : dialog.enterName(value.trim())}</p>
 {/if}
 
 <style>
   .hint {
     margin: 0;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 </style>

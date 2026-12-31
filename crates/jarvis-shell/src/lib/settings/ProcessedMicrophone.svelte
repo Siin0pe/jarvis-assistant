@@ -45,10 +45,6 @@
     margin-top: var(--space-12);
   }
 
-  :global(.processed-line) {
-    line-height: var(--leading-list);
-  }
-
   .processed :global(button) {
     max-width: 100%;
     padding-block: var(--space-4);

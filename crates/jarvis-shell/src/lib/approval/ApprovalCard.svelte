@@ -132,14 +132,14 @@
   onkeydowncapture={stopHeldEnter}
   {onkeydown}
 >
-  <p class="kicker" id="{id}-title">{texts.approval.waiting}</p>
+  <p class="kicker text-caption" id="{id}-title">{texts.approval.waiting}</p>
   <div class="calls" id="{id}-body">
     {#each asked as call (call.call.id)}
       <div class="call">
         {#if call.connection !== null}
-          <h2>{call.connection.service}</h2>
+          <h2 class="text-section weight-medium">{call.connection.service}</h2>
           <p
-            class="tag"
+            class="tag text-caption"
             class:trusted={call.connection.server.official}
             class:warned={!call.connection.server.official}
           >
@@ -148,9 +148,9 @@
               : texts.connections.dialog.unofficial}
           </p>
           <p class="gives">{texts.connections.dialog.opensText}</p>
-          <dl class="facts">
+          <dl class="facts text-body">
             <dt>{texts.connections.address}</dt>
-            <dd><code>{call.connection.server.url}</code></dd>
+            <dd><code class="text-caption">{call.connection.server.url}</code></dd>
             <dt>{texts.connections.dialog.foundIn}</dt>
             <dd>{texts.connections.dialog.origins[call.connection.server.origin]}</dd>
             <dt>{texts.connections.dialog.signIn}</dt>
@@ -161,30 +161,30 @@
             </dd>
           </dl>
           {#if !call.connection.server.official}
-            <p class="connection-warning" role="note">
+            <p class="connection-warning text-caption" role="note">
               <strong>{texts.connections.dialog.beforeContinuing}</strong>
               {" "}{texts.connections.dialog.unofficialAdvice}
             </p>
           {/if}
         {:else}
-          <h2 {lang}>{question(call)}</h2>
+          <h2 class="text-section weight-medium" {lang}>{question(call)}</h2>
           {#if call.value !== null && account !== null}
             <!-- What linking the account gives, in Jarvis's words: a sentence. -->
             <p class="gives" {lang}>{call.value}</p>
           {:else if call.value !== null}
-            <code class="value">{call.value}</code>
+            <code class="value text-caption">{call.value}</code>
           {/if}
           {#if call.folder !== null}
-            <p class="folder">{texts.approval.folder} <code>{call.folder}</code></p>
+            <p class="folder text-caption">{texts.approval.folder} <code class="text-caption">{call.folder}</code></p>
           {/if}
         {/if}
       </div>
     {/each}
     {#if earlierId}
-      <p class="earlier-id" role="note">{texts.approval.earlierId}</p>
+      <p class="earlier-id text-caption" role="note">{texts.approval.earlierId}</p>
     {/if}
     {#if sources.length > 0}
-      <p class="untrusted" role="note">
+      <p class="untrusted text-caption" role="note">
         <span aria-hidden="true">⚠</span>
         {texts.approval.untrusted(quoted(sources))}
       </p>
@@ -217,9 +217,9 @@
     <Message tone="error" role="alert">{error}</Message>
   {/if}
   {#if hint !== null}
-    <p class="hint">{hint === "both" ? texts.approval.voiceBoth : texts.approval.voiceNo}</p>
+    <p class="hint text-caption">{hint === "both" ? texts.approval.voiceBoth : texts.approval.voiceNo}</p>
   {/if}
-  <p class="hint keys">{enterRuns(request) ? texts.approval.keysRun : texts.approval.keysNo}</p>
+  <p class="hint keys text-caption">{enterRuns(request) ? texts.approval.keysRun : texts.approval.keysNo}</p>
 </div>
 
 <style>
@@ -228,7 +228,7 @@
     --frame-edge: var(--color-warning-line);
     position: relative;
     box-sizing: border-box;
-    width: 400px;
+    width: var(--width-card);
     max-width: 100%;
     padding: var(--space-24);
     display: flex;
@@ -252,7 +252,6 @@
 
   .kicker {
     font-family: var(--font-condensed);
-    font-size: var(--text-small);
     color: var(--color-warning);
   }
 
@@ -268,14 +267,11 @@
   }
 
   h2 {
-    font-size: var(--text-heading);
-    font-weight: var(--weight-medium);
     overflow-wrap: anywhere;
   }
 
   code {
     font-family: var(--font-mono);
-    font-size: var(--text-small);
     overflow-wrap: anywhere;
   }
 
@@ -291,11 +287,9 @@
 
   .gives {
     color: var(--color-text-soft);
-    line-height: 1.5;
   }
 
   .tag {
-    font-size: var(--text-small);
     color: var(--color-text-soft);
   }
 
@@ -312,7 +306,6 @@
     grid-template-columns: auto minmax(0, 1fr);
     gap: var(--space-8) var(--space-16);
     margin: 0;
-    font-size: var(--text-body);
   }
 
   .facts dt {
@@ -326,14 +319,11 @@
   }
 
   .connection-warning {
-    font-size: var(--text-small);
     color: var(--color-warning);
-    line-height: 1.5;
   }
 
   .folder,
   .hint {
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -342,12 +332,10 @@
   }
 
   .untrusted {
-    font-size: var(--text-small);
     color: var(--color-warning);
   }
 
   .earlier-id {
-    font-size: var(--text-small);
     color: var(--color-text-soft);
   }
 
@@ -358,9 +346,5 @@
 
   .answers > :global(*) {
     flex: 1;
-  }
-
-  .keys {
-    font-size: var(--text-small);
   }
 </style>

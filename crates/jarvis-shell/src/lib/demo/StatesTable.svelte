@@ -132,14 +132,14 @@
     <tr>
       <th scope="col"><span class="text-caption">Composant</span></th>
       {#each STATES as { title } (title)}
-        <th scope="col" class="text-label">{title}</th>
+        <th scope="col" class="text-caption weight-medium">{title}</th>
       {/each}
     </tr>
   </thead>
   <tbody>
     {#each rows as row (row.name)}
       <tr>
-        <th scope="row" class="text-small">{row.name}</th>
+        <th scope="row" class="text-caption">{row.name}</th>
         {#each STATES as { state } (state)}
           <td data-pseudo={state === "hover" || state === "focus" ? state : undefined}>
             {#if state !== "error" || row.hasError}

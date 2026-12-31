@@ -249,7 +249,7 @@
   }
 
   :global(.feed-error.frame-line) {
-    max-width: 340px;
+    max-width: var(--width-notice);
     margin: 0;
     padding: var(--space-8) var(--space-16);
     border-color: var(--color-danger-line);

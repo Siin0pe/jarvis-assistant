@@ -32,7 +32,7 @@
 {#if bar !== null || note !== null}
   <div class="download">
     {#if bar !== null}
-      <p class="heading">
+      <p class="heading text-caption">
         <span class="name">{texts.journey.download.name}</span>
         {#if bar.percent !== null}<span class="percent num">{bar.percent}</span>{/if}
       </p>
@@ -44,13 +44,13 @@
           still={still || bar.state !== "running"}
         />
       </div>
-      <p class="figures">
+      <p class="figures text-caption">
         {#if bar.size !== null}<span class="num">{bar.size}</span>{/if}
         {#if bar.status !== null}<span class="status num">{bar.status}</span>{/if}
       </p>
     {/if}
     {#if note !== null}
-      <p class="note" aria-live="polite">{note}</p>
+      <p class="note text-caption" aria-live="polite">{note}</p>
     {/if}
   </div>
 {/if}
@@ -72,8 +72,6 @@
     align-items: baseline;
     gap: var(--space-4) var(--space-12);
     margin: 0;
-    font-size: var(--text-small);
-    line-height: var(--leading-list);
   }
 
   .name {
@@ -99,8 +97,6 @@
 
   .note {
     margin: var(--space-16) 0 0;
-    font-size: var(--text-small);
-    line-height: var(--leading-list);
     color: var(--color-text-soft);
   }
 </style>

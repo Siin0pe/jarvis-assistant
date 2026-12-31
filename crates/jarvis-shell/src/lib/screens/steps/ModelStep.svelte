@@ -146,17 +146,17 @@
     onchange={() => choose(row)}
   >
     {#if row.download !== null}
-      <span class="facts">
+      <span class="facts text-caption">
         {row.memory !== null
           ? texts.journey.modelStep.detail(row.memory, row.download)
           : texts.journey.modelStep.download(row.download)}
       </span>
     {/if}
     {#if row.reason !== null}
-      <span class="reason">{row.reason}</span>
+      <span class="reason text-caption">{row.reason}</span>
     {/if}
     {#snippet aside()}
-      {#if proposed}<span class="mark">{texts.journey.modelStep.proposed}</span>{/if}
+      {#if proposed}<span class="mark text-caption">{texts.journey.modelStep.proposed}</span>{/if}
     {/snippet}
   </RadioCard>
 {/snippet}
@@ -172,10 +172,10 @@
       {texts.journey.modelStep.bring}
     </Button>
     <div class="live" role="status">
-      {#if busy}<p class="note">{texts.journey.modelStep.checking}</p>{/if}
+      {#if busy}<p class="note text-caption">{texts.journey.modelStep.checking}</p>{/if}
     </div>
   </div>
-  <p class="hint" id="journey-model-hint">{texts.journey.modelStep.bringHint}</p>
+  <p class="hint text-caption" id="journey-model-hint">{texts.journey.modelStep.bringHint}</p>
 {/snippet}
 
 <div class="step">
@@ -187,7 +187,7 @@
       </div>
 
       <details class="others" bind:open={othersOpen}>
-        <summary>{texts.journey.modelStep.others}</summary>
+        <summary class="text-caption">{texts.journey.modelStep.others}</summary>
         <div class="rows">
           {#each others as row (row.profile)}
             {@render modelCard(row, false)}
@@ -206,7 +206,7 @@
   </fieldset>
 
   {#if unreadable}
-    <p class="note" role="status">{texts.journey.modelStep.failed}</p>
+    <p class="note text-caption" role="status">{texts.journey.modelStep.failed}</p>
     <Button size="compact" onclick={() => void load()}>{texts.journey.modelStep.retry}</Button>
   {/if}
 
@@ -227,7 +227,7 @@
   /* The frame's title and lead, then the recommended model on its own, marked.
      The other models fold below it. */
   .step {
-    max-width: 600px;
+    max-width: var(--width-prose);
     margin-top: var(--space-24);
   }
 
@@ -238,7 +238,6 @@
   }
 
   .mark {
-    font-size: var(--text-small);
     color: var(--color-accent);
   }
 
@@ -251,7 +250,6 @@
     display: flex;
     list-style: none;
     align-items: center;
-    font-size: var(--text-small);
     color: var(--color-text-soft);
     cursor: pointer;
   }
@@ -264,7 +262,7 @@
     content: "";
     width: 6px;
     height: 6px;
-    margin: 0 var(--space-8) 0 2px;
+    margin: 0 var(--space-8) 0 var(--space-4);
     border-right: var(--stroke-hairline) solid currentcolor;
     border-bottom: var(--stroke-hairline) solid currentcolor;
     transform: rotate(-45deg);
@@ -289,8 +287,6 @@
   .reason {
     display: block;
     margin-top: var(--space-4);
-    font-size: var(--text-small);
-    line-height: var(--leading-list);
     color: var(--color-text-muted);
   }
 
@@ -312,21 +308,16 @@
 
   .hint {
     margin: var(--space-4) 0 0;
-    font-size: var(--text-small);
-    line-height: var(--leading-list);
     color: var(--color-text-soft);
   }
 
   .note {
     margin: 0;
-    font-size: var(--text-small);
-    line-height: var(--leading-list);
     color: var(--color-text-muted);
   }
 
   :global(.model-warning) {
     margin: var(--space-12) 0 0;
-    line-height: var(--leading-list);
   }
 
   :global(.model-problem) {

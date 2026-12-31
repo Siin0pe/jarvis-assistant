@@ -44,9 +44,9 @@
 
 {#if service.kind === "known"}
   <ServiceHeader {...knownHeader(service.entry)} />
-  <div class="can">
+  <div class="can text-caption">
     <div>
-      <h3>{dialog.jarvisReads}</h3>
+      <h3 class="text-body weight-semibold">{dialog.jarvisReads}</h3>
       <ul>
         {#each service.entry.reads as one (one)}
           <li>{texts.connections.reading[one]}</li>
@@ -54,7 +54,7 @@
       </ul>
     </div>
     <div>
-      <h3>{dialog.withApproval}</h3>
+      <h3 class="text-body weight-semibold">{dialog.withApproval}</h3>
       <ul>
         {#each service.entry.changes as one (one)}
           <li>{texts.connections.changing[one]}</li>
@@ -68,9 +68,9 @@
   {:else}
     <ServiceHeader icon={null} name={name.trim() || service.url} tag={dialog.typed} />
   {/if}
-  <div class="can">
+  <div class="can text-caption">
     <div>
-      <h3>{dialog.opens}</h3>
+      <h3 class="text-body weight-semibold">{dialog.opens}</h3>
       <p>{service.proposal.account ? dialog.opensText : dialog.opensWithoutAccount}</p>
     </div>
   </div>
@@ -102,15 +102,12 @@
     gap: var(--space-16);
     padding: var(--space-12) 0;
     border-block: var(--stroke-hairline) solid var(--color-line-faint);
-    font-size: var(--text-small);
     color: var(--color-text-soft);
   }
 
   h3 {
     margin-bottom: var(--space-4);
     font-family: var(--font-condensed);
-    font-size: var(--text-body);
-    font-weight: var(--weight-semibold);
     color: var(--color-accent);
   }
 

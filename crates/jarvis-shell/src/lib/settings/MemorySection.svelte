@@ -302,7 +302,7 @@
       <Message tone="error" class="memory-problem" role="alert">{texts.memory.settingLoadFailed}</Message>
       <Button size="compact" onclick={() => void loadSettings()}>{texts.memory.retry}</Button>
     {:else}
-      <p class="note" role="status">{texts.memory.loading}</p>
+      <p class="note text-caption" role="status">{texts.memory.loading}</p>
     {/if}
   {:else}
     {#key resets}
@@ -317,12 +317,12 @@
   {/if}
 
   {#if page === "loading"}
-    <p class="note" role="status">{texts.memory.loading}</p>
+    <p class="note text-caption" role="status">{texts.memory.loading}</p>
   {:else if page === "failed"}
     <Message tone="error" class="memory-problem" role="alert">{texts.memory.loadFailed}</Message>
     <Button size="compact" onclick={() => void load()}>{texts.memory.retry}</Button>
   {:else if items.length === 0 && next === null}
-    <p class="note" role="status">{texts.memory.empty}</p>
+    <p class="note text-caption" role="status">{texts.memory.empty}</p>
   {:else}
     <ul class="items">
       {#each items as item (item.id)}
@@ -378,13 +378,13 @@
       </div>
     {/if}
     <div class="footer">
-      <span class="count">{countLabel(items.length, total)}</span>
+      <span class="count text-caption">{countLabel(items.length, total)}</span>
       <Button variant="warning" onclick={() => (confirming = true)}>{texts.memory.clearAll}</Button>
     </div>
   {/if}
 
   {#if confirming}
-    <div class="confirm" role="alert">
+    <div class="confirm text-caption" role="alert">
       <p>{texts.memory.clearQuestion(total)}</p>
       <div class="actions">
         <Button variant="danger" aria-disabled={clearing} onclick={() => void clearAll()}>{texts.memory.clearConfirm}</Button>
@@ -421,7 +421,6 @@
   }
 
   .count {
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -430,7 +429,6 @@
     padding: var(--space-12) var(--space-16);
     border: var(--stroke-hairline) solid var(--color-warning);
     border-radius: var(--radius);
-    font-size: var(--text-small);
   }
 
   .confirm p {
@@ -445,7 +443,6 @@
 
   .note {
     margin: var(--space-16) 0 0;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 

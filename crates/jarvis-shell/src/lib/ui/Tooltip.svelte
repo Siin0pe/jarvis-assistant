@@ -52,7 +52,7 @@
 
 <svelte:element
   this={as}
-  class={["tooltip", side]}
+  class={["text-caption weight-medium", "tooltip", side]}
   class:read
   class:dismissed
   aria-hidden={read ? undefined : true}
@@ -71,8 +71,6 @@
     background: var(--color-surface-raised);
     color: var(--color-text);
     font-family: var(--font-condensed);
-    font-size: var(--text-small);
-    font-weight: var(--weight-medium);
     letter-spacing: var(--tracking-condensed);
     white-space: nowrap;
     opacity: 0;

@@ -22,8 +22,8 @@ function bottomParts(p: number) {
     gap: sized("--space-12", p),
     /** The request's box: `REQUEST_LINES` lines of the body text at a leading of 1.5. */
     request: REQUEST_LINES * sized("--text-body", p) * 1.5,
-    /** One line of the answer: the title's size at a leading of 1.4. */
-    answerLine: sized("--text-title", p) * 1.4,
+    /** One line of the answer: the subtitle's size at a leading of 1.35. */
+    answerLine: sized("--text-subtitle", p) * 1.35,
     /** The footer's two lines of telemetry (60 px from the bottom), and 12 px above them. */
     footer: (60 + 12) * p,
   };

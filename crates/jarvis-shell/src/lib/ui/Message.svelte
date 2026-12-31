@@ -29,9 +29,9 @@
   }: Props = $props();
 </script>
 
-<svelte:element this={boxed ? "div" : as} {...rest} class={["message", { boxed }, classes]} data-tone={tone}>
+<svelte:element this={boxed ? "div" : as} {...rest} class={["message", boxed ? "text-body" : "text-caption", { boxed }, classes]} data-tone={tone}>
   {#if boxed}
-    <p class="title">{@render children()}</p>
+    <p class="title weight-semibold">{@render children()}</p>
     {#if advice !== null}
       <p>{advice}</p>
     {/if}
@@ -42,7 +42,6 @@
   :where(.message) {
     --tone: var(--color-text-muted);
     margin: 0;
-    font-size: var(--text-small);
     color: var(--tone);
   }
 
@@ -64,7 +63,6 @@
     padding: var(--space-12);
     border: var(--stroke-hairline) solid var(--tone);
     background: var(--fill);
-    font-size: inherit;
     color: inherit;
   }
 
@@ -74,7 +72,6 @@
   }
 
   .boxed .title {
-    font-weight: var(--weight-semibold);
     color: var(--tone);
   }
 </style>

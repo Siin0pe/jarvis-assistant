@@ -9,12 +9,10 @@
   let { badge, still = false }: { badge: BadgeState; still?: boolean } = $props();
 </script>
 
-<span class="badge {badge}" class:still>{texts.badge[badge]}</span>
+<span class="badge {badge} text-caption" class:still>{texts.badge[badge]}</span>
 
 <style>
   .badge {
-    font-size: var(--text-small);
-    font-weight: var(--weight-medium);
     white-space: nowrap;
   }
 
@@ -25,7 +23,6 @@
 
   .waiting {
     color: var(--color-text-muted);
-    font-weight: var(--weight-regular);
   }
 
   .error {

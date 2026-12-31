@@ -38,9 +38,9 @@
   motion={AT_REST}
   {onclose}
 >
-  <p class="text-answer whole" {lang}>{shownText(text)}</p>
+  <p class="whole text-subtitle" {lang}>{shownText(text)}</p>
   {#if receipts.length > 0}
-    <ul class="receipts" aria-label={texts.answer.receipts}>
+    <ul class="receipts text-body" aria-label={texts.answer.receipts}>
       {#each receipts as receipt (receipt.id)}
         <li><ReceiptLine text={receipt.text} {lang} outcome={receipt.outcome} /></li>
       {/each}
@@ -51,7 +51,7 @@
 <style>
   .whole {
     margin: 0;
-    max-width: 72ch;
+    max-width: var(--width-prose);
     white-space: pre-line;
     overflow-wrap: anywhere;
   }
@@ -60,8 +60,6 @@
     margin: var(--space-16) 0 0;
     padding: 0;
     list-style: none;
-    font-size: var(--text-body);
-    line-height: var(--leading-body);
     color: var(--color-text-soft);
   }
 </style>

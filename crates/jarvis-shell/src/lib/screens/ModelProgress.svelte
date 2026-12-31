@@ -95,12 +95,12 @@
 
 <div class="progress" class:compact bind:this={block} tabindex="-1">
   {#if !unread}
-    <div class="figures">
+    <div class={["figures", compact ? "text-caption" : "text-body"]}>
       <span class="summary">
         <span class="num">{size ?? texts.onboarding.checking}</span>
-        {#if percent !== null}<span class="percent num">{percent}</span>{/if}
+        {#if percent !== null}<span class="percent num text-caption">{percent}</span>{/if}
       </span>
-      {#if left !== null}<span class="left num">{left}</span>{/if}
+      {#if left !== null}<span class="left num text-caption">{left}</span>{/if}
     </div>
     <div class="bar">
       <ProgressBar
@@ -113,7 +113,7 @@
   {/if}
 
   {#if install?.error != null}
-    <Message tone="error" class="download-problem" role="alert">{texts.onboarding.failures[install.error]}</Message>
+    <Message tone="error" class="download-problem {compact ? 'text-caption' : ''}" role="alert">{texts.onboarding.failures[install.error]}</Message>
   {/if}
 
   <ul class="items">
@@ -123,7 +123,7 @@
           <Message tone="error" class="row-problem" role="alert">{row.reason}</Message>
         {/if}
         {#snippet actions()}
-          <span class="bytes num">{rowSize(row)}</span>
+          <span class="bytes num text-caption">{rowSize(row)}</span>
           <StatusBadge badge={row.state} still={true} />
         {/snippet}
       </Row>
@@ -151,19 +151,19 @@
       <Button size="compact" aria-disabled={pending} onclick={pause}>{texts.onboarding.pause}</Button>
     </div>
   {:else if paused}
-    <p class="state-line">
+    <p class={["state-line", compact ? "text-caption" : "text-body"]}>
       {texts.onboarding.paused}
       <Button size="compact" aria-disabled={pending} onclick={download}>{texts.onboarding.resume}</Button>
     </p>
   {:else if install?.phase === "failed" && !failedRows}
-    <p class="state-line">
+    <p class={["state-line", compact ? "text-caption" : "text-body"]}>
       {texts.onboarding.stopped}
       <Button size="compact" aria-disabled={pending} onclick={download}>{texts.onboarding.retry}</Button>
     </p>
   {/if}
 
   {#if problem !== null}
-    <Message tone="error" class="download-problem" role="alert">{problem()}</Message>
+    <Message tone="error" class="download-problem {compact ? 'text-caption' : ''}" role="alert">{problem()}</Message>
   {/if}
 </div>
 
@@ -185,7 +185,6 @@
     align-items: baseline;
     gap: var(--space-16);
     margin: 0;
-    font-size: var(--text-body);
   }
 
   .summary {
@@ -196,16 +195,11 @@
   }
 
   .percent {
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
   .compact {
     margin-top: 0;
-  }
-
-  .compact .figures {
-    font-size: var(--text-small);
   }
 
   .compact .items {
@@ -215,11 +209,9 @@
   .compact .state-line,
   .compact :global(.download-problem) {
     margin-top: var(--space-12);
-    font-size: var(--text-small);
   }
 
   .left {
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -234,7 +226,6 @@
   }
 
   .bytes {
-    font-size: var(--text-small);
     color: var(--color-text-muted);
     white-space: nowrap;
   }
@@ -257,7 +248,6 @@
     align-items: center;
     gap: var(--space-12);
     margin: var(--space-16) 0 0;
-    font-size: var(--text-body);
     color: var(--color-text-muted);
   }
 </style>

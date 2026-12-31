@@ -54,9 +54,9 @@ describe("the bottom's room", () => {
 
 describe("the unit", () => {
   it("sizes the bottom's boxes with the text they hold", () => {
-    expect(chipsFromBottom(900)).toBe(327);
+    expect(chipsFromBottom(900)).toBe(284);
     // 960×600: two lines of the answer, each size at its own floor.
-    expect(chipsFromBottom(600, 5 / 6)).toBe(213);
+    expect(chipsFromBottom(600, 5 / 6)).toBe(196);
   });
 });
 
@@ -72,8 +72,8 @@ describe("panelTop and panelMaxHeight", () => {
       expect(max).not.toBeNull();
       expect((top + max!) * scale + offset).toBeCloseTo(height - chipsFromBottom(height), 6);
     }
-    // At 960×600, the answer holds two lines: 387 px above, 206 px under 181 px.
-    expect(panelMaxHeight(600, 5 / 6)! * stageScale(600, 5 / 6)).toBeCloseTo(206, 6);
+    // At 960×600, the answer holds two lines: 404 px above, 223 px under 181 px.
+    expect(panelMaxHeight(600, 5 / 6)! * stageScale(600, 5 / 6)).toBeCloseTo(223, 6);
   });
 
   it("leave the panels at the mockup's top from 1005 px high and above", () => {

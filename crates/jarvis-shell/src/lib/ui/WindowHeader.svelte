@@ -41,19 +41,25 @@
     /** Drawn before the cross. */
     actions?: Snippet;
   } = $props();
+
+  const TITLE = {
+    section: "text-section",
+    request: "text-subtitle weight-medium",
+    part: "text-body weight-medium",
+  };
 </script>
 
 <header {...rest}>
   <div class="heading">
     {#if eyebrow}
-      <p class="eyebrow">{eyebrow}</p>
+      <p class="eyebrow text-eyebrow">{eyebrow}</p>
     {/if}
     <div class="name">
       {@render badge?.()}
-      <svelte:element this={`h${level}`} id={titleId} class={["title", tone]} tabindex="-1">{title}</svelte:element>
+      <svelte:element this={`h${level}`} id={titleId} class={["title", tone, TITLE[tone]]} tabindex="-1">{title}</svelte:element>
     </div>
     {#if subtitle}
-      <p class="subtitle" lang={subtitleLang}>{subtitle}</p>
+      <p class="subtitle text-caption" lang={subtitleLang}>{subtitle}</p>
     {/if}
   </div>
   {#if actions || close}
@@ -88,11 +94,6 @@
 
   .eyebrow {
     margin: 0 0 var(--space-8);
-    font-family: var(--font-condensed);
-    font-size: var(--text-body);
-    letter-spacing: var(--tracking-condensed);
-    line-height: var(--leading-title);
-    color: var(--color-accent);
   }
 
   .name {
@@ -104,22 +105,14 @@
   .title {
     min-width: 0;
     margin: 0;
-    font-size: var(--text-heading);
-    font-weight: var(--weight-semibold);
-    letter-spacing: var(--tracking-title);
-    line-height: var(--leading-title);
     overflow-wrap: anywhere;
   }
 
   .title.request {
-    font-size: var(--text-subtitle);
-    font-weight: var(--weight-medium);
     color: var(--color-text-muted);
   }
 
   .title.part {
-    font-size: var(--text-body);
-    font-weight: var(--weight-medium);
     letter-spacing: normal;
     color: var(--color-text-muted);
   }
@@ -131,7 +124,6 @@
 
   .subtitle {
     margin: var(--space-4) 0 0;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -140,9 +132,5 @@
     display: flex;
     gap: var(--space-4);
     margin: calc(-1 * var(--space-8)) calc(-1 * var(--space-8)) 0 0;
-  }
-
-  .actions :global(.close) {
-    font-size: var(--text-body);
   }
 </style>

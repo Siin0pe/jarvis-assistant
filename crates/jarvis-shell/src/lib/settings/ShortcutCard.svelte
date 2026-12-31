@@ -111,13 +111,13 @@
       {#if recording}
         <span class="waiting" aria-hidden="true">
           {#each keyLabels(holding, system) as key, i (i)}<Kbd>{key}</Kbd>{/each}
-          <span class="dots">…</span>
+          <span class="dots text-caption">…</span>
         </span>
       {:else if labels.length > 0}
         <span class="visually-hidden">{texts.listening.keys(labels.join(" + "))}</span>
         <span class="kbds" aria-hidden="true">{#each labels as key, i (i)}<Kbd>{key}</Kbd>{/each}</span>
       {:else if shortcut !== null}
-        <span class="none">{texts.listening.noKeys}</span>
+        <span class="none text-caption">{texts.listening.noKeys}</span>
       {/if}
       <Button
         size="compact"
@@ -160,11 +160,11 @@
   .dots,
   .none {
     color: var(--color-text-muted);
-    font-size: var(--text-small);
   }
 
   .note {
     margin: var(--space-4) 0 0;
+    color: var(--color-text-muted);
   }
 
   :global(.shortcut-problem) {

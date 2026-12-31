@@ -221,7 +221,7 @@
 
 <main class="journey">
   <aside class="rail">
-    <p class="brand">
+    <p class="brand text-body weight-semibold">
       <img class="logo" src={logo} alt="" width="32" height="32" />{texts.brand.name}
     </p>
 
@@ -257,7 +257,7 @@
     <div class="column">
       <h1 id="journey-title" class="text-title" tabindex="-1" bind:this={heading}>{title}</h1>
       {#if texts.journey.leads[journey.step] !== null}
-        <p class="lead">{texts.journey.leads[journey.step]}</p>
+        <p class="lead text-body">{texts.journey.leads[journey.step]}</p>
       {/if}
       {#if asksLanguage}
         <LanguageChoice {settings} {send} />
@@ -346,7 +346,7 @@
     --button-tracking: normal;
     height: 100%;
     display: grid;
-    grid-template-columns: 300px minmax(0, 1fr);
+    grid-template-columns: var(--width-nav) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
     box-sizing: border-box;
     background: var(--color-bg);
@@ -370,9 +370,6 @@
     align-items: center;
     gap: var(--space-12);
     margin: 0;
-    font-size: var(--text-body);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-list);
     color: var(--color-text);
   }
 
@@ -398,7 +395,6 @@
     box-sizing: border-box;
     width: 100%;
     padding: var(--space-8) var(--space-12);
-    font-size: var(--text-body);
     color: var(--color-text-muted);
     text-align: left;
   }
@@ -440,7 +436,7 @@
     flex-direction: column;
     justify-content: center;
     width: 100%;
-    max-width: 760px;
+    max-width: var(--width-prose);
     min-height: 100%;
     margin: 0 auto;
     padding: var(--space-48);
@@ -452,10 +448,8 @@
   }
 
   .lead {
-    max-width: 560px;
+    max-width: var(--width-prose);
     margin: var(--space-16) 0 0;
-    font-size: var(--text-body);
-    line-height: var(--leading-body);
     color: var(--color-text-soft);
   }
 

@@ -629,6 +629,7 @@
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     gap: var(--space-24);
+    color: var(--color-text-muted);
   }
 
   .entry {

@@ -300,14 +300,11 @@ void check(null);
 <style>
   .line {
     margin: var(--space-4) 0 0;
+    color: var(--color-text-muted);
   }
 
   .line:empty {
     margin: 0;
-  }
-
-  .path {
-    font-size: var(--text-small);
   }
 
   :global(.folder-line) {

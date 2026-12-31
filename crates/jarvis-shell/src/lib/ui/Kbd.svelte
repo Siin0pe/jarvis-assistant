@@ -6,7 +6,7 @@
   let { children }: { children: Snippet } = $props();
 </script>
 
-<kbd>{@render children()}</kbd>
+<kbd class="text-caption">{@render children()}</kbd>
 
 <style>
   kbd {
@@ -18,8 +18,6 @@
     background: var(--color-surface);
     color: var(--color-text);
     font-family: var(--font-condensed);
-    font-size: var(--text-small);
     letter-spacing: var(--tracking-button);
-    line-height: var(--leading-body);
   }
 </style>

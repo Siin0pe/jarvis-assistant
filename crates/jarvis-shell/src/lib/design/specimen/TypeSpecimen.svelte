@@ -2,13 +2,12 @@
   // The text styles of base.css, then every font weight shipped.
   const styles: { name: string; sample: string }[] = [
     { name: "text-title", sample: "Écoute et mémoire" },
-    { name: "text-heading", sample: "Thème clair" },
-    { name: "text-section", sample: "Recherche web" },
-    { name: "text-answer", sample: "Deux tests d'intégration échouent sur le délai de connexion." },
+    { name: "text-subtitle", sample: "Deux tests d'intégration échouent sur le délai de connexion." },
+    { name: "text-section", sample: "Thème clair" },
     { name: "text-body", sample: "Passe l'interface en tons clairs." },
-    { name: "text-small", sample: "Lecture de logs/test.log" },
-    { name: "text-label", sample: "Réduire" },
     { name: "text-caption", sample: "Téléchargement des modèles" },
+    { name: "text-eyebrow", sample: "Recherche web" },
+    { name: "text-figure", sample: "16 Go" },
   ];
 
   const weights: { family: string; label: string; weights: number[] }[] = [

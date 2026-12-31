@@ -46,12 +46,12 @@
   <div class="shapes">
     {#each frames as [frame, name] (frame)}
       <div class={["panel", frame]}>
-        <p class="text-section">{name}</p>
+        <p class="text-eyebrow">{name}</p>
         <p class="text-caption">{frame}</p>
       </div>
     {/each}
-    <button type="button" class="primary text-label">Web</button>
-    <button type="button" class="ghost text-label">Réduire</button>
+    <button type="button" class="primary text-caption weight-medium">Web</button>
+    <button type="button" class="ghost text-caption weight-medium">Réduire</button>
     <button type="button" class="danger">Annuler</button>
     {#each shadows as shadow (shadow)}
       <div class="shadow" style:box-shadow={`var(--shadow-${shadow})`}>
@@ -64,13 +64,13 @@
   <dl class="motions">
     {#each motions as name (name)}
       <dt class="text-caption">{name}</dt>
-      <dd class="text-small num">{values[name] ?? ""}</dd>
+      <dd class="text-caption num">{values[name] ?? ""}</dd>
     {/each}
   </dl>
   <div class="replay">
-    <button type="button" class="ghost text-label" onclick={() => (replay += 1)}>Rejouer l'entrée</button>
+    <button type="button" class="ghost text-caption weight-medium" onclick={() => (replay += 1)}>Rejouer l'entrée</button>
     {#key replay}
-      <p class="enter text-answer">Entrée : --duration-enter, --ease-out</p>
+      <p class="enter text-subtitle">Entrée : --duration-enter, --ease-out</p>
     {/key}
   </div>
 </section>

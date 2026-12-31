@@ -177,9 +177,9 @@
 
 {#snippet notesOf(blocks: ReturnType<typeof noteBlocks>)}
   {#if blocks.length === 0}
-    <p class="meta">{texts.updates.noNotes}</p>
+    <p class="meta text-caption">{texts.updates.noNotes}</p>
   {:else}
-    <div class="notes">
+    <div class="notes text-body">
       {#each blocks as block, index (index)}
         {#if block.kind === "list"}
           <ul>
@@ -188,7 +188,7 @@
             {/each}
           </ul>
         {:else if block.kind === "heading"}
-          <p class="notes-heading">{block.text}</p>
+          <p class="notes-heading weight-semibold">{block.text}</p>
         {:else}
           <p>{block.text}</p>
         {/if}
@@ -200,9 +200,9 @@
 <section aria-labelledby="updates-title">
   <h2 id="updates-title" class="text-title">{texts.updates.title}</h2>
   {#if version !== null}
-    <p class="lead">{texts.updates.currentVersion(version)}</p>
+    <p class="lead text-body">{texts.updates.currentVersion(version)}</p>
   {:else}
-    <p class="lead" role="status">{texts.updates.versionUnknown}</p>
+    <p class="lead text-body" role="status">{texts.updates.versionUnknown}</p>
   {/if}
 
   <p class="visually-hidden" role="status">{announcement}</p>
@@ -211,33 +211,33 @@
     <p class="state-line">{texts.updates.unknown}</p>
   {:else if update.phase === "checking"}
     <div class="state-card">
-      <p class="state-title">{texts.updates.checking}</p>
+      <p class="state-title text-body weight-semibold">{texts.updates.checking}</p>
       <ProgressBar label={texts.updates.checking} />
     </div>
   {:else if update.phase === "downloading" && progress !== null}
     <div class="state-card">
-      <p class="state-title">{texts.updates.downloading(update.version)}</p>
+      <p class="state-title text-body weight-semibold">{texts.updates.downloading(update.version)}</p>
       <ProgressBar
         label={texts.updates.downloading(update.version)}
         value={progress.value}
         valueText={progress.valueText}
       />
-      <p class="meta">{progress.valueText}</p>
+      <p class="meta text-caption">{progress.valueText}</p>
     </div>
   {:else if update.phase === "up_to_date"}
     <div class="state-card">
-      <p class="state-title">{texts.updates.upToDate}</p>
+      <p class="state-title text-body weight-semibold">{texts.updates.upToDate}</p>
       {#if update.checkedAtMs !== null}
-        <p class="meta">{texts.updates.checkedAt(checkedAtText(update.checkedAtMs))}</p>
+        <p class="meta text-caption">{texts.updates.checkedAt(checkedAtText(update.checkedAtMs))}</p>
       {/if}
     </div>
   {:else if update.phase === "ready"}
     <div class="card">
       <div class="card-head">
         <div>
-          <h3>{texts.updates.readyTitle(update.version)}</h3>
+          <h3 class="text-body weight-semibold">{texts.updates.readyTitle(update.version)}</h3>
           {#if update.sizeBytes !== null}
-            <p class="meta">{sizeText(update.sizeBytes)}</p>
+            <p class="meta text-caption">{sizeText(update.sizeBytes)}</p>
           {/if}
         </div>
         <Button variant="primary" aria-disabled={pendingInstall} onclick={() => void installNow()}>
@@ -248,17 +248,17 @@
     </div>
   {:else if update.phase === "installed"}
     <div class="card">
-      <h3>{texts.updates.installedTitle(update.version)}</h3>
+      <h3 class="text-body weight-semibold">{texts.updates.installedTitle(update.version)}</h3>
       {@render notesOf(notes)}
     </div>
   {:else if update.phase === "failed"}
     <div class="state-card problem-card">
-      <p class="state-title">{texts.updates.failedTitle}</p>
+      <p class="state-title text-body weight-semibold">{texts.updates.failedTitle}</p>
       <p class="reason">{texts.updates.failedLine}</p>
     </div>
   {:else if update.phase === "unavailable"}
     <div class="state-card">
-      <p class="state-title">{texts.updates.unavailableTitle}</p>
+      <p class="state-title text-body weight-semibold">{texts.updates.unavailableTitle}</p>
     </div>
   {/if}
 
@@ -273,7 +273,7 @@
       <Message tone="error" role="alert">{texts.updates.settingsFailed}</Message>
       <Button size="compact" onclick={() => void loadSettings()}>{texts.updates.retry}</Button>
     {:else if autoCheck === null}
-      <p class="note" role="status">{texts.updates.loadingSettings}</p>
+      <p class="note text-caption" role="status">{texts.updates.loadingSettings}</p>
     {:else}
       {#key resets}
         <Row title={texts.updates.autoCheck}>
@@ -285,7 +285,7 @@
     {/if}
   </div>
 
-  <p class="footer">
+  <p class="footer text-caption">
     <a
       href={RELEASES_URL}
       target="_blank"
@@ -307,7 +307,7 @@
 
 <style>
   section {
-    max-width: 760px;
+    max-width: var(--width-prose);
   }
 
   h2 {
@@ -316,7 +316,6 @@
 
   .lead {
     margin: var(--space-8) 0 var(--space-24);
-    font-size: var(--text-body);
     color: var(--color-text-muted);
   }
 
@@ -345,8 +344,6 @@
 
   .state-title {
     margin: 0;
-    font-size: var(--text-body);
-    font-weight: var(--weight-semibold);
   }
 
   .reason {
@@ -363,20 +360,15 @@
 
   .card h3 {
     margin: 0;
-    font-size: var(--text-body);
-    font-weight: var(--weight-semibold);
   }
 
   .meta {
     margin: var(--space-4) 0 0;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
   .notes {
     margin-top: var(--space-16);
-    font-size: var(--text-body);
-    line-height: 1.7;
     color: var(--color-text-muted);
   }
 
@@ -396,7 +388,6 @@
   }
 
   .notes-heading {
-    font-weight: var(--weight-semibold);
     color: var(--color-text);
   }
 
@@ -410,7 +401,6 @@
 
   .footer {
     margin: var(--space-16) 0 0;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -420,7 +410,6 @@
 
   .note {
     margin: 0;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 

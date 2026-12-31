@@ -22,7 +22,7 @@
   const id = $props.id();
 </script>
 
-<p class="title" {id}>{texts.journey.voiceStep.language}</p>
+<p class="title text-body weight-semibold" {id}>{texts.journey.voiceStep.language}</p>
 <Segmented
   options={LANGUAGES.map((language) => ({ value: language, label: texts.languages.name(language) }))}
   value={current}
@@ -35,8 +35,6 @@
 <style>
   .title {
     margin: 0 0 var(--space-8);
-    font-size: var(--text-body);
-    font-weight: var(--weight-semibold);
     color: var(--color-text);
   }
 </style>

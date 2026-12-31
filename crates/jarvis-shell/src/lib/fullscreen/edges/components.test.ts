@@ -57,11 +57,12 @@ describe("Header", () => {
     expect(find(down, ".reason").textContent).toBe(texts.modelState.downHint);
   });
 
-  it("sets the clock at --text-title on the left and aligns the corner actions, tooltips and help to the right", () => {
+  it("writes the clock in the title's role on the left and aligns the corner actions, tooltips and help to the right", () => {
     const styleOf = (source: string) => (source.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
     const headerStyle = styleOf(HeaderSource);
-    expect(headerStyle).toMatch(/\.time\s*\{[^}]*font-size:\s*var\(--text-title\)/);
-    expect(headerStyle).toMatch(/\.date\s*\{[^}]*font-size:\s*var\(--text-heading\)/);
+    const root = header();
+    expect(find(root, ".time").classList).toContain("text-title");
+    expect(find(root, ".date").classList).toContain("text-section");
     expect(headerStyle).toMatch(/\.clock\s*\{[^}]*align-items:\s*flex-start/);
     expect(headerStyle).toMatch(/\.actions\s*\{[^}]*margin-right:/);
     expect(headerStyle).not.toMatch(/\.actions\s*\{[^}]*margin-left:/);

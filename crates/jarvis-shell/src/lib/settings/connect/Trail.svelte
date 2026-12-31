@@ -5,7 +5,7 @@
   let { step }: { step: 0 | 1 | 2 | 3 } = $props();
 </script>
 
-<ol aria-label={texts.connections.dialog.steps}>
+<ol class="text-caption" aria-label={texts.connections.dialog.steps}>
   {#each texts.connections.dialog.trail as name, index (name)}
     <li class:past={index < step} class:on={index === step} aria-current={index === step ? "step" : undefined}>
       {name}
@@ -22,7 +22,6 @@
     padding: 0;
     list-style: none;
     font-family: var(--font-condensed);
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 

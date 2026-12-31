@@ -86,7 +86,7 @@
 
 {#snippet privacyLine()}
   {#if privacy}
-    <p id="{id}-privacy" class="privacy">{privacy}</p>
+    <p id="{id}-privacy" class="privacy text-caption">{privacy}</p>
   {/if}
 {/snippet}
 
@@ -146,7 +146,7 @@
   }
 
   :global(dialog.popup.center) {
-    width: min(1200px, calc(100vw - 2 * var(--space-32)));
+    width: min(var(--width-page), calc(100vw - 2 * var(--space-32)));
     height: min(732px, calc(100vh - 2 * var(--space-32)));
   }
 
@@ -165,8 +165,8 @@
   }
 
   :global(dialog.popup.orb) {
-    inset: auto 48px 128px auto;
-    width: min(var(--popup-width), calc(100vw - 2 * 48px));
+    inset: auto var(--space-48) calc(128 * var(--p)) auto;
+    width: min(var(--popup-width), calc(100vw - 2 * var(--space-48)));
     max-height: calc(100vh - 128px - 48px);
     padding: var(--space-24);
   }
@@ -226,8 +226,6 @@
 
   .privacy {
     margin: auto 0 0;
-    font-size: var(--text-small);
-    line-height: var(--leading-body);
     color: var(--color-text-muted);
   }
 

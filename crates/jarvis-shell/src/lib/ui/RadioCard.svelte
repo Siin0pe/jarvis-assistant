@@ -53,8 +53,8 @@
     {onchange}
   />
   <span>
-    <span class="title">{title}</span>
-    {#if description}<span id={descriptionId} class="description text-small">{description}</span>{/if}
+    <span class="title text-body weight-medium">{title}</span>
+    {#if description}<span id={descriptionId} class="description text-caption">{description}</span>{/if}
     {@render children?.()}
   </span>
   <span class="aside">{@render aside?.()}</span>
@@ -96,7 +96,7 @@
   input {
     width: 18px;
     height: 18px;
-    margin: 3px 0 0;
+    margin: var(--space-4) 0 0;
     accent-color: var(--color-text);
     cursor: inherit;
   }
@@ -111,13 +111,11 @@
 
   .title {
     display: block;
-    font-size: var(--text-body);
-    font-weight: var(--weight-semibold);
   }
 
   .description {
     display: block;
-    margin-top: 3px;
+    margin-top: var(--space-4);
     color: var(--color-text-muted);
   }
 

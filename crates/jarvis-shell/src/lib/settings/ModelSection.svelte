@@ -182,7 +182,7 @@
   <h2 id="model-title" class="text-title">{texts.model.title}</h2>
 
   {#if listed.kind === "loading"}
-    <p class="note" role="status">{texts.model.loading}</p>
+    <p class="note text-caption" role="status">{texts.model.loading}</p>
   {:else if listed.kind === "failed"}
     <Message tone="error" class="section-problem" role="alert">{texts.model.loadFailed}</Message>
     <Button onclick={() => void load()}>{texts.model.retry}</Button>
@@ -214,7 +214,7 @@
           </RadioCard>
           {#if view.kind === "checking"}
             <div class="detail">
-              <p class="note">{texts.model.checking}</p>
+              <p class="note text-caption">{texts.model.checking}</p>
             </div>
           {:else if view.kind === "downloading"}
             <div class="detail">
@@ -227,7 +227,7 @@
             </div>
           {:else if view.kind === "loading"}
             <div class="detail">
-              <p class="note">{view.text}</p>
+              <p class="note text-caption">{view.text}</p>
               <ProgressBar label={view.text} value={view.share} {still} />
             </div>
           {:else if view.kind === "problem"}
@@ -255,7 +255,7 @@
       <Message tone="error" class="section-problem">{refusal()}</Message>
     {/if}
     {#if status?.kind === "progress"}
-      <p class="note">{status.text}</p>
+      <p class="note text-caption">{status.text}</p>
       <ProgressBar label={status.text} value={status.share} {still} />
     {:else if status?.kind === "problem"}
       <Message tone="error" class="section-problem">{status.text}</Message>
@@ -299,7 +299,6 @@
 
   .note {
     margin: var(--space-16) 0 0;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 

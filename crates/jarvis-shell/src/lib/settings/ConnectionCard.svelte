@@ -77,18 +77,18 @@
 
 <section class="card" aria-labelledby="{id}-name">
   <div class="head">
-    <h3 id="{id}-name">{connection.name}</h3>
+    <h3 class="text-section" id="{id}-name">{connection.name}</h3>
     {#if publisher !== null}
-      <p class="description">{texts.connections.publisher(publisher)}</p>
+      <p class="description text-body">{texts.connections.publisher(publisher)}</p>
     {/if}
-    <p class="meta">{texts.connections.tag} · <Message as="span" tone={line.problem ? "error" : "neutral"} role="status">{line.text}</Message></p>
+    <p class="meta text-caption">{texts.connections.tag} · <Message as="span" tone={line.problem ? "error" : "neutral"} role="status">{line.text}</Message></p>
   </div>
-  <dl class="address">
+  <dl class="address text-caption">
     <dt>{connection.kind === "online" ? texts.connections.address : texts.connections.local.program}</dt>
     <dd>{address}</dd>
   </dl>
   {#if info.state.status === "authorizing"}
-    <p class="hint">{texts.connections.authorizingHint}</p>
+    <p class="hint text-caption">{texts.connections.authorizingHint}</p>
   {/if}
   <div class="actions">
     {#if connected}
@@ -108,7 +108,7 @@
     </Button>
   </div>
   {#if confirmingRemove}
-    <div class="confirm" role="alert">
+    <div class="confirm text-caption" role="alert">
       <p>{texts.connections.confirmRemove(connection.name)}</p>
       <div class="confirm-actions">
         <Button variant="warning" onclick={onconfirmremove}>{texts.connections.remove}</Button>
@@ -118,14 +118,14 @@
   {/if}
   <Message tone="error" class="connection-refusal" role="status">{refusal ?? ""}</Message>
 
-  <h4>{texts.functions.tabs.tools}</h4>
+  <h4 class="text-body weight-semibold">{texts.functions.tabs.tools}</h4>
   {#if connected}
     {#if manyTools !== null}
-      <p class="note" role="status">{manyTools}</p>
+      <p class="note text-caption" role="status">{manyTools}</p>
     {/if}
     <ToolList {tools} {settings} {permissionsFailed} {busy} {notice} {onlevel} {onallask} {onretry} />
   {:else}
-    <p class="note">{texts.connections.toolsLater}</p>
+    <p class="note text-caption">{texts.connections.toolsLater}</p>
   {/if}
 </section>
 
@@ -143,22 +143,13 @@
     margin: 0;
   }
 
-  h3 {
-    font-size: var(--text-heading);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-title);
-  }
-
   .description {
     margin-top: var(--space-4);
-    font-size: var(--text-body);
-    line-height: var(--leading-body);
     color: var(--color-text-soft);
   }
 
   .meta {
     margin-top: var(--space-4);
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -167,7 +158,6 @@
     grid-template-columns: auto minmax(0, 1fr);
     gap: var(--space-12);
     padding-top: var(--space-16);
-    font-size: var(--text-small);
   }
 
   .address dt {
@@ -181,7 +171,6 @@
 
   .hint {
     padding-top: var(--space-8);
-    font-size: var(--text-small);
     color: var(--color-accent);
   }
 
@@ -203,7 +192,6 @@
     border: var(--stroke-hairline) solid var(--color-line);
     border-left-color: var(--color-warning);
     border-radius: var(--radius);
-    font-size: var(--text-small);
   }
 
   .confirm-actions {
@@ -217,12 +205,9 @@
 
   h4 {
     margin: var(--space-24) 0 var(--space-8);
-    font-size: var(--text-body);
-    font-weight: var(--weight-semibold);
   }
 
   .note {
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 </style>
