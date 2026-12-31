@@ -262,11 +262,11 @@ fn drive_reads_the_file_title_for_the_four_id_change_tools() {
 }
 
 #[test]
-fn only_agenda_reads_its_next_event_without_the_model() {
+fn only_agenda_reads_its_home_line_without_the_model() {
     let list = servers(None);
-    assert!(list[0].next_event.is_some());
+    assert!(list[0].home_line.is_some());
     for server in &list[1..] {
-        assert!(server.next_event.is_none());
+        assert!(server.home_line.is_none());
     }
 }
 

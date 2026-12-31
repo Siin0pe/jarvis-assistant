@@ -4,9 +4,9 @@
 use async_trait::async_trait;
 use jarvis_process::Child;
 use jarvis_protocol::{
-    AccountAddress, CallCard, CallObject, CallRefusal, Lang, McpSession, NextEventRequest,
-    ObjectTool, PluginId, ProcessExit, SaidResult, SaidTurn, Timestamp, ToolCall, ToolResult,
-    ToolSpec, TurnId, UpcomingItem,
+    AccountAddress, CallCard, CallObject, CallRefusal, HomeLine, HomeLineRequest, HomeLineSource,
+    Lang, McpSession, ObjectTool, PluginId, ProcessExit, SaidResult, SaidTurn, Timestamp, ToolCall,
+    ToolResult, ToolSpec, TurnId,
 };
 use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult};
 use rmcp::service::{RoleClient, RunningService, ServiceError};
@@ -25,19 +25,18 @@ use crate::{approval, convert, describe};
 /// that exits at once waits nothing: it is a ceiling (`docs/rules/numbers.md`).
 pub const PLUGIN_EXIT_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
 
-/// How a registered server reads its nearest upcoming item without the model
-/// (for example Google Agenda's `list_events`, ADR-0151).
+/// How a registered server builds its line under the clock without the model
+/// (ADR-0210).
 #[derive(Clone, Copy)]
-pub struct NextEventReader {
-    pub(crate) request: fn() -> NextEventRequest,
+pub struct HomeLineReader {
+    pub(crate) request: fn() -> HomeLineRequest,
     /// The error says why an answer cannot be read, without its content.
-    pub(crate) extract:
-        fn(&CallToolResult, Timestamp) -> Result<Option<UpcomingItem>, &'static str>,
+    pub(crate) extract: fn(&CallToolResult, Timestamp) -> Result<Option<HomeLine>, &'static str>,
 }
 
-impl std::fmt::Debug for NextEventReader {
+impl std::fmt::Debug for HomeLineReader {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("NextEventReader")
+        f.debug_struct("HomeLineReader")
             .field("tool", &(self.request)().tool)
             .finish_non_exhaustive()
     }
@@ -54,8 +53,8 @@ pub(crate) struct RmcpSession {
     object_lookup: Option<ObjectLookup>,
     /// How to word and refuse the server's changes on their cards.
     cards: Option<ObjectCards>,
-    /// How to read the server's nearest upcoming item without the model.
-    next_event: Option<NextEventReader>,
+    /// How to build the server's line under the clock without the model.
+    home_line: Option<HomeLineReader>,
     /// The address of the account the server acts for, when known.
     account: Option<AccountAddress>,
     /// Whether a form the server requires may be answered by a « oui » on
@@ -102,7 +101,7 @@ impl RmcpSession {
             offered: Offered::default(),
             object_lookup: None,
             cards: None,
-            next_event: None,
+            home_line: None,
             account: None,
             approval: true,
             peer,
@@ -130,9 +129,9 @@ impl RmcpSession {
         self
     }
 
-    /// Reads the nearest upcoming item without the model when the gate allows it.
-    pub(crate) fn with_next_event(mut self, reader: Option<NextEventReader>) -> Self {
-        self.next_event = reader;
+    /// Builds the line under the clock without the model when the gate allows it.
+    pub(crate) fn with_home_line(mut self, reader: Option<HomeLineReader>) -> Self {
+        self.home_line = reader;
         self
     }
 
@@ -332,60 +331,12 @@ impl McpSession for RmcpSession {
         }
     }
 
-    fn next_event_request(&self) -> Option<NextEventRequest> {
-        let reader = self.next_event?;
-        let request = (reader.request)();
-        self.tools
-            .iter()
-            .any(|spec| spec.name == request.tool)
-            .then_some(request)
-    }
-
-    async fn next_event(
-        &self,
-        call: &ToolCall,
-        now: Timestamp,
-        cancel: CancellationToken,
-    ) -> Option<UpcomingItem> {
-        let reader = self.next_event?;
-        let expected = (reader.request)();
-        if call.tool != expected.tool
-            || !self.tools.iter().any(|spec| spec.name == call.tool)
-            || cancel.is_cancelled()
-        {
-            return None;
+    fn home_line_source(&self) -> Option<&dyn HomeLineSource> {
+        if self.home_line.is_some() {
+            Some(self as &dyn HomeLineSource)
+        } else {
+            None
         }
-        // Copies: the trait lends the call, the request owns its parameters.
-        let arguments = match &call.arguments {
-            serde_json::Value::Object(map) => Some(map.clone()),
-            serde_json::Value::Null => None,
-            _other => return None,
-        };
-        let mut params = CallToolRequestParams::new(call.tool.clone());
-        params.arguments = arguments;
-        let result = tokio::select! {
-            biased;
-            () = cancel.cancelled() => return None,
-            response = self.peer.call_tool_once(params) => response,
-        };
-        let failure = match result {
-            Ok(CallToolResponse::Complete(done)) => match (reader.extract)(&done, now) {
-                Ok(item) => return item,
-                Err(reason) => reason.to_owned(),
-            },
-            // An approval prompt (`InputRequired`) or any other response is
-            // never answered without the user.
-            Ok(_) => "the server asked for something only the user can answer".to_owned(),
-            Err(err) => describe::request(&err),
-        };
-        tracing::warn!(
-            plugin_id = %self.plugin_id,
-            server = %self.server,
-            tool = %call.tool,
-            failure,
-            "could not read the next event"
-        );
-        None
     }
 
     async fn call(
@@ -465,6 +416,65 @@ impl McpSession for RmcpSession {
     async fn stop(&self) {
         self.stop.cancel();
         self.stopped().await;
+    }
+}
+
+#[async_trait]
+impl HomeLineSource for RmcpSession {
+    fn request(&self) -> Option<HomeLineRequest> {
+        let reader = self.home_line?;
+        let request = (reader.request)();
+        self.tools
+            .iter()
+            .any(|spec| spec.name == request.tool)
+            .then_some(request)
+    }
+
+    async fn line(
+        &self,
+        call: &ToolCall,
+        now: Timestamp,
+        cancel: CancellationToken,
+    ) -> Option<HomeLine> {
+        let reader = self.home_line?;
+        let expected = (reader.request)();
+        if call.tool != expected.tool
+            || !self.tools.iter().any(|spec| spec.name == call.tool)
+            || cancel.is_cancelled()
+        {
+            return None;
+        }
+        // Copies: the trait lends the call, the request owns its parameters.
+        let arguments = match &call.arguments {
+            serde_json::Value::Object(map) => Some(map.clone()),
+            serde_json::Value::Null => None,
+            _other => return None,
+        };
+        let mut params = CallToolRequestParams::new(call.tool.clone());
+        params.arguments = arguments;
+        let result = tokio::select! {
+            biased;
+            () = cancel.cancelled() => return None,
+            response = self.peer.call_tool_once(params) => response,
+        };
+        let failure = match result {
+            Ok(CallToolResponse::Complete(done)) => match (reader.extract)(&done, now) {
+                Ok(line) => return line,
+                Err(reason) => reason.to_owned(),
+            },
+            // An approval prompt (`InputRequired`) or any other response is
+            // never answered without the user.
+            Ok(_) => "the server asked for something only the user can answer".to_owned(),
+            Err(err) => describe::request(&err),
+        };
+        tracing::warn!(
+            plugin_id = %self.plugin_id,
+            server = %self.server,
+            tool = %call.tool,
+            failure,
+            "could not read the home line"
+        );
+        None
     }
 }
 

@@ -58,7 +58,6 @@ export const EXCEPTIONS = [
       "crates/jarvis-protocol/src/connection/record.rs": 2,
       "crates/jarvis-protocol/src/connection/sheets.rs": 2,
       "crates/jarvis-protocol/src/connection/slides.rs": 2,
-      "crates/jarvis-protocol/src/mcp.rs": 2,
       "crates/jarvis-protocol/src/plugin/core.rs": 1,
       "crates/jarvis-shell/src/lib/design/fonts.ts": 2,
     },

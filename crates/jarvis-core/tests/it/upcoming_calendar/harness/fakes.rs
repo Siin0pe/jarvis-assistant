@@ -10,12 +10,11 @@ use async_trait::async_trait;
 use jarvis_core::{BuiltinPlugin, Clock, PathLookup, PathResolver};
 use jarvis_protocol::{
     CallCard, CallRefusal, ConnectError, Connection, ConnectionId, ConnectionMetadata,
-    ConnectionStore, ConnectionUrl, HomeLine, HomeSurface, Lang, Localized, McpConnector,
-    McpLauncher, McpServerSpec, McpSession, NextEventRequest, NoticeSender, PLUGIN_API,
+    ConnectionStore, ConnectionUrl, HomeLine, HomeLineRequest, HomeLineSource, HomeSurface, Lang,
+    Localized, McpConnector, McpLauncher, McpServerSpec, McpSession, NoticeSender, PLUGIN_API,
     PermissionSettings, PermissionStore, PluginEngineSpec, PluginId, PluginManifest, PluginMeta,
     PluginPermission, PluginStore, ProcessExit, RecordedSettings, SecretValues, SettingDecl,
     SettingValue, StoreError, Timestamp, ToolCall, ToolOutcome, ToolResult, ToolSpec, TurnId,
-    UpcomingItem,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -111,13 +110,13 @@ impl ConnectionStore for MemoryConnectionStore {
 /// Shared controls for the fake Google Agenda session.
 #[derive(Default)]
 pub(crate) struct CalendarControl {
-    /// Item returned by `next_event`.
-    pub(crate) next: Mutex<Option<UpcomingItem>>,
-    /// Number of `next_event` calls reached.
+    /// Line returned by the source.
+    pub(crate) next: Mutex<Option<HomeLine>>,
+    /// Number of line reads reached.
     pub(crate) reads: AtomicUsize,
-    /// Makes the next `next_event` call panic.
+    /// Makes the next line read panic.
     pub(crate) panic_next: AtomicBool,
-    /// Optional gate to hold a `next_event` call open mid-flight.
+    /// Optional gate to hold a line read open mid-flight.
     pub(crate) hold: Mutex<Option<(Arc<Notify>, Arc<Notify>)>>,
 }
 
@@ -126,13 +125,8 @@ impl CalendarControl {
         self.reads.load(Ordering::SeqCst)
     }
 
-    pub(crate) fn set_next(&self, item: Option<HomeLine>) {
-        *self.next.lock() = item.and_then(|line| {
-            Some(UpcomingItem {
-                at_ms: line.until_ms?,
-                title: line.text.get(Lang::En).to_owned(),
-            })
-        });
+    pub(crate) fn set_next(&self, line: Option<HomeLine>) {
+        *self.next.lock() = line;
     }
 
     pub(crate) fn hold_next(&self) -> (Arc<Notify>, Arc<Notify>) {
@@ -176,41 +170,8 @@ impl McpSession for CalendarSession {
         &self.tools
     }
 
-    fn next_event_request(&self) -> Option<NextEventRequest> {
-        Some(NextEventRequest {
-            tool: "list_events",
-            arguments: json!({ "orderBy": "startTime" }),
-        })
-    }
-
-    async fn next_event(
-        &self,
-        call: &ToolCall,
-        now: Timestamp,
-        cancel: CancellationToken,
-    ) -> Option<UpcomingItem> {
-        if call.tool != "list_events" || cancel.is_cancelled() {
-            return None;
-        }
-        self.control.reads.fetch_add(1, Ordering::SeqCst);
-        assert!(
-            !self.control.panic_next.swap(false, Ordering::SeqCst),
-            "the fake calendar read panics on request"
-        );
-        let held = self.control.hold.lock().take();
-        if let Some((started, release)) = held {
-            started.notify_one();
-            tokio::select! {
-                biased;
-                () = cancel.cancelled() => return None,
-                () = release.notified() => {}
-            }
-        }
-        self.control
-            .next
-            .lock()
-            .clone()
-            .filter(|item| item.at_ms > now)
+    fn home_line_source(&self) -> Option<&dyn HomeLineSource> {
+        Some(self as &dyn HomeLineSource)
     }
 
     fn refusal(&self, _call: &ToolCall) -> Option<CallRefusal> {
@@ -250,6 +211,43 @@ impl McpSession for CalendarSession {
 
     async fn stop(&self) {
         self.gone.cancel();
+    }
+}
+
+#[async_trait]
+impl HomeLineSource for CalendarSession {
+    fn request(&self) -> Option<HomeLineRequest> {
+        Some(HomeLineRequest {
+            tool: "list_events",
+            arguments: json!({ "orderBy": "startTime" }),
+        })
+    }
+
+    async fn line(
+        &self,
+        call: &ToolCall,
+        now: Timestamp,
+        cancel: CancellationToken,
+    ) -> Option<HomeLine> {
+        if call.tool != "list_events" || cancel.is_cancelled() {
+            return None;
+        }
+        self.control.reads.fetch_add(1, Ordering::SeqCst);
+        assert!(
+            !self.control.panic_next.swap(false, Ordering::SeqCst),
+            "the fake calendar read panics on request"
+        );
+        let held = self.control.hold.lock().take();
+        if let Some((started, release)) = held {
+            started.notify_one();
+            tokio::select! {
+                biased;
+                () = cancel.cancelled() => return None,
+                () = release.notified() => {}
+            }
+        }
+        let line = self.control.next.lock().clone();
+        line.filter(|line| line.until_ms.is_some_and(|at| at > now))
     }
 }
 

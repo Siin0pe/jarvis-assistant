@@ -3,11 +3,13 @@
 //! language. The core keeps one per source and cuts it; the HUD shows the
 //! first three in the order of the settings.
 
+use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
+use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
 
 use crate::ids::PluginId;
-use crate::tool::Localized;
+use crate::tool::{Localized, ToolCall};
 use crate::units::Timestamp;
 
 /// The most characters a line's text or its marker holds; a longer one is
@@ -70,6 +72,38 @@ pub struct HomeEntry {
 
 /// MCP notification a plugin sends to the core with a [`PluginHomeLine`].
 pub const PLUGIN_HOME_LINE_METHOD: &str = "notifications/jarvis/home_line";
+
+/// The tool call a connected source asks the core to allow before reading
+/// its line under the clock.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HomeLineRequest {
+    /// The server tool to call.
+    pub tool: &'static str,
+    /// Its JSON arguments.
+    pub arguments: serde_json::Value,
+}
+
+/// A connected source that builds its line under the clock without the model
+/// (ADR-0210).
+#[async_trait]
+pub trait HomeLineSource: Send + Sync {
+    /// The call the core must allow through its gate before reading the line;
+    /// `None` when the server does not offer the tool.
+    fn request(&self) -> Option<HomeLineRequest>;
+
+    /// Reads the line still to show after `now`, using the gate-approved
+    /// `call` built from [`request`](Self::request).
+    ///
+    /// Returns `None` when nothing qualifies, when the server fails, returns
+    /// unreadable data or asks an approval, or when `cancel` fires.
+    /// Cancel safe.
+    async fn line(
+        &self,
+        call: &ToolCall,
+        now: Timestamp,
+        cancel: CancellationToken,
+    ) -> Option<HomeLine>;
+}
 
 #[cfg(test)]
 mod tests {
