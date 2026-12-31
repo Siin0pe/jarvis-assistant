@@ -4,8 +4,8 @@
 use jarvis_protocol::PluginNoticeMessage;
 
 use super::{
-    COUNTED_FROM_ITS_END, COUNTED_FROM_NOW, CancellationToken, Map, NOTICES_KEPT, RemindersServer,
-    Value, afternoon, arguments, json, made, mpsc, response_text, ring,
+    CancellationToken, Map, NOTICES_KEPT, RemindersServer, Value, afternoon, arguments, json, made,
+    mpsc, response_text, ring,
 };
 
 /// The server at 13:07 with one reminder, made from its codes, and the
@@ -35,7 +35,7 @@ async fn with_garage(dir: &tempfile::TempDir) -> (RemindersServer, String) {
 async fn update(server: &RemindersServer, id: &str, mut fields: Value) -> (bool, String) {
     fields["id"] = json!(id);
     let response = server
-        .update(arguments(&fields), None, &CancellationToken::new())
+        .update(arguments(&fields), &CancellationToken::new())
         .await;
     response_text(&response.expect("a tool result"))
 }
@@ -59,7 +59,6 @@ async fn a_new_duration_is_counted_from_now_and_leaves_one_timer() {
         told.contains("now « Minuteur » (once), rings today, 2026-12-24 13:12"),
         "{told}"
     );
-    assert!(told.ends_with(COUNTED_FROM_NOW), "{told}");
     let listed = server.list(Map::new(), &CancellationToken::new()).await;
     let (_, listed) = response_text(&listed.expect("listed"));
     assert_eq!(listed.lines().count(), 1, "{listed}");
@@ -101,7 +100,6 @@ async fn time_added_or_taken_off_is_counted_from_the_end_the_timer_had() {
         let before = end().await;
         let (is_error, told) = update(&server, &id, json!({ "time": time })).await;
         assert!(!is_error, "{time}: {told}");
-        assert!(told.ends_with(COUNTED_FROM_ITS_END), "{told}");
         assert_eq!(end().await, before.saturating_add_signed(moved), "{time}");
     }
 }
@@ -111,11 +109,11 @@ async fn a_wrong_shift_leaves_the_timer_running() {
     let dir = tempfile::tempdir().expect("tempdir");
     let (server, id) = with_timer(&dir).await;
     let told = refused(&server, &id, json!({ "time": "-PT10M" })).await;
-    assert!(told.contains("less time left"), "{told}");
+    assert!(told.contains("less time is left"), "{told}");
     let told = refused(&server, &id, json!({ "time": "+5" })).await;
     assert!(told.contains("adds no duration"), "{told}");
     let told = refused(&server, &id, json!({ "day": "tomorrow", "time": "+PT5M" })).await;
-    assert!(told.contains("takes no \"day\""), "{told}");
+    assert!(told.contains("takes an empty \"day\""), "{told}");
 }
 
 /// A timer due and not rung yet goes on from now.
@@ -158,7 +156,7 @@ async fn a_timer_that_runs_is_not_postponed_from_now() {
     let (server, id) = with_timer(&dir).await;
     let before = server.reminders.state.lock().await.clone();
     let (is_error, told) = snooze(&server, &id, 5).await;
-    assert!(is_error && told.contains("+PT5M"), "{told}");
+    assert!(is_error && told.contains("has not rung yet"), "{told}");
     assert_eq!(*server.reminders.state.lock().await, before);
 }
 

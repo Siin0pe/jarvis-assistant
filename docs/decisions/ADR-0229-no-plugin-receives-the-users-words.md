@@ -1,6 +1,6 @@
 # ADR-0229: No plugin receives the user's words
 
-- Status: Proposed
+- Status: Proposed; the once-a-turn count of point 3 is superseded by [ADR-0230](ADR-0230-the-model-words-every-answer.md)
 - Date: 2026-12-31
 - Ticket: JAR-848
 - Supersedes [ADR-0182](ADR-0182-reminders-check-what-the-user-said.md) and [ADR-0191](ADR-0191-hears-request-capability.md)

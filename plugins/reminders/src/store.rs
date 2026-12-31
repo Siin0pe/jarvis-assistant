@@ -73,9 +73,8 @@ pub(crate) struct Due {
 /// A minute, in milliseconds.
 const MINUTE_MS: u64 = 60_000;
 
-/// What the model reads after a reminder that was there already.
-const TWIN: &str =
-    " Another reminder with the same text rings at the same time: tell the user there are two.";
+/// What a creation adds when the reminder was there already.
+const TWIN: &str = " Another reminder with the same text rings at the same time.";
 
 /// Every reminder of the user.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -406,7 +405,7 @@ pub(crate) fn next_ms(reminder: &Reminder) -> Result<Option<u64>, RemindersError
 }
 
 /// Whether both have the same text and ring within a minute of each other.
-pub(crate) fn are_twins(one: &Reminder, other: &Reminder) -> Result<bool, RemindersError> {
+fn are_twins(one: &Reminder, other: &Reminder) -> Result<bool, RemindersError> {
     if one.text.to_lowercase() != other.text.to_lowercase() {
         return Ok(false);
     }

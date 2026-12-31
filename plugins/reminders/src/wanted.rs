@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use crate::error::RemindersError;
 use crate::model::Reminder;
 use crate::period::Bounds;
-use crate::store::{Store, are_twins, describe, next_ms};
+use crate::store::{Store, describe, next_ms};
 
 /// A reminder, and when it rings in the days asked about.
 #[derive(Debug, Clone, Copy)]
@@ -70,21 +70,6 @@ impl Store {
             }
         }
         Ok(outside)
-    }
-
-    /// The reminders to tell with the `new` one: its twins.
-    ///
-    /// # Errors
-    ///
-    /// When a stored reminder's date or time zone cannot be used.
-    pub(crate) fn beside(&self, new: &Reminder) -> Result<Vec<Ring<'_>>, RemindersError> {
-        let mut beside = Vec::new();
-        for reminder in self.reminders.iter().filter(|one| one.id != new.id) {
-            if are_twins(reminder, new)? {
-                beside.push(reminder);
-            }
-        }
-        rings(&beside, next_ms)
     }
 }
 

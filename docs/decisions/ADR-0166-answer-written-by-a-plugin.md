@@ -1,6 +1,6 @@
 # ADR-0166: A plugin may write the answer to the user
 
-- Status: Proposed
+- Status: Superseded by [ADR-0230](ADR-0230-the-model-words-every-answer.md)
 - Date: 2026-12-27
 - Ticket: JAR-660
 - Completes: [ADR-0015](ADR-0015-agent-loop-ports-and-guards.md) (the loop's guards), [ADR-0118](ADR-0118-turn-speech-pacing-and-stale-announcements.md)

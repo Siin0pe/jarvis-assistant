@@ -365,7 +365,7 @@ impl ToolExecutor for GatedTool {
             undo: None,
             receipt: None,
             awaits: None,
-            answer: None,
+            recorded: None,
             names: None,
         }
     }

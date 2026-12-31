@@ -59,7 +59,7 @@ fn asked() -> Turn {
         undo: None,
         awaits: Some(awaits()),
         receipt: None,
-        answer: None,
+        recorded: None,
         names: None,
     });
     asked

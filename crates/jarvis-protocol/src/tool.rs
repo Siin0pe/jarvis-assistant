@@ -259,12 +259,13 @@ pub struct ToolResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub awaits: Option<Awaits>,
-    /// The answer to the user, written by the plugin: Jarvis says it as it
-    /// is, and the model, which could copy a date wrong, says nothing. Taken
-    /// from a built-in plugin only (ADR-0166).
+    /// The date the call recorded, as a plugin words it in each language
+    /// (`_meta["jarvis/recorded"]`, ADR-0230). The core adds it to the
+    /// receipt of a built-in plugin and empties it before publishing the
+    /// result.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub answer: Option<Localized>,
+    pub recorded: Option<Localized>,
     /// Names of the objects a successful result lists, by identifier
     /// (`_meta["jarvis/names"]`, ADR-0112). The core keeps them for the turn
     /// and empties them before publishing the result.
@@ -472,8 +473,8 @@ pub const MCP_META_ACCOUNTS: &str = "jarvis/accounts";
 pub const MCP_META_AWAITS: &str = "jarvis/awaits";
 
 /// Key of the MCP `_meta` field of a `tools/call` result that holds the
-/// answer to say to the user, a [`Localized`].
-pub const MCP_META_ANSWER: &str = "jarvis/answer";
+/// date it recorded, a [`Localized`].
+pub const MCP_META_RECORDED: &str = "jarvis/recorded";
 
 /// Key of the MCP `_meta` field of a `tools/call` result that holds the
 /// names of the objects it lists, an object from identifier to name.
@@ -483,9 +484,9 @@ pub const MCP_META_NAMES: &str = "jarvis/names";
 mod tests {
     use super::{
         AWAITED_ARGUMENTS_BYTES, AWAITED_QUESTION_CHARS, Awaits, BTreeMap, Config, Lang, Localized,
-        MCP_META_ACCOUNTS, MCP_META_ASKED, MCP_META_LANG, MCP_META_NAMES, MCP_META_TURN_ID, TS,
-        ToolCallId, ToolContent, ToolLabel, ToolOutcome, ToolResult, Value, link_line,
-        link_line_len,
+        MCP_META_ACCOUNTS, MCP_META_ASKED, MCP_META_LANG, MCP_META_NAMES, MCP_META_RECORDED,
+        MCP_META_TURN_ID, TS, ToolCallId, ToolContent, ToolLabel, ToolOutcome, ToolResult, Value,
+        link_line, link_line_len,
     };
 
     #[test]
@@ -597,7 +598,7 @@ mod tests {
             undo: None,
             receipt: None,
             awaits: None,
-            answer: None,
+            recorded: None,
             names: Some(BTreeMap::from([(
                 "r1".to_owned(),
                 "Rendez-vous".to_owned(),
@@ -650,6 +651,7 @@ mod tests {
         assert_eq!(MCP_META_TURN_ID, "jarvis/turnId");
         assert_eq!(MCP_META_LANG, "jarvis/lang");
         assert_eq!(MCP_META_NAMES, "jarvis/names");
+        assert_eq!(MCP_META_RECORDED, "jarvis/recorded");
         assert_eq!(MCP_META_ACCOUNTS, "jarvis/accounts");
         assert_eq!(MCP_META_ASKED, "jarvis/asked");
     }

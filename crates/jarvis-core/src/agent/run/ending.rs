@@ -84,35 +84,6 @@ pub(super) async fn say_lines_cut(
     emit(events, cancel, EngineEvent::TextDelta(text + "\n")).await
 }
 
-/// Ends the turn after an answer cut by its length limit: on the plugins'
-/// `words` when some wait, as the cut text was not said.
-pub(super) async fn after_cut(
-    words: Option<String>,
-    said: bool,
-    lang: Lang,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-) -> Result<(), Stop> {
-    match words {
-        Some(words) => say_words(words, said, cancel, events).await,
-        None => say_cut(lang, cancel, events).await,
-    }
-}
-
-/// Ends the turn on the plugins' `words`, unless they were already `said`
-/// (ADR-0166).
-pub(super) async fn say_words(
-    words: String,
-    said: bool,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-) -> Result<(), Stop> {
-    if said {
-        return Ok(());
-    }
-    emit(events, cancel, EngineEvent::TextDelta(words)).await
-}
-
 /// Ends a turn after `listen.pause` or `turn.stop`, without asking the
 /// model again and with no phrase of Jarvis's: a pause ends it done, a stop
 /// interrupted, as « stop » does.

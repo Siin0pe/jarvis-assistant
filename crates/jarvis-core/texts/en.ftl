@@ -83,6 +83,7 @@ said-holds-several = { $said }, which holds the protected folders { $folders }
 summary-holds-one = { $summary } (holds the protected folder { $folder })
 summary-holds-several = { $summary } (holds the protected folders { $folders })
 with-content = { $step } and everything in it
+with-recorded = { $receipt }, { $recorded }
 lost-without-bin = , for good if the recycle bin is off or too small
 delete-folder = Delete a folder and everything in it
 folder-deletion-switch = Delete folders that are not empty

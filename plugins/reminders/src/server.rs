@@ -7,8 +7,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use jarvis_protocol::{Localized, MCP_META_ANSWER, MCP_META_NAMES, MCP_META_TURN_ID};
-use parking_lot::Mutex;
+use jarvis_protocol::{Localized, MCP_META_NAMES, MCP_META_RECORDED};
 use rmcp::ServerHandler;
 use rmcp::handler::server::tool::parse_json_object;
 use rmcp::model::{
@@ -21,13 +20,12 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::day_code::{self, Shift};
 use crate::error::RemindersError;
 use crate::model::system_zone;
 use crate::names::RemindersTool;
 use crate::period::Period;
+use crate::recorded;
 use crate::ring::{self, Reminders, SNOOZE_MINUTES};
-use crate::spoken;
 use crate::store::{Change, NewReminder, Store};
 use crate::wanted::{lines, names};
 
@@ -42,43 +40,6 @@ use retime::NewDate;
 /// Notices waiting for the client: enough for several reminders ringing
 /// together. The scheduler waits when it is full, so none is dropped.
 const NOTICES_KEPT: usize = 8;
-
-/// What the model reads after a reminder whose delay the plugin counted. It
-/// listed the reminders after a timer and said the date of another one
-/// (JAR-526).
-const COUNTED_FROM_NOW: &str = " It rings after that delay, counted from now. The user only needs \
-     to hear that it is set, with the delay they gave: list nothing, and say no other date.";
-
-/// What the model reads after a reminder moved by the time added to it or taken
-/// off.
-const COUNTED_FROM_ITS_END: &str = " The time was added to its old end, or taken off it. The user \
-     only needs to hear the new time: list nothing, and work nothing out.";
-
-/// The times added or taken off in the last turn that changed one, so that
-/// each counts once. Kept in memory: a restart of the plugin forgets it.
-#[derive(Debug, Default)]
-struct Added {
-    turn: String,
-    changes: Vec<(String, Shift)>,
-}
-
-impl Added {
-    fn holds(&self, turn: &str, id: &str, shift: Shift) -> bool {
-        self.turn == turn
-            && self
-                .changes
-                .iter()
-                .any(|(done, by)| done == id && *by == shift)
-    }
-
-    fn record(&mut self, turn: &str, id: &str, shift: Shift) {
-        if self.turn != turn {
-            turn.clone_into(&mut self.turn);
-            self.changes.clear();
-        }
-        self.changes.push((id.to_owned(), shift));
-    }
-}
 
 /// Cancels the server's tasks when the last clone of it goes.
 struct Stop(CancellationToken);
@@ -95,8 +56,6 @@ pub struct RemindersServer {
     reminders: Arc<Reminders>,
     stop: Arc<Stop>,
     started: Arc<AtomicBool>,
-    /// Read and written under the reminders' lock.
-    added: Arc<Mutex<Added>>,
 }
 
 impl std::fmt::Debug for RemindersServer {
@@ -117,7 +76,6 @@ impl RemindersServer {
             reminders: Arc::new(ring::open(folder.into())?),
             stop: Arc::new(Stop(CancellationToken::new())),
             started: Arc::new(AtomicBool::new(false)),
-            added: Arc::default(),
         })
     }
 
@@ -150,24 +108,17 @@ impl RemindersServer {
             days: arguments.days,
         };
         let id = Uuid::now_v7().to_string();
-        let (done, said, names) = {
+        let (done, recorded, names) = {
             let mut state = self.reminders.state.lock().await;
             let done = match &delayed {
-                Some(at) => {
-                    state
-                        .create_at(new, at.timestamp(), now, id.clone())
-                        .map(|mut text| {
-                            text.push_str(COUNTED_FROM_NOW);
-                            text
-                        })
-                }
+                Some(at) => state.create_at(new, at.timestamp(), now, id.clone()),
                 None => state.create(new, now, id.clone()),
             };
-            let said = created_answer(&state, &id, now);
+            let recorded = recorded_date(&state, &id, now);
             let names = reminder_name(&state, &id);
-            (done, said, names)
+            (done, recorded, names)
         };
-        self.after(done, said, names, None).await
+        self.after(done, recorded, names, None).await
     }
 
     /// Lists the reminders.
@@ -185,11 +136,10 @@ impl RemindersServer {
         Ok(listed(&state, &arguments, now).unwrap_or_else(|error| failure(&error)))
     }
 
-    /// Changes a reminder, for the turn `turn`.
+    /// Changes a reminder.
     async fn update(
         &self,
         arguments: Map<String, Value>,
-        turn: Option<&str>,
         cancel: &CancellationToken,
     ) -> Result<CallToolResponse, ErrorData> {
         let arguments: UpdateArgs = parse_json_object(arguments)?;
@@ -198,7 +148,7 @@ impl RemindersServer {
         }
         let now = self.reminders.clock.now_ms();
         // Read, counted and changed under one hold of the lock.
-        let (done, said, names, counted) = {
+        let (done, recorded, names, counted) = {
             let mut state = self.reminders.state.lock().await;
             let Some(reminder) = state
                 .reminders
@@ -207,11 +157,6 @@ impl RemindersServer {
             else {
                 return Ok(failure(&RemindersError::Unknown(arguments.id)));
             };
-            let shift = day_code::shift(&arguments.time).ok().flatten();
-            let added = turn.zip(shift);
-            if added.is_some_and(|(turn, by)| self.added.lock().holds(turn, &arguments.id, by)) {
-                return Ok(failure(&RemindersError::AlreadyAdded));
-            }
             let date = match retime::new_date(reminder, &arguments, now) {
                 Ok(date) => date,
                 Err(wrong) => return Ok(failure(&wrong)),
@@ -219,10 +164,7 @@ impl RemindersServer {
             let (at, ends) = match date {
                 NewDate::Kept => (None, None),
                 NewDate::At(at) => (Some(at), None),
-                NewDate::Counted(ends) => (Some(ends.datetime()), Some((ends, COUNTED_FROM_NOW))),
-                NewDate::Shifted(ends) => {
-                    (Some(ends.datetime()), Some((ends, COUNTED_FROM_ITS_END)))
-                }
+                NewDate::Instant(ends) => (Some(ends.datetime()), Some(ends)),
             };
             let change = Change {
                 text: arguments.text,
@@ -231,24 +173,16 @@ impl RemindersServer {
                 repeat: arguments.repeat,
                 days: arguments.days,
             };
-            let done = match ends {
-                Some((ref ends, counted)) => state
-                    .update_at(&arguments.id, change, ends.timestamp(), now)
-                    .map(|mut text| {
-                        text.push_str(counted);
-                        text
-                    }),
+            let done = match &ends {
+                Some(ends) => state.update_at(&arguments.id, change, ends.timestamp(), now),
                 None => state.update(&arguments.id, change, now),
             };
-            if let Some((turn, by)) = added.filter(|_| done.is_ok()) {
-                self.added.lock().record(turn, &arguments.id, by);
-            }
-            let said = noted_answer(&state, &arguments.id, now);
+            let recorded = recorded_date(&state, &arguments.id, now);
             let names = reminder_name(&state, &arguments.id);
-            (done, said, names, ends.is_some())
+            (done, recorded, names, ends.is_some())
         };
         // A timer counted again closes the notice it may have rung.
-        self.after(done, said, names, counted.then_some(arguments.id))
+        self.after(done, recorded, names, counted.then_some(arguments.id))
             .await
     }
 
@@ -283,14 +217,14 @@ impl RemindersServer {
         }
         let now = self.reminders.clock.now_ms();
         let minutes = arguments.minutes.unwrap_or(SNOOZE_MINUTES);
-        let (done, said, names) = {
+        let (done, recorded, names) = {
             let mut state = self.reminders.state.lock().await;
             let done = state.snooze(&arguments.id, minutes, now);
-            let said = noted_answer(&state, &arguments.id, now);
+            let recorded = recorded_date(&state, &arguments.id, now);
             let names = reminder_name(&state, &arguments.id);
-            (done, said, names)
+            (done, recorded, names)
         };
-        self.after(done, said, names, Some(arguments.id)).await
+        self.after(done, recorded, names, Some(arguments.id)).await
     }
 
     /// Deletes a reminder.
@@ -311,12 +245,13 @@ impl RemindersServer {
             .await
     }
 
-    /// Saves a change, `said` to the user, tells the scheduler, and closes the notice of a
-    /// reminder the user answered or whose timer starts again.
+    /// Saves a change, tells the scheduler, and closes the notice of a
+    /// reminder the user answered or whose timer starts again. `recorded` is
+    /// the date the receipt shows.
     async fn after(
         &self,
         done: Result<String, RemindersError>,
-        said: Option<Localized>,
+        recorded: Option<Localized>,
         names: BTreeMap<String, String>,
         answered: Option<String>,
     ) -> Result<CallToolResponse, ErrorData> {
@@ -330,7 +265,7 @@ impl RemindersServer {
             self.reminders.clear(ring::tag(&id)).await;
         }
         match saved {
-            Ok(()) => Ok(said_answer(text, said, names)),
+            Ok(()) => Ok(success(text, recorded, names)),
             Err(error) => Ok(failure(&error)),
         }
     }
@@ -362,11 +297,10 @@ impl ServerHandler for RemindersServer {
                 None,
             ));
         };
-        let turn = context.meta.get(MCP_META_TURN_ID).and_then(Value::as_str);
         match tool {
             RemindersTool::Create => self.create(arguments, &cancel).await,
             RemindersTool::List => self.list(arguments, &cancel).await,
-            RemindersTool::Update => self.update(arguments, turn, &cancel).await,
+            RemindersTool::Update => self.update(arguments, &cancel).await,
             RemindersTool::Done => self.done(arguments, &cancel).await,
             RemindersTool::Snooze => self.snooze(arguments, &cancel).await,
             RemindersTool::Cancel => self.cancel(arguments, &cancel).await,
@@ -398,9 +332,13 @@ fn listed(
     let days = Period::said(arguments.from.as_deref(), arguments.to.as_deref(), today);
     let bounds = days.map(|days| days.bounds(&zone)).transpose()?;
     let rings = state.wanted(arguments.text.as_deref(), bounds)?;
-    let outside = bounds.map_or(Ok(0), |days| state.outside(days))?;
-    let said = spoken::list(&rings, days, outside, now);
-    Ok(said_answer(lines(&rings, now)?, said, names(&rings)))
+    let mut text = lines(&rings, now)?;
+    if let (Some(Period { first, last }), Some(bounds)) = (days, bounds) {
+        // So that days understood wrong never hide a reminder.
+        let outside = state.outside(bounds)?;
+        text = format!("{text}\nDays looked at: {first} to {last}. On other days: {outside}.");
+    }
+    Ok(success(text, None, names(&rings)))
 }
 
 /// The name of the reminder `id`, for the permission card and cross-turn
@@ -413,31 +351,23 @@ fn reminder_name(state: &Store, id: &str) -> BTreeMap<String, String> {
         .map_or_default(|one| BTreeMap::from([(one.id.clone(), one.text.clone())]))
 }
 
-/// What Jarvis says of the reminder `id`, just changed.
-fn noted_answer(state: &Store, id: &str, now: u64) -> Option<Localized> {
+/// The date of the reminder `id`, just created or changed, for the receipt.
+fn recorded_date(state: &Store, id: &str, now: u64) -> Option<Localized> {
     let reminder = state.reminders.iter().find(|one| one.id == id)?;
-    spoken::noted(reminder, &[], now)
+    recorded::date(reminder, now)
 }
 
-/// What Jarvis says of the reminder `id`, just created, with another one like
-/// it.
-fn created_answer(state: &Store, id: &str, now: u64) -> Option<Localized> {
-    let reminder = state.reminders.iter().find(|one| one.id == id)?;
-    let beside = state.beside(reminder).ok()?;
-    spoken::noted(reminder, &beside, now)
-}
-
-/// The tool result of a success, with what Jarvis `said` to the user in the
-/// model's place, and the names of the reminders it lists for the card.
-fn said_answer(
+/// The tool result of a success, with the date it `recorded` for the receipt,
+/// and the names of the reminders it lists for the card.
+fn success(
     text: String,
-    said: Option<Localized>,
+    recorded: Option<Localized>,
     names: BTreeMap<String, String>,
 ) -> CallToolResponse {
     let mut result = CallToolResult::success(vec![ContentBlock::text(text)]);
     let mut meta = Map::with_capacity(2);
-    if let Some(Ok(said)) = said.map(serde_json::to_value) {
-        meta.insert(MCP_META_ANSWER.to_owned(), said);
+    if let Some(Ok(recorded)) = recorded.map(serde_json::to_value) {
+        meta.insert(MCP_META_RECORDED.to_owned(), recorded);
     }
     if !names.is_empty() {
         let names = names

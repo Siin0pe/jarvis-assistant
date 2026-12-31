@@ -19,7 +19,6 @@ mod answer;
 mod declined;
 mod deferred;
 mod ending;
-mod exact;
 mod execute;
 mod long_file;
 mod parts;
@@ -30,7 +29,6 @@ mod said;
 mod seen;
 mod stop;
 mod tools;
-mod written;
 
 pub(crate) use execute::TOOL_TIMEOUT;
 
@@ -44,7 +42,6 @@ use said::StepText;
 use seen::Seen;
 use stop::{Stop, emit};
 use tools::{PreparedTurn, prepare, refresh_tools};
-use written::Written;
 
 /// Tool steps per turn before the model must wrap up (spec §6.2).
 pub(crate) const MAX_STEPS: usize = 12;
@@ -131,11 +128,11 @@ async fn turn(
     let mut reader = CallReader::new(owners, &context.turn.id);
     let mut seen = Seen::default();
     seen.names.set_earlier(earlier_names);
-    let (mut repeats, mut written) = (Repeats::default(), Written::default());
+    let mut repeats = Repeats::default();
     for _ in 0..MAX_STEPS {
         let size = context.profile.ctx_size;
         let kept = make_room(&mut request, &mut history_turns, with_tools, &retry, size)?;
-        let step = written.step(|| retry.step());
+        let step = retry.step();
         let answered = answer(parts, &request, step, cancel, events).await?;
         request.messages.truncate(kept);
         let Answer { text, finish, said } = answered;
@@ -144,15 +141,11 @@ async fn turn(
         // The answer was cut mid-sentence: its text stays, but its tool
         // calls may hold arguments cut with it, so none runs.
         if finish.reason == FinishReason::Length {
-            return ending::after_cut(written.into_waiting(), said, lang, cancel, events).await;
+            return ending::say_cut(lang, cancel, events).await;
         }
         let requested = finish.tool_calls;
         if requested.is_empty() {
             let next = retry.after_answer(thinking, said);
-            let messages = &mut request.messages;
-            if (written.after_answer(next, &text, said, messages, cancel, events)).await? {
-                continue;
-            }
             let Some(second) = finish_no_calls(next, &retry, lang, cancel, events).await? else {
                 return Ok(());
             };
@@ -161,10 +154,11 @@ async fn turn(
         }
         let read = read_calls(parts, &mut reader, &requested, &request.messages);
         let model_ids: Vec<String> = requested.iter().map(|call| call.id.clone()).collect();
-        // Plugins' words said in the step's place leave `text` empty.
-        let wrote = said || !text.trim().is_empty();
-        let sent = requested.into_iter().map(calls::for_history).collect();
-        written.push_calls(text, said, sent, &mut request.messages);
+        let wrote = !text.trim().is_empty();
+        request.messages.push(ChatMessage::Assistant {
+            text,
+            tool_calls: requested.into_iter().map(calls::for_history).collect(),
+        });
 
         if read.iter().all(Result::is_ok) {
             let (calls, earlier_ids) = paired(model_ids, read);
@@ -184,7 +178,6 @@ async fn turn(
             let proposed: Vec<String> = calls.iter().map(|(_, call)| call.tool.clone()).collect();
             let outcome =
                 run_plan(parts, within, calls, cancel, events, messages, &mut seen).await?;
-            written.note(outcome.words, outcome.calls);
             retry.after_plan(&proposed, outcome.end);
             let joined = outcome.tools_joined || aside.already_linked;
             let tools = (&mut deferred, &mut reader, &mut with_tools);
@@ -203,8 +196,7 @@ async fn turn(
         }
     }
 
-    let waiting = written.into_waiting();
-    let last = Last(request, history_turns, budget, repeats, retry, waiting);
+    let last = Last(request, history_turns, budget, repeats, retry);
     *usage = (wrap_up(parts, last, lang, cancel, events).await?).or(*usage);
     Ok(())
 }
@@ -380,22 +372,19 @@ async fn finish_no_calls(
 }
 
 /// What the turn's last request is made of: the conversation, what it was
-/// bounded by, then what the turn's steps did, `waiting` included: what the
-/// plugins wrote and is still to be said.
+/// bounded by, then what the turn's steps did.
 struct Last(
     ChatRequest,
     Vec<usize>,
     prompt::PromptBudget,
     Repeats,
     Retry,
-    Option<String>,
 );
 
 /// After twelve steps, or a call repeated for nothing, the model says what it
 /// did and what is left, without tools; returns the tokens it used. While the
 /// awaited tool was not called, what it says stays held to what the turn's
-/// answers are held to (`Retry::last_step`). Plugins' words still waiting end
-/// the turn instead.
+/// answers are held to (`Retry::last_step`).
 async fn wrap_up(
     parts: &Parts,
     last: Last,
@@ -403,11 +392,7 @@ async fn wrap_up(
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<Option<TokenUsage>, Stop> {
-    let Last(mut request, mut history_turns, budget, repeats, mut retry, waiting) = last;
-    if let Some(words) = waiting {
-        ending::say_words(words, false, cancel, events).await?;
-        return Ok(None);
-    }
+    let Last(mut request, mut history_turns, budget, repeats, mut retry) = last;
     request.messages.push(repeats.last_ask());
     request.tools.clear();
     // No tool is sent with this one.

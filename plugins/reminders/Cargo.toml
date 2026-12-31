@@ -17,7 +17,6 @@ path = "src/main.rs"
 jarvis-plugin-kit.workspace = true
 icu_calendar.workspace = true
 icu_datetime.workspace = true
-icu_list.workspace = true
 icu_locale_core.workspace = true
 jiff.workspace = true
 jiff-icu.workspace = true

@@ -53,7 +53,7 @@ fn turn(plugin: &str, tool: &str, outcome: ToolOutcome, awaits: Option<Awaits>) 
             undo: None,
             awaits,
             receipt: None,
-            answer: None,
+            recorded: None,
             names: None,
         }],
         latency: None,

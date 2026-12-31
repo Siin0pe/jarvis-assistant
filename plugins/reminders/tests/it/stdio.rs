@@ -250,10 +250,9 @@ async fn answered(
     (result.outcome, text.clone())
 }
 
-/// The same time is added to the same reminder once a turn: the turn's id
-/// comes with the call.
+/// « Rajoute cinq minutes, et encore cinq »: both are added.
 #[tokio::test]
-async fn the_same_time_is_added_once_a_turn() {
+async fn the_same_time_added_twice_in_a_turn_is_added_twice() {
     let data = tempfile::tempdir().expect("a data folder");
     let (sender, _notices) = mpsc::channel(8);
     let server = McpServerSpec {
@@ -282,19 +281,23 @@ async fn the_same_time_is_added_once_a_turn() {
     let (_, listed) = answered(&*session, "t2", "reminders.list", json!({})).await;
     let id = id_of(&listed);
     let change = json!({ "id": id, "day": "", "time": "+PT5M" });
-    let update = "reminders.update";
-    let (outcome, told) = answered(&*session, "t2", update, change.clone()).await;
-    assert_eq!(outcome, ToolOutcome::Done, "{told}");
-    let (_, once) = answered(&*session, "t2", "reminders.list", json!({})).await;
-    let (outcome, told) = answered(&*session, "t2", update, change.clone()).await;
-    assert_eq!(outcome, ToolOutcome::Failed, "{told}");
-    assert!(told.contains("already made"), "{told}");
-    let (_, twice) = answered(&*session, "t2", "reminders.list", json!({})).await;
-    assert_eq!(once, twice);
-    // Asked again in another turn, it counts again.
-    let (outcome, told) = answered(&*session, "t3", update, change).await;
-    assert_eq!(outcome, ToolOutcome::Done, "{told}");
+    let before = stored_at(data.path());
+    for _ in 0..2 {
+        let (outcome, told) = answered(&*session, "t2", "reminders.update", change.clone()).await;
+        assert_eq!(outcome, ToolOutcome::Done, "{told}");
+    }
+    let added = stored_at(data.path()).duration_since(before).as_secs();
+    assert_eq!(added, 600);
     session.stop().await;
+}
+
+/// The local date and time of the only reminder of the file in `data`.
+fn stored_at(data: &std::path::Path) -> jiff::civil::DateTime {
+    let file = data.join("plugin-data").join(PLUGIN).join("reminders.json");
+    let stored = std::fs::read_to_string(file).expect("the reminders file");
+    let stored: Value = serde_json::from_str(&stored).expect("JSON");
+    let at = stored["reminders"][0]["at"].as_str().expect("a date");
+    at.parse().expect("a local date and time")
 }
 
 /// The next notice or clear, past what comes next, sent at each turn of the

@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 
 use jarvis_protocol::{
-    AccountToken, Awaits, Decision, Lang, Localized, MCP_META_ACCOUNTS, MCP_META_ANSWER,
-    MCP_META_ASKED, MCP_META_AWAITS, MCP_META_LANG, MCP_META_NAMES, MCP_META_TURN_ID, ToolCall,
+    AccountToken, Awaits, Decision, Lang, Localized, MCP_META_ACCOUNTS, MCP_META_ASKED,
+    MCP_META_AWAITS, MCP_META_LANG, MCP_META_NAMES, MCP_META_RECORDED, MCP_META_TURN_ID, ToolCall,
     ToolCallId, ToolContent, ToolOutcome, ToolResult, ToolSpec, TurnId,
 };
 use rmcp::model::{
@@ -144,10 +144,10 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
     } else {
         ToolOutcome::Done
     };
-    // A failed call waits for nothing, answers nothing and names nothing.
+    // A failed call waits for nothing, records nothing and names nothing.
     let mut meta = result.meta.filter(|_| outcome == ToolOutcome::Done);
     let awaits = meta.as_mut().and_then(awaited);
-    let answer = meta.as_mut().and_then(answer);
+    let recorded = meta.as_mut().and_then(recorded);
     let names = meta.as_mut().and_then(names);
     ToolResult {
         call_id: call_id.clone(),
@@ -156,7 +156,7 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
         undo: None,
         receipt: None,
         awaits,
-        answer,
+        recorded,
         names,
     }
 }
@@ -175,16 +175,16 @@ fn awaited(meta: &mut MetaObject) -> Option<Awaits> {
     awaits
 }
 
-/// The answer to the user the result's `_meta` holds, `None` for none or one
-/// the protocol cannot read: the model then answers.
-fn answer(meta: &mut MetaObject) -> Option<Localized> {
-    let value = meta.0.remove(MCP_META_ANSWER)?;
-    let answer = serde_json::from_value(value).ok();
-    if answer.is_none() {
+/// The recorded date the result's `_meta` holds, `None` for none or one the
+/// protocol cannot read: the receipt then shows none.
+fn recorded(meta: &mut MetaObject) -> Option<Localized> {
+    let value = meta.0.remove(MCP_META_RECORDED)?;
+    let recorded = serde_json::from_value(value).ok();
+    if recorded.is_none() {
         // Never the value: it holds the user's content.
-        tracing::warn!("a result's jarvis/answer is not one Jarvis takes");
+        tracing::warn!("a result's jarvis/recorded is not one Jarvis takes");
     }
-    answer
+    recorded
 }
 
 /// The names of the objects the result lists, from its `_meta`, cleaned and
@@ -212,7 +212,7 @@ pub(crate) fn error_result(call_id: &ToolCallId, text: impl Into<String>) -> Too
         undo: None,
         receipt: None,
         awaits: None,
-        answer: None,
+        recorded: None,
         names: None,
     }
 }
@@ -354,20 +354,20 @@ mod tests {
     }
 
     #[test]
-    fn the_answer_written_for_the_user_is_read_from_a_successful_result() {
-        let read = |answer: Value, is_error: bool| {
+    fn the_recorded_date_is_read_from_a_successful_result() {
+        let read = |recorded: Value, is_error: bool| {
             let result: CallToolResult = serde_json::from_value(json!({
                 "content": [{ "type": "text", "text": "ok" }],
                 "isError": is_error,
-                "_meta": { "jarvis/answer": answer },
+                "_meta": { "jarvis/recorded": recorded },
             }))
             .unwrap();
-            tool_result(&ToolCallId::new("c1"), result).answer
+            tool_result(&ToolCallId::new("c1"), result).recorded
         };
         let written = json!({ "en": "Today.", "fr": "Aujourd'hui." });
-        let answer = read(written.clone(), false).expect("written");
-        assert_eq!(answer.get(Lang::En), "Today.");
-        assert_eq!(answer.get(Lang::Fr), "Aujourd'hui.");
+        let recorded = read(written.clone(), false).expect("written");
+        assert_eq!(recorded.get(Lang::En), "Today.");
+        assert_eq!(recorded.get(Lang::Fr), "Aujourd'hui.");
         assert_eq!(read(written, true), None);
         let english_only = read(json!({ "en": "Today." }), false).expect("English only");
         assert_eq!(english_only.get(Lang::Fr), "Today.");

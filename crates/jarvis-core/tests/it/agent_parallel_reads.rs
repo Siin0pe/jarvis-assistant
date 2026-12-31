@@ -74,7 +74,7 @@ fn make_result(call_id: ToolCallId, outcome: ToolOutcome, text: String) -> ToolR
         outcome,
         undo: None,
         awaits: None,
-        answer: None,
+        recorded: None,
         receipt: None,
         names: None,
     }

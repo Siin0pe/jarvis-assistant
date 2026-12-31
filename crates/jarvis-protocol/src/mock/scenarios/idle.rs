@@ -199,7 +199,7 @@ pub fn reminder_notice() -> Vec<EventEnvelope> {
                     undo: None,
                     receipt: None,
                     awaits: None,
-                    answer: None,
+                    recorded: None,
                     names: None,
                 },
                 duration_ms: None,
