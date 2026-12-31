@@ -103,7 +103,7 @@ fn readable_person(value: &Value) -> bool {
         Value::String(text) => has_address(text),
         Value::Object(fields) => {
             let known = fields.keys().all(|key| key == "name" || key == "email");
-            let name = fields.get("name").is_none_or(|name| name.is_string());
+            let name = fields.get("name").is_none_or(Value::is_string);
             let email = fields
                 .get("email")
                 .and_then(Value::as_str)
