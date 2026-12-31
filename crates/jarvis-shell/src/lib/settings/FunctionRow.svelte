@@ -96,6 +96,7 @@
   .detail {
     display: block;
     font-size: var(--text-small);
+    font-weight: var(--weight-regular);
     color: var(--color-text-soft);
   }
 

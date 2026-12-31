@@ -47,7 +47,7 @@
     padding-block: var(--space-8);
   }
 
-  .list-item:hover,
+  .list-item:hover:where(:not(:disabled, [aria-disabled="true"])),
   .list-item:focus-visible {
     background: var(--color-accent-fill);
   }

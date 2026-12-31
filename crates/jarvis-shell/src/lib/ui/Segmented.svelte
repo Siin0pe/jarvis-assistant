@@ -96,4 +96,18 @@
   button[aria-pressed="true"]:focus-visible {
     outline-color: var(--color-on-accent);
   }
+
+  /* A forced-colors mode paints every ground alike: the held choice takes the
+     system's selection colors. */
+  @media (forced-colors: active) {
+    button[aria-pressed="true"] {
+      forced-color-adjust: none;
+      color: HighlightText;
+      background: Highlight;
+    }
+
+    button[aria-pressed="true"]:focus-visible {
+      outline-color: HighlightText;
+    }
+  }
 </style>

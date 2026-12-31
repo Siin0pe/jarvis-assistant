@@ -3,9 +3,12 @@
 // told, and what the keyboard does.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
+import functionRow from "../settings/FunctionRow.svelte?raw";
 import Button from "./Button.svelte";
 import ListItem from "./ListItem.svelte";
+import listItem from "./ListItem.svelte?raw";
 import Segmented from "./Segmented.svelte";
+import segmented from "./Segmented.svelte?raw";
 import Tabs from "./Tabs.svelte";
 import { find, render, text } from "./test/mount";
 
@@ -90,5 +93,21 @@ describe("Tabs", () => {
     expect(onselect).toHaveBeenCalledExactlyOnceWith("settings");
     expect(document.activeElement).toBe(settings);
     expect(settings.getAttribute("aria-controls")).toBe("f-pane");
+  });
+});
+
+// happy-dom applies no component style, so these are read from the source.
+describe("their style", () => {
+  it("shows the held choice in a forced-colors mode", () => {
+    const forced = segmented.slice(segmented.indexOf("@media (forced-colors: active)"));
+    expect(forced).toMatch(/aria-pressed="true"\]\s*\{[^}]*background: Highlight;/);
+  });
+
+  it("lights no disabled line under the pointer", () => {
+    expect(listItem).toContain('.list-item:hover:where(:not(:disabled, [aria-disabled="true"]))');
+  });
+
+  it("keeps the second line of the chosen function at the regular weight", () => {
+    expect(functionRow).toMatch(/\.detail \{[^}]*font-weight: var\(--weight-regular\);/);
   });
 });
