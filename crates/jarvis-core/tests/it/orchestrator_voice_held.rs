@@ -1,6 +1,7 @@
 //! An interruption while the voice is busy: handing a sentence over, or in
 //! the middle of a listening transition. Nothing more is spoken, the voice
-//! falls silent at once, and « Arrêter » stops hearing requests first.
+//! falls silent at once, and « Arrêter » stops hearing requests first. A
+//! conversation's end that comes meanwhile spares the request made before it.
 
 #![expect(
     clippy::expect_used,
@@ -9,6 +10,7 @@
 
 use crate::support::fakes;
 use crate::support::orchestrator as support;
+use crate::support::time;
 
 use std::sync::Arc;
 
@@ -19,6 +21,7 @@ use jarvis_protocol::{
     VoiceEvent, VoiceLevels, VoiceLink, VoiceMode,
 };
 use support::{ask, said, setup_with, until_ended};
+use time::after;
 use tokio::sync::{mpsc, watch};
 
 /// A voice that holds each `speak` until the test opens it, to stop a turn
@@ -29,7 +32,7 @@ struct HeldVoice {
     inner: MockVoiceLink,
     open: watch::Sender<bool>,
     transition_held: watch::Sender<bool>,
-    /// Holds `stop_turn`, once the mock has taken it.
+    /// Holds `stop` and `stop_turn`, once the mock has taken them.
     stop_held: watch::Sender<bool>,
 }
 
@@ -51,6 +54,8 @@ impl VoiceLink for HeldVoice {
     }
     async fn stop(&self) {
         self.inner.stop().await;
+        let mut held = self.stop_held.subscribe();
+        held.wait_for(|held| !*held).await.expect("voice dropped");
     }
     async fn stop_turn(&self, turn_id: jarvis_protocol::TurnId) {
         self.inner.stop_turn(turn_id).await;
@@ -185,6 +190,39 @@ async fn suspending_stops_hearing_requests_before_the_turn_ends() {
     assert!(paused_first, "listening went on until the turn ended");
     until_ended(&mut s.events, &turn_id).await;
     assert_eq!(s.orchestrator.session().turns.len(), 1);
+}
+
+/// The five minutes end while a request typed before them still waits for the
+/// turn lock: it goes on in its conversation.
+#[tokio::test(start_paused = true)]
+async fn a_request_submitted_at_the_session_end_is_not_interrupted() {
+    let answers = vec![says(&["Un."]), Answer::Hang(text(&["Deux"]))];
+    let voice = Arc::new(HeldVoice::default());
+    let mut s = setup_with(answers, FakeTools::new(&[]), false, voice);
+    let _listener = s.orchestrator.listen().unwrap();
+    let first = s.orchestrator.submit(ask("premier")).await.unwrap();
+    until_ended(&mut s.events, &first).await;
+    let conversation = s.orchestrator.session_id();
+    s.voice.stop_held.send_replace(true);
+
+    let due = async {
+        after(300_001).await;
+        s.voice.stop_held.send_replace(false);
+    };
+    // In this order: the interruption holds the turn lock, the request queues
+    // for it, then the five minutes end.
+    let (interrupted, second, ()) = tokio::join!(
+        biased;
+        s.orchestrator.interrupt(&first),
+        s.orchestrator.submit(ask("deuxième")),
+        due,
+    );
+    interrupted.unwrap();
+    let second = second.unwrap();
+    after(1).await;
+
+    assert_eq!(s.orchestrator.active_turn(), Some(second));
+    assert_eq!(s.orchestrator.session_id(), conversation);
 }
 
 /// Whether `done` holds within 5 s.

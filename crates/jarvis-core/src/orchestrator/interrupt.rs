@@ -60,7 +60,8 @@ impl Orchestrator {
     /// switch). With no turn running, still stops the voice: the end of an
     /// answer may still be playing.
     pub(super) async fn interrupt_current(&self) {
-        drop(self.interrupt_held().await);
+        let mut running = self.running.lock().await;
+        self.end_turn_in(&mut running).await;
     }
 
     /// « stop », its speech ended at `said_at_ms`: interrupts the turn said
@@ -104,15 +105,6 @@ impl Orchestrator {
         self.listen.on_stop_heard().await;
         self.close_request();
         self.end_turn_in(&mut running).await;
-    }
-
-    /// Interrupts whatever turn runs, as [`interrupt_current`](Self::interrupt_current)
-    /// does, and keeps the running lock: no turn starts until the caller,
-    /// which changes the session, drops it.
-    pub(super) async fn interrupt_held(&self) -> tokio::sync::MutexGuard<'_, Slot> {
-        let mut running = self.running.lock().await;
-        self.end_turn_in(&mut running).await;
-        running
     }
 
     /// Ends the turn in `slot`, or stops the voice when it holds none.

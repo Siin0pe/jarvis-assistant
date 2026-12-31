@@ -28,4 +28,4 @@ The barge-in had an order problem of its own: the core changed its listening bef
 
 ## Sources
 
-- `ListenController::on_barge_in` waits for the lock a transition holds. `Orchestrator::interrupt_held` waits for the turn to end, up to the engine's 200 ms ([ADR-0016](ADR-0016-orchestrator-and-event-bus.md)), and for an update being installed (`between_turns`).
+- `ListenController::on_barge_in` waits for the lock a transition holds. `Orchestrator::interrupt_current` waits for the turn to end, up to the engine's 200 ms ([ADR-0016](ADR-0016-orchestrator-and-event-bus.md)), and for an update being installed (`between_turns`).
