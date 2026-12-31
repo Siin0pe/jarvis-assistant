@@ -38,7 +38,7 @@
 {#if shown.length > 0}
   <div class="home-lines text-caption">
     {#each shown as line (line.source)}
-      {@const lead = line.lead === null ? "" : localized(line.lead, lang)}
+      {@const lead = line.lead === null ? null : localized(line.lead, lang)}
       {@const text = localized(line.text, lang)}
       {@const url = line.open === "credit" ? credits[line.source] : undefined}
       <HomeLine
