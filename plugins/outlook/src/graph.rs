@@ -104,4 +104,16 @@ impl Graph {
         }
         Ok(response)
     }
+
+    /// Sends a change built by `build`, bounded by `limit` so the model reads
+    /// that it may have been made before the core gives up on the tool.
+    pub(crate) async fn change(
+        &self,
+        build: impl Fn(&Client) -> RequestBuilder,
+        limit: Duration,
+    ) -> Result<Response, GraphError> {
+        tokio::time::timeout(limit, self.request(build))
+            .await
+            .unwrap_or(Err(GraphError::NoAnswer))
+    }
 }

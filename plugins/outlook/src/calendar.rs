@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use crate::aliases::Aliases;
-use crate::graph::{Client, Graph, GraphError, RequestBuilder, Response, Url};
+use crate::graph::{Graph, GraphError, Url};
 use crate::names::{CREATE_EVENT, GET_EVENT, LIST_EVENTS, OutlookTool, UPDATE_EVENT};
 use crate::tools::{SEND_LIMIT, never_left};
 
@@ -510,7 +510,10 @@ async fn create(
     let url = address(graph, &["me", "events"])?;
     // The status says the event is created: a lost body must not ask for a second.
     let sent = Instant::now();
-    let response = change(graph, |http| http.post(url.clone()).json(&event)).await?;
+    let response = graph
+        .change(|http| http.post(url.clone()).json(&event), CHANGE_LIMIT)
+        .await
+        .map_err(|err| said_of_change(&err))?;
     // The body has what is left of the same limit.
     let left = CHANGE_LIMIT.saturating_sub(sent.elapsed());
     let id = tokio::time::timeout(left, response.json::<Value>())
@@ -590,7 +593,10 @@ async fn update(
         }),
     };
     let url = address(graph, &["me", "events", &graph_id])?;
-    change(graph, |http| http.patch(url.clone()).json(&patch)).await?;
+    graph
+        .change(|http| http.patch(url.clone()).json(&patch), CHANGE_LIMIT)
+        .await
+        .map_err(|err| said_of_change(&err))?;
     Ok("The event is updated in the user's Outlook calendar.".to_owned())
 }
 
@@ -686,18 +692,6 @@ fn people(recipients: &Value) -> Vec<String> {
         .flatten()
         .filter_map(person)
         .collect()
-}
-
-/// Sends a change, giving up before the core gives up on the tool: the model
-/// then reads that it may have been made.
-async fn change(
-    graph: &Graph,
-    build: impl Fn(&Client) -> RequestBuilder,
-) -> Result<Response, Refusal> {
-    tokio::time::timeout(CHANGE_LIMIT, graph.request(build))
-        .await
-        .unwrap_or(Err(GraphError::NoAnswer))
-        .map_err(|err| said_of_change(&err))
 }
 
 /// What the model reads of a failed change: without a clear refusal, the
