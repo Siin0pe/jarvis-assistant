@@ -10,21 +10,43 @@ pub(super) fn text_of(shape: &Element) -> Option<String> {
     (!paragraphs.is_empty()).then(|| paragraphs.join("\n"))
 }
 
-/// Replaces every occurrence of `find` in every paragraph under `element`, a
-/// shape's second drawing included. How many there were.
-pub(super) fn replace_in(element: &mut Element, find: &str, replace: &str) -> usize {
+/// Replaces at most `left` occurrences of `find` in the paragraphs under
+/// `element`, in order; the two drawings of a shape take the same ones. How many
+/// there were.
+pub(super) fn replace_in(
+    element: &mut Element,
+    find: &str,
+    replace: &str,
+    left: &mut usize,
+) -> usize {
     if element.local_name() == "p" {
-        return replace_in_paragraph(element, find, replace);
+        return replace_in_paragraph(element, find, replace, left);
+    }
+    if element.local_name() == "AlternateContent" {
+        // Each branch draws the same content.
+        let before = *left;
+        let mut changed = 0;
+        for branch in element.elements_mut() {
+            let mut own = before;
+            changed = replace_in(branch, find, replace, &mut own).max(changed);
+            *left = own.min(*left);
+        }
+        return changed;
     }
     element
         .elements_mut()
-        .map(|child| replace_in(child, find, replace))
+        .map(|child| replace_in(child, find, replace, left))
         .sum()
 }
 
 /// A text may be cut in several runs. The first run it touches takes the
 /// replacement, in its formatting, and the others lose their piece.
-fn replace_in_paragraph(paragraph: &mut Element, find: &str, replace: &str) -> usize {
+fn replace_in_paragraph(
+    paragraph: &mut Element,
+    find: &str,
+    replace: &str,
+    left: &mut usize,
+) -> usize {
     let mut changed = 0;
     let mut kept = Vec::with_capacity(paragraph.children.len());
     let mut group = Vec::new();
@@ -34,12 +56,12 @@ fn replace_in_paragraph(paragraph: &mut Element, find: &str, replace: &str) -> u
             // What the file's writer put between two runs to be read by a human.
             Node::Text(blank) if blank.trim().is_empty() && !group.is_empty() => {}
             other => {
-                changed += replace_in_runs(&mut group, find, replace, &mut kept);
+                changed += replace_in_runs(&mut group, find, replace, left, &mut kept);
                 kept.push(other);
             }
         }
     }
-    changed += replace_in_runs(&mut group, find, replace, &mut kept);
+    changed += replace_in_runs(&mut group, find, replace, left, &mut kept);
     paragraph.children = kept;
     changed
 }
@@ -56,11 +78,17 @@ fn replace_in_runs(
     group: &mut Vec<Element>,
     find: &str,
     replace: &str,
+    left: &mut usize,
     out: &mut Vec<Node>,
 ) -> usize {
     let texts: Vec<String> = group.iter().map(run_text).collect();
     let whole = texts.concat();
-    let found: Vec<usize> = whole.match_indices(find).map(|(start, _)| start).collect();
+    let found: Vec<usize> = whole
+        .match_indices(find)
+        .map(|(start, _)| start)
+        .take(*left)
+        .collect();
+    *left -= found.len();
     let mut run_start = 0;
     for (run, old) in group.drain(..).zip(texts) {
         let run_end = run_start + old.len();

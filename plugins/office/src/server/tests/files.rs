@@ -38,9 +38,12 @@ async fn docx_edit_file_writes_a_tracked_change_into_the_file() {
                 "docx.edit_file",
                 Some(json!({
                     "path": path,
-                    "action": "replace",
-                    "find": "monde",
-                    "replace": "ciel"
+                    "change": {
+                        "kind": "replace",
+                        "find": "monde",
+                        "replace": "ciel",
+                        "which": "all"
+                    }
                 })),
             ),
             CancellationToken::new(),
@@ -68,7 +71,7 @@ async fn a_file_tool_takes_a_path_and_no_window_name() {
         ("docx.read_file", json!({ "document": path })),
         (
             "docx.edit_file",
-            json!({ "document": path, "action": "insert", "text": "x" }),
+            json!({ "document": path, "change": { "kind": "insert", "text": "x" } }),
         ),
         // Both at once: the unknown field is the refusal.
         (
@@ -116,7 +119,7 @@ async fn a_cancelled_file_edit_writes_nothing() {
         .dispatch(
             request(
                 "docx.edit_file",
-                Some(json!({ "path": path, "action": "insert", "text": "x" })),
+                Some(json!({ "path": path, "change": { "kind": "insert", "text": "x" } })),
             ),
             cancel,
         )
@@ -148,7 +151,12 @@ async fn an_excel_file_is_changed_then_read_with_no_excel() {
     };
     let written = call(
         "xlsx.write_file",
-        json!({ "path": path, "sheet": "Élèves", "cell": "B2", "value": "15.5" }),
+        json!({
+            "path": path,
+            "sheet": "Élèves",
+            "cell": "B2",
+            "content": { "type": "number", "value": "15,5" }
+        }),
     )
     .await;
     assert!(
@@ -180,7 +188,12 @@ async fn an_excel_file_is_changed_then_read_with_no_excel() {
         .dispatch(
             request(
                 "xlsx.write_file",
-                Some(json!({ "path": path, "sheet": "Élèves", "cell": "B4", "value": "=B2*2" })),
+                Some(json!({
+                    "path": path,
+                    "sheet": "Élèves",
+                    "cell": "B4",
+                    "content": { "type": "text", "value": "=B2*2" }
+                })),
             ),
             CancellationToken::new(),
         )

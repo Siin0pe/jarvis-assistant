@@ -75,11 +75,20 @@ pub(crate) fn edit(
         .root_mut()
         .ok_or_else(|| OfficeError::Invalid(format!("slide {slide} is empty")))?;
     let report = match edit {
-        PresentationEdit::Replace { find, replace, .. } => {
-            if text::replace_in(root, find, &checked(replace)?) == 0 {
+        PresentationEdit::Replace {
+            find,
+            replace,
+            which,
+            ..
+        } => {
+            let mut left = which.limit();
+            if text::replace_in(root, find, &checked(replace)?, &mut left) == 0 {
                 return Err(OfficeError::NotFound(find.to_owned()));
             }
-            format!("Replaced every occurrence of {find:?} on slide {slide}, in the file.")
+            format!(
+                "Replaced {} of {find:?} on slide {slide}, in the file.",
+                which.words()
+            )
         }
         PresentationEdit::Insert { shape, text, .. } => {
             insert(root, *slide, *shape, &checked(text)?)?;

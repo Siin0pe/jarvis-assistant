@@ -77,9 +77,7 @@ async fn docx_edit_dispatches_the_plan() {
                 "docx.edit",
                 Some(json!({
                     "document": "Rapport.docx",
-                    "action": "replace",
-                    "find": "old",
-                    "replace": "new"
+                    "change": { "kind": "replace", "find": "old", "replace": "new", "which": "all" }
                 })),
             ),
             CancellationToken::new(),
@@ -151,7 +149,7 @@ async fn xlsx_write_and_write_formula_dispatch_a_value_and_a_formula() {
                     "document": "Budget.xlsx",
                     "sheet": "Feuille1",
                     "cell": "B2",
-                    "value": "42"
+                    "content": { "type": "number", "value": "12,5" }
                 })),
             ),
             CancellationToken::new(),
@@ -175,7 +173,7 @@ async fn xlsx_write_and_write_formula_dispatch_a_value_and_a_formula() {
         .expect("a formula answers");
     let calls = writes.lock();
     assert!(calls[0].contains("Feuille1!B2"), "{calls:?}");
-    assert!(calls[0].contains("Number(42.0)"), "{calls:?}");
+    assert!(calls[0].contains("Number(12.5)"), "{calls:?}");
     assert!(calls[1].contains("SUM(A1:A3)"), "{calls:?}");
 }
 
@@ -208,7 +206,7 @@ async fn xlsx_write_refuses_a_formula_field_and_a_leading_equals() {
                     "document": "Budget.xlsx",
                     "sheet": "Feuille1",
                     "cell": "B2",
-                    "value": "=1+1"
+                    "content": { "type": "text", "value": "=1+1" }
                 })),
             ),
             CancellationToken::new(),
@@ -234,8 +232,7 @@ async fn an_unknown_action_never_reaches_word() {
                 "docx.edit",
                 Some(json!({
                     "document": "Rapport.docx",
-                    "action": "delete",
-                    "find": "old"
+                    "change": { "kind": "delete", "find": "old" }
                 })),
             ),
             CancellationToken::new(),
@@ -303,10 +300,8 @@ async fn a_cancelled_call_touches_no_document() {
                 "pptx.edit",
                 Some(json!({
                     "document": "Présentation.pptx",
-                    "action": "insert",
                     "slide": 1,
-                    "shape": 2,
-                    "text": "hello"
+                    "change": { "kind": "insert", "shape": 2, "text": "hello" }
                 })),
             ),
             cancel,
@@ -323,9 +318,7 @@ fn run_refuses_a_cancelled_call_before_touching_word() {
     let server = OfficeServer::new(word, FakePowerPoint::empty(), FakeExcel::empty());
     let args = serde_json::from_value(json!({
         "document": "Rapport.docx",
-        "action": "replace",
-        "find": "old",
-        "replace": "new"
+        "change": { "kind": "replace", "find": "old", "replace": "new", "which": "all" }
     }))
     .expect("the edit arguments parse");
     let cancel = CancellationToken::new();
@@ -390,14 +383,14 @@ fn the_tools_are_those_the_manifest_declares() {
     );
     assert_eq!(tools[6].input_schema["additionalProperties"], json!(false));
     assert_eq!(
-        tools[6].input_schema["properties"]["shape"]["minimum"],
+        tools[6].input_schema["properties"]["change"]["properties"]["shape"]["minimum"],
         json!(1)
     );
     for (index, target, field, forbidden) in [
-        (8, "document", "value", "formula"),
-        (9, "document", "formula", "value"),
-        (11, "path", "value", "formula"),
-        (12, "path", "formula", "value"),
+        (8, "document", "content", "formula"),
+        (9, "document", "formula", "content"),
+        (11, "path", "content", "formula"),
+        (12, "path", "formula", "content"),
     ] {
         let schema = &tools[index].input_schema;
         assert_eq!(schema["required"], json!([target, "sheet", "cell", field]));

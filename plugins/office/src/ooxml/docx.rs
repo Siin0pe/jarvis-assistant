@@ -22,7 +22,7 @@ use std::path::Path;
 use tokio_util::sync::CancellationToken;
 
 use self::mark::Mark;
-use crate::edit::{Document, Edit, apply_edit};
+use crate::edit::{Document, Edit, Occurrences, apply_edit};
 use crate::error::OfficeError;
 use crate::format::Format;
 use jarvis_ooxml::package::Package;
@@ -109,10 +109,10 @@ impl Document for DocxDocument {
         Ok(())
     }
 
-    fn replace(&self, find: &str, replace: &str) -> Result<(), OfficeError> {
+    fn replace(&self, find: &str, replace: &str, which: Occurrences) -> Result<(), OfficeError> {
         let State { document, mark } = &mut *self.state.borrow_mut();
         let root = document.root_mut().ok_or_else(no_body)?;
-        let changed = edit::replace_in(root, find, replace, mark);
+        let changed = edit::replace_in(root, find, replace, which, mark);
         if changed == 0 {
             Err(OfficeError::NotFound(find.to_owned()))
         } else {
