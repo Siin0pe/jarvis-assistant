@@ -7,7 +7,9 @@
   // `may_send`). There too, a downloaded update has its notice, first and one
   // of the few, with « Redémarrer et installer » (`update.install`); closed,
   // it stays closed for that version (`update.ts`). The live region reads each
-  // new notice aloud; nothing here takes the focus.
+  // new notice aloud; nothing here takes the focus. As a `line` (the
+  // settings and the history), only the newest shows, on one row, its level
+  // read by a screen reader only.
   import { untrack } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { Send } from "../bridge/send";
@@ -28,6 +30,7 @@
     notices,
     send,
     actions = false,
+    line = false,
     update = null,
     closedUpdate = storedClosedVersion,
     room = NOTICES_SHOWN,
@@ -39,6 +42,8 @@
     send?: Send;
     /** Whether a plugin's buttons, and the update's notice, are shown. */
     actions?: boolean;
+    /** The newest notice alone, on one row. */
+    line?: boolean;
     /** The core's last `update.state`; `null` before one. */
     update?: UpdateState | null;
     /** Where the version whose update notice was closed is kept. */
@@ -79,7 +84,9 @@
     }
   }
 
-  const stack = $derived(stackOf(notices, Math.max(1, room - (updateVersion === null ? 0 : 1))));
+  const stack = $derived(
+    stackOf(notices, line ? 1 : Math.max(1, room - (updateVersion === null ? 0 : 1))),
+  );
   const open = $derived(notices.length > 0 || updateVersion !== null);
   const newest = $derived(stack.shown[0]?.id);
   let section: HTMLElement | undefined = $state();
@@ -150,7 +157,7 @@
   }
 </script>
 
-<section bind:this={section} class="notices" aria-label={texts.notices.region} aria-live="polite">
+<section bind:this={section} class={["notices", { line }]} aria-label={texts.notices.region} aria-live="polite">
   {#if updateVersion !== null}
     {@const version = updateVersion}
     {@const title = texts.updates.readyTitle(version)}
@@ -186,8 +193,8 @@
 
 {#snippet item(notice: Notice)}
   {@const word = levelWord(notice.level)}
-  <Card element="article" tone={notice.level} class="notice">
-    {#if word !== undefined}<p class="level text-caption leading-title">{word}</p>{/if}
+  <Card element="article" tone={line ? undefined : notice.level} class="notice">
+    {#if word !== undefined}<p class={line ? "visually-hidden" : "level text-caption leading-title"}>{word}</p>{/if}
     <p class="text text-body">{notice.text}</p>
     {#if actions && send !== undefined && notice.pluginId !== null && notice.actions.length > 0}
       <div class="actions">
@@ -202,7 +209,17 @@
     {#if refused.has(notice.id)}
       <p class="refused text-caption">{refused.get(notice.id)}</p>
     {/if}
-    {#if send !== undefined}
+    {#if send !== undefined && line}
+      <Button
+        class="dismiss"
+        variant="quiet"
+        aria-label={texts.notices.dismiss(notice.text)}
+        aria-disabled={pending.has(notice.id)}
+        onclick={() => dismiss(notice)}
+      >
+        {texts.popups.close}
+      </Button>
+    {:else if send !== undefined}
       <IconButton
         class="dismiss"
         size="small"
@@ -259,9 +276,26 @@
     margin-top: var(--space-8);
   }
 
-  .notices > :global(.notice > button.dismiss) {
+  .notices:not(.line) > :global(.notice > button.dismiss) {
     position: absolute;
     top: 0;
     right: 0;
+  }
+
+  .notices.line {
+    width: auto;
+    align-items: flex-end;
+  }
+
+  .notices.line > :global(.notice) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-12);
+    padding-right: var(--space-16);
+  }
+
+  .line .actions {
+    display: contents;
   }
 </style>

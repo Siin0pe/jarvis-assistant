@@ -29,7 +29,7 @@ const BASE = [PANEL, SIDE, CONTENT, BACK, ENTRY];
 const NOTICE = pair(
   "frame.notice",
   "#settings-wait",
-  ".waiting .top .notices .notice",
+  ".waiting .bottom .notices .notice",
   [...RECT, "background-color", "border-left-color", "border-left-width"],
 );
 
@@ -40,7 +40,7 @@ export default {
     {
       name: "settings-notice",
       mockup: "settings-notice",
-      demo: null,
+      demo: { demo: "settings_notice", t: 500 },
       pairs: [...BASE, NOTICE],
     },
     {

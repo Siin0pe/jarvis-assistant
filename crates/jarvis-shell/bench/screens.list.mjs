@@ -779,14 +779,14 @@ export default [
   // the waiting layer over the screen, in both themes.
   {
     name: "settings-waiting",
-    title: "Réglages : carte d'accord, message et réponse en attente (?demo=settings_waiting)",
+    title: "Réglages : carte d'accord en attente, seule en bas à droite (?demo=settings_waiting)",
     demo: "settings_waiting",
     t: 500,
     tickets: ["JAR-624"],
   },
   {
     name: "settings-waiting-light",
-    title: "Réglages en thème clair : carte d'accord, message et réponse en attente (?demo=settings_waiting&theme=light)",
+    title: "Réglages en thème clair : carte d'accord en attente (?demo=settings_waiting&theme=light)",
     demo: "settings_waiting",
     query: { theme: "light" },
     t: 500,

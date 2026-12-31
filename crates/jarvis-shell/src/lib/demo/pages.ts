@@ -75,6 +75,8 @@ export const demoPages: Partial<Record<string, Component>> = {
   settings_updates: SettingsUpdatesDemo,
   // The settings with the waiting layer (approval card, notice and answer line).
   settings_waiting: SettingsWaitingDemo,
+  // The settings with the mockup's notice alone, at the bottom right.
+  settings_notice: SettingsWaitingDemo,
   // The light theme turned on and off, on each section.
   settings_theme: SettingsThemeDemo,
   ...Object.fromEntries(SETTINGS_SECTIONS.map((section) => [`settings_theme_${section}`, SettingsThemeDemo])),

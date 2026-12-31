@@ -1,10 +1,11 @@
 <script lang="ts">
   // What Jarvis holds for the user while the settings or the history are
-  // open: the core's notices (with a plugin's buttons, without the update's
-  // own notice), the approval card (leaving the focus to a filled text field
-  // or a shortcut being recorded), and a line for a turn that started or
-  // answered while the screen was open, with « Voir la réponse » leading to
-  // the full screen directly.
+  // open, at the bottom right, one thing at a time: the approval card
+  // (leaving the focus to a filled text field or a shortcut being recorded),
+  // else the newest of the core's notices (with a plugin's buttons, without
+  // the update's own notice), else a line for a turn that started or answered
+  // while the screen was open, with « Voir la réponse » leading to the full
+  // screen directly.
   import { untrack } from "svelte";
   import Approval from "../approval/Approval.svelte";
   import type { Send } from "../bridge/send";
@@ -56,23 +57,31 @@
   const turn = $derived(store.state.turn);
   const line = $derived(lineOf(turn));
   let cardUnfocused = $state(false);
+  let cardDrawn = $state(false);
   const waitingAnnounced = $derived(cardUnfocused && (turn?.permission ?? null) !== null);
 </script>
 
 <div class="waiting">
-  <div class="top">
-    <NoticeStack notices={store.state.notices} {send} actions />
-  </div>
   <div class="bottom">
-    <div class="approval"><Approval {store} {send} keepTypingFocus onunfocused={(value) => (cardUnfocused = value)} /></div>
+    <!-- Kept mounted under a card: the live region reads the notice once the card left. -->
+    <NoticeStack notices={cardDrawn ? [] : store.state.notices} {send} actions line />
+    <div class="approval">
+      <Approval
+        {store}
+        {send}
+        keepTypingFocus
+        onunfocused={(value) => (cardUnfocused = value)}
+        ondrawn={(value) => (cardDrawn = value)}
+      />
+    </div>
     <div class="status" role="status">
       {#if waitingAnnounced}
         <span class="visually-hidden">{texts.approval.waiting}</span>
       {/if}
-      {#if line !== null}
+      {#if line !== null && !cardDrawn && store.state.notices.length === 0}
         <Card class="answer" failed={line.failed} enter={false}>
           <p class="text text-body">{line.text}</p>
-          <Button size="compact" onclick={() => nav.open(FULLSCREEN)}>{texts.answer.show}</Button>
+          <Button variant="quiet" onclick={() => nav.open(FULLSCREEN)}>{texts.answer.show}</Button>
         </Card>
       {/if}
     </div>
@@ -86,14 +95,8 @@
     pointer-events: none;
   }
 
-  .top {
-    position: fixed;
-    top: var(--space-24);
-    right: var(--space-24);
-  }
-
   /* Over the screen's own text: the count needs a face to be read. */
-  .top :global(.notices > .more) {
+  .bottom :global(.notices > .more) {
     padding: 0 var(--space-4);
     background: var(--panel-solid);
   }
@@ -108,7 +111,7 @@
     max-width: calc(100% - 2 * var(--edge-x));
   }
 
-  .top,
+  .bottom :global(.notice),
   .approval,
   .status :global(.answer) {
     pointer-events: auto;
@@ -123,15 +126,10 @@
     display: none;
   }
 
-  .approval:not(:empty) + .status :global(.answer) {
-    margin-top: var(--space-12);
-  }
-
   .status :global(.answer) {
     display: flex;
     align-items: center;
-    gap: var(--space-16);
-    padding: var(--space-8) var(--space-12) var(--space-8) var(--space-16);
+    gap: var(--space-12);
   }
 
   .text {

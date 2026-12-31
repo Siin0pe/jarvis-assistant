@@ -21,6 +21,7 @@
     send,
     keepTypingFocus = false,
     onunfocused,
+    ondrawn,
   }: {
     store: HudStore;
     send: Send;
@@ -28,6 +29,8 @@
     keepTypingFocus?: boolean;
     /** Reports whether the card opened without taking the focus, then `false` on exit. */
     onunfocused?: (unfocused: boolean) => void;
+    /** Reports whether a card is on the screen, the one leaving included. */
+    ondrawn?: (drawn: boolean) => void;
   } = $props();
 
   // The store is the window's for its whole life.
@@ -80,6 +83,7 @@
   });
 
   const card = $derived(open ?? (shown > 0 ? last : null));
+  $effect(() => ondrawn?.(card !== null));
 
   async function answer(decision: UserDecision): Promise<void> {
     if (open === null || busy) return;
