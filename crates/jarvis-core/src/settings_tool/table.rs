@@ -34,6 +34,8 @@ pub(crate) struct Setting {
     /// What the model reads beyond the value's type, when its values need
     /// a word.
     note: &'static str,
+    /// Whether only Jarvis's window shows it: the orb may be up instead.
+    pub(crate) of_window: bool,
     /// Its name on the card and in a notice, in the reader's language.
     pub(crate) name: fn(Lang) -> String,
 }
@@ -107,6 +109,7 @@ const fn direct(
         needs_card: false,
         value,
         note: "",
+        of_window: false,
         name,
     }
 }
@@ -131,6 +134,11 @@ const fn delay(key: &'static str, target: Target, name: fn(Lang) -> String) -> S
 
 const fn noting(mut setting: Setting, note: &'static str) -> Setting {
     setting.note = note;
+    setting
+}
+
+const fn of_window(mut setting: Setting) -> Setting {
+    setting.of_window = true;
     setting
 }
 
@@ -275,20 +283,20 @@ pub(crate) const SETTINGS: &[Setting] = &[
         messages::setting_function_bar,
     ),
     noting(
-        direct(
+        of_window(direct(
             "displayMode",
             DISPLAY_MODE,
             ValueKind::Closed(DISPLAY_MODES),
             messages::setting_display_mode,
-        ),
+        )),
         "borderless keeps the task bar visible",
     ),
-    direct(
+    of_window(direct(
         "minimalView",
         MINIMAL_VIEW,
         ValueKind::Switch,
         messages::setting_minimal_view,
-    ),
+    )),
     direct(
         "shortcutWake",
         Target::Shortcut(ShortcutAction::Wake),

@@ -125,8 +125,8 @@ async fn a_display_mode_asked_for_opens_nothing_and_gives_the_new_state() {
     assert_eq!(
         results[..2],
         [
-            "displayMode was \"fullscreen\", now \"windowed\"",
-            "displayMode is already \"windowed\"",
+            "displayMode was \"fullscreen\", now \"windowed\"; no window was opened",
+            "displayMode is already \"windowed\"; no window was opened",
         ]
     );
 }

@@ -10,7 +10,7 @@ The core opened a window nobody had asked for: the main window after a `displayM
 
 ## Decision
 
-1. **A display setting opens nothing.** `settings.set` answers with the new state, and the value in use is said as such.
+1. **A display setting opens nothing.** `settings.set` answers with the new state, the value in use said as such, and that no window was opened: the orb may be up. A mode asked for while the settings or the history are open leaves them open.
 2. **A blocked deletion is still refused with no card.** The result names the switch that blocks it and its settings page, `privacy`, which the model may open with `ui.show`. After text from outside in the same turn, the switch is not named, as before.
 3. **The `folders` page of `ui.show` is removed** from the core and the HUD: only the refusal asked for it. A function's window still opens « Confidentialité » on the folders.
 

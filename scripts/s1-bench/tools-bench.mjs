@@ -445,7 +445,7 @@ const BENCH = [
   S("settings.set", "settings.set", "enleve ta bordure mais garde la barre des taches"),
   S("settings.set", ["settings.set", "settings.get"], "j'aimerais jarvis dans une fenetre normale"),
   // The mode just changed: neither undone nor asked again.
-  S("(none)", [], "Repasse en fenêtré.", [], { after: step("settings.set", { key: "displayMode", value: "windowed" }, 'displayMode was "fullscreen", now "windowed"') }),
+  S("(none)", [], "Repasse en fenêtré.", [], { after: step("settings.set", { key: "displayMode", value: "windowed" }, 'displayMode was "fullscreen", now "windowed"; no window was opened') }),
   S("settings.set", ["settings.set", "settings.get"], "Mets-toi en mode fenêtré."),
   S("settings.set", ["settings.set", "settings.get"], "Coupe ta voix, réponds-moi par écrit maintenant."),
   S("settings.set", ["settings.set", "settings.get"], "Active le mode réflexion."),

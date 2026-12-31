@@ -369,10 +369,16 @@ impl SettingsControl for Orchestrator {
             after,
         } = change;
         let before = self.current(setting);
+        // Said, or the model would take the change for seen from the orb.
+        let unopened = if setting.of_window {
+            "; no window was opened"
+        } else {
+            ""
+        };
         // Not for the profile, which changes after the answer: asking for the
         // one in use cancels a pending change.
         if before == after && !matches!(&value, NewValue::Profile(_)) {
-            return Ok(format!("{} is already {after}", setting.key));
+            return Ok(format!("{} is already {after}{unopened}", setting.key));
         }
         match value {
             NewValue::Core(pointer, value) => {
@@ -428,7 +434,10 @@ impl SettingsControl for Orchestrator {
             }
         }
         self.tell_changed(setting, &before, &after);
-        Ok(format!("{} was {before}, now {after}", setting.key))
+        Ok(format!(
+            "{} was {before}, now {after}{unopened}",
+            setting.key
+        ))
     }
 }
 
