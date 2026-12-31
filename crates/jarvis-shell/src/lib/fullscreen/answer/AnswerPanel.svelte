@@ -84,7 +84,7 @@
   placement="center"
   title={request ?? texts.answer.region}
   titleLang={request === null ? undefined : lang}
-  privacy={split && sources.some((s) => s.searched) ? texts.answer.webNote : null}
+  privacy={split && sources.some((source) => source.url !== null) ? texts.answer.webNote : null}
   aside={split ? { title: texts.answer.sources, content: list } : undefined}
   motion={AT_REST}
   {onclose}

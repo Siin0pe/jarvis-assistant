@@ -126,7 +126,6 @@ describe("the answer opened large", () => {
     showModalOpens();
     const { turn, clock } = await turnAt("activity_turn", 20_000);
     turn.text = "Le délai est en cause [2].";
-    turn.steps[0]!.call!.pluginId = "jarvis.websearch";
     const root = render(Answer, { turn, clock, reducedMotion: true });
     find(root, ".see-sources").click();
     flushSync();
@@ -142,14 +141,17 @@ describe("the answer opened large", () => {
     expect(document.activeElement).toBe(pages[1]);
   });
 
-  it("says nothing of the web when another function read the pages", async () => {
+  it("says nothing of the web for pages of this computer only", async () => {
     showModalOpens();
     const { turn, clock } = await turnAt("activity_turn", 20_000);
+    for (const step of turn.steps) {
+      for (const part of step.result?.content ?? []) if (part.type === "resource_link") part.uri = "http://127.0.0.1/page";
+    }
     const root = render(Answer, { turn, clock, reducedMotion: true });
     find(root, ".see-sources").click();
     flushSync();
     const aside = find(document.body, "dialog .aside");
-    expect(aside.querySelector(".sources a")).not.toBeNull();
+    expect(aside.querySelector(".sources li")).not.toBeNull();
     expect(aside.textContent).not.toContain(texts.answer.webNote);
   });
 
