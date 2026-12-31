@@ -94,7 +94,7 @@ impl GoogleServer {
             .ok_or_else(|| format!("no endpoint for the account {account}"))
     }
 
-    async fn all_tools(&self, cancel: &CancellationToken) -> Result<Vec<Tool>, String> {
+    pub(crate) async fn all_tools(&self, cancel: &CancellationToken) -> Result<Vec<Tool>, String> {
         let mut guard = self.inner.tools.lock().await;
         if let Some(tools) = guard.as_ref() {
             return Ok(tools.clone());

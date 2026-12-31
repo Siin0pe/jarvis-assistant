@@ -16,6 +16,10 @@ mod object_lookup;
 mod offered;
 mod servers;
 mod slides;
+#[cfg(test)]
+mod test_server;
+#[cfg(test)]
+mod tests;
 mod texts;
 mod translated;
 

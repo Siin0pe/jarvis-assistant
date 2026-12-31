@@ -14,7 +14,7 @@ use jarvis_core::{
 };
 use jarvis_protocol::{
     CallCard, CallObject, CallRefusal, CardDetail, CatalogueId, Lang, MailUse, McpSession,
-    ObjectKind, ObjectTool, PermissionSettings, PluginId, ProcessExit, ToolAsk, ToolCall,
+    ObjectKind, ObjectTool, PermissionSettings, PluginId, Prepared, ProcessExit, ToolAsk, ToolCall,
     ToolCallId, ToolContent, ToolEffect, ToolOutcome, ToolPolicy, ToolResult, ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
@@ -57,6 +57,12 @@ pub(crate) struct DriveSession {
     lookup_tools: &'static [&'static str],
     reader: ObjectTool,
     refuses: fn(&ToolCall) -> Option<CallRefusal>,
+    prepare: fn(&ToolCall, Option<&str>) -> Option<Prepared>,
+    hold_prepare: Option<(Arc<Notify>, Arc<Mutex<Option<CancellationToken>>>)>,
+}
+
+fn no_prepare(_call: &ToolCall, _object: Option<&str>) -> Option<Prepared> {
+    None
 }
 
 impl DriveSession {
@@ -84,6 +90,8 @@ impl DriveSession {
                 kind: ObjectKind::File,
             },
             refuses: |_| None,
+            prepare: no_prepare,
+            hold_prepare: None,
         }
     }
 
@@ -99,6 +107,25 @@ impl DriveSession {
     /// Refuses what `refuses` gives a refusal for.
     pub(crate) fn refusing(mut self, refuses: fn(&ToolCall) -> Option<CallRefusal>) -> Self {
         self.refuses = refuses;
+        self
+    }
+
+    /// Prepares a card, refusal or lookup as a `prepareCards` plugin does.
+    pub(crate) fn preparing(
+        mut self,
+        prepare: fn(&ToolCall, Option<&str>) -> Option<Prepared>,
+    ) -> Self {
+        self.prepare = prepare;
+        self
+    }
+
+    /// Holds `prepare` until its token is cancelled.
+    pub(crate) fn holding_prepare(
+        mut self,
+        reached: Arc<Notify>,
+        token: Arc<Mutex<Option<CancellationToken>>>,
+    ) -> Self {
+        self.hold_prepare = Some((reached, token));
         self
     }
 }
@@ -132,6 +159,28 @@ impl McpSession for DriveSession {
             title: format!("{} « {name} »", call.tool),
             detail: CardDetail::Text("détail".to_owned()),
         })
+    }
+
+    async fn prepare(
+        &self,
+        call: &ToolCall,
+        object: Option<&str>,
+        _lang: Lang,
+        cancel: CancellationToken,
+    ) -> Option<Prepared> {
+        if let Some((reached, token)) = &self.hold_prepare {
+            *token.lock() = Some(cancel.clone());
+            reached.notify_one();
+            cancel.cancelled().await;
+            return Some(Prepared {
+                refusal: Some(CallRefusal::Always(
+                    "the action's card could not be prepared, so it was refused".to_owned(),
+                )),
+                card: None,
+                lookup: None,
+            });
+        }
+        (self.prepare)(call, object)
     }
 
     async fn object(
