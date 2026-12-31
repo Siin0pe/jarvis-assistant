@@ -306,9 +306,6 @@
 </section>
 
 <style>
-  section {
-  }
-
   h2 {
     margin: 0;
   }
