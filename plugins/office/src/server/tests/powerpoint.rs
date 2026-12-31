@@ -79,10 +79,8 @@ async fn pptx_edit_dispatches_a_replacement_and_an_insertion() {
                 "pptx.edit",
                 Some(json!({
                     "document": "Présentation.pptx",
-                    "action": "replace",
                     "slide": 1,
-                    "find": "old",
-                    "replace": "new"
+                    "change": { "kind": "replace", "find": "old", "replace": "new", "which": "all" }
                 })),
             ),
             CancellationToken::new(),
@@ -95,10 +93,8 @@ async fn pptx_edit_dispatches_a_replacement_and_an_insertion() {
                 "pptx.edit",
                 Some(json!({
                     "document": "Présentation.pptx",
-                    "action": "insert",
                     "slide": 1,
-                    "shape": 2,
-                    "text": "hello"
+                    "change": { "kind": "insert", "shape": 2, "text": "hello" }
                 })),
             ),
             CancellationToken::new(),
@@ -116,23 +112,20 @@ async fn pptx_edit_dispatches_a_replacement_and_an_insertion() {
 async fn pptx_edit_refuses_an_insertion_without_a_shape() {
     let (powerpoint, edited) = FakePowerPoint::new();
     let server = OfficeServer::new(FakeWord::empty(), powerpoint, FakeExcel::empty());
-    let response = server
+    let error = server
         .dispatch(
             request(
                 "pptx.edit",
                 Some(json!({
                     "document": "Présentation.pptx",
-                    "action": "insert",
                     "slide": 1,
-                    "text": "hello"
+                    "change": { "kind": "insert", "text": "hello" }
                 })),
             ),
             CancellationToken::new(),
         )
         .await
-        .expect("the refusal is a tool result");
-    let result = complete(response);
-    assert_eq!(result.is_error, Some(true));
-    assert!(text_of(&result).contains("shape is required"), "{result:?}");
+        .expect_err("the shape is required");
+    assert!(error.message.contains("missing field `shape`"), "{error:?}");
     assert!(edited.lock().is_empty());
 }

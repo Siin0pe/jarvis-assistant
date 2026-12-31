@@ -396,3 +396,28 @@ fn a_file_that_is_not_a_package_is_refused() {
     let error = read(text_of(&path)).expect_err("the package is refused");
     assert!(matches!(&error, OfficeError::Document { .. }), "{error:?}");
 }
+
+#[test]
+fn a_first_replacement_changes_both_drawings_of_a_text_box() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let drawing = r"<w:txbxContent><w:p><w:r><w:t>un</w:t></w:r></w:p></w:txbxContent>";
+    let body = format!(
+        r#"<w:p><w:r><mc:AlternateContent xmlns:mc="mc"><mc:Choice>{drawing}</mc:Choice><mc:Fallback>{drawing}</mc:Fallback></mc:AlternateContent></w:r></w:p>"#
+    );
+    let path =
+        fixture::write(dir.path(), &fixture::document(&body)).expect("the fixture is written");
+    edit_at(
+        text_of(&path),
+        &Edit::Replace {
+            find: "un".to_owned(),
+            replace: "deux".to_owned(),
+            which: Occurrences::First,
+        },
+        &CancellationToken::new(),
+        DATE.to_owned(),
+    )
+    .expect("the edit applies");
+    let part = String::from_utf8(fixture::part(&path, WORD_PART).expect("the fixture is read"))
+        .expect("UTF-8");
+    assert_eq!(part.matches(">deux<").count(), 2, "{part}");
+}

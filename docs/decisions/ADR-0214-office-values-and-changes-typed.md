@@ -16,12 +16,13 @@
 3. **`docx` and `pptx` edits take `change: {kind, …}`**, parsed into one variant per kind: a missing field is refused by name.
 4. **A replacement requires `which: "all" | "first"`.**
 
-The closed lists sit inside an object of the schema.
+The closed lists sit inside an object of the schema, and `content` and `change` are refused unless they are objects: the card reads the value inside.
 
 ## Consequences
 
 - « 12,5 » is written as a number; « 1,000 » said to be a number is one.
 - The schema lists only `kind` or `type` and `value` as required: the plugin refuses the rest.
+- In a closed file, « first » is the first occurrence the plugin can change: it passes over a text in a tracked insertion, an inline content control, a field, or a Word run holding a tab or a line break, as « all » does.
 - Not measured: calls refused with a real model.
 
 ## Rejected

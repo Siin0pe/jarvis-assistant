@@ -20,11 +20,36 @@ pub(super) fn replace_in(
     which: Occurrences,
     mark: &mut Mark,
 ) -> usize {
-    let mut changed = 0;
     let mut left = which.limit();
-    for_each_paragraph(root, &mut |paragraph| {
-        changed += replace_in_container(paragraph, find, replace, &mut left, mark);
-    });
+    replace_below(root, find, replace, &mut left, mark)
+}
+
+/// Replaces under `element` in the order of [`for_each_paragraph`], the two
+/// drawings of a text box taking the same occurrences.
+fn replace_below(
+    element: &mut Element,
+    find: &str,
+    replace: &str,
+    left: &mut usize,
+    mark: &mut Mark,
+) -> usize {
+    if element.name == "mc:AlternateContent" {
+        let before = *left;
+        let mut changed = 0;
+        for branch in element.elements_mut() {
+            let mut own = before;
+            changed = replace_below(branch, find, replace, &mut own, mark).max(changed);
+            *left = own.min(*left);
+        }
+        return changed;
+    }
+    let mut changed = 0;
+    if element.name == WordElement::Paragraph.as_str() {
+        changed += replace_in_container(element, find, replace, left, mark);
+    }
+    for child in element.elements_mut() {
+        changed += replace_below(child, find, replace, left, mark);
+    }
     changed
 }
 

@@ -11,7 +11,8 @@ pub(super) fn text_of(shape: &Element) -> Option<String> {
 }
 
 /// Replaces at most `left` occurrences of `find` in the paragraphs under
-/// `element`, in order, a shape's second drawing included. How many there were.
+/// `element`, in order; the two drawings of a shape take the same ones. How many
+/// there were.
 pub(super) fn replace_in(
     element: &mut Element,
     find: &str,
@@ -20,6 +21,17 @@ pub(super) fn replace_in(
 ) -> usize {
     if element.local_name() == "p" {
         return replace_in_paragraph(element, find, replace, left);
+    }
+    if element.local_name() == "AlternateContent" {
+        // Each branch draws the same content.
+        let before = *left;
+        let mut changed = 0;
+        for branch in element.elements_mut() {
+            let mut own = before;
+            changed = replace_in(branch, find, replace, &mut own).max(changed);
+            *left = own.min(*left);
+        }
+        return changed;
     }
     element
         .elements_mut()

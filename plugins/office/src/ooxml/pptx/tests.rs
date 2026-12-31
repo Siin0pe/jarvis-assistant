@@ -172,8 +172,14 @@ fn a_replacement_may_delete_break_a_line_or_hold_what_it_replaces() {
     assert_eq!(texts(&path, 1)[3].1, "groupe groupe");
     change(&path, &replace(1, "groupe", "")).unwrap();
     assert_eq!(texts(&path, 1)[3].1, " ");
-    // Both drawings of a shape say the same.
-    change(&path, &replace(1, "double", "unique")).unwrap();
+    // Both drawings of a shape say the same, even for the first occurrence.
+    let first = PresentationEdit::Replace {
+        slide: 1,
+        find: "double".to_owned(),
+        replace: "unique".to_owned(),
+        which: Occurrences::First,
+    };
+    change(&path, &first).unwrap();
     assert_eq!(xml(&path).matches("<a:t>unique</a:t>").count(), 2);
 }
 

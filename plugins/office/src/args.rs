@@ -2,12 +2,26 @@
 //! `deny_unknown_fields` before anything touches an application (ADR-0007).
 
 use jarvis_protocol::connection::{is_invisible, reorders_text};
-use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer};
+use serde_json::{Map, Value};
 
 use crate::edit::{Edit, Occurrences};
 use crate::error::OfficeError;
 use crate::excel::{Area, CellContent, CellValue, CellWrite, check_cell, check_range};
 use crate::powerpoint::PresentationEdit;
+
+/// A `content` or a `change`, which must be an object: serde would also take an
+/// array of its fields in order, where the card's `{/content/value}` shows
+/// nothing.
+fn object<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: DeserializeOwned,
+{
+    let fields = Map::<String, Value>::deserialize(deserializer)?;
+    T::deserialize(Value::Object(fields)).map_err(serde::de::Error::custom)
+}
 
 /// What `docx.read` takes.
 #[derive(Debug, Deserialize)]
@@ -29,6 +43,7 @@ pub(crate) struct EditArgs {
     /// The document's window name, or its full path.
     pub(crate) document: String,
     /// The change to make.
+    #[serde(deserialize_with = "object")]
     change: Edit,
 }
 
@@ -60,6 +75,7 @@ pub(crate) struct FileEditArgs {
     /// The file's full path.
     pub(crate) path: String,
     /// The change to make.
+    #[serde(deserialize_with = "object")]
     change: Edit,
 }
 
@@ -146,6 +162,7 @@ pub(crate) struct PptxEditArgs {
     /// The slide's number, 1-based.
     slide: i32,
     /// The change to make.
+    #[serde(deserialize_with = "object")]
     change: SlideChange,
 }
 
@@ -192,6 +209,7 @@ pub(crate) struct PptxFileEditArgs {
     /// The slide's number, 1-based.
     slide: i32,
     /// The change to make.
+    #[serde(deserialize_with = "object")]
     change: SlideChange,
 }
 
@@ -335,6 +353,7 @@ pub(crate) struct XlsxWriteArgs {
     /// The cell's `A1` address.
     cell: String,
     /// The value to write.
+    #[serde(deserialize_with = "object")]
     content: CellInput,
 }
 
@@ -395,6 +414,7 @@ pub(crate) struct XlsxFileWriteArgs {
     /// The cell's `A1` address.
     cell: String,
     /// The value to write.
+    #[serde(deserialize_with = "object")]
     content: CellInput,
 }
 

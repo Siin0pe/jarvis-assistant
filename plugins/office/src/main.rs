@@ -183,9 +183,9 @@ mod tests {
             assert!(tool(name).receipt.is_some(), "{name}");
         }
         for (name, target, content) in [
-            ("xlsx.write", "{/document}", "{/value}"),
+            ("xlsx.write", "{/document}", "{/content/value}"),
             ("xlsx.write_formula", "{/document}", "{/formula}"),
-            ("xlsx.write_file", "{/path}", "{/value}"),
+            ("xlsx.write_file", "{/path}", "{/content/value}"),
             ("xlsx.write_formula_file", "{/path}", "{/formula}"),
         ] {
             let summary = tool(name).summary.as_ref().expect("a summary");

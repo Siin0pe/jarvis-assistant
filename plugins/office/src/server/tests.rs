@@ -77,9 +77,7 @@ async fn docx_edit_dispatches_the_plan() {
                 "docx.edit",
                 Some(json!({
                     "document": "Rapport.docx",
-                    "action": "replace",
-                    "find": "old",
-                    "replace": "new"
+                    "change": { "kind": "replace", "find": "old", "replace": "new", "which": "all" }
                 })),
             ),
             CancellationToken::new(),

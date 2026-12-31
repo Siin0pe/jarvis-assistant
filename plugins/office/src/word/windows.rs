@@ -174,6 +174,8 @@ impl Document for WordDocument {
                     ("FindText", Value::string(&pattern)),
                     ("ReplaceWith", Value::string(&replacement)),
                     ("Replace", Value::integer(scope)),
+                    // Word keeps the direction of the user's last search.
+                    ("Forward", Value::boolean(true)),
                     ("Wrap", Value::integer(WD_FIND_STOP)),
                 ],
             )?

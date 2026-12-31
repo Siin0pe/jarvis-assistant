@@ -485,3 +485,20 @@ fn xlsx_writes_refuse_hidden_reordering_and_control_characters_but_keep_emoji() 
         );
     }
 }
+
+#[test]
+fn a_content_or_a_change_given_as_an_array_is_refused() {
+    let content = parse_json_object::<XlsxWriteArgs>(args(json!({
+        "document": "a.xlsx",
+        "sheet": "Feuille1",
+        "cell": "A1",
+        "content": ["text", "hidden from the card"]
+    })));
+    assert!(content.is_err());
+
+    let change = parse_json_object::<EditArgs>(args(json!({
+        "document": "a.docx",
+        "change": ["insert", "x"]
+    })));
+    assert!(change.is_err());
+}
