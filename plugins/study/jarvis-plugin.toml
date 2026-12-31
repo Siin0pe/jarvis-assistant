@@ -7,9 +7,8 @@
 # permission gate canonicalizes it and applies the protected folders. The
 # quiz keeps its questions and score in memory only and writes nothing: none
 # of its tools has a confirmation reason, so none asks a card by default.
-# A PDF attached to a request is read with `study.read_course` (`opens`,
-# ADR-0126); a Word or a PowerPoint file with Bureautique, or by the model's
-# own call when Bureautique was turned off.
+# `study.read_course` opens a PDF (`opens`); the model picks the tool for an
+# attached file (ADR-0222).
 # The revision cards are its own record, `cards.json` in its folder: decks of
 # questions and answers reviewed on the Leitner system, through its tools and
 # its window (`window/`), which lists the decks and the cards due today,
