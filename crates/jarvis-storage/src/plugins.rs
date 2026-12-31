@@ -1,12 +1,13 @@
 //! The build's plugins on disk (spec §6.4): one folder per plugin, holding
-//! its `jarvis-plugin.toml` and its skills. Read here once at start and given
+//! its `jarvis-plugin.toml`, its skills and its icon. Read here once at start and given
 //! to the core, which reads no file (ADR-0023).
 //!
 //! A manifest says what the permission gate knows about each tool, so it is
 //! untrusted input: parsed with the protocol's checks, and every file read
 //! must resolve inside its plugin's own folder. A plugin that fails any of
-//! this is refused whole; the others are still read. A folder that holds no
-//! manifest at all is no plugin: it is set aside, not refused.
+//! this is refused whole; the others are still read. The icon alone is left
+//! out and its plugin kept (ADR-0215). A folder that holds no manifest at all
+//! is no plugin: it is set aside, not refused.
 
 use std::collections::HashMap;
 use std::fs::{self, File};

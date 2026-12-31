@@ -35,7 +35,7 @@
   @media (forced-colors: active) {
     .drawing {
       forced-color-adjust: none;
-      background-color: CanvasText;
+      background-color: ButtonText;
     }
   }
 </style>
