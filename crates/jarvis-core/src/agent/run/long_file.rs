@@ -90,6 +90,9 @@ pub(super) struct Reading {
     /// Whether the turn opens another file than the one at hand, as far as
     /// is known: in the same plan, or before it.
     several: bool,
+    /// Whether the request has several files attached, which the model may
+    /// open one step at a time.
+    attached: bool,
     /// The files the turn opened, short ones and images included.
     opened: Vec<String>,
     /// The bytes of one part.
@@ -145,11 +148,21 @@ impl Reading {
             room: 0,
             files: 0,
             several: false,
+            attached: context
+                .turn
+                .input
+                .attachments()
+                .is_some_and(|files| files.paths().len() > 1),
             opened: Vec::new(),
             part: PromptBudget::of_ctx_size(context.profile.ctx_size).part_bytes(),
             left: TURN_MAX_BYTES,
             known: Vec::new(),
-            needs: None,
+            // Files sent alone name no line: the earlier requests' are not
+            // theirs.
+            needs: input_text(&context.turn.input)
+                .trim()
+                .is_empty()
+                .then_some(Needs::File),
         }
     }
 
@@ -162,7 +175,7 @@ impl Reading {
     /// The plan about to run opens `files` files, which share the room.
     pub(super) const fn expect(&mut self, files: usize) {
         self.files = files;
-        self.several = files > 1;
+        self.several = files > 1 || self.attached;
     }
 
     /// Makes `result`, that of `call`, fit the request when it is the text of a

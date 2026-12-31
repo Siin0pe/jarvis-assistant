@@ -475,3 +475,38 @@ async fn many_lines_leave_the_notes_their_half_of_the_room() {
         lines.len()
     );
 }
+
+/// Files sent alone name no line: those of an earlier request are not theirs.
+#[tokio::test]
+async fn files_sent_alone_are_not_asked_which_lines_they_name() {
+    let mut answers = found_in(5);
+    answers.push(says(&["Voilà."]));
+    let model = after_reading(answers);
+    run(
+        &agent(&model, &reader(&minutes(1_500)), &Arc::new(opening())),
+        with_files("", &[NOTES]),
+    )
+    .await;
+
+    // The call, the parts and the answer.
+    assert_eq!(model.requests().len(), 7);
+}
+
+/// The model opens one file at a time: the other may still be asked about.
+#[tokio::test]
+async fn lines_of_one_attached_file_come_with_notes_while_another_is_unread() {
+    let mut answers = vec![says(&["FIRST 3"]), says(&["LINES"])];
+    answers.extend(found_in(5));
+    answers.push(says(&["Voilà."]));
+    let model = after_reading(answers);
+    run(
+        &agent(&model, &reader(&minutes(1_500)), &Arc::new(opening())),
+        with_files(
+            "donne les 3 premieres lignes de l'un",
+            &[NOTES, r"C:\Users\me\b.docx"],
+        ),
+    )
+    .await;
+
+    assert_eq!(parts(&model).len(), 5);
+}
