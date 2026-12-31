@@ -466,7 +466,7 @@ async fn a_read_the_gate_refuses_takes_no_share_of_the_room() {
     .await;
     assert_eq!(tools.called(), ["files.read"]);
     let requests = model.requests();
-    assert_eq!(requests.len(), 1, "read in parts");
+    assert_eq!(requests.len(), 2, "read in parts");
     assert!(text.len() > 32_000 && text.len() < 36_000, "{}", text.len());
 }
 
