@@ -131,7 +131,9 @@
     overflow-wrap: anywhere;
   }
 
+  /* Never shrunk by a long title: `10` would break in two. */
   .number {
+    flex: none;
     align-self: flex-start;
     color: var(--color-text-muted);
   }
