@@ -21,7 +21,7 @@
 - The drawing is one colour: its own colours are not shown.
 - The HUD's CSP is unchanged (`img-src` already allows `data:`).
 - The signed list's `icon` is the file's name, not the drawing: showing an offered plugin's icon before its installation is decided with the list's reader.
-- The installers and the packages hold the file. `PROTOCOL_VERSION` is 102.
+- The installers and the packages hold the file. `PROTOCOL_VERSION` is 103.
 
 ## Set aside
 
