@@ -7,15 +7,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 use async_trait::async_trait;
-use jarvis_core::{BuiltinPlugin, Clock};
+use jarvis_core::{BuiltinPlugin, Clock, PathLookup, PathResolver};
 use jarvis_protocol::{
     CallCard, CallRefusal, ConnectError, Connection, ConnectionId, ConnectionMetadata,
     ConnectionStore, ConnectionUrl, HomeSurface, Lang, Localized, McpConnector, McpLauncher,
-    McpServerSpec, McpSession, NextEventRequest, NoticeSender, PLUGIN_API, PathLookup,
-    PathResolver, PermissionSettings, PermissionStore, PluginEngineSpec, PluginId, PluginManifest,
-    PluginMeta, PluginPermission, PluginStore, ProcessExit, RecordedSettings, SecretValues,
-    SettingDecl, SettingValue, StoreError, Timestamp, ToolCall, ToolOutcome, ToolResult, ToolSpec,
-    TurnId, UpcomingItem,
+    McpServerSpec, McpSession, NextEventRequest, NoticeSender, PLUGIN_API, PermissionSettings,
+    PermissionStore, PluginEngineSpec, PluginId, PluginManifest, PluginMeta, PluginPermission,
+    PluginStore, ProcessExit, RecordedSettings, SecretValues, SettingDecl, SettingValue,
+    StoreError, Timestamp, ToolCall, ToolOutcome, ToolResult, ToolSpec, TurnId, UpcomingItem,
 };
 use parking_lot::Mutex;
 use serde_json::json;

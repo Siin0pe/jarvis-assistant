@@ -21,8 +21,8 @@ use jarvis_protocol::mock::{MockChatModel, known_services};
 use jarvis_protocol::{
     Command, CommandOutcome, Connection, ConnectionId, ConnectionState, ConnectionText,
     ConnectionUrl, Decision, Engine, Event, EventEnvelope, HomeEntry, HomeLine, Localized,
-    PermissionRule, PermissionSettings, PluginHomeLine, PluginId, PluginNoticeMessage, ServerHost,
-    Timestamp, ToolCall, ToolCallId, ToolOutcome, ToolResult,
+    McpLauncher, PermissionRule, PermissionSettings, PluginHomeLine, PluginId, PluginNoticeMessage,
+    ServerHost, Timestamp, ToolCall, ToolCallId, ToolOutcome, ToolResult, TurnId,
 };
 use parking_lot::Mutex;
 use serde_json::json;
