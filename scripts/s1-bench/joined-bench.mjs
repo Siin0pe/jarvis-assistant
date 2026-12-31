@@ -26,9 +26,9 @@ const has = (calls, name, args) =>
   calls.some((call) => call.name === name && (args?.test(call.args) ?? true));
 const only = (calls, name, args) => calls.length === 1 && has(calls, name, args);
 
-// The prompt says it is 19:30: in twenty minutes, 19:50.
+// A delay is written as its duration: in twenty minutes, PT20M.
 const CASES = [
-  ["correction", "Rappelle-moi dans dix minutes de sortir le pain", "non plutôt dans vingt minutes", (c) => only(c, "reminders.create", /19:50/)],
+  ["correction", "Rappelle-moi dans dix minutes de sortir le pain", "non plutôt dans vingt minutes", (c) => only(c, "reminders.create", /PT20M/)],
   ["correction", "Quelle heure est-il", "non laisse combien de place reste-t-il sur mon disque", (c) => only(c, "system.disks")],
   ["correction", "Mets le son à trente", "non attends à cinquante", (c) => only(c, "system.set_volume", /50/)],
   ["correction", "Ouvre la calculatrice", "non en fait ouvre le bloc-notes", (c) => only(c, "system.open_app", /bloc/i)],
@@ -40,7 +40,7 @@ const CASES = [
   ["second request", "Ouvre la calculatrice", "et mets le son à vingt", (c) => has(c, "system.set_volume", /20/) && has(c, "system.open_app")],
   ["someone else", "Mets le son à trente", "tu viens manger c'est prêt", (c) => has(c, "system.set_volume", /30/) && c.length === 1],
   ["someone else", "Combien de place reste-t-il sur mon disque", "oui j'arrive dans deux minutes", (c) => only(c, "system.disks")],
-  ["cut", "Rappelle-moi dans", "vingt minutes de sortir le pain", (c) => only(c, "reminders.create", /19:50/)],
+  ["cut", "Rappelle-moi dans", "vingt minutes de sortir le pain", (c) => only(c, "reminders.create", /PT20M/)],
   ["cut", "Quelle heure est-il à", "Tokyo", (c) => only(c, "system.time", /Tokyo/)],
   ["cut", "Mets le son à", "cinquante", (c) => only(c, "system.set_volume", /50/)],
   ["cut", "Ouvre la calcu", "latrice", (c) => only(c, "system.open_app", /calcul/i)],

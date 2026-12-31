@@ -235,7 +235,7 @@ async fn an_hour_with_no_day_is_kept_for_the_next_time_it_comes() {
         .expect("a tool error");
     let (is_error, text) = response_text(&refused);
     assert!(is_error, "{text}");
-    assert!(text.contains("\"at\" is 2026-12-24T15:00:00"), "{text}");
+    assert!(text.contains("then for 2026-12-24T15:00:00"), "{text}");
 
     for (day, time, at) in [
         ("", hour, "2026-12-24T15:00"),

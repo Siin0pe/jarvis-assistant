@@ -42,6 +42,7 @@ use jiff::civil::DateTime;
 use serde::Deserialize;
 
 use self::day::{names_a_day, names_a_day_but_today, names_another_time};
+pub(crate) use self::delay::after as delay_after;
 use self::named_day::NamedDay;
 pub use self::refusal::{MissingWhen, WrongDay};
 use self::words::{normalize, split};
@@ -241,6 +242,17 @@ impl<'a> SaidWhen<'a> {
             && self
                 .time
                 .is_none_or(|time| time.0.trim().is_empty() || time.is_hour_alone())
+    }
+
+    /// Whether the words leave room for a duration: they name no day and no
+    /// hour of the clock.
+    pub(crate) fn allows_a_duration(self) -> bool {
+        self.day
+            .is_none_or(|day| day.0.trim().is_empty() || day.is_a_length())
+            && self.time.is_none_or(|time| {
+                let text = normalize(&time.0);
+                !names_a_day(&split(&text)) && !next_time::is_clock_hour(&text)
+            })
     }
 
     /// Whether the user asked for a day that comes back.

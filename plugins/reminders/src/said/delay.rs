@@ -65,7 +65,7 @@ fn is_the_hour_of(minutes: u64, at: DateTime) -> bool {
 }
 
 /// The moment `length` after `now`, to the second.
-pub(super) fn after(now: &ZonedDateTime, length: Duration) -> Option<ZonedDateTime> {
+pub(crate) fn after(now: &ZonedDateTime, length: Duration) -> Option<ZonedDateTime> {
     let at = now.checked_add(length).ok()?;
     at.checked_sub(i64::from(at.subsec_nanosecond()).nanoseconds())
         .ok()

@@ -25,8 +25,8 @@ const NOTHING_SAID: &str = "Not run: what the user said did not come with this c
 /// What the model reads for a day the user did not say. It never repeats it.
 const DAY_NOT_SAID: &str = "Not run: the user never said the day you wrote in daySaid. Nothing was \
      created or changed. Copy there the user's own words for the day, or leave it empty when they gave none: \
-     \"at\" is then the next time that hour comes, today when it is still ahead; a change of an \
-     existing reminder keeps its day in \"at\". Call the tool again now, without asking.";
+     \"day\" is then empty too, and the hour is the next time it comes; a change of an existing \
+     reminder keeps its day. Call the tool again now, without asking.";
 
 /// Checks the call of `tool` with `arguments` against `turns`, what the user
 /// said, the newest first, and writes there the user's own words for the day
@@ -64,7 +64,9 @@ pub(crate) fn check(
         Moved::Rewrite { words, keeps_at } => {
             arguments.insert(delay::TIME_SAID.to_owned(), Value::String(words));
             if !keeps_at {
-                arguments.remove("at");
+                for date in ["at", "day", "time"] {
+                    arguments.remove(date);
+                }
             }
             Ok(())
         }

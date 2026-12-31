@@ -18,10 +18,18 @@ pub(crate) struct CreateArgs {
     /// reminders window creates a reminder directly.
     #[serde(default)]
     pub(crate) time_said: Option<SaidTime>,
+    /// The day, as a code (`day_code`).
+    #[serde(default)]
+    pub(crate) day: String,
+    /// The hour (`15:00`) or a duration from now (`PT10M`).
+    #[serde(default)]
+    pub(crate) time: String,
     /// What the user asked to be reminded of.
     pub(crate) text: String,
-    /// The first occurrence, as local date and time.
-    pub(crate) at: String,
+    /// The first occurrence, as local date and time: the reminders window
+    /// writes it, the model gives `day` and `time`.
+    #[serde(default)]
+    pub(crate) at: Option<String>,
     /// Its IANA time zone; the system's when left out.
     #[serde(default)]
     pub(crate) time_zone: Option<String>,
@@ -53,10 +61,16 @@ pub(crate) struct UpdateArgs {
     /// The user's own words that give the new time or delay.
     #[serde(default)]
     pub(crate) time_said: Option<SaidTime>,
+    /// The new day, as a code (`day_code`); empty keeps it.
+    #[serde(default)]
+    pub(crate) day: String,
+    /// The new hour or a duration from now; empty keeps it.
+    #[serde(default)]
+    pub(crate) time: String,
     /// A new text.
     #[serde(default)]
     pub(crate) text: Option<String>,
-    /// A new first occurrence, as local date and time.
+    /// A new first occurrence, as local date and time, from the window.
     #[serde(default)]
     pub(crate) at: Option<String>,
     /// A new IANA time zone.

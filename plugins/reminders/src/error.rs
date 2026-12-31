@@ -21,8 +21,8 @@ pub enum RemindersError {
     #[error(
         "nothing was changed: timeSaid adds or removes time, and does not say clearly how much. \
          If the user gave a number, call the tool again now with timeSaid \"rajoute 5 minutes\" or \
-         \"enlève 5 minutes\", with their number and no daySaid. If they gave a new day or a new hour, write the new \
-         date in \"at\" and leave timeSaid empty. If they gave no number, ask them how much."
+         \"enlève 5 minutes\", with their number and no daySaid. If they gave a new day or a new hour, write them in \
+         \"day\" and \"time\" and leave timeSaid empty. If they gave no number, ask them how much."
     )]
     Relative,
     /// The same time added or taken off the same reminder twice for one
@@ -65,8 +65,8 @@ pub enum RemindersError {
     /// model wrote today's date for « décale-le à 10 heures » (JAR-660).
     #[error(
         "nothing was changed: this reminder is on {0} and daySaid names no other day. Call the \
-         tool again now, without asking: with \"at\" on {0} if the user gave only an hour, or with \
-         the day they said in daySaid."
+         tool again now, without asking: with \"day\" empty if the user gave only an hour, or with \
+         the day they said in daySaid and \"day\"."
     )]
     EarlierDay(jiff::civil::Date),
     /// The user's words ask for a repeat, and the call gives none.
@@ -79,7 +79,7 @@ pub enum RemindersError {
     /// A change gives the user's words and no date: only a timer is counted
     /// from them.
     #[error(
-        "nothing was changed: the new date is missing. Work out \"at\" from today and the \
+        "nothing was changed: the new date is missing. Write \"day\" and \"time\" from the \
          user's words and call the tool again now, without asking."
     )]
     NoNewDate,
@@ -91,9 +91,9 @@ pub enum RemindersError {
     /// is its own, it calls again with the right date (11 of 12, against 1 of
     /// 12 when only told the date is past).
     #[error(
-        "nothing was changed: you wrote a wrong date in \"at\": {at} is past, today is {now}. \
-         The user made no mistake: work out \"at\" again from today and call the tool again now, \
-         without asking."
+        "nothing was changed: you wrote a wrong \"day\" or \"time\": {at} is past, today is \
+         {now}. The user made no mistake: write them again and call the tool again now, without \
+         asking."
     )]
     Past {
         /// The moment asked for, in the reminder's time zone.

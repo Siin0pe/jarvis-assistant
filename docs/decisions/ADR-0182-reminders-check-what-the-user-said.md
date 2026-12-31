@@ -17,6 +17,10 @@ A model writes a day the user never said, another number or unit for a delay, or
 4. **The plugin writes the time added, taken off or given whole**, from the user's words, instead of refusing the call for the model to write it again. It does the same for a day that counts from another one (« la veille »), and for the day and hour the model left out of a request that says both in one go: told to call again, it did not.
 5. **The same time is added once a turn to a reminder**, by `_meta["jarvis/turnId"]`, checked and recorded under the reminders' lock, kept in memory only.
 
+## Amendment: the model gives codes, the plugin counts the date (JAR-708)
+
+`reminders.create` and `reminders.update` no longer ask the model for `at`. They take `day` under the code `reminders.list` already reads (`today`, `tomorrow`, `+3`, `thursday`, `2026-12-31`) and `time` as `15:00` or an ISO 8601 duration (`PT10M`); one function reads the code for the three tools (`day_code.rs`), and `at` stays for the window. A code holds in any language, so no word list is added. A repeat on chosen weekdays starts on one of them. A date stands as written, so a past one is refused, and a duration is refused beside words that give a day or an hour. The word checks of decisions 2 to 4 still stand over the codes: a list goes only once a measure shows it is not needed. The trade-off: a request the model translates wrong cannot be told apart, and Jarvis says the date kept.
+
 ## Consequences
 
 - Each check exists once. A new phrasing changes the plugin alone.

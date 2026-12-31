@@ -264,7 +264,7 @@ async fn a_past_date_with_no_day_asks_the_model_for_the_words_of_the_day() {
             is_error && text.contains("is past, and daySaid is empty"),
             "{text}"
         );
-        assert!(text.contains("\"at\" is 2026-12-25T12:00:00"), "{text}");
+        assert!(text.contains("then for 2026-12-25T12:00:00"), "{text}");
         assert_eq!(stored(&server).await, [""; 0]);
     }
     // The day is given, and is not read.
@@ -307,4 +307,191 @@ async fn a_timer_still_starts_now() {
     let (is_error, text) = response_text(&done.expect("answered"));
     assert!(!is_error, "{text}");
     assert_eq!(stored(&server).await, ["2026-12-24T13:17:00"]);
+}
+
+/// The plugin counts the date from the codes, whatever language the words are
+/// in (JAR-708). Said at 13:07 on Thursday 24 December 2026.
+#[tokio::test]
+async fn the_codes_of_the_model_give_the_date_in_any_language() {
+    for (day_said, time_said, day, time, expected) in [
+        (
+            "mañana",
+            "a las 9",
+            "tomorrow",
+            "09:00",
+            "2026-12-25T09:00:00",
+        ),
+        (
+            "el jueves",
+            "a las 9",
+            "thursday",
+            "09:00",
+            "2026-12-31T09:00:00",
+        ),
+        (
+            "übermorgen",
+            "um 9 Uhr",
+            "+2",
+            "09:00",
+            "2026-12-26T09:00:00",
+        ),
+        (
+            "in drei Tagen",
+            "um 9 Uhr",
+            "+3",
+            "09:00",
+            "2026-12-27T09:00:00",
+        ),
+        ("", "a las 15", "", "15:00", "2026-12-24T15:00:00"),
+    ] {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let server = afternoon(&dir);
+        let cancel = CancellationToken::new();
+        let codes = json!({
+            "daySaid": day_said, "day": day, "timeSaid": time_said, "time": time,
+            "text": "x", "timeZone": "Europe/Paris"
+        });
+        let done = server.create(arguments(&codes), &cancel).await;
+        let (is_error, text) = response_text(&done.expect("answered"));
+        assert!(!is_error, "{day_said}: {text}");
+        assert_eq!(stored(&server).await, [expected], "{day_said}");
+    }
+}
+
+#[tokio::test]
+async fn a_change_counts_its_codes_and_keeps_what_they_leave_empty() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let server = afternoon(&dir);
+    let cancel = CancellationToken::new();
+    let weekly = json!({
+        "daySaid": "todos los lunes y jueves", "day": "", "timeSaid": "a las 19", "time": "19:00",
+        "text": "las plantas", "repeat": "weekly", "days": ["monday", "thursday"],
+        "timeZone": "Europe/Paris"
+    });
+    let done = server.create(arguments(&weekly), &cancel).await;
+    let (is_error, text) = response_text(&done.expect("answered"));
+    assert!(!is_error && text.contains("2026-12-24 19:00"), "{text}");
+    let id = server.reminders.state.lock().await.reminders[0].id.clone();
+    for (day_said, time_said, day, time, expected) in [
+        ("", "um 20 Uhr", "", "20:00", "2026-12-24T20:00:00"),
+        ("morgen", "", "tomorrow", "", "2026-12-25T20:00:00"),
+    ] {
+        let change = json!({
+            "id": id, "daySaid": day_said, "day": day, "timeSaid": time_said, "time": time
+        });
+        let done = server.update(arguments(&change), None, &cancel).await;
+        let (is_error, text) = response_text(&done.expect("answered"));
+        assert!(!is_error, "{day} {time}: {text}");
+        assert_eq!(stored(&server).await, [expected], "{day} {time}");
+    }
+}
+
+/// Said at 13:07 on Thursday 24 December 2026.
+#[tokio::test]
+async fn a_repeat_starts_on_one_of_its_days() {
+    for (day, repeat, days, expected) in [
+        (
+            "",
+            "weekly",
+            json!(["tuesday", "friday"]),
+            "2026-12-25T19:00:00",
+        ),
+        (
+            "monday",
+            "weekly",
+            json!(["monday", "thursday"]),
+            "2026-12-24T19:00:00",
+        ),
+        ("+2", "weekdays", json!([]), "2026-12-28T19:00:00"),
+    ] {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let server = afternoon(&dir);
+        let cancel = CancellationToken::new();
+        let codes = json!({
+            "daySaid": "", "day": day, "timeSaid": "a las 19", "time": "19:00",
+            "text": "x", "repeat": repeat, "days": days, "timeZone": "Europe/Paris"
+        });
+        let done = server.create(arguments(&codes), &cancel).await;
+        let (is_error, text) = response_text(&done.expect("answered"));
+        assert!(!is_error, "{day} {repeat}: {text}");
+        assert_eq!(stored(&server).await, [expected], "{day} {repeat}");
+    }
+}
+
+#[tokio::test]
+async fn codes_that_pass_over_the_words_or_the_past_are_refused() {
+    for (day_said, time_said, day, time) in [
+        ("demain", "à 15 h", "", "PT2H"),
+        ("", "à 15 h", "2026-12-23", "15:00"),
+    ] {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let server = afternoon(&dir);
+        let cancel = CancellationToken::new();
+        let codes = json!({
+            "daySaid": day_said, "day": day, "timeSaid": time_said, "time": time,
+            "text": "x", "timeZone": "Europe/Paris"
+        });
+        let done = server.create(arguments(&codes), &cancel).await;
+        let (is_error, text) = response_text(&done.expect("answered"));
+        assert!(is_error, "{day} {time}: {text}");
+        assert_eq!(stored(&server).await, [""; 0], "{day} {time}");
+    }
+}
+
+#[tokio::test]
+async fn a_changed_repeat_keeps_its_hour_and_skips_no_day() {
+    for (repeat, days, snoozed, change) in [
+        // A postponed ring is no new start.
+        (
+            "daily",
+            json!([]),
+            true,
+            json!({ "day": "tomorrow", "time": "" }),
+        ),
+        // The first Friday, not the one after the next Monday.
+        (
+            "weekly",
+            json!(["monday"]),
+            false,
+            json!({ "day": "friday", "time": "", "days": ["friday"] }),
+        ),
+        // New days with no code still start on one of them.
+        (
+            "weekly",
+            json!(["monday"]),
+            false,
+            json!({ "day": "", "time": "", "days": ["friday"] }),
+        ),
+        // The days sent again as they were leave the named day alone.
+        (
+            "weekly",
+            json!(["monday"]),
+            false,
+            json!({ "day": "friday", "time": "19:00", "days": ["monday"] }),
+        ),
+    ] {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let server = afternoon(&dir);
+        let cancel = CancellationToken::new();
+        let first = json!({
+            "daySaid": "", "day": "", "timeSaid": "a las 19", "time": "19:00",
+            "text": "x", "repeat": repeat, "days": days, "timeZone": "Europe/Paris"
+        });
+        let done = server.create(arguments(&first), &cancel).await;
+        done.expect("answered");
+        let id = server.reminders.state.lock().await.reminders[0].id.clone();
+        if snoozed {
+            let by = json!({ "id": id, "minutes": 10 });
+            let done = server.snooze(arguments(&by), &cancel).await;
+            done.expect("answered");
+        }
+        let mut change = change;
+        change["id"] = json!(id);
+        change["daySaid"] = json!("");
+        change["timeSaid"] = json!("");
+        let done = server.update(arguments(&change), None, &cancel).await;
+        let (is_error, text) = response_text(&done.expect("answered"));
+        assert!(!is_error, "{text}");
+        assert_eq!(stored(&server).await, ["2026-12-25T19:00:00"], "{change}");
+    }
 }

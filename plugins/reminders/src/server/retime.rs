@@ -8,6 +8,7 @@ use jiff::ZonedDateTime;
 use jiff::civil::DateTime;
 
 use super::args::UpdateArgs;
+use crate::day_code::{self, Moment};
 use crate::error::RemindersError;
 use crate::model::{self, Reminder, Repeat};
 use crate::said::WrongDay;
@@ -24,6 +25,83 @@ pub(super) enum NewDate {
     Counted(ZonedDateTime),
     /// The time it had, moved by what the user adds or takes off.
     Shifted(ZonedDateTime),
+}
+
+/// Writes in `arguments` the date their codes give `reminder` at `now_ms`,
+/// keeping the day or the hour they leave empty, and returns the instant a
+/// duration ends.
+///
+/// # Errors
+///
+/// [`RemindersError::Invalid`] when a code cannot be read, and the errors of
+/// the reminder's stored date or time zone.
+pub(super) fn write_at(
+    reminder: &Reminder,
+    arguments: &mut UpdateArgs,
+    now_ms: u64,
+) -> Result<Option<ZonedDateTime>, RemindersError> {
+    let repeat = arguments.repeat.unwrap_or(reminder.repeat);
+    let days = arguments.days.as_deref().unwrap_or(&reminder.days);
+    // The model sends the pattern again as it was: that is no new one.
+    let new_pattern = repeat != reminder.repeat || days != reminder.days.as_slice();
+    // New weekdays with no code still need a first day among them.
+    let restarts = new_pattern && arguments.at.is_none() && day_code::picks_weekdays(repeat, days);
+    if arguments.day.trim().is_empty() && arguments.time.trim().is_empty() && !restarts {
+        return Ok(None);
+    }
+    let zone = arguments.time_zone.as_ref().unwrap_or(&reminder.time_zone);
+    let now = model::local(now_ms, zone)?;
+    let kept = if reminder.repeat == Repeat::Once {
+        match store::next_ms(reminder)? {
+            Some(next) => model::local(next, zone)?.datetime(),
+            None => reminder.start()?,
+        }
+    } else {
+        // The rule's day and hour: a postponed ring is not a new start.
+        let start = reminder.start()?;
+        match reminder.next_after(reminder.last_rung_ms)? {
+            Some(next) => model::local(next, zone)?.date().to_datetime(start.time()),
+            None => start,
+        }
+    };
+    // Words for an hour with no code for it: the old hour would be wrong.
+    let keeps_time = !arguments.said().has_time();
+    let day = if new_pattern {
+        day_code::first_day(&arguments.day, repeat, days)
+    } else {
+        &arguments.day
+    };
+    // A new pattern is counted from today: the old rule's next date would
+    // pass over its first days.
+    let kept = if new_pattern && day_code::picks_weekdays(repeat, days) {
+        now.date().to_datetime(kept.time())
+    } else {
+        kept
+    };
+    // A weekday left out with no hour keeps the reminder's.
+    let time = if day.is_empty() && arguments.time.trim().is_empty() && keeps_time {
+        kept.time().to_string()
+    } else {
+        arguments.time.clone()
+    };
+    let moment = day_code::moment(day, &time, &now, Some(kept), keeps_time)?;
+    let Some(moment) = moment else {
+        return Ok(None);
+    };
+    let (at, ends) = match moment {
+        Moment::After(_) if !arguments.said().allows_a_duration() => {
+            return Err(day_code::duration_beside_words());
+        }
+        Moment::After(ends) => (
+            day_code::on_repeat(ends.datetime(), repeat, days),
+            (repeat == Repeat::Once).then_some(ends),
+        ),
+        // A day named for the next ring is the user's, on or off the pattern.
+        Moment::At(at) if !new_pattern && !day.is_empty() && at >= now.datetime() => (at, None),
+        Moment::At(at) => (day_code::on_repeat(at, repeat, days), None),
+    };
+    arguments.at = Some(at.to_string());
+    Ok(ends)
 }
 
 /// The date `arguments` give `reminder`, at `now_ms`.
@@ -54,8 +132,14 @@ pub(super) fn new_date(
     {
         return Err(RemindersError::Rung);
     }
+    let new_days = arguments.days.is_some() || arguments.repeat.is_some();
     if let Some(Ok(at)) = &at
         && said.leaves_the_day()
+        && !(new_days
+            && day_code::picks_weekdays(
+                arguments.repeat.unwrap_or(reminder.repeat),
+                arguments.days.as_deref().unwrap_or(&reminder.days),
+            ))
     {
         stays_on_its_day(reminder, *at, now_ms)?;
     }

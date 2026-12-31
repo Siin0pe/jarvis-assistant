@@ -38,6 +38,7 @@ use crate::store::{Change, NewReminder, Store};
 use crate::wanted::{lines, names};
 
 mod args;
+mod first;
 mod retime;
 mod tools;
 
@@ -148,31 +149,11 @@ impl RemindersServer {
         };
         let now = self.reminders.clock.now_ms();
         let local = crate::model::local(now, &zone).map_err(|error| invalid(&error))?;
-        let at = crate::model::parse_at(&arguments.at);
-        let once = arguments.repeat == Repeat::Once;
-        let delayed = if once {
-            match arguments
-                .said()
-                .delayed(&arguments.text, at.as_ref().ok().copied(), &local)
-            {
-                Ok(delayed) => delayed,
-                Err(missing) => return Ok(failure(&missing.into())),
-            }
-        } else {
-            None
+        let first = match first::date(&arguments, &local)? {
+            Ok(first) => first,
+            Err(error) => return Ok(failure(&error)),
         };
-        let at = match &delayed {
-            Some(at) => at.datetime(),
-            None => at.map_err(|error| invalid(&error))?,
-        };
-        let at = if once && delayed.is_none() {
-            match arguments.said().date(at, local.datetime()) {
-                Ok(at) => at,
-                Err(wrong) => return Ok(failure(&wrong.into())),
-            }
-        } else {
-            at
-        };
+        let (delayed, at) = (first.delayed, first.at);
         let timer = arguments.said().names_a_timer(&arguments.text);
         let new = NewReminder {
             text: arguments.text,
@@ -227,7 +208,7 @@ impl RemindersServer {
         turn: Option<&str>,
         cancel: &CancellationToken,
     ) -> Result<CallToolResponse, ErrorData> {
-        let arguments: UpdateArgs = parse_json_object(arguments)?;
+        let mut arguments: UpdateArgs = parse_json_object(arguments)?;
         if cancel.is_cancelled() {
             return Err(cancelled());
         }
@@ -246,9 +227,18 @@ impl RemindersServer {
             if added.is_some_and(|(turn, by)| self.added.lock().holds(turn, &arguments.id, by)) {
                 return Ok(failure(&RemindersError::AlreadyAdded));
             }
-            let date = match retime::new_date(reminder, &arguments, now) {
-                Ok(date) => date,
-                Err(error) => return Ok(failure(&error)),
+            let codes = retime::write_at(reminder, &mut arguments, now);
+            let words = retime::new_date(reminder, &arguments, now);
+            let date = match (codes, words) {
+                // A code read wrong counts only when the words give no date.
+                (
+                    Err(wrong),
+                    Ok(NewDate::Kept | NewDate::At(_)) | Err(RemindersError::NoNewDate),
+                )
+                | (_, Err(wrong)) => return Ok(failure(&wrong)),
+                // A duration ends at its instant, not at a local time.
+                (Ok(Some(ends)), Ok(NewDate::At(_))) => NewDate::Counted(ends),
+                (_, Ok(date)) => date,
             };
             let (at, ends) = match date {
                 NewDate::Kept => (None, None),

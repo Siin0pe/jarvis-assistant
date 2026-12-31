@@ -23,10 +23,16 @@ pub(crate) fn list() -> Vec<Tool> {
             "description": "What the user asked to be reminded of."
         })
     };
-    let at = || {
+    let day = || {
         json!({
             "type": "string",
-            "description": "The first occurrence as local date and time, for example 2026-12-10T09:00."
+            "description": "The day as a code, never a date you work out: \"today\", \"tomorrow\", \"+2\" the day after tomorrow, \"+3\" in three days, a weekday as \"thursday\", or \"2026-12-31\" only when the user gives a date. Empty when they give no day."
+        })
+    };
+    let time = || {
+        json!({
+            "type": "string",
+            "description": "The time: \"15:00\" for an hour of the day, or an ISO 8601 duration counted from now, as \"PT10M\" or \"PT1H30M\". Empty when the user gives none."
         })
     };
     let time_zone = || {
@@ -74,19 +80,20 @@ pub(crate) fn list() -> Vec<Tool> {
     vec![
         Tool::new(
             CREATE,
-            "Create a reminder, one time or repeating, or a timer (\"un minuteur de dix minutes\": the text is « Timer », or « Minuteur » for a French request, timeSaid is \"dix minutes\"). A timer starts now, never tomorrow; for one the user starts later, timeSaid holds that start too. The user's request gives the date: compute it from the current date and time Jarvis gives with it.",
+            "Create a reminder, one time or repeating, or a timer (\"un minuteur de dix minutes\": the text is « Timer », or « Minuteur » for a French request, timeSaid is \"dix minutes\"). A timer starts now, never tomorrow; for one the user starts later, timeSaid holds that start too. Give the day in day and the time in time, as their codes: Jarvis works out the date.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
                     "daySaid": day_said(),
+                    "day": day(),
                     "timeSaid": time_said(),
+                    "time": time(),
                     "text": text(),
-                    "at": at(),
                     "timeZone": time_zone(),
                     "repeat": repeat(),
                     "days": days()
                 },
-                "required": ["daySaid", "timeSaid", "text", "at"],
+                "required": ["daySaid", "day", "timeSaid", "time", "text"],
                 "additionalProperties": false
             }),
         ),
@@ -114,20 +121,21 @@ pub(crate) fn list() -> Vec<Tool> {
         ),
         Tool::new(
             UPDATE,
-            "Change a reminder's text, date, time zone or repeat. A new date or repeat starts it anew. To change how long a timer lasts (\"mets plutôt cinq minutes\"), call this with timeSaid, never cancel it to create another: it then counts from now. To add or remove time, timeSaid holds those words (\"rajoute 5 minutes\"). For a new day or hour, write at too, on the day the reminder has when the user gives only an hour.",
+            "Change a reminder's text, date, time zone or repeat. A new date or repeat starts it anew. To change how long a timer lasts (\"mets plutôt cinq minutes\"), call this with timeSaid, never cancel it to create another: it then counts from now. To add or remove time, timeSaid holds those words (\"rajoute 5 minutes\"). For a new day or hour, write day, time or both: what you leave empty is kept.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
                     "id": id(),
                     "daySaid": day_said(),
+                    "day": day(),
                     "timeSaid": time_said(),
+                    "time": time(),
                     "text": text(),
-                    "at": at(),
                     "timeZone": time_zone(),
                     "repeat": repeat(),
                     "days": days()
                 },
-                "required": ["id", "daySaid", "timeSaid"],
+                "required": ["id", "daySaid", "day", "timeSaid", "time"],
                 "additionalProperties": false
             }),
         ),
@@ -220,7 +228,7 @@ mod tests {
         assert_eq!(
             create.description.as_deref(),
             Some(
-                "Create a reminder, one time or repeating, or a timer (\"un minuteur de dix minutes\": the text is « Timer », or « Minuteur » for a French request, timeSaid is \"dix minutes\"). A timer starts now, never tomorrow; for one the user starts later, timeSaid holds that start too. The user's request gives the date: compute it from the current date and time Jarvis gives with it."
+                "Create a reminder, one time or repeating, or a timer (\"un minuteur de dix minutes\": the text is « Timer », or « Minuteur » for a French request, timeSaid is \"dix minutes\"). A timer starts now, never tomorrow; for one the user starts later, timeSaid holds that start too. Give the day in day and the time in time, as their codes: Jarvis works out the date."
             )
         );
         let properties = create.input_schema["properties"]
@@ -244,6 +252,7 @@ mod tests {
             .iter()
             .map(|value| value.as_str().expect("string"))
             .collect();
-        assert_eq!(required, ["daySaid", "timeSaid", "text", "at"]);
+        assert_eq!(required, ["daySaid", "day", "timeSaid", "time", "text"]);
+        assert!(!properties.contains_key("at"));
     }
 }

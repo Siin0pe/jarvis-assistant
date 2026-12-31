@@ -1,10 +1,10 @@
 //! The days a listing is about, counted here and never by the model, which
 //! gives them as words: it counted a weekday wrong (JAR-660).
 
-use jiff::ToSpan;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 
+use crate::day_code::day;
 use crate::error::RemindersError;
 use crate::model::millis;
 use crate::said::weekday;
@@ -64,32 +64,6 @@ impl Period {
 pub(crate) struct Bounds {
     pub(crate) start_ms: u64,
     pub(crate) end_ms: u64,
-}
-
-/// The day `said` on `today`; a weekday is the first one from `start` on.
-fn day(said: &str, today: Date, start: Date) -> Option<Date> {
-    let said = said.trim().to_lowercase();
-    if said == "today" {
-        return Some(today);
-    }
-    if said == "tomorrow" {
-        return today.tomorrow().ok();
-    }
-    if let Some(ahead) = said.strip_prefix('+') {
-        let ahead: u16 = ahead.parse().ok()?;
-        return today.checked_add(i64::from(ahead).days()).ok();
-    }
-    if let Some(weekday) = weekday::alone(&said) {
-        return start.yesterday().ok()?.nth_weekday(1, weekday).ok();
-    }
-    let date: Date = said.parse().ok()?;
-    if date >= today {
-        return Some(date);
-    }
-    // The model writes this year's 4 January at the end of December.
-    date.checked_add(1.year())
-        .ok()
-        .filter(|date| *date >= today)
 }
 
 #[cfg(test)]

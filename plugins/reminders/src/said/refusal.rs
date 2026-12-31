@@ -81,8 +81,8 @@ impl std::error::Error for MissingWhen {}
 pub enum WrongDay {
     /// The date is not on the weekday the user said.
     #[error(
-        "nothing was changed: you wrote a wrong date in \"at\": {at} is a {found:?}, the user \
-         said {said:?}. The user made no mistake: call the tool again now, without asking. The \
+        "nothing was changed: you wrote a wrong \"day\": {at} is a {found:?}, the user said \
+         {said:?}. The user made no mistake: call the tool again now, without asking. The \
          next {said:?} is {next}."
     )]
     Weekday {
@@ -105,10 +105,10 @@ pub enum WrongDay {
     /// The date is on a past day and `daySaid` is empty: the model left out the
     /// day the user said, « le 3 janvier », and wrote this year.
     #[error(
-        "nothing was changed: {at} in \"at\" is past, and daySaid is empty. Do not ask the user. \
+        "nothing was changed: {at} is past, and daySaid is empty. Do not ask the user. \
          Read their request again: if it says a day (« le 3 janvier », « demain »), call the tool \
          again now with these words in daySaid, and the date is counted from them. If it says no \
-         day, \"at\" is {next}."
+         day, leave \"day\" empty: the reminder is then for {next}."
     )]
     LeftOut {
         /// The day the model gave.
@@ -119,9 +119,10 @@ pub enum WrongDay {
     /// The user gave an hour and no day, and the date is not the next time
     /// that hour comes: the model chose the day alone.
     #[error(
-        "nothing was changed: \"at\" is another day than the next time that hour comes, and \
+        "nothing was changed: \"day\" is another day than the next time that hour comes, and \
          daySaid is empty. Call the tool again now, without asking: if the user gave a day, copy \
-         their words for it in daySaid; if they gave none, \"at\" is {next}."
+         their words for it in daySaid; if they gave none, leave \"day\" empty: the reminder is \
+         then for {next}."
     )]
     NotNext {
         /// The next time the hour comes, in the reminder's time zone.
