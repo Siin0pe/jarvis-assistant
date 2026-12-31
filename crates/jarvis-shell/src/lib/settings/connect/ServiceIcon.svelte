@@ -10,7 +10,7 @@
 
 <span class="icon">
   {#if icon === null && letter}
-    <span class="letter" aria-hidden="true">{letter}</span>
+    <span class="letter weight-semibold" aria-hidden="true">{letter}</span>
   {:else}
     <span class="drawing">
       {#if icon === null}<Icon name="globe" />{:else}<Icon path={icon} />{/if}
@@ -31,7 +31,6 @@
   }
 
   .letter {
-    font-weight: var(--weight-semibold);
     text-transform: uppercase;
   }
 

@@ -125,15 +125,17 @@ describe("the answer", () => {
     expect(find(root, ".answer").classList.contains("compact")).toBe(false);
   });
 
-  it("counts fewer characters on a line when the title grows, its box keeping its width", async () => {
-    expect(lineChars(1)).toBe(58);
-    expect(lineChars(1.2)).toBe(48);
+  it("counts the same characters on a line while the text and its width grow together", async () => {
+    expect(lineChars(1)).toBe(60);
+    expect(lineChars(1.2)).toBe(60);
+    // Under its floor of 18 px, the text stops shrinking and its width does not.
+    expect(lineChars(0.8)).toBe(56);
     const { state, clock } = await replay("answer_stream", 10_000);
     const root = render(Answer, { turn: turnOf(state), clock, perLine: 1 });
     expect(find(root, ".answer").classList.contains("compact")).toBe(true);
-    const words = [{ text: "a".repeat(225) }];
+    const words = [{ text: "a".repeat(230) }];
     expect(answerSize(words, 4, 0, lineChars(1))).toBe("full");
-    expect(answerSize(words, 4, 0, lineChars(1.2))).toBe("compact");
+    expect(answerSize(words, 4, 0, lineChars(0.8))).toBe("compact");
   });
 
   it("writes a long answer smaller, and it stays reachable by the keyboard", async () => {

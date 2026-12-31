@@ -85,7 +85,7 @@
 {#if choice.shown !== null}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <fieldset {onkeydown}>
-    <legend class="text-label">{words.title}</legend>
+    <legend class="text-caption weight-medium">{words.title}</legend>
     {#each values as value (value)}
       <RadioCard
         {name}

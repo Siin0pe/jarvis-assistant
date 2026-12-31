@@ -297,14 +297,6 @@ impl PlanGate for PermissionGate {
             .map_or_default(|policy| policy.card.clone())
     }
 
-    fn hears(&self, plugin: &PluginId, tool: &str) -> bool {
-        self.inner.state.load().hears(plugin, tool)
-    }
-
-    fn changes_heard(&self, tool: &str) -> bool {
-        self.inner.state.load().changes_heard(tool)
-    }
-
     fn reads_file(&self, call: &ToolCall) -> Option<String> {
         self.inner.state.load().reads_file(call)
     }

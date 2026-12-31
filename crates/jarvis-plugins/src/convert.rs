@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 
 use jarvis_protocol::{
     AccountToken, Awaits, Decision, Lang, Localized, MCP_META_ACCOUNTS, MCP_META_ANSWER,
-    MCP_META_ASKED, MCP_META_AWAITS, MCP_META_LANG, MCP_META_NAMES, MCP_META_SAID,
-    MCP_META_TURN_ID, MCP_META_UNRUN, SaidResult, SaidTurn, ToolCall, ToolCallId, ToolContent,
+    MCP_META_ASKED, MCP_META_AWAITS, MCP_META_LANG, MCP_META_NAMES, MCP_META_TURN_ID, ToolCall,
+    ToolCallId, ToolContent,
     ToolOutcome, ToolResult, ToolSpec, TurnId,
 };
 use rmcp::model::{
@@ -69,20 +69,8 @@ pub(crate) fn translated_params(
     params
 }
 
-/// Adds what the user said to `params` (ADR-0182): nothing for an empty list.
-pub(crate) fn add_said(params: &mut CallToolRequestParams, said: &[SaidTurn]) {
-    if said.is_empty() {
-        return;
-    }
-    // Strings, booleans and lists of them: the conversion does not fail, and
-    // were it to, the reminders would refuse the words sent without it.
-    if let (Some(meta), Ok(said)) = (&mut params.meta, serde_json::to_value(said)) {
-        meta.0.0.insert(MCP_META_SAID.to_owned(), said);
-    }
-}
-
 /// Adds the short tokens of the plugin's linked accounts to `params` in
-/// `_meta["jarvis/accounts"]`, keeping the turn's id, language and words.
+/// `_meta["jarvis/accounts"]`, keeping the turn's id and language.
 pub(crate) fn add_accounts(params: &mut CallToolRequestParams, tokens: &[AccountToken]) {
     if tokens.is_empty() {
         return;
@@ -91,7 +79,7 @@ pub(crate) fn add_accounts(params: &mut CallToolRequestParams, tokens: &[Account
     for token in tokens {
         accounts.insert(
             token.account_id.as_str().to_owned(),
-            Value::String(token.token.clone()),
+            token.token.clone().map_or(Value::Null, Value::String),
         );
     }
     let meta = params
@@ -113,21 +101,6 @@ fn turn_meta(turn_id: &TurnId, lang: Lang) -> RequestMetaObject {
         Value::String(lang.code().to_owned()),
     );
     RequestMetaObject(MetaObject(meta))
-}
-
-/// [`tool_result`], with what the server says of a failure it ran nothing of
-/// (ADR-0182): a success never reads so.
-pub(crate) fn said_result(call_id: &ToolCallId, result: CallToolResult) -> SaidResult {
-    let unrun = result.is_error == Some(true)
-        && result
-            .meta
-            .as_ref()
-            .and_then(|meta| meta.0.get(MCP_META_UNRUN))
-            == Some(&Value::Bool(true));
-    SaidResult {
-        unrun,
-        result: tool_result(call_id, result),
-    }
 }
 
 /// The result the model reads. Content the protocol has no place for
@@ -257,10 +230,9 @@ mod tests {
     use serde_json::json;
 
     use super::{
-        BTreeMap, CallToolResult, Lang, MCP_META_LANG, MCP_META_SAID, MCP_META_TURN_ID,
-        MCP_META_UNRUN, SaidTurn, Tool, ToolCall, ToolCallId, ToolContent, ToolOutcome, TurnId,
-        Value, add_accounts, add_said, call_params, said_result, tool_result, tool_spec,
-        translated_params,
+        BTreeMap, CallToolResult, Lang, MCP_META_LANG, MCP_META_TURN_ID, Tool, ToolCall,
+        ToolCallId, ToolContent, ToolOutcome, TurnId, Value, add_accounts, call_params,
+        tool_result, tool_spec, translated_params,
     };
 
     fn call(arguments: Value) -> ToolCall {
@@ -289,17 +261,6 @@ mod tests {
         assert_eq!(wire["_meta"][MCP_META_TURN_ID], "t-7");
         assert_eq!(wire["_meta"][MCP_META_LANG], "en");
 
-        let mut with_said = call_params(&TurnId::new("t-9"), Lang::Fr, &call(json!({}))).unwrap();
-        add_said(&mut with_said, &[]);
-        let wire = serde_json::to_value(&with_said).unwrap();
-        assert!(wire["_meta"].get(MCP_META_SAID).is_none(), "{wire}");
-        let said = SaidTurn {
-            said: "dix minutes".to_owned(),
-            ..SaidTurn::default()
-        };
-        add_said(&mut with_said, &[said]);
-        let wire = serde_json::to_value(&with_said).unwrap();
-        assert_eq!(wire["_meta"][MCP_META_SAID][0]["said"], "dix minutes");
         let translated = translated_params(
             &TurnId::new("t-8"),
             Lang::Fr,
@@ -311,31 +272,43 @@ mod tests {
         assert_eq!(wire["_meta"][MCP_META_LANG], "fr");
     }
 
+    /// A server, a plugin's or a connection's, gets the turn's id and language
+    /// and its accounts' tokens, and never the user's words (JAR-848).
     #[test]
-    fn account_tokens_join_meta_without_losing_the_turn_language_or_words() {
+    fn a_call_carries_no_word_of_the_user() {
         let mut params = call_params(
             &TurnId::new("t-10"),
             Lang::Fr,
             &call(json!({ "text": "hi" })),
         )
         .unwrap();
-        let said = SaidTurn {
-            said: "oui".to_owned(),
-            ..SaidTurn::default()
-        };
-        add_said(&mut params, &[said]);
         add_accounts(
             &mut params,
             &[AccountToken {
                 account_id: AccountId::new("calendar"),
-                token: "short-secret".to_owned(),
+                token: Some("short-secret".to_owned()),
             }],
         );
+        let translated = translated_params(
+            &TurnId::new("t-8"),
+            Lang::Fr,
+            "update_doc",
+            serde_json::Map::new(),
+        );
+        let keys = |params| {
+            let wire = serde_json::to_value(params).unwrap();
+            let meta = wire["_meta"].as_object().expect("a meta");
+            let mut keys: Vec<String> = meta.keys().cloned().collect();
+            keys.sort_unstable();
+            keys
+        };
+        assert_eq!(
+            keys(&params),
+            [MCP_META_ACCOUNTS, MCP_META_LANG, MCP_META_TURN_ID]
+        );
+        assert_eq!(keys(&translated), [MCP_META_LANG, MCP_META_TURN_ID]);
         let wire = serde_json::to_value(&params).unwrap();
         assert_eq!(wire["_meta"][MCP_META_ACCOUNTS]["calendar"], "short-secret");
-        assert_eq!(wire["_meta"][MCP_META_TURN_ID], "t-10");
-        assert_eq!(wire["_meta"][MCP_META_LANG], "fr");
-        assert_eq!(wire["_meta"][MCP_META_SAID][0]["said"], "oui");
         assert!(wire["arguments"].get("accounts").is_none());
     }
 
@@ -347,22 +320,6 @@ mod tests {
         );
         let none = call_params(&TurnId::new("t"), Lang::Fr, &call(Value::Null)).unwrap();
         assert!(none.arguments.is_none());
-    }
-
-    #[test]
-    fn a_failure_that_ran_nothing_says_so_and_a_success_never_does() {
-        let said = |is_error: bool| {
-            let result: CallToolResult = serde_json::from_value(json!({
-                "content": [],
-                "isError": is_error,
-                "_meta": { MCP_META_UNRUN: true }
-            }))
-            .unwrap();
-            let said = said_result(&ToolCallId::new("c1"), result);
-            (said.result.outcome, said.unrun)
-        };
-        assert_eq!(said(true), (ToolOutcome::Failed, true));
-        assert_eq!(said(false), (ToolOutcome::Done, false));
     }
 
     #[test]

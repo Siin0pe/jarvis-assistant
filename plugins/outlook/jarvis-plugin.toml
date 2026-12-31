@@ -1,6 +1,6 @@
 # Jarvis's Outlook plugin (ADR-0189): reads, writes and sends the user's
 # Outlook e-mails and manages their Outlook calendar over Microsoft Graph.
-# The accounts are linked once in Connexions; the core keeps the long token
+# The accounts, personal or work, are linked once in Connexions; the core keeps the long token
 # and lends a short token at each call in `_meta["jarvis/accounts"]`. Off by
 # default. The client id is filled in from JARVIS_MICROSOFT_CLIENT_ID when the
 # plugin is staged or packaged; without it, the plugin is left out.
@@ -28,6 +28,22 @@ id = "outlook_calendar"
 name = { en = "Outlook Calendar", fr = "Agenda Outlook" }
 authorizationUrl = "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize"
 tokenUrl = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token"
+clientId = "${JARVIS_MICROSOFT_CLIENT_ID}"
+scopes = ["offline_access", "User.Read", "Calendars.ReadWrite"]
+
+[[accounts]]
+id = "outlook_work"
+name = { en = "Outlook (work or school)", fr = "Outlook (travail ou études)" }
+authorizationUrl = "https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize"
+tokenUrl = "https://login.microsoftonline.com/organizations/oauth2/v2.0/token"
+clientId = "${JARVIS_MICROSOFT_CLIENT_ID}"
+scopes = ["offline_access", "User.Read", "Mail.ReadWrite", "Mail.Send"]
+
+[[accounts]]
+id = "outlook_work_calendar"
+name = { en = "Outlook Calendar (work or school)", fr = "Agenda Outlook (travail ou études)" }
+authorizationUrl = "https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize"
+tokenUrl = "https://login.microsoftonline.com/organizations/oauth2/v2.0/token"
 clientId = "${JARVIS_MICROSOFT_CLIENT_ID}"
 scopes = ["offline_access", "User.Read", "Calendars.ReadWrite"]
 

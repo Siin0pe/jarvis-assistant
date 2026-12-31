@@ -538,3 +538,54 @@ async fn mailbox_and_calendar_use_their_own_account_tokens() {
     let view = &fake.requests("GET /v1.0/me/calendarView?")[0];
     assert!(view.head.contains("authorization: bearer calendar-token"));
 }
+
+#[tokio::test]
+async fn the_notes_of_an_online_meeting_are_not_replaced() {
+    let fake = Fake::start().await;
+    let server = server(&fake);
+    let (_listed, id) = listed_calendar(&server).await;
+    let changed = json!({ "eventId": id, "body": "New notes" });
+    let update = call(&server, UPDATE_EVENT, changed).await;
+    assert_eq!(update.outcome, ToolOutcome::Done, "{update:?}");
+    let patch = &fake.requests("PATCH /v1.0/me/events/")[0];
+    assert!(patch.body.contains("New notes"), "{}", patch.body);
+    assert!(!patch.line.contains("select"), "{}", patch.line);
+    fake.set_fault(Fault::OnlineMeeting);
+    let update = call(
+        &server,
+        UPDATE_EVENT,
+        json!({ "eventId": id, "body": "New notes" }),
+    )
+    .await;
+    assert_eq!(update.outcome, ToolOutcome::Failed, "{update:?}");
+    assert_eq!(fake.requests("PATCH /v1.0/me/events/").len(), 1);
+}
+
+#[tokio::test]
+async fn each_tool_takes_the_personal_or_work_token_and_refuses_both() {
+    let fake = Fake::start().await;
+    let server = server(&fake);
+    for (tool, personal, work) in [
+        (SEARCH_MESSAGES, "outlook", "outlook_work"),
+        (LIST_EVENTS, "outlook_calendar", "outlook_work_calendar"),
+    ] {
+        for (lent, refused) in [
+            (json!({ work: "work-token" }), false),
+            (json!({ personal: "personal-token", work: null }), true),
+        ] {
+            let mut meta = Map::new();
+            meta.insert(MCP_META_ACCOUNTS.to_owned(), lent);
+            let result = complete(
+                server
+                    .handle_call(
+                        call_request(tool, json!({})),
+                        &MetaObject(meta),
+                        CancellationToken::new(),
+                    )
+                    .await
+                    .expect("a known tool answers"),
+            );
+            assert_eq!(result.is_error, Some(refused), "{tool}: {result:?}");
+        }
+    }
+}

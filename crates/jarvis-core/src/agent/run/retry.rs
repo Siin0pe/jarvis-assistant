@@ -19,11 +19,6 @@ enum State {
     /// The answer stands as it is.
     #[default]
     Idle,
-    /// The user said « not now » to linking an account, the turn's last
-    /// plan. The request may go on without it (ADR-0134), but what the model
-    /// then says is never shown: it tells of a success or a breakdown, or
-    /// offers the same step again (JAR-500).
-    UserRefused,
     /// A plugin waits for the user's answer: nothing is said until the step
     /// calls its tool.
     Awaiting,
@@ -77,26 +72,26 @@ impl Retry {
             .map(Pending::second_try_line)
     }
 
-    /// The text of the next step, `acted` when a tool ran in the turn.
-    pub(super) fn step(&self, acted: bool) -> StepText {
+    /// The text of the next step.
+    pub(super) fn step(&self) -> StepText {
         match self.state {
-            State::UserRefused | State::Awaiting => StepText::held(),
+            State::Awaiting => StepText::held(),
             State::SecondAwaiting => StepText::until_ended(),
-            State::Idle => StepText::new(acted),
+            State::Idle => StepText::open(),
         }
     }
 
     /// The text of the last step of a turn ended on a repetition, when what it
-    /// says is still held back: after a « not now », or an awaited tool not
-    /// called. `after_answer` then never asks again.
+    /// says is still held back: an awaited tool not called. `after_answer`
+    /// then never asks again.
     pub(super) fn last_step(&mut self) -> Option<StepText> {
         match self.state {
             // No step is left to call the tool: this one is the second try.
             State::Awaiting => self.state = State::SecondAwaiting,
-            State::SecondAwaiting | State::UserRefused => {}
+            State::SecondAwaiting => {}
             State::Idle => return None,
         }
-        Some(self.step(false))
+        Some(self.step())
     }
 
     /// The awaited answer the turn still owes a reminder of, its wait not
@@ -117,19 +112,12 @@ impl Retry {
             .as_ref()
             .is_some_and(|pending| pending.ended_by(proposed, ran))
         {
-            self.state = match self.state {
-                State::Awaiting | State::SecondAwaiting => State::Idle,
-                state @ (State::Idle | State::UserRefused) => state,
-            };
+            self.state = State::Idle;
         }
         match end {
             // Never asked again: a second try could show the same card twice.
-            PlanEnd::Refused => self.state = State::Idle,
+            PlanEnd::Refused | PlanEnd::NotNow => self.state = State::Idle,
             PlanEnd::UserRefused => return Some(Next::SayRefused),
-            PlanEnd::NotNow => self.state = State::UserRefused,
-            PlanEnd::Ran | PlanEnd::Failed if self.state == State::UserRefused => {
-                self.state = State::Idle;
-            }
             PlanEnd::Empty | PlanEnd::Ran | PlanEnd::Failed => {}
         }
         None
@@ -159,10 +147,6 @@ impl Retry {
                 } else {
                     Next::SayReminder { after_text: said }
                 }
-            }
-            State::UserRefused => {
-                self.state = State::Idle;
-                Next::SayRefused
             }
             State::Idle => Next::Finish,
         }

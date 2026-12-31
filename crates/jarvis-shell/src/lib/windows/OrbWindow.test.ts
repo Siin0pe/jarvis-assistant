@@ -13,6 +13,7 @@ import { HudStore } from "../stores/hud.svelte";
 import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import OrbWindow from "./OrbWindow.svelte";
+import orbWindowSource from "./OrbWindow.svelte?raw";
 
 /** A store listening `listen`; `null` shows it before the first event. */
 function storeWith(listen: ListenState | null): HudStore {
@@ -312,6 +313,12 @@ describe("the orb's menu", () => {
       feedFailed: true,
     });
     expect(find(failing, '[role="alert"]').textContent).toBe(texts.bridge.feedFailed);
+  });
+
+  it("keeps the empty notices live region in the accessibility tree", () => {
+    const rule = /\.content > :global\(\.notices:not\(:has\(\*\)\)\)\s*\{([^}]*)\}/.exec(orbWindowSource)?.[1];
+    expect(rule).toContain("position: absolute");
+    expect(rule).not.toContain("display: none");
   });
 
   it("says why an item did nothing, until the next press", async () => {

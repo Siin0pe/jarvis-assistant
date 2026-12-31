@@ -11,10 +11,8 @@ import type { Since } from "../stores/hud";
 
 /**
  * How long the step waits for one « Jarvis » before it offers to retry or
- * pass: 8 s, **proposed** (docs/rules/numbers.md): the spec's
- * `idleTimeoutMs`, the silence after « Jarvis » said alone before Jarvis goes
- * back to rest (§6.1), so the step waits exactly as long as a real wake of
- * its name holds.
+ * pass: 8 s, **proposed** (docs/rules/numbers.md), the spec's default of
+ * `idleTimeoutMs` (§6.1).
  */
 export const WAKE_WAIT_MS = 8_000;
 

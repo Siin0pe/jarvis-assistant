@@ -43,10 +43,6 @@ cpal = "0.18"
 rtrb = "0.4"
 # Resampling to 16 kHz. Default features: the synchronous FFT resampler.
 rubato = "5.1"
-# Words of a transcript compared with Jarvis's own, case and accents left
-# out by the Unicode canonical caseless match (JAR-104).
-caseless.workspace = true
-unicode-normalization.workspace = true
 # Numbers spelled as the recognizers write them: the bench's word error
 # rate (JAR-85) and the echo filter (JAR-104).
 num2words = "1.2"

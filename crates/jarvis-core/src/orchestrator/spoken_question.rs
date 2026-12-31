@@ -55,6 +55,11 @@ mod tests {
             ),
             // The mark `jarvis.system` puts where it cuts a window's title.
             (Lang::Fr, "Je vais fermer « Reader: abc[…] », je le fais ?"),
+            // A name, an id and a written address are read as they are.
+            (
+                Lang::Fr,
+                "Je vais ouvrir https://jarvis.fr/r382028250040053540 avec ui.show, je le fais ?",
+            ),
         ] {
             assert!(said_whole(asked), "{asked}");
             assert_eq!(question(asked, lang), asked);
@@ -75,9 +80,9 @@ mod tests {
 
     #[test]
     fn a_question_the_voice_would_not_say_is_only_the_added_sentence() {
-        assert!(!said_whole("Je vais appeler ui.show, je le fais ?"));
+        assert!(!said_whole("🎉"));
         assert_eq!(
-            question("Je vais appeler ui.show, je le fais ?", Lang::Fr),
+            question("🎉", Lang::Fr),
             "Une partie n'est pas lue : réponds à l'écran."
         );
     }
@@ -85,8 +90,8 @@ mod tests {
     #[test]
     fn the_added_sentence_is_said_whole() {
         for lang in [Lang::Fr, Lang::En] {
-            // Nothing of a tool's name is said: the sentence comes alone.
-            let added = question("ui.show", lang);
+            // Nothing of a pictogram is said: the sentence comes alone.
+            let added = question("🎉", lang);
             assert!(said_whole(&added), "{added}");
         }
     }

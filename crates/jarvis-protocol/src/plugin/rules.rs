@@ -48,9 +48,6 @@ pub struct ToolRules {
     /// Whether the result holds text from outside
     /// (`ToolPolicy::untrusted_output`).
     pub untrusted_output: bool,
-    /// Whether it receives what the user said and may mark a refused call
-    /// unrun (`ToolPolicy::hears_request`).
-    pub hears_request: bool,
     /// What it does for the user's mails (`ToolPolicy::mail`).
     pub mail: Option<MailUse>,
     /// The files it opens, if any (`ToolPolicy::opens`).
@@ -227,7 +224,6 @@ impl TryFrom<ToolPolicy> for ToolRules {
             always_allow_by,
             content_by,
             untrusted_output,
-            hears_request,
             mail,
             opens,
             slow,
@@ -259,7 +255,6 @@ impl TryFrom<ToolPolicy> for ToolRules {
             always_allow_by,
             content_by,
             untrusted_output,
-            hears_request,
             mail,
             opens,
             card,

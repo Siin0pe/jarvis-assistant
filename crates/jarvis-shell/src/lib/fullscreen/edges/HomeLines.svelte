@@ -36,7 +36,7 @@
 </script>
 
 {#if shown.length > 0}
-  <div class="home-lines">
+  <div class="home-lines text-caption">
     {#each shown as line (line.source)}
       {@const lead = line.lead === null ? "" : localized(line.lead, lang)}
       {@const text = localized(line.text, lang)}
@@ -47,7 +47,7 @@
           class="line link"
           onclick={(event) => onopen?.(line.source, event.currentTarget as HTMLElement)}
         >
-          {#if line.lead !== null}<b>{lead}</b>{" "}{/if}{text}
+          {#if line.lead !== null}<b class="weight-regular">{lead}</b>{" "}{/if}{text}
         </button>
       {:else if url !== undefined}
         <a
@@ -58,11 +58,11 @@
           onclick={externalClick(url)}
           onauxclick={externalClick(url)}
         >
-          {#if line.lead !== null}<b>{lead}</b>{" "}{/if}{text}
+          {#if line.lead !== null}<b class="weight-regular">{lead}</b>{" "}{/if}{text}
         </a>
       {:else}
         <p class="line">
-          {#if line.lead !== null}<b>{lead}</b>{" "}{/if}{text}
+          {#if line.lead !== null}<b class="weight-regular">{lead}</b>{" "}{/if}{text}
         </p>
       {/if}
     {/each}
@@ -76,8 +76,6 @@
     gap: var(--space-4);
     max-width: 100%;
     margin-top: var(--space-8);
-    font-size: var(--text-small);
-    line-height: var(--leading-list);
     color: var(--color-text-muted);
   }
 
@@ -91,7 +89,6 @@
   }
 
   .line b {
-    font-weight: var(--weight-regular);
     color: var(--color-text-soft);
     font-variant-numeric: tabular-nums;
   }

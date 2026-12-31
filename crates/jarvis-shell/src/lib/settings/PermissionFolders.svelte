@@ -49,7 +49,7 @@
 </script>
 
 <section aria-labelledby="folders-title">
-  <h2 id="folders-title" class="text-heading">{texts.permissions.foldersTitle}</h2>
+  <h2 id="folders-title" class="text-section">{texts.permissions.foldersTitle}</h2>
 
   <div class="group">
     <Row title={texts.permissions.folderDeletion} help={texts.permissions.folderDeletionHelp}>
@@ -60,10 +60,10 @@
   </div>
 
   <div class="group" bind:this={forbiddenList}>
-    <h3>{texts.permissions.forbiddenTitle}</h3>
-    <p class="help">{texts.permissions.forbiddenHelp}</p>
+    <h3 class="text-body weight-semibold">{texts.permissions.forbiddenTitle}</h3>
+    <p class="help text-caption">{texts.permissions.forbiddenHelp}</p>
     {#if settings.forbiddenFolders.length === 0}
-      <p class="empty">{texts.permissions.forbiddenEmpty}</p>
+      <p class="empty text-caption">{texts.permissions.forbiddenEmpty}</p>
     {:else}
       <ul>
         {#each settings.forbiddenFolders as folder, index (`${index}:${folder}`)}
@@ -91,17 +91,17 @@
   </div>
 
   <div class="group">
-    <h3>{texts.permissions.dataTitle}</h3>
-    <p class="help">{texts.permissions.dataHelp}</p>
+    <h3 class="text-body weight-semibold">{texts.permissions.dataTitle}</h3>
+    <p class="help text-caption">{texts.permissions.dataHelp}</p>
     <ul>
       <Row as="li" class="path" title={dataFolder} />
     </ul>
   </div>
   <div class="group">
-    <h3>{texts.permissions.protectedTitle}</h3>
-    <p class="help">{texts.permissions.protectedHelp}</p>
+    <h3 class="text-body weight-semibold">{texts.permissions.protectedTitle}</h3>
+    <p class="help text-caption">{texts.permissions.protectedHelp}</p>
     {#if settings.protectedFolders.length === 0}
-      <p class="empty">{texts.permissions.protectedEmpty}</p>
+      <p class="empty text-caption">{texts.permissions.protectedEmpty}</p>
     {:else}
       <ul>
         {#each settings.protectedFolders as folder, index (`${index}:${folder}`)}
@@ -119,7 +119,6 @@
     margin: 0;
   }
 
-
   h2 + .group {
     margin-top: var(--space-12);
   }
@@ -128,15 +127,9 @@
     margin-top: var(--space-24);
   }
 
-  h3 {
-    font-size: var(--text-body);
-    font-weight: var(--weight-semibold);
-  }
-
   .help,
   .empty {
     margin: var(--space-4) 0 var(--space-8);
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 

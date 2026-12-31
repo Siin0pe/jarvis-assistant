@@ -168,7 +168,7 @@
 
 <div class="page">
   <section aria-labelledby="{id}-erase">
-    <h2 id="{id}-erase" class="text-heading">{texts.privacy.eraseTitle}</h2>
+    <h2 id="{id}-erase" class="text-section">{texts.privacy.eraseTitle}</h2>
     <ul>
       <Row as="li" title={texts.privacy.memories}>
         {#snippet actions(titleId)}
@@ -184,7 +184,7 @@
   </section>
 
   <section aria-labelledby="{id}-folders">
-    <h2 id="{id}-folders" class="text-heading">{texts.privacy.foldersTitle}</h2>
+    <h2 id="{id}-folders" class="text-section">{texts.privacy.foldersTitle}</h2>
     <ul>
       <Row as="li" title={texts.privacy.dataFolder}>
         {#snippet actions(titleId)}
@@ -204,7 +204,7 @@
 
   <div class="access" bind:this={access} aria-busy={loaded.kind === "loading" || busy}>
     {#if loaded.kind === "loading"}
-      <p class="note" role="status">{texts.permissions.loading}</p>
+      <p class="note text-caption" role="status">{texts.permissions.loading}</p>
     {:else if loaded.kind === "failed"}
       <Message tone="error" class="privacy-note" role="alert">{texts.permissions.loadFailed}</Message>
       <Button onclick={() => void load()}>{texts.permissions.retry}</Button>
@@ -227,7 +227,7 @@
 
   {#if credits.length > 0}
     <section aria-labelledby="{id}-data-used">
-      <h2 id="{id}-data-used" class="text-heading">{texts.privacy.dataUsedTitle}</h2>
+      <h2 id="{id}-data-used" class="text-section">{texts.privacy.dataUsedTitle}</h2>
       <ul>
         {#each credits as credit (credit.id)}
           <Row as="li" title={localized(credit.name, language())}>
@@ -271,7 +271,6 @@
 
   .note {
     margin: var(--space-16) 0 0;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 

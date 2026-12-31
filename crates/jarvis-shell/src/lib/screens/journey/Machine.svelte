@@ -17,7 +17,7 @@
 </script>
 
 {#if view === null}
-  <p class="reading">{texts.journey.machine.reading}</p>
+  <p class="reading text-body">{texts.journey.machine.reading}</p>
 {:else}
   {#if view.parts.length > 0}
     <ul class="parts">
@@ -27,7 +27,7 @@
           {#snippet actions()}
             {#if part.figures.length > 0}
               <p class="figures">
-                {#each part.figures as figure (figure.unit)}<span class="figure"><span class="value">{figure.value}</span> <span class="unit">{figure.unit}</span></span>{/each}
+                {#each part.figures as figure (figure.unit)}<span class="figure"><span class="value text-figure">{figure.value}</span> <span class="unit text-caption">{figure.unit}</span></span>{/each}
               </p>
             {/if}
           {/snippet}
@@ -36,14 +36,14 @@
     </ul>
   {/if}
   {#each view.advice as line, index (index)}
-    <p class="advice">{line}</p>
+    <p class="advice text-body">{line}</p>
   {/each}
 {/if}
 
 <style>
   /* The parts read as one list, divided by hairlines; no card, no box. */
   .parts {
-    max-width: 560px;
+    max-width: var(--width-prose);
     margin: var(--space-24) 0 0;
     padding: 0;
     list-style: none;
@@ -51,6 +51,7 @@
 
   .detail {
     display: block;
+    color: var(--color-text-muted);
   }
 
   .figures {
@@ -67,30 +68,23 @@
   }
 
   .value {
-    font-size: var(--text-title);
-    font-weight: var(--weight-light);
-    line-height: 1;
     font-variant-numeric: tabular-nums;
     color: var(--color-accent);
   }
 
   .unit {
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
   .advice {
-    max-width: 560px;
+    max-width: var(--width-prose);
     margin: var(--space-16) 0 0;
-    font-size: var(--text-body);
-    line-height: var(--leading-body);
     color: var(--color-warning);
   }
 
   .reading {
-    max-width: 560px;
+    max-width: var(--width-prose);
     margin: var(--space-24) 0 0;
-    font-size: var(--text-body);
     color: var(--color-text-muted);
   }
 </style>

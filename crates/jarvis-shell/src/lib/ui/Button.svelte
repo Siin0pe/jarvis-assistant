@@ -35,7 +35,19 @@
   }: Props = $props();
 </script>
 
-<button bind:this={ref} {type} class={["button", variant, size, extra]} {...rest}>
+<button
+  bind:this={ref}
+  {type}
+  class={[
+    "button",
+    variant,
+    size,
+    variant === "quiet" ? "text-caption" : "text-body weight-medium leading-title",
+    { "weight-semibold": variant === "primary" },
+    extra,
+  ]}
+  {...rest}
+>
   {@render children()}
 </button>
 
@@ -56,8 +68,6 @@
     background: transparent;
     color: var(--color-text);
     font-family: var(--button-font, var(--font-condensed));
-    font-size: var(--text-body);
-    font-weight: var(--weight-medium);
     letter-spacing: var(--button-tracking, var(--tracking-button));
     white-space: nowrap;
     cursor: pointer;
@@ -97,7 +107,6 @@
   .compact {
     min-height: var(--target-compact);
     padding: 0 var(--space-12);
-    font-size: var(--text-body);
   }
 
   .quiet {
@@ -106,8 +115,6 @@
     padding: 0;
     color: var(--color-accent);
     font-family: var(--font-sans);
-    font-size: var(--text-small);
-    font-weight: var(--weight-regular);
     letter-spacing: normal;
   }
 
@@ -122,10 +129,6 @@
 
   .primary {
     color: var(--color-on-accent);
-    font-weight: var(--weight-semibold);
-  }
-
-  .primary {
     --button-edge: transparent;
   }
 

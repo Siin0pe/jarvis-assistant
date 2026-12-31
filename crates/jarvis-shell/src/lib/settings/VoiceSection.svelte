@@ -218,7 +218,7 @@
   <h2 id="voice-title" class="text-title">{texts.voice.title}</h2>
 
   {#if loaded.kind === "loading" && shown === null}
-    <p class="note" role="status">{texts.voice.loading}</p>
+    <p class="note text-caption" role="status">{texts.voice.loading}</p>
   {:else if shown === null}
     <Message tone="error" class="voice-note" role="alert">{texts.voice.loadFailed}</Message>
     <Button onclick={() => void load()}>{texts.voice.retry}</Button>
@@ -341,7 +341,6 @@
 
   .note {
     margin: var(--space-16) 0 0;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 

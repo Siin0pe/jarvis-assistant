@@ -1,9 +1,9 @@
 //! A reminder, how often it comes back, and when it next falls due, in the
 //! user's local time zone (`jiff`).
 
-use crate::said_length;
 use jiff::civil::{DateTime, Weekday};
 use jiff::tz::TimeZone;
+use serde::de::value::{Error, StrDeserializer};
 use serde::{Deserialize, Serialize};
 
 use crate::error::RemindersError;
@@ -68,6 +68,13 @@ pub(crate) enum DayName {
     Sunday,
 }
 
+impl DayName {
+    /// The weekday a code names: `thursday`.
+    pub(crate) fn from_code(code: &str) -> Option<Self> {
+        Self::deserialize(StrDeserializer::<Error>::new(code)).ok()
+    }
+}
+
 impl From<DayName> for Weekday {
     fn from(day: DayName) -> Self {
         match day {
@@ -126,11 +133,6 @@ pub(crate) struct Reminder {
 }
 
 impl Reminder {
-    /// Whether it is a timer: it rings once, and its text names one.
-    pub(crate) fn is_a_timer(&self) -> bool {
-        self.repeat == Repeat::Once && said_length::names_a_timer(&self.text)
-    }
-
     /// Checks what the types cannot express.
     ///
     /// # Errors

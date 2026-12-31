@@ -187,7 +187,7 @@ impl PluginManifest {
             validate_home(&meta.id, home, &meta.permissions)?;
         }
         if let Some(engine) = &self.engine {
-            validate_engine(&meta.id, engine)?;
+            validate_engine(engine)?;
         }
         if let Some(front) = &self.front
             && let Some(window) = &front.window
@@ -343,13 +343,8 @@ fn validate_home(
     Ok(())
 }
 
-/// Built-in plugins allowed to declare `hearsRequest` on their tools: they
-/// receive what the user said in `_meta["jarvis/said"]` and may mark a
-/// refused call unrun (ADR-0182, ADR-0191).
-const HEARS_REQUEST_PLUGINS: &[&str] = &["jarvis.reminders"];
-
 /// The servers, the tools' policies and the skills folder.
-fn validate_engine(plugin_id: &PluginId, engine: &EngineSurface) -> Result<(), ManifestError> {
+fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
     unique(
         DuplicateKind::Mcp,
         engine.mcp.iter().map(|m| m.name.as_str()),
@@ -364,12 +359,6 @@ fn validate_engine(plugin_id: &PluginId, engine: &EngineSurface) -> Result<(), M
     }
     for tool in &engine.tools {
         name_check("tool", &tool.name, Dots::Allowed)?;
-        if tool.hears_request && !HEARS_REQUEST_PLUGINS.contains(&plugin_id.as_str()) {
-            return Err(ManifestError::HearsRequestReserved {
-                plugin: plugin_id.to_string(),
-                tool: tool.name.clone(),
-            });
-        }
         if let Some(bad) = tool
             .paths
             .iter()

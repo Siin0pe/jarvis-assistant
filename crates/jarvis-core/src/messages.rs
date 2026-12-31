@@ -110,7 +110,6 @@ messages! {
     memory_refusal_too_long() => "memory-refusal-too-long";
     preference_noted(text: &str) => "preference-noted";
     procedure_noted(task: &str) => "procedure-noted";
-    tool_quoted(label: &str) => "tool-quoted";
     setting_changed_notice(name: &str, from: &str, before: &str, after: &str) => "setting-changed-notice";
     setting_from(value: &str, vowel: &str) => "setting-from";
     answer_cut_too_long() => "answer-cut-too-long";

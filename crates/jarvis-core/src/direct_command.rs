@@ -8,11 +8,9 @@
 
 use std::sync::LazyLock;
 
-use caseless::Caseless;
 use jarvis_protocol::spoken_name::is_spoken_name;
+use jarvis_protocol::spoken_words::{Apostrophes, spoken_words};
 use jarvis_protocol::stop_words::{STOP, nothing_but};
-use unicode_normalization::UnicodeNormalization;
-use unicode_normalization::char::is_combining_mark;
 
 mod command;
 mod en;
@@ -94,25 +92,12 @@ fn in_a_row(said: &[String]) -> Option<DirectCommand> {
     nothing_but(said, stops).then_some(DirectCommand::Interrupt)
 }
 
-/// The words of `text`, case folded and without accents (« arrete » is
-/// « arrête »: a transcript may drop them): letters, digits and apostrophes
-/// inside a word (« c'est »), any apostrophe written `'`. Everything else,
-/// hyphens included (« arrête-toi », « arrête toi »), separates words.
-///
-/// The folding is the Unicode canonical caseless match (`caseless` for the
-/// case, `unicode-normalization` for NFD), then without combining marks.
+/// The [`spoken_words`] of `text`, an apostrophe keeping its word whole
+/// (« c'est »).
 pub(crate) fn words(text: &str) -> Vec<String> {
-    let folded: String = text
-        .nfd()
-        .default_case_fold()
-        .nfd()
-        .filter(|c| !is_combining_mark(*c))
-        .collect();
-    folded
-        .split(|c: char| !c.is_alphanumeric() && !is_apostrophe(c))
-        .map(|word| word.trim_matches(is_apostrophe))
-        .filter(|word| !word.is_empty())
-        .map(|word| word.replace(is_apostrophe, "'"))
+    spoken_words(text, Apostrophes::JoinWords)
+        .into_iter()
+        .map(|word| word.key)
         .collect()
 }
 
@@ -143,12 +128,6 @@ pub(crate) fn accepting(mut said: &[String]) -> Vec<&[String]> {
         said = rest;
     }
     found
-}
-
-/// The apostrophes a transcript may write: straight, typographic (U+2019),
-/// opening quote (U+2018) and modifier letter (U+02BC).
-fn is_apostrophe(c: char) -> bool {
-    matches!(c, '\'' | '\u{2019}' | '\u{2018}' | '\u{2bc}')
 }
 
 /// `words` without the assistant's name at the start and at the end, said

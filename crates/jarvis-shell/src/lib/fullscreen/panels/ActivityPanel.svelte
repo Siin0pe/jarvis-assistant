@@ -56,16 +56,16 @@
 
 <Panel title={texts.title}>
   {#if earlier > 0}
-    <p class="earlier">{texts.earlier(earlier)}</p>
+    <p class="earlier text-caption">{texts.earlier(earlier)}</p>
   {/if}
   <ol class="rows text-body">
     {#each rows as row (row.id)}
       {#snippet box()}
         {@render head(row)}
         {#if row.steps.length > 0}
-          <ol class="steps">
+          <ol class="steps text-body">
             {#if row.earlier > 0}
-              <li class="earlier-steps">{texts.earlier(row.earlier)}</li>
+              <li class="earlier-steps text-caption">{texts.earlier(row.earlier)}</li>
             {/if}
             {#each row.steps as step (step.id)}
               {#snippet call()}{@render head(step)}{/snippet}
@@ -96,7 +96,6 @@
     margin-top: var(--space-4);
     padding-left: var(--space-12);
     border-left: var(--stroke-hairline) solid var(--color-line);
-    font-size: var(--text-body);
   }
   .steps > li + li > .inner::before {
     content: "";
@@ -130,7 +129,6 @@
   }
   .earlier,
   .earlier-steps {
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
   .earlier {

@@ -73,7 +73,7 @@ fn a_short_token_and_its_storage_hide_the_token() {
     assert!(!format!("{cached:?}").contains("short-secret"));
     let token = AccountToken {
         account_id: AccountId::new("echo"),
-        token: tokens.access,
+        token: Some(tokens.access),
     };
     assert!(!format!("{token:?}").contains("short-secret"));
 }
@@ -248,6 +248,36 @@ async fn a_plugin_account_signs_in_on_localhost() {
     assert!(redirect.ends_with("/callback"), "{redirect}");
 }
 
+#[test]
+fn only_an_organization_account_needs_an_administrator() {
+    let failure = |tenant: &str, err: CallbackError| {
+        let mut account = decl(&["User.Read"]);
+        account.authorization_url = jarvis_protocol::ConnectionUrl::parse(&format!(
+            "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize"
+        ))
+        .unwrap();
+        match sign_in_failed(&account, err) {
+            ConnectError::Failed { failure, .. } => Some(failure),
+            ConnectError::AuthorizationRequired => None,
+        }
+    };
+    assert_eq!(
+        failure("organizations", CallbackError::ConsentMissing),
+        Some(ConnectionFailure::AdminApprovalNeeded)
+    );
+    assert_eq!(
+        failure("consumers", CallbackError::ConsentMissing),
+        Some(ConnectionFailure::AuthorizationRefused)
+    );
+    assert_eq!(
+        failure(
+            "organizations",
+            CallbackError::Refused("access_denied".to_owned())
+        ),
+        Some(ConnectionFailure::AuthorizationRefused)
+    );
+}
+
 #[tokio::test]
 async fn a_linked_account_lends_only_its_short_token_and_unlink_clears_it() {
     let vault = Arc::new(Vault::default());
@@ -278,8 +308,8 @@ async fn a_linked_account_lends_only_its_short_token_and_unlink_clears_it() {
     );
     let account = decl(&["read"]);
     let lent = connector.token(&plugin, &account).await.unwrap().unwrap();
-    assert_eq!(lent.token, short);
-    assert_ne!(lent.token, long);
+    assert_eq!(lent.token.as_deref(), Some(short));
+    assert_ne!(lent.token.as_deref(), Some(long));
     assert!(!format!("{lent:?}").contains(short));
 
     connector
@@ -336,4 +366,30 @@ async fn a_grant_is_kept_in_the_vault_as_pieces_and_cleared_whole() {
         .is_none()
     );
     assert!(vault.0.lock().is_empty());
+}
+
+#[tokio::test]
+async fn a_linked_account_whose_refresh_fails_is_still_named() {
+    let vault = Arc::new(Vault::default());
+    let plugin = PluginId::new("jarvis.echo");
+    save_grant(
+        Arc::clone(&vault) as Arc<dyn ConnectionVault>,
+        key(&plugin, &AccountId::new("echo")),
+        "long-refresh-token".to_owned(),
+        vec!["read".to_owned()],
+        guard().await,
+    )
+    .await
+    .unwrap();
+    let connector = HttpConnector::new(
+        Arc::clone(&vault) as Arc<dyn ConnectionVault>,
+        Arc::new(NoBrowser),
+    );
+    // `.example` never resolves: the token endpoint cannot be reached.
+    let lent = connector
+        .token(&plugin, &decl(&["read"]))
+        .await
+        .unwrap()
+        .expect("a linked account is named");
+    assert_eq!(lent.token, None);
 }

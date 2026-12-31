@@ -50,7 +50,6 @@ mod spoken;
 mod spoken_question;
 mod state;
 mod theme;
-mod tool_names;
 mod turn;
 mod turn_log;
 mod turn_speech;
@@ -400,7 +399,6 @@ impl Orchestrator {
             cancel: cancel.clone(),
             hush,
             started,
-            tools: self.plugins.spoken_tools(),
         };
         let task = relay.spawn(stream, seen, span);
         *running = Slot::Turn(Running {

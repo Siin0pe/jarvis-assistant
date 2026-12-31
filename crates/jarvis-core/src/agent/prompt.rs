@@ -90,9 +90,8 @@ pub(crate) fn system_prompt(
     // without thinking read « one or two short sentences… no Markdown, no
     // lists… » as « answer in text », and called the right tool 3 times in
     // 21; with « You speak: keep answers brief. » it called it 30 times in
-    // 35 (S1). The voice drops the Markdown marks and any sentence that
-    // writes a call or names a tool with no label (`SpeechFilter`), the HUD
-    // hides the marks (`answer.ts`).
+    // 35 (S1). The voice drops the Markdown marks (`SpeechFilter`), the HUD
+    // hides them (`answer.ts`).
     let mut prompt = format!(
         "{ROLE} ({os}).\n\
          {CREATOR}\n\

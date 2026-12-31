@@ -9,9 +9,9 @@ use jarvis_protocol::CoreSettings;
 /// The listening timers' lengths, from [`CoreSettings`] at start.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ListenTimeouts {
-    /// After « Jarvis » said alone (or the shortcut), how long Jarvis
-    /// listens without the wake word for a first word (`idleTimeoutMs`,
-    /// 8 s, §6.1).
+    /// After a wake by the shortcut or on screen, how long Jarvis listens
+    /// without the wake word for a first word (`idleTimeoutMs`, 8 s,
+    /// §6.1). A wake by « Jarvis » comes with its request (ADR-0197).
     pub idle: Duration,
     /// After Jarvis spoke (`tts.ended`), how long it listens without the
     /// wake word (`followUpMs`, 20 s).

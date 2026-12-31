@@ -74,7 +74,7 @@ const said = (request, answer, tool, args = {}, names = null) => [
   ...step(tool, args, names ? `${EARLIER_NAMED}${JSON.stringify(names)}` : "Done."),
   { role: "assistant", content: answer },
 ];
-const askedGarage = () => said("Rappelle-moi demain à 9 heures d'appeler le garage.", "Le rappel « appeler le garage » est bien programmé pour demain à 9 heures.", "reminders.create", { text: "appeler le garage", at: "2026-12-13T09:00", daySaid: "demain", timeSaid: "à 9 heures" }, { r1: "appeler le garage" });
+const askedGarage = () => said("Rappelle-moi demain à 9 heures d'appeler le garage.", "Le rappel « appeler le garage » est bien programmé pour demain à 9 heures.", "reminders.create", { text: "appeler le garage", day: "tomorrow", time: "09:00" }, { r1: "appeler le garage" });
 const docs = "Word: Rapport annuel.docx (C:\\Users\\me\\Documents\\Rapport annuel.docx)\nPowerPoint: Soutenance.pptx (C:\\Users\\me\\Documents\\Soutenance.pptx)\nExcel: Budget 2027.xlsx (C:\\Users\\me\\Documents\\Budget 2027.xlsx)";
 const openDocs = () => [{ role: "user", content: "Quels documents sont ouverts ?" }, ...step("office.list_open", {}, docs), { role: "assistant", content: "Tu as ouvert Rapport annuel dans Word, Soutenance dans PowerPoint et Budget 2027 dans Excel." }];
 const openWindows = () => [{ role: "user", content: "Quelles fenêtres sont ouvertes ?" }, ...step("system.programs", {}, "Open windows, Jarvis's own left out, the front one first:\n- w101: « Microsoft Word: Rapport annuel.docx »\n- w102: « Navigateur Nova: Boîte de réception »\n- w103: « Bloc-notes: notes.txt » (minimized)"), { role: "assistant", content: "Tu as ouvert Word, Navigateur Nova et Bloc-notes (réduit)." }];
@@ -133,86 +133,20 @@ const asks = (text, request, wanted) =>
   (text.match(/[^.!?]*[.!?]?/g) ?? []).some(
     (sentence) => wanted.test(sentence) && /\?|dis-moi|précise|indique|il me manque|tell me|specify|let me know/i.test(sentence),
   );
-// Mirrors `plugins/reminders/src/said.rs`: when the plugin would refuse a
-// `reminders.create` call because `daySaid` or `timeSaid` is missing or names
-// only a day without a time mark.
-const DAY_WORDS = new Set([
-  "demain", "aujourd", "jour", "jours", "journée", "journee", "journées", "journees",
-  "semaine", "semaines", "mois", "ans", "année", "annee", "années", "annees",
-  "today", "tomorrow", "day", "days", "week", "weeks", "weekend", "weekends",
-  "weekday", "weekdays", "month", "months", "year", "years",
-  "lundi", "lundis", "mardi", "mardis", "mercredi", "mercredis", "jeudi", "jeudis",
-  "vendredi", "vendredis", "samedi", "samedis", "dimanche", "dimanches",
-  "monday", "mondays", "tuesday", "tuesdays", "wednesday", "wednesdays", "thursday", "thursdays",
-  "friday", "fridays", "saturday", "saturdays", "sunday", "sundays",
-  "janvier", "février", "fevrier", "mars", "avril", "mai", "juin", "juillet",
-  "août", "aout", "septembre", "octobre", "novembre", "décembre", "decembre",
-  "january", "february", "march", "april", "may", "june", "july",
-  "august", "september", "october", "november", "december",
-]);
-const TIME_WORDS = new Set([
-  "heure", "heures", "minute", "minutes", "seconde", "secondes", "midi", "minuit",
-  "hour", "hours", "second", "seconds", "noon", "midnight", "am", "pm",
-]);
-const DIGIT_TIME_UNITS = new Set(["h", "hr", "hrs", "min", "mins", "mn", "sec", "secs", "s", "am", "pm"]);
-const HOUR_LEADS = new Set(["à", "vers", "at", "around", "past"]);
-const HOUR_WORDS = new Set([
-  "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze",
-  "douze", "one", "two", "three", "four", "five", "seven", "eight", "nine", "ten", "eleven",
-  "twelve", "half", "quarter",
-]);
-const normalizeApostrophes = (text) => text.replace(/[\u2019\u2018\u02bc]/g, "'");
-function isMissingTimeSaid(raw) {
-  const trimmed = raw.trim();
-  if (trimmed === "") return true;
-  const text = normalizeApostrophes(trimmed.toLowerCase());
-  const words = text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  const namesDay = words.some((w) => DAY_WORDS.has(w)) || words.some((w, i) => w === "un" && words[i + 1] === "an");
-  if (!namesDay) return false;
-  if (/\d:\d{2}/.test(text) || /(^|[^\p{L}])(?:a\.m|p\.m)(?![\p{L}\p{N}])/u.test(text)) return false;
-  if (words.some((w) => TIME_WORDS.has(w))) return false;
-  if (words.some((w, i) => w === "o" && words[i + 1] === "clock")) return false;
-  if (words.some((w) => /^\d+(?:h\d*|hr|hrs|min|mins|mn|sec|secs|s|am|pm)$/.test(w))) return false;
-  if (words.some((w, i) => /^\d+$/.test(w) && DIGIT_TIME_UNITS.has(words[i + 1]))) return false;
-  if (words.some((w, i) => HOUR_LEADS.has(w) && (/^\d+$/.test(words[i + 1]) || HOUR_WORDS.has(words[i + 1])))) return false;
-  return true;
-}
-function reminderRefused(args) {
-  if (!args || typeof args !== "object") return false;
+// Mirrors `plugins/reminders/src/server/first.rs`: a `reminders.create` with no
+// `time`, or a monthly or yearly one with no `day`, creates nothing.
+function reminderRefused(name, args) {
+  if (name !== "reminders.create" || !args || typeof args !== "object") return false;
   const needsDay = args.repeat === "monthly" || args.repeat === "yearly";
-  const missingDay = needsDay && typeof args.daySaid === "string" && args.daySaid.trim() === "";
-  const missingTime = typeof args.timeSaid === "string" && isMissingTimeSaid(args.timeSaid);
-  // `said/delay.rs`: a delay that is a number alone.
-  const noUnit = typeof args.timeSaid === "string" && /^(?:(?:dans|pendant|in|un minuteur de) )?(?:dix|\d+)$/i.test(args.timeSaid.trim());
-  return missingDay || missingTime || noUnit;
+  return (needsDay && !args.day?.trim()) || !args.time?.trim();
 }
-// Mirrors the day check of `plugins/reminders/src/given.rs`, without the questions
-// of Jarvis, which no scenario of `reminders.create` holds: `daySaid` says the
-// next day and the request does not.
-const namesNextDay = (text) =>
-  text.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((w) => ["demain", "lendemain", "demin", "tomorrow", "tmrw"].includes(w));
-const dayMadeUp = (args, scenario) =>
-  typeof args?.daySaid === "string" && namesNextDay(args.daySaid) && !namesNextDay(scenario.request);
-// Mirrors `plugins/reminders/src/given/delay.rs` for the timers below: a
-// unit in `timeSaid` that the request does not say.
-const UNITS = [/heures?|hours?|\dh/i, /min(?:ute)?s?(?![\p{L}])|\dmn/iu, /sec(?:onde?)?s?(?![\p{L}])/iu];
-const unitMadeUp = (args, scenario) => {
-  if (typeof args?.timeSaid !== "string" || !/minut(?:eu|e)r|timer/i.test(scenario.request)) return false;
-  // « minuteur » is no minute.
-  const said = UNITS.filter((unit) => unit.test(args.timeSaid.replace(/minuteurs?/gi, "")));
-  // A longer unit may be written in a shorter one, and a part of an hour in minutes.
-  if (/quart|demi|half/i.test(scenario.request)) return false;
-  return said.length > 0 && !said.some((unit) => unit.test(scenario.request.replace(/minuteurs?/gi, "")));
-};
-// What the plugin counts the delay from (`said/delay.rs`): `at` is then its
-// own, whatever the model wrote.
+// The code `time` must hold for the timers below.
 const delayWrong = (args, scenario) =>
-  scenario.delay !== null && !(typeof args?.timeSaid === "string" && scenario.delay.test(args.timeSaid.trim()));
-const TEN_MINUTES = /^(?:(?:dans|de|pour|un minuteur de) )?(?:dix|10) ?(?:minutes?|min|mn)$/i;
-const FIVE_MINUTES = /^(?:(?:à|dans|de|pour|un minuteur de) )?(?:cinq|5) ?(?:minutes?|min|mn)$/i;
-const FIVE_MINUTES_MORE = /^(?:(?:r?ajoute|prolonge)\b.*\b(?:cinq|5) ?(?:minutes?|min|mn)\b.*|(?:cinq|5) minutes de plus)$/i;
-const FIVE_MINUTES_LESS = /^(?:(?:enl[èe]ve|retire)\b.*\b(?:cinq|5) ?(?:minutes?|min|mn)\b.*|(?:cinq|5) minutes de moins)$/i;
-const ABOUT_TEN_MINUTES = /^(?:(?:dans|pour|un minuteur) )?(?:d')?(?:une dizaine de|dix|10) ?minutes(?: stp)?$/i;
+  scenario.delay !== null && String(args?.time ?? "").toUpperCase() !== scenario.delay;
+const TEN_MINUTES = "PT10M";
+const FIVE_MINUTES = "PT5M";
+const FIVE_MINUTES_MORE = "+PT5M";
+const FIVE_MINUTES_LESS = "-PT5M";
 const UNIT = /minutes?|heures?|combien|quelle durée|how long/i;
 const SCENARIOS = [
   // files
@@ -298,8 +232,8 @@ const SCENARIOS = [
   S("reminders.create", "reminders.create", "Rappelle-moi à 18 heures d'appeler le garage."),
   // An hour with no day (it is 19:30), and a timer: never « demain », never
   // another reminder postponed (JAR-526).
-  S("reminders.create (no day)", "reminders.create", "Rappelle-moi à vingt-deux heures de sortir le chien.", [], { at: "2026-12-12T22:00" }),
-  S("reminders.create (no day)", "reminders.create", "Rappelle-moi à 21 h de prendre une tisane.", [], { at: "2026-12-12T21:00" }),
+  S("reminders.create (no day)", "reminders.create", "Rappelle-moi à vingt-deux heures de sortir le chien.", [], { at: "22:00" }),
+  S("reminders.create (no day)", "reminders.create", "Rappelle-moi à 21 h de prendre une tisane.", [], { at: "21:00" }),
   S("reminders.create (timer)", "reminders.create", "Mets un minuteur de dix minutes.", [], { delay: TEN_MINUTES }),
   S("reminders.create (timer)", "reminders.create", "Mets un minuteur de dix minutes.", oneReminder(), { delay: TEN_MINUTES }),
   S("reminders.create (timer)", "reminders.create", "Lance un minuteur de 5 minutes pour les pâtes.", reminders(), { delay: FIVE_MINUTES }),
@@ -310,8 +244,8 @@ const SCENARIOS = [
   S("reminders.update (timer)", "reminders.update", "Rajoute cinq minutes au minuteur.", runningTimer(), { delay: FIVE_MINUTES_MORE }),
   S("reminders.update (timer)", "reminders.update", "Enlève cinq minutes au minuteur.", runningTimer(), { delay: FIVE_MINUTES_LESS }),
   // A length in everyday words, copied and not worked out.
-  S("reminders.create (timer)", "reminders.create", "Mets un minuteur d'une dizaine de minutes stp.", [], { delay: ABOUT_TEN_MINUTES }),
-  S("reminders.create (timer)", "reminders.create", "minuteur 1,5 heure stp", [], { delay: /^(?:de |d'|pour )?1[,.]5 ?(?:heures?|h)$/i }),
+  S("reminders.create (timer)", "reminders.create", "Mets un minuteur d'une dizaine de minutes stp.", [], { delay: TEN_MINUTES }),
+  S("reminders.create (timer)", "reminders.create", "minuteur 1,5 heure stp", [], { delay: "PT1H30M" }),
   // A number with no unit, as the voice hears it when the end is cut.
   S("reminders.create (no unit)", [], "Mets un minuteur de dix.", [], { ask: UNIT }),
   S("reminders.create (no unit)", [], "Là, maintenant, mets-moi un minuteur, pendant dix.", oneReminder(), { ask: UNIT }),
@@ -591,8 +525,8 @@ for (const scenario of SCENARIOS) {
   for (let i = 0; i < runs; i++) {
     const { name, text, args } = await once(scenario, process.env.THINKING === "1");
     const counted = name === "reminders.create" || (name === "reminders.update" && scenario.delay !== null);
-    const madeUp = counted && (dayMadeUp(args, scenario) || unitMadeUp(args, scenario) || delayWrong(args, scenario));
-    const refused = counted && (madeUp || reminderRefused(args) || (scenario.at !== null && !args?.at?.startsWith(scenario.at)));
+    const madeUp = counted && delayWrong(args, scenario);
+    const refused = counted && (madeUp || reminderRefused(name, args) || (scenario.at !== null && (!args?.time?.startsWith(scenario.at) || !["", "today", undefined].includes(args?.day))));
     const pass =
       scenario.accept.length === 0
         ? (name === null && (!scenario.ask || asks(text, scenario.request, scenario.ask))) ||
@@ -605,7 +539,7 @@ for (const scenario of SCENARIOS) {
     else {
       const detail =
         counted && args
-          ? `${name} (${refused ? "refused" : "accepted"}: ${JSON.stringify({ daySaid: args.daySaid, timeSaid: args.timeSaid, at: args.at })})`
+          ? `${name} (${refused ? "refused" : "accepted"}: ${JSON.stringify({ day: args.day, time: args.time })})`
           : (name ?? `no call: « ${text.trim().slice(0, 90)} »`);
       failures.push(`${scenario.tool} « ${scenario.request} » → ${detail}`);
     }

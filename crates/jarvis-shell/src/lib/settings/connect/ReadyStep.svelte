@@ -42,13 +42,13 @@
   }
 </script>
 
-<p class="ready" role="status" id="{id}-ready">{dialog.ready}</p>
+<p class="ready text-title" role="status" id="{id}-ready">{dialog.ready}</p>
 <div {id}>
   {#if example !== null}
-    <p class="note">{dialog.forExample}</p>
-    <p class="example">{dialog.quoted(example)}</p>
+    <p class="note text-caption">{dialog.forExample}</p>
+    <p class="example text-section weight-regular leading-list">{dialog.quoted(example)}</p>
   {:else}
-    <p class="note">{dialog.askAnything(name)}</p>
+    <p class="note text-caption">{dialog.askAnything(name)}</p>
   {/if}
 </div>
 {#if problem !== null}
@@ -64,7 +64,7 @@
     <Button variant="primary" aria-describedby="{id}-ready {id}" onclick={onfinish}>{dialog.finish}</Button>
   {/if}
 </Actions>
-<p class="later">{dialog.rightsLater}</p>
+<p class="later text-caption">{dialog.rightsLater}</p>
 
 <style>
   p {
@@ -73,14 +73,10 @@
   }
 
   .ready {
-    font-size: var(--text-title);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-title);
     color: var(--color-success);
   }
 
   .note {
-    font-size: var(--text-small);
     color: var(--color-text-soft);
   }
 
@@ -88,12 +84,9 @@
     margin-top: var(--space-8);
     padding: var(--space-12) var(--space-16);
     background: var(--color-accent-fill);
-    font-size: var(--text-heading);
-    line-height: var(--leading-list);
   }
 
   .later {
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 </style>

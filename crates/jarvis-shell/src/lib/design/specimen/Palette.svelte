@@ -34,14 +34,14 @@
 </script>
 
 <section class="palette" data-theme={theme} bind:this={root} aria-label={title}>
-  <h3 class="text-section">{title}</h3>
+  <h3 class="text-eyebrow">{title}</h3>
   {#each groups as group (group.name)}
     <h4 class="text-caption">{group.name}</h4>
     <ul>
       {#each group.tokens as token (token)}
         <li>
           <span class="swatch" style:background={`var(--color-${token})`}></span>
-          <span class="text-small">--color-{token}</span>
+          <span class="text-caption">--color-{token}</span>
           <span class="text-caption num">{values[`--color-${token}`] ?? ""}</span>
         </li>
       {/each}

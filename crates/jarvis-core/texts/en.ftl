@@ -29,7 +29,6 @@ memory-refusal-procedure-too-long = A procedure holds { $max } characters at mos
 memory-refusal-too-long = This text is too long: shorten it.
 preference-noted = Noted: { $text }. To forget it, open the memory settings.
 procedure-noted = Procedure noted for “{ $task }”. To edit or forget it, open the memory settings.
-tool-quoted = “{ $label }”
 setting-changed-notice = I changed the { $name } { $from } to { $after }. To undo it, ask me to put "{ $before }" back, or use the settings screen.
 setting-from =
     { $vowel ->
@@ -158,7 +157,7 @@ setting-context-size = context size
 setting-graphics = model's graphics card
 setting-wake-word = "Jarvis" wake word
 setting-push-to-talk = push to talk
-setting-idle-timeout-ms = wait after "Jarvis"
+setting-idle-timeout-ms = wait after a wake by shortcut or on screen
 setting-follow-up-ms = listening after an answer
 setting-auto-pause-ms = return to rest
 setting-quiet-hours = quiet hours

@@ -22,7 +22,7 @@
   aria-labelledby={title ? titleId : undefined}
 >
   {#if title}
-    <svelte:element this={`h${level}`} id={titleId} class="title text-section">{title}</svelte:element>
+    <svelte:element this={`h${level}`} id={titleId} class="title text-eyebrow">{title}</svelte:element>
   {/if}
   <div class="content">
     {@render children()}
@@ -50,6 +50,5 @@
 
   .title {
     margin: 0 0 var(--space-12);
-    line-height: var(--leading-title);
   }
 </style>

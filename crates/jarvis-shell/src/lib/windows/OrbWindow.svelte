@@ -234,7 +234,19 @@
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    gap: var(--space-12);
+    gap: var(--space-8);
+  }
+
+  /* An empty notices region leaves the flow without leaving the accessibility
+     tree, so a first notice is still announced; the orb keeps the mockup's
+     12 px above it, together with the stack's 8 px. */
+  .content > :global(.notices:not(:has(*))) {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .content > :global(.orb) {
+    margin-top: var(--space-12);
   }
 
   .menu-root {
@@ -249,7 +261,7 @@
   }
 
   :global(.feed-error.frame-line) {
-    max-width: 340px;
+    max-width: var(--width-notice);
     margin: 0;
     padding: var(--space-8) var(--space-16);
     border-color: var(--color-danger-line);

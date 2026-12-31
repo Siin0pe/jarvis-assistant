@@ -25,7 +25,7 @@ use tokio::sync::OwnedMutexGuard;
 use tokio_util::sync::CancellationToken;
 
 use super::HttpConnector;
-use super::callback::{self, Callback};
+use super::callback::{Callback, CallbackError};
 use super::{CachedToken, browser};
 
 /// How long one request to the token endpoint may take: 30 s, a tool's time.
@@ -178,6 +178,27 @@ fn official_client_secret(account: &AccountDecl) -> Option<ClientSecret> {
         })
         .filter(|secret| !secret.is_empty())
         .map(|secret| ClientSecret::new(secret.to_owned()))
+}
+
+/// Whether `account` is a Microsoft work or school account: its sign-in is
+/// on `/organizations`.
+fn of_an_organization(account: &AccountDecl) -> bool {
+    Url::parse(account.authorization_url.as_str()).is_ok_and(|url| {
+        url.host_str() == Some("login.microsoftonline.com")
+            && url.path().starts_with("/organizations/")
+    })
+}
+
+/// What a sign-in that came back without a code is to `account`: a consent
+/// missing on an organization's account is its administrator's to give.
+fn sign_in_failed(account: &AccountDecl, err: CallbackError) -> ConnectError {
+    match err {
+        CallbackError::ConsentMissing if of_an_organization(account) => ConnectError::Failed {
+            failure: ConnectionFailure::AdminApprovalNeeded,
+            detail: "the organization has not approved the client".to_owned(),
+        },
+        other => other.into_connect_error(),
+    }
 }
 
 /// The sign-in page for `account`, answered at `redirect`.
@@ -516,6 +537,48 @@ fn remember(
     tokens.access.clone()
 }
 
+/// A new short token of `key`'s grant, `None` when the grant is over and was
+/// erased.
+async fn renew(
+    connector: &HttpConnector,
+    account: &AccountDecl,
+    key: &ConnectionId,
+    long_token: String,
+    scopes: Vec<String>,
+    guard: OwnedMutexGuard<()>,
+) -> Result<Option<String>, ConnectError> {
+    let http = http_client()?;
+    let tokens = match refresh_access(account, &http, long_token).await {
+        Ok(tokens) => tokens,
+        Err(ConnectError::AuthorizationRequired) => {
+            clear_grant(Arc::clone(&connector.vault), key.clone(), guard).await?;
+            connector.account_tokens.lock().remove(key);
+            return Ok(None);
+        }
+        Err(err) => return Err(err),
+    };
+    if !honoured(&tokens, &account.scopes, true) {
+        clear_grant(Arc::clone(&connector.vault), key.clone(), guard).await?;
+        connector.account_tokens.lock().remove(key);
+        return Ok(None);
+    }
+    let guard = if let Some(refresh) = tokens.refresh.clone() {
+        save_grant(
+            Arc::clone(&connector.vault),
+            key.clone(),
+            refresh,
+            scopes,
+            guard,
+        )
+        .await?
+    } else {
+        guard
+    };
+    let access = remember(connector, key, &tokens, &account.scopes);
+    drop(guard);
+    Ok(Some(access))
+}
+
 #[async_trait]
 impl AccountConnector for HttpConnector {
     async fn linked(
@@ -560,7 +623,7 @@ impl AccountConnector for HttpConnector {
                         failure: ConnectionFailure::AuthorizationTimedOut,
                         detail: "the sign-in page got no answer in time".to_owned(),
                     })?
-                    .map_err(callback::CallbackError::into_connect_error)?
+                    .map_err(|err| sign_in_failed(account, err))?
             }
         };
         if answer.state != *page.state.secret() {
@@ -607,7 +670,7 @@ impl AccountConnector for HttpConnector {
             {
                 return Ok(Some(AccountToken {
                     account_id: account.id.clone(),
-                    token: cached.access.clone(),
+                    token: Some(cached.access.clone()),
                 }));
             }
         }
@@ -619,31 +682,20 @@ impl AccountConnector for HttpConnector {
         if !covers(&scopes, &account.scopes) {
             return Ok(None);
         }
-        let http = http_client()?;
-        let tokens = match refresh_access(account, &http, long_token).await {
-            Ok(tokens) => tokens,
-            Err(ConnectError::AuthorizationRequired) => {
-                clear_grant(Arc::clone(&self.vault), key.clone(), guard).await?;
-                self.account_tokens.lock().remove(&key);
-                return Ok(None);
+        // The grant is there: a failure from here on still names the account,
+        // so that a server with a second one never takes this one for
+        // unlinked and acts from the other.
+        let token = match renew(self, account, &key, long_token, scopes, guard).await {
+            Ok(Some(access)) => Some(access),
+            Ok(None) => return Ok(None),
+            Err(err) => {
+                tracing::warn!(plugin_id = %plugin_id, account_id = %account.id, error = %err, "a linked account's token could not be had");
+                None
             }
-            Err(err) => return Err(err),
         };
-        if !honoured(&tokens, &account.scopes, true) {
-            clear_grant(Arc::clone(&self.vault), key.clone(), guard).await?;
-            self.account_tokens.lock().remove(&key);
-            return Ok(None);
-        }
-        let guard = if let Some(refresh) = tokens.refresh.clone() {
-            save_grant(Arc::clone(&self.vault), key.clone(), refresh, scopes, guard).await?
-        } else {
-            guard
-        };
-        let access = remember(self, &key, &tokens, &account.scopes);
-        drop(guard);
         Ok(Some(AccountToken {
             account_id: account.id.clone(),
-            token: access,
+            token,
         }))
     }
 

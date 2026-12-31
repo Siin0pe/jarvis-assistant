@@ -9,7 +9,6 @@ use uuid::Uuid;
 
 use super::speech::SpeechFilter;
 use super::spoken_question;
-use super::tool_names::ToolNames;
 use super::turn_log::TurnLog;
 use crate::sentence::Sentence;
 
@@ -29,11 +28,11 @@ pub(super) struct TurnSpeech {
 }
 
 impl TurnSpeech {
-    pub(super) fn new(voice: Arc<dyn VoiceLink>, lang: Lang, names: Arc<ToolNames>) -> Self {
+    pub(super) fn new(voice: Arc<dyn VoiceLink>, lang: Lang) -> Self {
         Self {
             voice,
             lang,
-            filter: SpeechFilter::new(names),
+            filter: SpeechFilter::default(),
             voice_failed: false,
             spoke: false,
             reached: 0,

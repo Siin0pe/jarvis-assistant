@@ -67,7 +67,6 @@ fn every_reminder_tool_is_declared_and_only_the_list_reads() {
     for tool in &engine.tools {
         // Its data is its own folder: no tool takes a path.
         assert!(tool.paths.is_empty(), "{}", tool.name);
-        assert!(tool.hears_request, "{}", tool.name);
         assert!(tool.summary.is_some(), "{}", tool.name);
         assert!(tool.label.is_some(), "{}", tool.name);
     }

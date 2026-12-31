@@ -6,14 +6,12 @@
   import { texts } from "../../texts";
 </script>
 
-<p class="what">{texts.journey.welcome.what}</p>
+<p class="what text-body">{texts.journey.welcome.what}</p>
 
 <style>
   .what {
-    max-width: 560px;
+    max-width: var(--width-prose);
     margin: var(--space-24) 0 0;
-    font-size: var(--text-body);
-    line-height: var(--leading-body);
     color: var(--color-text-soft);
   }
 </style>

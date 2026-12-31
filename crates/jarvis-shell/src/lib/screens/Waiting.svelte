@@ -71,7 +71,7 @@
       {/if}
       {#if line !== null}
         <Card class="answer" failed={line.failed} enter={false}>
-          <p class="text">{line.text}</p>
+          <p class="text text-body">{line.text}</p>
           <Button size="compact" onclick={() => nav.open(FULLSCREEN)}>{texts.answer.show}</Button>
         </Card>
       {/if}
@@ -94,12 +94,12 @@
 
   .bottom {
     position: fixed;
-    right: var(--space-24);
-    bottom: var(--space-24);
+    right: var(--edge-x);
+    bottom: var(--edge-y);
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    max-width: calc(100% - 2 * var(--space-24));
+    max-width: calc(100% - 2 * var(--edge-x));
   }
 
   .top,
@@ -130,7 +130,6 @@
 
   .text {
     margin: 0;
-    font-size: var(--text-body);
     color: var(--color-text);
   }
 

@@ -130,6 +130,21 @@ describe("PopupFrame", () => {
     expect(dialog.open).toBe(true);
   });
 
+  it("closes on a press outside a centred window, not on one inside or dragged out of it", () => {
+    const onclose = vi.fn();
+    const dialog = find<HTMLDialogElement>(frame({ placement: "center", onclose }), "dialog");
+    vi.spyOn(dialog, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 100, 400, 300));
+    const press = (from: number, to: number) => {
+      dialog.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: from, clientY: from }));
+      dialog.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: to, clientY: to }));
+    };
+    press(150, 150);
+    press(150, 10);
+    expect(onclose).not.toHaveBeenCalled();
+    press(10, 10);
+    expect(onclose).toHaveBeenCalledTimes(1);
+  });
+
   it("shows a plugin's text as text, never as HTML", () => {
     const root = frame({ title: "<img src=x onerror=alert(1)>", subtitle: "<b>gras</b>" });
     expect(root.querySelector("img")).toBeNull();

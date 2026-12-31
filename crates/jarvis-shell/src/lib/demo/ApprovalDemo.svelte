@@ -1,9 +1,9 @@
 <script lang="ts">
   // `?demo=card_*[&t=<ms>]`: the approval card replayed from a
   // card stream of `jarvis-protocol`, by the reduced window on a desktop
-  // like mockup 02, or in the full screen. The demo's `send` takes the
-  // answer as the core would; the stream's own `permission.decision` closes
-  // the card. Dev only.
+  // like mockup 02, in the full screen, or over the settings. The demo's
+  // `send` takes the answer as the core would; the stream's own
+  // `permission.decision` closes the card. Dev only.
   import { onDestroy } from "svelte";
   import { HudStore } from "../stores/hud.svelte";
   import MainWindow from "../windows/MainWindow.svelte";
@@ -16,11 +16,12 @@
   import { ReplayClock, ReplaySource } from "./replay";
 
   /** Each card page: its stream and the window it is shown in. */
-  const pages: Record<string, { fixture: string; fullscreen: boolean }> = {
+  const pages: Record<string, { fixture: string; fullscreen: boolean; settings?: boolean }> = {
     card_orb: { fixture: "permission_command", fullscreen: false },
     card_orb_untrusted: { fixture: "permission_untrusted", fullscreen: false },
     card_orb_delete: { fixture: "permission_ask", fullscreen: false },
     card_fullscreen: { fixture: "permission_command", fullscreen: true },
+    card_settings: { fixture: "permission_untrusted", fullscreen: false, settings: true },
   };
 
   const params = parseDemoParams(location.search);
@@ -47,6 +48,10 @@
   {#if page.fullscreen}
     <div class="main">
       <MainWindow {windows} {store} send={announced(demoSend)} />
+    </div>
+  {:else if page.settings}
+    <div class="main">
+      <MainWindow {windows} {store} send={announced(demoSend)} screen={{ name: "settings", section: "general" }} />
     </div>
   {:else}
     <div class="desktop">

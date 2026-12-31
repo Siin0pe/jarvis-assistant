@@ -213,10 +213,10 @@
 
 <div class="step" tabindex="-1" bind:this={column}>
   {#if loaded.kind === "loading" && devices === "loading"}
-    <p class="note" role="status">{texts.journey.microphone.loading}</p>
+    <p class="note text-caption" role="status">{texts.journey.microphone.loading}</p>
   {:else}
     <div class="field">
-      <label class="label" for="journey-microphone">{texts.journey.microphone.choose}</label>
+      <label class="label text-body" for="journey-microphone">{texts.journey.microphone.choose}</label>
       <div class="choice">
         <Select
           id="journey-microphone"
@@ -238,7 +238,7 @@
 
     {#if hasMicrophone}
       <div class="field">
-        <p class="label">{texts.journey.microphone.level}</p>
+        <p class="label text-body">{texts.journey.microphone.level}</p>
         <div class="level">
           <ProgressBar meter value={percent / 100} label={texts.journey.microphone.level} {still} />
         </div>
@@ -250,7 +250,7 @@
     </div>
 
     {#if canWake}
-      <p class="wake" class:heard aria-live="polite">
+      <p class="wake text-body" class:heard aria-live="polite">
         {#if heard}
           {texts.journey.microphone.heard}
         {:else if expired}
@@ -281,7 +281,7 @@
     flex-direction: column;
     align-items: flex-start;
     width: 100%;
-    max-width: 420px;
+    max-width: var(--width-prose);
     margin-top: var(--space-32);
   }
 
@@ -304,8 +304,6 @@
 
   .label {
     margin: 0;
-    font-size: var(--text-body);
-    line-height: var(--leading-body);
     color: var(--color-text);
   }
 
@@ -321,8 +319,6 @@
 
   .wake {
     margin: var(--space-24) 0 0;
-    font-size: var(--text-body);
-    line-height: var(--leading-body);
     color: var(--color-text-soft);
   }
 
@@ -332,14 +328,11 @@
 
   .note {
     margin: var(--space-12) 0 0;
-    font-size: var(--text-small);
-    line-height: var(--leading-list);
     color: var(--color-text-muted);
   }
 
   :global(.microphone-problem) {
     margin: var(--space-12) 0 0;
-    line-height: var(--leading-list);
   }
 
   .retry {

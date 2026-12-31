@@ -209,12 +209,12 @@
     </div>
 
     <fieldset class="group">
-      <legend>{texts.journey.voiceStep.voice}</legend>
+      <legend class="text-body weight-semibold">{texts.journey.voiceStep.voice}</legend>
       <div class="voices-status" role="status">
         {#if voices === "loading"}
-          <p class="note">{texts.journey.voiceStep.loading}</p>
+          <p class="note text-caption">{texts.journey.voiceStep.loading}</p>
         {:else if voices === "failed"}
-          <p class="note">{texts.journey.voiceStep.failed}</p>
+          <p class="note text-caption">{texts.journey.voiceStep.failed}</p>
         {/if}
       </div>
       {#if voices === "failed"}
@@ -222,7 +222,7 @@
           {texts.journey.voiceStep.retry}
         </Button>
       {:else if listed !== null && rows.length === 0}
-        <p class="note">{texts.journey.voiceStep.noVoice}</p>
+        <p class="note text-caption">{texts.journey.voiceStep.noVoice}</p>
       {:else if listed !== null}
         <div class="voices">
           {#each rows as voice (voice.id)}
@@ -236,7 +236,7 @@
               <span class="mark" aria-hidden="true"></span>
               <span class="name">{voice.name}</span>
               {#if !voice.installed}
-                <span class="state">{texts.journey.voiceStep.downloading}</span>
+                <span class="state text-caption">{texts.journey.voiceStep.downloading}</span>
               {/if}
             </ListItem>
           {/each}
@@ -249,7 +249,7 @@
         {texts.journey.voiceStep.test}
       </Button>
       {#if hint !== null}
-        <p class="hint">{hint}</p>
+        <p class="hint text-caption">{hint}</p>
       {/if}
     </div>
   </div>
@@ -257,9 +257,9 @@
 
 <div class="live" role="status">
   {#if current === null}
-    <p class="note">{texts.voice.loading}</p>
+    <p class="note text-caption">{texts.voice.loading}</p>
   {:else if testSaid !== null}
-    <p class="note">{testSaid.text}</p>
+    <p class="note text-caption">{testSaid.text}</p>
   {/if}
 </div>
 {#if problem !== null}
@@ -271,7 +271,7 @@
      legend and a list of rows, no card. Four text sizes in all: the frame's
      title and lead, the names and legends, the rows' state, its hint. */
   .step {
-    max-width: 560px;
+    max-width: var(--width-prose);
     margin-top: var(--space-32);
   }
 
@@ -288,8 +288,6 @@
   legend {
     padding: 0;
     margin-bottom: var(--space-8);
-    font-size: var(--text-body);
-    font-weight: var(--weight-semibold);
     color: var(--color-text);
   }
 
@@ -326,7 +324,6 @@
 
   .state {
     margin-left: auto;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -341,8 +338,6 @@
   .hint,
   .note {
     margin: var(--space-12) 0 0;
-    font-size: var(--text-small);
-    line-height: var(--leading-list);
     color: var(--color-text-muted);
   }
 
@@ -352,11 +347,11 @@
   }
 
   .live {
-    max-width: 560px;
+    max-width: var(--width-prose);
   }
 
   :global(.voice-problem) {
-    max-width: 560px;
+    max-width: var(--width-prose);
     margin: var(--space-12) 0 0;
   }
 </style>

@@ -32,6 +32,8 @@ pub(crate) enum Fault {
     HoldsSending,
     /// A sending closes the connection without answering.
     DropsSending,
+    /// The event read is an online meeting.
+    OnlineMeeting,
 }
 
 #[derive(Default)]
@@ -211,6 +213,7 @@ fn answer(url: &Url, seen: &Seen, state: &mut State) -> (&'static str, String, S
             "end": { "dateTime": "2026-12-30T10:00:00", "timeZone": "UTC" },
             "location": { "displayName": "Room A" },
             "body": { "content": "Bring the quarterly notes" },
+            "isOnlineMeeting": state.fault == Fault::OnlineMeeting,
         })),
         _ => ok(json!({ "subject": "Invoice", "body": { "content": "The whole text" } })),
     }

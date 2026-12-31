@@ -2,8 +2,8 @@
 //! spellings, read by the wake in `jarvis-voice` and by the
 //! direct commands in `jarvis-core`, so both hear the same name.
 //!
-//! Words are compared case folded and without accents, as each caller folds
-//! its transcript.
+//! Words are compared as [`spoken_words`](crate::spoken_words) folds them:
+//! case folded and without accents.
 
 /// The endings of the name, once repeated letters are reduced
 /// (« Jarvisse » is `jarvise`), after `j` or `dj` and `arv`:

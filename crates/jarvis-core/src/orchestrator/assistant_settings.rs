@@ -541,7 +541,7 @@ mod tests {
                 "idleTimeoutMs",
                 json!(8_000),
                 json!(4_000),
-                "I changed the wait after \"Jarvis\" from 8 seconds to 4 seconds. To undo it, ask me to put \"8 seconds\" back, or use the settings screen.",
+                "I changed the wait after a wake by shortcut or on screen from 8 seconds to 4 seconds. To undo it, ask me to put \"8 seconds\" back, or use the settings screen.",
             ),
             (
                 "followUpMs",

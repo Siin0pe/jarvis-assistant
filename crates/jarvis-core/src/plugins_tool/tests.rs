@@ -2,8 +2,8 @@ use jarvis_protocol::{PluginId, ToolCallId};
 
 use super::{
     Arc, CORE_PLUGIN, HashMap, Lang, OffPlugin, PLUGINS_ENABLE, PLUGINS_LIST, PluginControl,
-    PluginInfo, PluginLink, PluginState, SpokenTool, ToolCall, Value, async_trait, check, describe,
-    is_enable, is_id, is_list, json,
+    PluginInfo, PluginLink, PluginState, ToolCall, Value, async_trait, check, describe, is_enable,
+    is_id, is_list, json,
 };
 
 fn call(arguments: Value) -> ToolCall {
@@ -139,10 +139,6 @@ impl PluginControl for Plugins {
 
     fn plugins(&self) -> Vec<PluginInfo> {
         self.0.clone()
-    }
-
-    fn spoken_tools(&self) -> Arc<[SpokenTool]> {
-        Arc::from([])
     }
 
     async fn enable_named(

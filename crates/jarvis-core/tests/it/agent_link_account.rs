@@ -281,7 +281,7 @@ async fn not_now_links_nothing() {
     assert_eq!(tools.called(), Vec::<String>::new());
     // The request may go on without the account: the model is asked again.
     assert_eq!(model.requests().len(), 2);
-    assert_eq!(said(&events), "D'accord, je ne le fais pas.");
+    assert_eq!(said(&events), "D'accord, pas maintenant.");
 }
 
 /// A call that needed no card is refused with the link: the card still read
@@ -302,11 +302,11 @@ async fn not_now_goes_on_when_the_plan_held_a_call_the_card_did_not_ask() {
     assert_eq!(gate.plans(), [["connections.link", "clock.now"]]);
     assert_eq!(tools.called(), Vec::<String>::new());
     assert_eq!(model.requests().len(), 2);
-    assert_eq!(said(&events), "D'accord, je ne le fais pas.");
+    assert_eq!(said(&events), "D'accord.");
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_success_claimed_after_not_now_and_repeated_asks_is_never_said() {
+async fn after_not_now_and_repeated_asks_the_wrap_up_answer_is_said() {
     let answers = vec![
         calls(&[LINK]),
         calls(&[LINK]),
@@ -318,7 +318,7 @@ async fn a_success_claimed_after_not_now_and_repeated_asks_is_never_said() {
 
     let events = run(&engine, context("Lis mes mails.", vec![])).await;
 
-    assert_eq!(said(&events), "D'accord, je ne le fais pas.");
+    assert_eq!(said(&events), "C'est fait.");
     assert_eq!(model.requests()[3].tools, []);
 }
 

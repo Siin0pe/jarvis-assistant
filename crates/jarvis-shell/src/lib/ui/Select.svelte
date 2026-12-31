@@ -13,7 +13,6 @@
   // list work as everywhere else. Named by `label`, or by a `<label for={id}>`.
   import type { HTMLSelectAttributes } from "svelte/elements";
 
-
   interface Props extends Omit<HTMLSelectAttributes, "value"> {
     options: readonly SelectOption<T>[];
     value?: T;
@@ -26,7 +25,7 @@
 </script>
 
 <select
-  class="select"
+  class="select text-body"
   aria-label={label}
   aria-invalid={invalid || undefined}
   bind:value
@@ -45,7 +44,6 @@
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
-    font: var(--weight-regular) var(--text-body) var(--font-sans);
     cursor: pointer;
   }
 

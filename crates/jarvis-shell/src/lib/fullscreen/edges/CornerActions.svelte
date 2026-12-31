@@ -97,16 +97,16 @@
       onclick={() => (helpOpen = !helpOpen)}
     />
     <div class="help frame-cut" id={helpId} role="group" aria-labelledby="{helpId}-title" hidden={!helpOpen}>
-      <p class="title" id="{helpId}-title">{texts.keys.title}</p>
+      <p class="title text-caption weight-medium" id="{helpId}-title">{texts.keys.title}</p>
       <dl>
         {#each hints as hint (hint.action)}
           <dt>
             <span class="visually-hidden">{hint.keys.join(" + ")}</span>
             <span class="keys" aria-hidden="true">
-              {#each hint.keys as key, i (i)}{#if i > 0}<span class="plus">+</span>{/if}<Kbd>{key}</Kbd>{/each}
+              {#each hint.keys as key, i (i)}{#if i > 0}<span class="plus text-caption">+</span>{/if}<Kbd>{key}</Kbd>{/each}
             </span>
           </dt>
-          <dd>{hint.action}</dd>
+          <dd class="text-caption">{hint.action}</dd>
         {/each}
       </dl>
     </div>
@@ -161,8 +161,6 @@
     border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
     color: var(--color-accent);
     font-family: var(--font-condensed);
-    font-size: var(--text-small);
-    font-weight: var(--weight-medium);
     letter-spacing: var(--tracking-condensed);
   }
 
@@ -186,12 +184,10 @@
 
   .plus {
     color: var(--color-text-muted);
-    font-size: var(--text-small);
   }
 
   dd {
     margin: 0;
     color: var(--color-text-soft);
-    font-size: var(--text-small);
   }
 </style>

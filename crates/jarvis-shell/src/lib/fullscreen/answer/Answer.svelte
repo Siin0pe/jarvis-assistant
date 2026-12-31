@@ -11,8 +11,9 @@
   // (`follow.ts`). The model's text is shown as plain text, its Markdown
   // marks hidden (`shownWord`): never `{@html}`. Once it has text or a receipt, the
   // answer lights up under the pointer; a click, or Enter while it has the
-  // focus, opens it whole in a large panel (`AnswerPanel`), which follows
-  // the text as it goes on: all of it received, ahead of the voice too.
+  // focus, opens it whole in a large window (`AnswerPanel`), which follows
+  // the text as it goes on: all of it received, ahead of the voice too. Once
+  // the turn is over, a long answer and one with pages read say so by a link.
   // Under the words, a receipt per action done, failed or refused, as soon as
   // the core sends it (ADR-0132): last in the box, so they stay in view.
   import { untrack } from "svelte";
@@ -23,8 +24,10 @@
   import { briefReceipts, receiptLines, receiptsOf } from "../../receipts";
   import { stillMotion } from "../../still";
   import { texts } from "../../texts";
+  import Button from "../../ui/Button.svelte";
   import FileChips from "../../ui/FileChips.svelte";
   import ReceiptLine from "../../ui/ReceiptLine.svelte";
+  import { sourcesOf } from "../panels/sources";
   import AnswerPanel from "./AnswerPanel.svelte";
   import { Follow, atBottom } from "./follow";
   import { FrameTime } from "./frames.svelte";
@@ -47,7 +50,7 @@
     partial?: string;
     /** The core's `reducedMotion` setting; the system's preference also counts (ENF-07). */
     reducedMotion?: boolean;
-    /** The answer's lines at 28 px before it scrolls (`size.ts`). */
+    /** The answer's lines at its full size before it scrolls (`size.ts`). */
     lines?: number;
     /** The characters one of those lines holds (`size.ts`'s `lineChars`). */
     perLine?: number;
@@ -152,31 +155,40 @@
     requestBelow = !atBottom(requestBox);
   }
 
-  // The whole answer, large.
-  let whole = $state(false);
+  // The whole answer, large, alone or beside its sources.
+  let whole: "answer" | "sources" | null = $state(null);
   // Closed with its turn: left open, it would come back over the next one's
   // answer and take the focus. By id: a reload makes a new object for the
   // same turn (`stores/snapshot.ts`), still being read.
   const turnId = $derived(turn?.id ?? null);
   $effect(() => {
     void turnId;
-    whole = false;
+    whole = null;
   });
   const hintId = $props.id();
   const written = $derived(turn !== null && turn.text.trim() !== "");
   // A receipt cut or only counted is read whole there, before any word too.
   const openable = $derived(written || receipts.length > 0);
+  const sources = $derived(sourcesOf(turn));
+  const readAll = $derived(!running && written && size === "compact");
+  const seeSources = $derived(!running && written && sources.length > 0);
 
   function openWhole(): void {
     // A click that ends a selection of words leaves them selected.
     if (!openable || window.getSelection()?.isCollapsed === false) return;
-    whole = true;
+    whole = "answer";
+  }
+
+  function openFrom(link: EventTarget | null, view: "answer" | "sources"): void {
+    // WebKit does not focus a clicked button: the window gives the focus back to it.
+    if (link instanceof HTMLElement) link.focus({ preventScroll: true });
+    whole = view;
   }
 
   function onkeydown(event: KeyboardEvent): void {
     if (event.key !== "Enter" || event.repeat || !openable) return;
     event.preventDefault();
-    whole = true;
+    whole = "answer";
   }
 
   function endingOf(shown: TurnView | null): { text: string; failed: boolean } | null {
@@ -198,7 +210,7 @@
         <!-- Focusable once it scrolls, so a long request scrolls with the keyboard too. -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <div
-          class="request scroll"
+          class="request scroll text-section weight-regular leading-body"
           class:scrolled={requestScrolled}
           class:below={requestBelow}
           bind:this={requestBox}
@@ -236,7 +248,11 @@
           aria-describedby={openable ? hintId : undefined}
           tabindex={openable ? 0 : -1}
         >
-          <p class="text-answer" lang={turn?.lang} bind:this={text}>
+          <p
+            class={["text-answer", size === "compact" ? "text-body" : "text-subtitle"]}
+            lang={turn?.lang}
+            bind:this={text}
+          >
             {#each { length: settled }, i}{@render word(i)}{/each}{#each { length: count - settled }, j}{@render word(
                 settled + j,
                 opacityAt(schedule.times[settled + j] ?? 0, frame.now),
@@ -249,7 +265,7 @@
               >
           </p>
           <!-- Mounted before its first line, so a screen reader hears it. -->
-          <ul class="receipts" style:--receipt-lines={receiptClamp} aria-label={texts.answer.receipts} aria-live="polite">
+          <ul class="receipts text-body" style:--receipt-lines={receiptClamp} aria-label={texts.answer.receipts} aria-live="polite">
             {#each brief.shown as receipt (receipt.id)}
               <li><ReceiptLine text={receipt.text} lang={turn?.lang} outcome={receipt.outcome} /></li>
             {/each}
@@ -260,12 +276,22 @@
         </div>
       </div>
     {/if}
+    {#if answerShown && (readAll || seeSources)}
+      <div class="links">
+        {#if readAll}
+          <Button variant="quiet" onclick={(e) => openFrom(e.currentTarget, "answer")} class="read-all">{texts.answer.readAll}</Button>
+        {/if}
+        {#if seeSources}
+          <Button variant="quiet" onclick={(e) => openFrom(e.currentTarget, "sources")} class="see-sources">{texts.answer.seeSources}</Button>
+        {/if}
+      </div>
+    {/if}
   </div>
   {#if openable && answerShown}
     <span class="visually-hidden" id={hintId}>{texts.answer.open}</span>
   {/if}
-  {#if whole && openable && answerShown}
-    <AnswerPanel {request} text={turn?.text ?? ""} lang={turn?.lang} {receipts} onclose={() => (whole = false)} />
+  {#if whole !== null && openable && answerShown}
+    <AnswerPanel view={whole} {request} text={turn?.text ?? ""} lang={turn?.lang} {receipts} {sources} onclose={() => (whole = null)} />
   {/if}
 {/if}
 
@@ -301,7 +327,7 @@
 
   .answer-frame {
     /* `size.ts` counts what the box's lines of this width hold. */
-    max-width: 820px;
+    max-width: var(--width-prose);
   }
 
   /* The request and the answer each scroll in a box of whole lines, the
@@ -330,7 +356,7 @@
   }
 
   /* The text is as tall as its lines. Saira's glyph boxes are taller than
-     its leading (44 px for a line of 39 px at 28 px), and each word's span
+     its leading (33 px for a line of 28 px at 21 px), and each word's span
      would add the difference under the last line: the box would scroll
      that far with every line in view, take the fade of a hidden line, and
      draw its first line faded and raised. The glyphs' ink stays inside the
@@ -358,11 +384,10 @@
 
   .request {
     --lines: var(--request-lines);
-    --line: calc(var(--leading-body) * var(--text-body));
+    --line: calc(var(--leading-body) * var(--text-heading));
+    letter-spacing: normal;
     /* Half its last line, so a request cut there reads as going on. */
     --fade-bottom: calc(var(--line) / 2);
-    font-size: var(--text-body);
-    line-height: var(--leading-body);
     color: var(--color-text-muted);
     overflow-wrap: anywhere;
   }
@@ -372,13 +397,12 @@
   }
 
   .answer {
-    --size: var(--text-title);
-    --line: calc(var(--leading-answer) * var(--size));
-    /* At the mockup's size, whatever the size: it never grows over the
+    --line: calc(var(--leading-list) * var(--text-subtitle));
+    /* At the full size's height, whatever the size: it never grows over the
        footer (`stage.ts`'s `chipsFromBottom`); written smaller, more
        lines show in the same box. */
     --lines: var(--answer-lines);
-    max-height: calc(var(--lines) * var(--leading-answer) * var(--text-title));
+    max-height: calc(var(--lines) * var(--leading-list) * var(--text-subtitle));
     /* A whole line: the words that went up fade out, and a smaller line
        cut at the box's top never shows half its letters sharp. */
     --fade-top: var(--line);
@@ -398,14 +422,12 @@
     text-shadow: 0 0 var(--space-12) var(--color-line-strong);
   }
 
-  /* A long answer: smaller, so more of it fits in the same box. */
+  /* A long answer: the body's size, so more of it fits in the same box. */
   .answer.compact {
-    --size: var(--text-subtitle);
+    --line: calc(var(--leading-body) * var(--text-body));
   }
 
-
   .text-answer {
-    font-size: var(--size);
     /* The one change of size, past the box's lines, eases rather than jumps. */
     transition: font-size var(--duration-word) var(--ease-fade);
     text-wrap: pretty;
@@ -416,8 +438,6 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    font-size: var(--text-body);
-    line-height: var(--leading-body);
     color: var(--color-text-soft);
   }
 
@@ -429,6 +449,14 @@
     -webkit-line-clamp: var(--receipt-lines);
     line-clamp: var(--receipt-lines);
     overflow: hidden;
+  }
+
+  /* Close under the box whose answer they open. */
+  .links {
+    margin-top: calc(var(--space-4) - var(--space-12));
+    display: flex;
+    justify-content: center;
+    gap: var(--space-16);
   }
 
   /* The mockup's caret: shown, then hidden, each half of 1 s. Stopped with

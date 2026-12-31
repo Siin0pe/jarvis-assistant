@@ -17,9 +17,18 @@
   }
 
   let { children, stack = false, bare = false, ref = $bindable(), class: extra, ...rest }: Props = $props();
+  const chosen = $derived(
+    (rest["aria-current"] !== undefined && rest["aria-current"] !== "false" && rest["aria-current"] !== false) ||
+      rest["aria-pressed"] === true ||
+      rest["aria-pressed"] === "true",
+  );
 </script>
 
-<button bind:this={ref} type="button" class={["list-item", { stack, bare }, extra]} {...rest}>
+<button
+  bind:this={ref}
+  type="button"
+  class={["list-item text-body", { stack, bare, "weight-medium": chosen }, extra]}
+  {...rest}>
   {@render children()}
 </button>
 
@@ -34,8 +43,6 @@
     border: 0;
     background: transparent;
     color: var(--color-text);
-    font: inherit;
-    font-size: var(--text-body);
     text-align: left;
     cursor: pointer;
   }
@@ -55,7 +62,6 @@
   .list-item[aria-current]:not([aria-current="false"]),
   .list-item[aria-pressed="true"] {
     background: var(--color-surface-raised);
-    font-weight: var(--weight-medium);
   }
 
   .list-item.bare {

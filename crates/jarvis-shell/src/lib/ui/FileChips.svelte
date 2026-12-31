@@ -15,7 +15,7 @@
   let { paths, onremove, busy = false }: Props = $props();
 </script>
 
-<ul aria-label={texts.files.attached}>
+<ul class="text-caption" aria-label={texts.files.attached}>
   {#each paths as path (path)}
     <li title={path}>
       {#if onremove}
@@ -46,7 +46,6 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 

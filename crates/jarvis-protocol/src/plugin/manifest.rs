@@ -224,13 +224,6 @@ pub struct ToolPolicy {
     /// model asks for after reading it is flagged on the card (ADR-0030).
     #[serde(default)]
     pub untrusted_output: bool,
-    /// `true` when the tool receives what the user said in the conversation
-    /// (`_meta["jarvis/said"]`) and may mark a refused call as unrun
-    /// (`_meta["jarvis/unrun"]`, ADR-0182, ADR-0191). Reserved to the
-    /// built-in plugins allowed to read the user's words; refused on any
-    /// other plugin's manifest.
-    #[serde(default)]
-    pub hears_request: bool,
     /// What the tool does for the user's mails: `reads`, `drafts` or `sends`.
     /// Without it, the tool is taken to touch no mail. A tool that sends
     /// names its recipients in its `card` fields of kind `people`, so an
@@ -301,7 +294,6 @@ mod tests {
         assert_eq!(policy.path_lookup, None);
         assert_eq!(policy.always_allow_by, None);
         assert!(!policy.untrusted_output);
-        assert!(!policy.hears_request);
         assert_eq!(policy.suggestion, None);
     }
 }

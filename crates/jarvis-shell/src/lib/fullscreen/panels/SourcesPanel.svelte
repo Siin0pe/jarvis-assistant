@@ -36,13 +36,13 @@
       >
         <div class="inner" style:transform={motion.moving ? `translateY(${motion.offsetPx}px)` : null}>
           {source.title}
-          <span class="site">{source.site}</span>
+          <span class="site text-caption">{source.site}</span>
         </div>
       </li>
     {/each}
   </ol>
   {#if listed.more > 0}
-    <p class="site">{texts.more(listed.more)}</p>
+    <p class="site text-caption">{texts.more(listed.more)}</p>
   {/if}
 </Panel>
 
@@ -50,6 +50,7 @@
   /* The mockup sets the caption 2 px under the title, the list 14 px under it. */
   .caption {
     margin: calc(var(--space-4) - var(--space-12)) 0 var(--space-12);
+    color: var(--color-text-muted);
   }
   ol {
     margin: 0;
@@ -77,7 +78,6 @@
   }
   .site {
     display: block;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 </style>

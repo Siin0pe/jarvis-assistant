@@ -36,7 +36,6 @@ const tool = (
   ids: [],
   alwaysAllowBy: null,
   untrustedOutput: false,
-  hearsRequest: false,
   opens: [],
 });
 

@@ -98,7 +98,7 @@ describe("the design scale", () => {
   // A function's page gets these values: a size that read the viewport would
   // be measured on its own frame.
   it("reads no viewport nor container in a token", () => {
-    const sizes = [...tokens.matchAll(/--(?:text|space|target|icon|edge)[a-z0-9-]*:\s*([^;]+);/g)].map((m) => m[1]);
+    const sizes = [...tokens.matchAll(/--(?:text|space|target|icon|edge|width)[a-z0-9-]*:\s*([^;]+);/g)].map((m) => m[1]);
     expect(sizes.filter((value) => /\d(?:v[a-z]+|cq[a-z]+|%|r?em)/.test(value))).toEqual([]);
   });
 
@@ -135,10 +135,16 @@ describe("the design scale", () => {
     const button = read("src/lib/ui/Button.svelte");
     const field = read("src/lib/design/base.css");
     // The kit's plain button is the HUD's compact one; its primary, the regular one.
-    for (const property of ["min-height", "padding", "font-size"]) {
+    // Both write their text in the body's role.
+    for (const selector of ["button", "button.primary"]) {
+      expect(value(kit, selector, "font-size") ?? value(kit, "button", "font-size"), selector).toBe(
+        value(field, ".text-body", "font-size"),
+      );
+    }
+    for (const property of ["min-height", "padding"]) {
       expect(value(kit, "button", property), property).toBe(value(button, ".compact", property));
     }
-    for (const property of ["min-height", "padding", "font-size"]) {
+    for (const property of ["min-height", "padding"]) {
       const hud = value(button, ".button", property);
       expect(value(kit, "button.primary", property), property).toBe(hud);
     }
@@ -161,7 +167,7 @@ describe("the design scale", () => {
     const declarations = (css: string) => [...css.matchAll(/(--[a-z0-9-]+):/g)].map((m) => m[1]);
     const declared = new Set(declarations(tokens));
     const families =
-      "text|space|edge|tracking|color|clip|chamfer|bracket|shadow|leading|font|weight|duration|ease|stroke|radius|target|focus|opacity|icon|field|control|switch|layer";
+      "text|space|edge|width|tracking|color|clip|chamfer|bracket|shadow|leading|font|weight|duration|ease|stroke|radius|target|focus|opacity|icon|field|control|switch|layer";
     const used = new RegExp(`var\\(\\s*(--(?:${families})-[a-z0-9-]+)(?=[\\s,)])`, "g");
     // A component may declare its own (`--clip-card`), in the same file.
     const unknown = sources.flatMap(({ name, css }) => {
@@ -252,6 +258,36 @@ describe("the design scale", () => {
       .filter(({ file }) => file !== tokensFile && !file.endsWith(".test.ts"))
       .flatMap(({ name, css }) => [...css.matchAll(literal)].map((m) => `${name}: ${m[0]}`));
     expect(written).toEqual([]);
+  });
+
+  // One style per role: a component takes `base.css`'s class, so a text of the
+  // same role reads the same everywhere. `line-height: 0` boxes a drawing.
+  it("writes no size, weight nor line height of text in a component", () => {
+    const written = sources
+      .filter(({ name }) => name.startsWith("src/") && name.endsWith(".svelte"))
+      .filter(({ name }) => !name.startsWith("src/lib/demo/") && !name.startsWith("src/lib/design/specimen/"))
+      .flatMap(({ name, css }) =>
+        [...(/<style>([\s\S]*)<\/style>/.exec(css)?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "").matchAll(
+          /(?<![-\w])(font|font-size|font-weight|line-height):\s*([^;}]+)[;}]/g,
+        )]
+          .filter((m) => m[2].trim() !== "inherit" && !(m[1] === "line-height" && m[2].trim() === "0"))
+          .map((m) => `${name}: ${m[0]}`),
+      );
+    expect(written).toEqual([]);
+  });
+
+  it("has a named width for a card, a message, reading, a page and the columns, narrow ones too", () => {
+    const sized = (n: number) => `calc(${n} * var(--p))`;
+    expect(Object.fromEntries([...tokens.matchAll(/--width-([a-z-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]))).toEqual({
+      card: "max(348px, 384 * var(--p))",
+      notice: "max(300px, 340 * var(--p))",
+      prose: sized(640),
+      page: sized(1200),
+      nav: sized(240),
+      list: sized(340),
+      "nav-narrow": sized(200),
+      "list-narrow": sized(270),
+    });
   });
 
   // `calc()` and `max()` included: a size is a token, or follows one.

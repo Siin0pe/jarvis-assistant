@@ -26,8 +26,8 @@
     <p role="alert">{error}</p>
   {:else}
     <section aria-labelledby="orb-states">
-      <h2 id="orb-states" class="text-label">{texts.orb.statesTitle}</h2>
-      <div class="grid text-small">
+      <h2 id="orb-states" class="text-caption weight-medium">{texts.orb.statesTitle}</h2>
+      <div class="grid text-caption">
         {#each ORB_STATES as state, i (state)}
           <div class="cell">
             {#if stores !== null}<Orb store={stores[i]} size={64} />{/if}

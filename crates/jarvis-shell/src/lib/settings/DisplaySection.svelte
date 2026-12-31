@@ -157,8 +157,8 @@
       {/snippet}
     </Row>
     <section class="home-lines" aria-labelledby="{titleId}">
-      <h2 id={titleId}>{words.homeLines.title}</h2>
-      <p class="help">{words.homeLines.help}</p>
+      <h2 class="text-section" id={titleId}>{words.homeLines.title}</h2>
+      <p class="help text-caption">{words.homeLines.help}</p>
       {#each sources as source (source.id)}
         <Row
           title={source.name}
@@ -199,17 +199,15 @@
 
   .home-lines h2 {
     margin: 0;
-    font-size: var(--text-heading);
-    font-weight: var(--weight-semibold);
   }
 
   .help {
     margin: var(--space-4) 0 0;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
   .unread {
     margin: var(--space-12) 0 0;
+    color: var(--color-text-muted);
   }
 </style>

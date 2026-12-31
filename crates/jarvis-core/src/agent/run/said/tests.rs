@@ -23,8 +23,8 @@ fn play(mut step: StepText, deltas: &[&str], calls: bool) -> String {
 }
 
 #[test]
-fn a_step_before_any_tool_streams_as_it_comes() {
-    let mut step = StepText::new(false);
+fn an_open_step_streams_everything() {
+    let mut step = StepText::open();
     assert_eq!(sent(&mut step, "Je cherche").as_deref(), Some("Je cherche"));
     assert_eq!(
         sent(&mut step, " sur le web.").as_deref(),
@@ -33,64 +33,24 @@ fn a_step_before_any_tool_streams_as_it_comes() {
 }
 
 #[test]
-fn a_step_after_a_tool_says_nothing_before_its_calls() {
-    let out = play(
-        StepText::new(true),
-        &["Je n'ai rien trouvé, ", "je cherche encore."],
-        true,
-    );
-    assert_eq!(out, "");
-}
-
-#[test]
-fn a_step_after_a_tool_that_answers_says_it_whole() {
-    let deltas = ["Il fait 12 degrés", " à Paris. Prends ", "une veste."];
-    assert_eq!(play(StepText::new(true), &deltas, false), deltas.concat());
-}
-
-#[test]
-fn a_step_after_a_tool_drops_what_waited_before_another_call() {
-    let mut step = StepText::new(true);
-    // No sentence closed yet: nothing went out, and the call drops it.
-    assert_eq!(sent(&mut step, "Je regarde"), None);
-    assert_eq!(
-        step.finish(StepEnd::Calls),
-        Ended {
-            text: "Je regarde".to_owned(),
-            rest: None,
-        }
-    );
-}
-
-#[test]
-fn a_step_after_a_tool_goes_out_from_its_first_sentence() {
-    let mut step = StepText::new(true);
-    assert_eq!(sent(&mut step, "Il fait 12 degrés."), None);
-    // The character after the sentence closes it: the answer streams from
-    // there, so the first word after a tool waits one sentence, never the
-    // whole answer (ENF-01).
-    assert_eq!(
-        sent(&mut step, " Prends").as_deref(),
-        Some("Il fait 12 degrés. Prends")
-    );
-    assert_eq!(
-        sent(&mut step, " une veste.").as_deref(),
-        Some(" une veste.")
-    );
-}
-
-#[test]
-fn an_open_step_streams_everything() {
-    let mut step = StepText::open();
-    assert_eq!(
-        sent(&mut step, "J'ai cherché").as_deref(),
-        Some("J'ai cherché")
-    );
-}
-
-#[test]
-fn a_held_step_says_nothing_with_or_without_calls() {
+fn the_first_try_of_an_awaited_tool_says_its_text_only_ahead_of_a_call() {
     let deltas = ["Je m'arrête.", " Dis-moi si tu veux que je continue."];
     assert_eq!(play(StepText::held(), &deltas, false), "");
-    assert_eq!(play(StepText::held(), &deltas, true), "");
+    assert_eq!(play(StepText::held(), &deltas, true), deltas.concat());
+}
+
+#[test]
+fn the_second_try_says_its_text_once_it_ends() {
+    let deltas = ["Je note ta réponse."];
+    let mut step = StepText::until_ended();
+    assert_eq!(sent(&mut step, deltas[0]), None);
+    for calls in [false, true] {
+        assert_eq!(play(StepText::until_ended(), &deltas, calls), deltas[0]);
+    }
+}
+
+#[test]
+fn a_step_replaced_by_a_plugins_words_still_says_its_text_ahead_of_a_call() {
+    let step = StepText::replaced_by("le garage, 23:14.".to_owned());
+    assert_eq!(play(step, &["Je décale."], true), "Je décale.");
 }

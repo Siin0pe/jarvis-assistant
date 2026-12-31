@@ -29,7 +29,6 @@ memory-refusal-procedure-too-long = Une procédure tient en { $max } caractères
 memory-refusal-too-long = Ce texte est trop long : raccourcis-le.
 preference-noted = C'est noté : { $text }. Pour l'oublier, ouvre « Écoute et mémoire ».
 procedure-noted = Procédure notée pour « { $task } ». Pour la modifier ou l'oublier, ouvre « Écoute et mémoire ».
-tool-quoted = « { $label } »
 setting-changed-notice = J'ai passé le réglage { $name } { $from } à { $after }. Pour revenir en arrière, demande-moi de remettre « { $before } », ou passe par les Réglages.
 setting-from =
     { $vowel ->
@@ -158,7 +157,7 @@ setting-context-size = taille du contexte
 setting-graphics = carte graphique du modèle
 setting-wake-word = mot-clé « Jarvis »
 setting-push-to-talk = appuyer pour parler
-setting-idle-timeout-ms = attente après « Jarvis »
+setting-idle-timeout-ms = attente après un réveil au raccourci ou à l'écran
 setting-follow-up-ms = écoute après une réponse
 setting-auto-pause-ms = retour au repos
 setting-quiet-hours = heures silencieuses

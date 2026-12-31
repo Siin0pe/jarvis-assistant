@@ -17,7 +17,7 @@
 
 <div class="page" data-theme={theme} bind:this={page}>
   <header>
-    <p class="text-section">JARVIS</p>
+    <p class="text-eyebrow">JARVIS</p>
     <h1 class="text-title">Composants de base</h1>
     <p class="text-caption">Chaque composant dans chacun de ses états, puis assemblés comme dans les maquettes.</p>
   </header>

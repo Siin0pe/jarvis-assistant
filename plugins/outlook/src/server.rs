@@ -139,8 +139,10 @@ impl OutlookServer {
             ));
         };
         let arguments = Value::Object(request.arguments.unwrap_or_default());
-        let token = accounts::token(meta, tool.account());
-        let answer = self.dispatch(tool, &arguments, token, cancel).await;
+        let answer = match accounts::token(meta, tool.accounts()) {
+            Ok(token) => self.dispatch(tool, &arguments, token, cancel).await,
+            Err(accounts::TwoLinked) => Err(TWO_LINKED.to_owned()),
+        };
         Ok(match answer {
             Ok(done) => answered(done),
             Err(reason) => CallToolResult::error(vec![ContentBlock::text(reason)]).into(),
@@ -180,6 +182,9 @@ fn answered(done: Done) -> CallToolResponse {
     }
     result.into()
 }
+
+/// What the model reads when a personal and a work account are both linked.
+const TWO_LINKED: &str = "A personal and a work account are both linked, or could not be read: the user keeps one of them in Fonctions. Nothing was read, written or sent.";
 
 /// What the model reads when the account is not linked.
 fn sign_in(tool: OutlookTool) -> String {

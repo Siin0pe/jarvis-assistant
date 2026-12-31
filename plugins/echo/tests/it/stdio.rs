@@ -141,7 +141,7 @@ impl PluginAccounts for ShortToken {
     async fn tokens(&self, _plugin_id: &PluginId) -> Vec<AccountToken> {
         vec![AccountToken {
             account_id: AccountId::new("echo"),
-            token: "short-token".to_owned(),
+            token: Some("short-token".to_owned()),
         }]
     }
 }

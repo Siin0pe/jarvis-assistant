@@ -23,7 +23,7 @@ fn tool<'a>(manifest: &'a PluginManifest, name: &str) -> &'a jarvis_protocol::To
 }
 
 #[test]
-fn the_plugin_is_off_declares_its_hosts_and_both_accounts() {
+fn the_plugin_is_off_declares_its_hosts_and_its_accounts() {
     let manifest = PluginManifest::from_toml(MANIFEST).expect("a valid manifest");
     assert_eq!(manifest.plugin.id.as_str(), "jarvis.outlook");
     assert_eq!(manifest.plugin.name.get(Lang::Fr), "Outlook");
@@ -46,7 +46,7 @@ fn the_plugin_is_off_declares_its_hosts_and_both_accounts() {
         .iter()
         .map(|account| (account.id.as_str(), account.scopes.clone()))
         .collect();
-    assert_eq!(accounts.len(), 2);
+    assert_eq!(accounts.len(), 4);
     assert_eq!(accounts[0].0, "outlook");
     for scope in ["Mail.ReadWrite", "Mail.Send", "User.Read", "offline_access"] {
         assert!(accounts[0].1.iter().any(|asked| asked == scope), "{scope}");
@@ -55,15 +55,18 @@ fn the_plugin_is_off_declares_its_hosts_and_both_accounts() {
     for scope in ["Calendars.ReadWrite", "User.Read", "offline_access"] {
         assert!(accounts[1].1.iter().any(|asked| asked == scope), "{scope}");
     }
-    for account in &manifest.accounts {
+    assert_eq!(accounts[2].0, "outlook_work");
+    assert_eq!(accounts[2].1, accounts[0].1);
+    assert_eq!(accounts[3].0, "outlook_work_calendar");
+    assert_eq!(accounts[3].1, accounts[1].1);
+    let tenants = ["consumers", "consumers", "organizations", "organizations"];
+    for (account, tenant) in manifest.accounts.iter().zip(tenants) {
+        let base = format!("https://login.microsoftonline.com/{tenant}/oauth2/v2.0");
         assert_eq!(
             account.authorization_url.as_str(),
-            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize"
+            format!("{base}/authorize")
         );
-        assert_eq!(
-            account.token_url.as_str(),
-            "https://login.microsoftonline.com/consumers/oauth2/v2.0/token"
-        );
+        assert_eq!(account.token_url.as_str(), format!("{base}/token"));
         assert_eq!(account.client_id, "${JARVIS_MICROSOFT_CLIENT_ID}");
     }
 }

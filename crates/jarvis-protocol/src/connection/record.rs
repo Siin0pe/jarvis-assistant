@@ -227,6 +227,9 @@ pub enum ConnectionFailure {
     /// Windows refuses one of the arguments of a local connection's `.cmd`
     /// or `.bat` script.
     ArgumentRefused,
+    /// A work or school account whose organization has not approved Jarvis:
+    /// only an administrator can.
+    AdminApprovalNeeded,
 }
 
 /// Where a connection stands, published with `connection.state`.

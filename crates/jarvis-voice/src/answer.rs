@@ -15,13 +15,14 @@ mod en;
 mod fr;
 mod short;
 
+use jarvis_protocol::spoken_words::{Apostrophes, spoken_words};
 use jarvis_protocol::stop_words::STOP;
 
 pub use self::short::{JarvisVoice, ShortAnswer};
 
 impl ShortAnswer {
-    /// The answer one word, lower case and without punctuation, says: only
-    /// exact forms count.
+    /// The answer one folded word ([`spoken_words`]) says: only exact forms
+    /// count.
     pub(crate) fn of_word(word: &str) -> Option<Self> {
         if word == STOP {
             Some(Self::Stop)
@@ -30,17 +31,15 @@ impl ShortAnswer {
         }
     }
 
-    /// The answer `text` says alone: exactly one word of letters or digits,
-    /// case and punctuation around it left out.
+    /// The answer `text` says alone: exactly one of its [`spoken_words`],
+    /// case, accents and punctuation left out, as the core reads it.
     pub(crate) fn of_text(text: &str) -> Option<Self> {
-        let mut words = text
-            .split(|c: char| !c.is_alphanumeric())
-            .filter(|word| !word.is_empty());
-        let word = words.next()?.to_lowercase();
+        let mut words = spoken_words(text, Apostrophes::CutWords).into_iter();
+        let word = words.next()?;
         if words.next().is_some() {
             return None;
         }
-        Self::of_word(&word)
+        Self::of_word(&word.key)
     }
 
     /// Whether this answer counts while the voice is as `voice` says: « stop »
@@ -81,6 +80,7 @@ mod tests {
             ("Oui.", ShortAnswer::Yes),
             (" non ! ", ShortAnswer::No),
             ("YES", ShortAnswer::Yes),
+            ("Óui.", ShortAnswer::Yes),
             ("No.", ShortAnswer::No),
             ("Stop !", ShortAnswer::Stop),
         ] {

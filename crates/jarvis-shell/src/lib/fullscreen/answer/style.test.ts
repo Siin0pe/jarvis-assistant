@@ -4,6 +4,7 @@
 // first line faded. Read from the component's style, since happy-dom lays
 // out no text.
 import { describe, expect, it } from "vitest";
+import screen from "../../screens/Fullscreen.svelte?raw";
 import source from "./Answer.svelte?raw";
 
 const css = (source.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -25,6 +26,15 @@ function declarations(selector: string): Record<string, string> {
 describe("the answer's style", () => {
   it("keeps the text of each box as tall as its lines, so a text that fits never scrolls", () => {
     expect(declarations(".scroll > p").overflow).toBe("clip");
+  });
+
+  // `lineChars` counts on that width: a narrower bottom would wrap an answer
+  // kept at its full size past its box, on a large window.
+  it("leaves the answer its reading width on any window", () => {
+    expect(declarations(".answer-frame")["max-width"]).toBe("var(--width-prose)");
+    const inset = "max(var(--edge-x), calc(50% - max(420px, var(--width-prose) / 2)))";
+    expect(screen).toContain(`left: ${inset};`);
+    expect(screen).toContain(`right: ${inset};`);
   });
 
   it("fades the top line only once the box scrolled", () => {

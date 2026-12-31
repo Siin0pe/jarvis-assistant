@@ -81,11 +81,11 @@
 <section class="card" class:off={!on} aria-labelledby="{id}-name">
   <div class="head">
     <div class="text">
-      <h3 id="{id}-name">{name}</h3>
-      <p class="description">{localized(meta.description, language)}</p>
-      <p class="meta">{texts.functions.version(meta.version)} · <Message as="span" tone={line.problem ? "error" : "neutral"}>{line.text}</Message></p>
+      <h3 class="text-section" id="{id}-name">{name}</h3>
+      <p class="description text-body">{localized(meta.description, language)}</p>
+      <p class="meta text-caption">{texts.functions.version(meta.version)} · <Message as="span" tone={line.problem ? "error" : "neutral"}>{line.text}</Message></p>
       {#if !on && alsoOn.length > 0}
-        <p class="also">{texts.functions.alsoOn(alsoOn)}</p>
+        <p class="also text-caption">{texts.functions.alsoOn(alsoOn)}</p>
       {/if}
     </div>
     <Switch
@@ -101,10 +101,10 @@
   </div>
   <Message tone="error" class="function-refusal" role="status">{refusal ?? ""}</Message>
 
-  <h4>{texts.functions.access.title}</h4>
+  <h4 class="text-body weight-semibold">{texts.functions.access.title}</h4>
   <ul class="access">
     {#each accesses(meta) as access (access.right)}
-      <li class:granted={access.granted} class:outside={access.outside}>{access.title} · {access.value}</li>
+      <li class="text-caption" class:granted={access.granted} class:outside={access.outside}>{access.title} · {access.value}</li>
     {/each}
   </ul>
 
@@ -120,7 +120,7 @@
       />
     </div>
   {:else}
-    <h4 class="dims">{texts.functions.tabs.tools}</h4>
+    <h4 class="dims text-body weight-semibold">{texts.functions.tabs.tools}</h4>
   {/if}
 
   <div
@@ -156,28 +156,18 @@
     margin: 0;
   }
 
-  h3 {
-    font-size: var(--text-heading);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-title);
-  }
-
   .description {
     margin-top: var(--space-4);
-    font-size: var(--text-body);
-    line-height: var(--leading-body);
     color: var(--color-text-soft);
   }
 
   .meta {
     margin-top: var(--space-4);
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
   .also {
     margin-top: var(--space-4);
-    font-size: var(--text-small);
     color: var(--color-accent);
   }
 
@@ -187,8 +177,6 @@
 
   h4 {
     margin: var(--space-24) 0 var(--space-8);
-    font-size: var(--text-body);
-    font-weight: var(--weight-semibold);
   }
 
   .access {
@@ -202,7 +190,6 @@
 
   .access li {
     padding: var(--space-4) var(--space-8);
-    font-size: var(--text-small);
     color: var(--color-text-muted);
     border: var(--stroke-hairline) solid var(--color-line-faint);
     border-radius: var(--radius);

@@ -47,7 +47,6 @@ export const EXCEPTIONS = [
     files: {
       "crates/jarvis-protocol/src/notice.rs": 1,
       "crates/jarvis-protocol/src/plugin/core.rs": 1,
-      "crates/jarvis-protocol/src/plugin/validate.rs": 1,
       "crates/jarvis-protocol/src/turn.rs": 1,
     },
   },

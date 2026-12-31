@@ -1,6 +1,7 @@
 // The Sources panel's pages: the pages read for the
 // answer shown, which its tool results name as MCP `resource_link` content.
 
+import { linkOf } from "../../bridge/web-link";
 import type { TurnView } from "../../stores/hud";
 
 /** One page read for the answer. */
@@ -9,6 +10,8 @@ export interface Source {
   title: string;
   /** The site it comes from, as the mockup shows it: `jestjs.io`. */
   site: string;
+  /** The address a link to it may carry, `null` for a page of this computer or its network. */
+  url: string | null;
   /** When its result came, for its entrance; `null` for a page drawn in place. */
   shownAtMs: number | null;
 }
@@ -32,6 +35,8 @@ export function sourcesOf(turn: TurnView | null): Source[] {
         pages.set(url.href, {
           title: part.title?.trim() || part.name,
           site: url.hostname.replace(/^www\./, ""),
+          // As written: a site that routes by `#` reads the section.
+          url: linkOf(part.uri),
           shownAtMs: step.endedAtMs ?? null,
         });
       }

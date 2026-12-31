@@ -47,7 +47,7 @@
   });
 </script>
 
-<Frame {nav} label={texts.nav.history} showLabel={false} sideWidth="340px">
+<Frame {nav} label={texts.nav.history} showLabel={false} column="list">
   {#snippet side()}
     <SessionList {list} selected={reader.selected} onselect={open} />
   {/snippet}

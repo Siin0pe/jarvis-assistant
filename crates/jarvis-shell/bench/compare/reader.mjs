@@ -5,7 +5,7 @@ const TEXT = ["font-size", "font-weight", "color"];
 
 const BOX = pair("reader.box", "#modal .win", "dialog.popup", RECT);
 const TITLE = pair("reader.title", "#modal .title", "dialog.popup .heading h2", [...RECT, ...TEXT]);
-const PROSE = pair("reader.answer", "#modal .prose", "dialog.popup .answer", [...RECT, "font-size", "color"]);
+const PROSE = pair("reader.answer", "#modal .prose", "dialog.popup .whole", [...RECT, "font-size", "color"]);
 const ASIDE = pair("reader.aside", "#modal .split > div:last-child", "dialog.popup .aside", [
   ...RECT,
   "background-color",
@@ -31,7 +31,7 @@ export default {
     {
       name: "sources-popup",
       mockup: "sources-popup",
-      demo: null,
+      demo: { demo: "fullscreen", query: { fixture: "activity_turn" }, t: 20000, click: ".see-sources" },
       pairs: [VEIL, BOX, TITLE, PROSE, ASIDE, SOURCE, CLOSE],
     },
     {

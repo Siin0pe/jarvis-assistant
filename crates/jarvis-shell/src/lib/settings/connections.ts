@@ -138,7 +138,6 @@ export function connectionTools(state: ConnectionState): ToolPolicy[] {
     ids: [],
     alwaysAllowBy: null,
     untrustedOutput: true,
-    hearsRequest: false,
     opens: [],
     suggestion: tool.suggestion,
   }));

@@ -12,7 +12,7 @@ use tokio::sync::Notify;
 
 use super::PluginHost;
 use super::state::{Entry, Inner};
-use crate::plugins_tool::{PluginControl, PluginLink, SpokenTool, is_id};
+use crate::plugins_tool::{PluginControl, PluginLink, is_id};
 
 /// How long `plugins.enable` waits for the newly started plugin (and any
 /// plugins it requires) to register their tools within the same turn
@@ -63,10 +63,6 @@ impl PluginControl for Inner {
 
     fn plugins(&self) -> Vec<PluginInfo> {
         PluginHost::listed(self)
-    }
-
-    fn spoken_tools(&self) -> Arc<[SpokenTool]> {
-        Arc::clone(&self.spoken_tools)
     }
 
     async fn enable_named(

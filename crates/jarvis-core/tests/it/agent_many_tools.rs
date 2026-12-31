@@ -14,8 +14,8 @@ use fakes::{
 };
 use jarvis_core::RegisteredTool;
 use jarvis_protocol::{
-    ChatError, ChatMessage, ChatRequest, EngineEvent, PluginId, ToolContent, ToolSpec, TurnStatus,
-    UserInput,
+    ChatError, ChatMessage, ChatRequest, EngineEvent, FinishReason, PluginId, RequestedToolCall,
+    ToolContent, ToolSpec, TurnStatus, UserInput,
 };
 use serde_json::json;
 
@@ -237,6 +237,39 @@ async fn a_deferred_tool_called_without_loading_is_loaded_then_called_again() {
     assert_eq!(gate.plans(), [["linear_tool_7"]]);
     let requests = model.requests();
     assert!(tool_names(&requests[1]).contains(&"linear_tool_7"));
+}
+
+#[tokio::test]
+async fn words_before_a_call_held_until_its_tool_loads_end_their_line() {
+    let tools = with_connection(100);
+    let mut writes_then_calls = fakes::text(&["Je regarde."]);
+    writes_then_calls.push(fakes::finished(
+        FinishReason::ToolCalls,
+        vec![RequestedToolCall {
+            id: "m0".to_owned(),
+            name: "linear_tool_7".to_owned(),
+            arguments: r#"{"id":"JAR-1"}"#.to_owned(),
+        }],
+    ));
+    let model = fakes::model(vec![
+        Answer::Events(writes_then_calls),
+        says(&["C'est fait."]),
+    ]);
+    let gate = FakeGate::allowing();
+    let events = run(
+        &agent(&model, &tools, &gate),
+        context("ouvre JAR-1", vec![]),
+    )
+    .await;
+
+    let said: String = events
+        .iter()
+        .filter_map(|event| match event {
+            EngineEvent::TextDelta(text) => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(said, "Je regarde.\nC'est fait.");
 }
 
 #[tokio::test]

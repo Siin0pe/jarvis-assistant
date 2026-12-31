@@ -130,7 +130,7 @@
     <Message tone="error" class="listening-problem" role="alert">{texts.listening.loadFailed}</Message>
     <Button onclick={() => void loadShortcuts()}>{texts.listening.retry}</Button>
   {:else if statuses === null}
-    <p class="note" role="status">{texts.listening.loading}</p>
+    <p class="note text-caption" role="status">{texts.listening.loading}</p>
   {/if}
   <div class="commands">
     {#each ACTIONS as action (action)}
@@ -179,7 +179,6 @@
 
   .note {
     margin: var(--space-16) 0 0;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 

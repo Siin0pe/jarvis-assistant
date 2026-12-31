@@ -32,7 +32,7 @@
   });
 </script>
 
-<dl class="telemetry num" aria-label={texts.telemetry.label}>
+<dl class="telemetry num text-caption leading-one" aria-label={texts.telemetry.label}>
   {#each ["cpu", "gpu", "speed"] as const as name (name)}
     {@const hardware = measured[name]}
     <!-- The keyboard reaches the name as the pointer does (ENF-07); without
@@ -53,7 +53,6 @@
     flex-wrap: wrap;
     gap: var(--space-4) var(--space-16);
     margin: 0;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
