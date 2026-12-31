@@ -30,6 +30,7 @@ pub(crate) use events::{
 };
 pub(crate) use profiles::FakeProfiles;
 pub(crate) use setup::{
-    Setup, config, setup, setup_config, setup_engine, setup_engine_clocked, setup_engine_on,
-    setup_engine_recording, setup_engine_with_cards, setup_engine_with_voice, setup_with,
+    Setup, config, setup, setup_config, setup_config_clocked, setup_engine, setup_engine_clocked,
+    setup_engine_on, setup_engine_recording, setup_engine_with_cards, setup_engine_with_voice,
+    setup_with,
 };

@@ -90,6 +90,8 @@ pub(super) enum OnTranscript {
     Ignored,
     /// Not said in a window.
     Outside,
+    /// Given to the short intent request, which decides.
+    Judged,
 }
 
 /// Logs a speech start's decision.

@@ -77,6 +77,17 @@ pub(crate) fn setup_config<V: VoiceLink + 'static>(
     config: OrchestratorConfig,
     voice: Arc<V>,
 ) -> Setup<V> {
+    setup_config_clocked(answers, tools, config, voice, Arc::new(FixedClock))
+}
+
+/// The same, on `clock`.
+pub(crate) fn setup_config_clocked<V: VoiceLink + 'static>(
+    answers: Vec<Answer>,
+    tools: Arc<FakeTools>,
+    config: OrchestratorConfig,
+    voice: Arc<V>,
+    clock: Arc<dyn Clock>,
+) -> Setup<V> {
     let model = fakes::model(answers);
     let judge = Arc::new(MockSpeechJudge::new(Vec::new()));
     let memory_store = Arc::new(MockMemoryStore::new());
@@ -99,7 +110,7 @@ pub(crate) fn setup_config<V: VoiceLink + 'static>(
             settings: settings.clone(),
             sessions: sessions.clone(),
             memory: Arc::clone(&memory),
-            clock: Arc::new(FixedClock),
+            clock,
         },
         bus.clone(),
         config,

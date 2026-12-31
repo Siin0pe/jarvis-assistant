@@ -10,14 +10,19 @@
 use crate::support::fakes;
 use crate::support::orchestrator as support;
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use fakes::{Answer, FakeTools, says, text};
 use jarvis_core::ListenTimeouts;
+use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
     Event, EventEnvelope, Lang, ListenState, SpokenIntent, Timestamp, TurnStatus, VoiceEvent,
 };
-use support::{NOW_MS, Setup, ask, eventually, said, setup, until_ended, wake};
+use support::{
+    ManualClock, NOW_MS, Setup, ask, config, eventually, said, setup, setup_config_clocked,
+    until_ended, wake,
+};
 use tokio::sync::broadcast::Receiver;
 
 const NOT_JUDGED: &str =
@@ -155,22 +160,34 @@ async fn a_judge_that_never_answers_is_given_up_and_said_on_screen() {
     s.orchestrator.interrupt(&turn).await.unwrap();
 }
 
-/// Each sentence is answered in the order spoken: the turn the first one
-/// starts does not make the second one late.
+/// The turn the first sentence starts does not make the second one, said
+/// before that turn started, late.
 #[tokio::test]
 async fn a_second_request_judged_after_the_first_replaces_its_turn() {
-    let (mut s, _turn) = thinking(vec![
-        Answer::Hang(Vec::new()),
-        Answer::Hang(Vec::new()),
-        says(&["Il est midi."]),
-    ])
-    .await;
+    let clock = Arc::new(ManualClock::new());
+    let mut s = setup_config_clocked(
+        vec![
+            Answer::Hang(Vec::new()),
+            Answer::Hang(Vec::new()),
+            says(&["Il est midi."]),
+        ],
+        FakeTools::new(&[]),
+        config(true),
+        Arc::new(MockVoiceLink::default()),
+        clock.clone(),
+    );
+    let _listener = s.orchestrator.listen().unwrap();
+    wake(&s.orchestrator, &mut s.events).await;
+    s.orchestrator.submit(ask("résume le mail")).await.unwrap();
+    eventually(|| s.model.requests().len() == 1).await;
     let first_gate = s.judge.gate_next();
     let second_gate = s.judge.gate_next();
-    s.voice.emit(said_earlier("Ouvre le mail.", 2_000));
+    s.voice.emit(said_after("Ouvre le mail.", 1_000));
     first_gate.called().await;
-    s.voice.emit(said_earlier("Quelle heure est-il ?", 1_000));
+    s.voice.emit(said_after("Quelle heure est-il ?", 2_000));
     second_gate.called().await;
+    // Both were said before the turn of the first one starts.
+    clock.advance(3_000);
     first_gate.release();
     eventually(|| s.model.requests().len() == 2).await;
     second_gate.release();
@@ -184,9 +201,9 @@ async fn an_older_request_judged_after_a_newer_stop_starts_nothing() {
     let older = s.judge.gate_next();
     s.judge.queue(Some(SpokenIntent::Request));
     s.judge.queue(Some(SpokenIntent::Stop));
-    s.voice.emit(said_earlier("Ouvre le mail.", 2_000));
+    s.voice.emit(said_after("Ouvre le mail.", 1_000));
     older.called().await;
-    s.voice.emit(said_earlier("Tais-toi.", 1_000));
+    s.voice.emit(said_after("Tais-toi.", 2_000));
     until_ended(&mut s.events, &turn).await;
     older.release();
     settle().await;
@@ -222,21 +239,29 @@ async fn an_answer_leaves_the_next_utterance_to_be_heard() {
 
 /// The bound on requests without « Jarvis » (ADR-0097) holds over a turn
 /// too, and the sentence it refuses is told.
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn a_judged_request_past_the_bound_is_refused_on_screen() {
-    let answers = (0..5).map(|_| Answer::Hang(Vec::new())).collect();
-    let (mut s, _turn) = thinking(answers).await;
-    outlive_the_window().await;
-    for heard in 2..=5 {
-        s.voice.emit(VoiceEvent::SpeechStart);
+    let mut answers: Vec<Answer> = (0..3).map(|_| says(&["Voilà."])).collect();
+    answers.push(Answer::Hang(Vec::new()));
+    let mut s = setup(answers, FakeTools::new(&[]), true);
+    let _listener = s.orchestrator.listen().unwrap();
+    wake(&s.orchestrator, &mut s.events).await;
+    for _ in 0..3 {
         s.voice.emit(said("Quelle heure est-il ?", Lang::Fr));
-        eventually(|| s.model.requests().len() == heard).await;
+        let started = support::until(&mut s.events, |envelope| {
+            matches!(envelope.event, Event::TurnStarted { .. })
+        })
+        .await;
+        let turn = started.last().unwrap().turn_id.clone().unwrap();
+        until_ended(&mut s.events, &turn).await;
     }
+    // The last one heard without « Jarvis »: its turn runs.
+    s.voice.emit(said("Quelle heure est-il ?", Lang::Fr));
+    eventually(|| s.model.requests().len() == 4).await;
     while s.events.try_recv().is_ok() {}
-    s.voice.emit(VoiceEvent::SpeechStart);
     s.voice.emit(said("Ouvre le mail.", Lang::Fr));
     assert_eq!(notice(&mut s.events).await, NOT_TAKEN);
-    assert_eq!(s.orchestrator.session().turns.len(), 5);
+    assert_eq!(s.orchestrator.session().turns.len(), 4);
 }
 
 /// Lets the tasks of the voice's events and of the judge run.
@@ -253,13 +278,13 @@ async fn outlive_the_window() {
     settle().await;
 }
 
-/// `text` whose speech ended `ago_ms` before the core's clock.
-fn said_earlier(text: &str, ago_ms: u64) -> VoiceEvent {
+/// `text` whose speech ended `ms` after the tests' instant.
+fn said_after(text: &str, ms: u64) -> VoiceEvent {
     VoiceEvent::Final {
         text: text.to_owned(),
         lang: Lang::Fr,
-        speech_start_ms: Some(Timestamp::new(NOW_MS - ago_ms - 500)),
-        speech_end_ms: Timestamp::new(NOW_MS - ago_ms),
+        speech_start_ms: Some(Timestamp::new(NOW_MS + ms - 500)),
+        speech_end_ms: Timestamp::new(NOW_MS + ms),
     }
 }
 

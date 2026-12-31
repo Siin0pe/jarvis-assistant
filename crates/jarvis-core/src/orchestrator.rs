@@ -8,7 +8,7 @@ use std::time::Instant;
 use jarvis_protocol::{
     CommandError, Engine, Event, Lang, ListenState, ModelHealth, ModelProfileId, ModelServer,
     NoticeLevel, RequestedAction, Session, SessionId, SettingsStore, SpeechJudge, TURN_SPAN,
-    TurnContext, TurnId, UserInput, VoiceLink, VoiceMode,
+    Timestamp, TurnContext, TurnId, UserInput, VoiceLink, VoiceMode,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
@@ -98,6 +98,8 @@ pub struct Orchestrator {
     bus: EventBus,
     shared: Arc<Mutex<Shared>>,
     running: tokio::sync::Mutex<Slot>,
+    /// Held while a judge's answer applies.
+    applying_intent: tokio::sync::Mutex<()>,
     /// Interrupted turn tasks draining after the core closed their turn:
     /// profile switches, session changes, updates and shutdown wait for them
     /// (ADR-0165).
@@ -177,6 +179,7 @@ impl Orchestrator {
             bus,
             shared: Arc::new(Mutex::new(shared)),
             running: tokio::sync::Mutex::default(),
+            applying_intent: tokio::sync::Mutex::default(),
             draining: TaskTracker::new(),
             drain_wait: tokio::sync::Mutex::default(),
             hush: Mutex::new(CancellationToken::new()),
@@ -352,11 +355,17 @@ impl Orchestrator {
                 .begin(input, profile, spoken.map(|spoken| spoken.end_ms));
         context.extra_context.extend(card);
         context.action = action;
-        Ok(self.launch(&mut running, context).await)
+        let asked_at_ms = spoken.map_or(context.turn.started_at_ms, |spoken| spoken.end_ms);
+        Ok(self.launch(&mut running, context, asked_at_ms).await)
     }
 
     /// Runs the turn of `context`, the previous one ended, in `running`.
-    async fn launch(&self, running: &mut Slot, context: TurnContext) -> TurnId {
+    async fn launch(
+        &self,
+        running: &mut Slot,
+        context: TurnContext,
+        asked_at_ms: Timestamp,
+    ) -> TurnId {
         let turn_id = context.turn.id.clone();
         let started_at_ms = context.turn.started_at_ms;
         let lang = context.turn.lang;
@@ -404,6 +413,7 @@ impl Orchestrator {
         *running = Slot::Turn(Running {
             turn_id: turn_id.clone(),
             started_at_ms,
+            asked_at_ms,
             cancel: cancel.drop_guard(),
             log,
             task,

@@ -18,6 +18,7 @@ use crate::events::EventBus;
 
 mod follow_up;
 mod journal;
+mod judged;
 mod key;
 mod partial;
 mod question;
@@ -31,7 +32,8 @@ mod utterance;
 pub(crate) use follow_up::FLOW_CHARS;
 pub use follow_up::{FollowUp, Said};
 use journal::{Marks, OnSpeech, OnTranscript};
-use schedule::{Deadline, Key, Opener, Timers, Utterance};
+pub(crate) use judged::Sentence;
+use schedule::{Deadline, Opener, Timers, Utterance};
 pub use timeouts::{ListenTimeouts, SESSION_END};
 use transition::{Request, Rest, next};
 
@@ -333,24 +335,13 @@ impl ListenController {
             let follow_up = self.timeouts.lock().follow_up;
             let elsewhere = in_window && timers.ignores(&said, cut_jarvis, follow_up);
             let heard = in_window && !elsewhere;
-            let mut decision = if heard {
-                OnTranscript::Heard
+            let decision = if heard {
+                judged::count_heard(&mut timers, &said)
             } else if elsewhere {
                 OnTranscript::Ignored
             } else {
                 OnTranscript::Outside
             };
-            if heard {
-                timers.heard_since_wake = timers.heard_since_wake.saturating_add(1);
-                // A command over a card leaves its window for the answer: a
-                // « oui » that decides nothing is none.
-                let to_a_card =
-                    timers.opened_by == Opener::Question && said.follow_up == FollowUp::Command;
-                if !timers.follows_up() && timers.key == Key::Up && !to_a_card {
-                    timers.window = None;
-                    decision = OnTranscript::HeardLast;
-                }
-            }
             journal::transcript(state, &marks, &said, decision);
             let rest = active && !heard && timers.window.is_none() && !timers.busy();
             (heard, rest)
@@ -360,18 +351,6 @@ impl ListenController {
                 .await;
         }
         heard
-    }
-
-    /// Consumes the utterance's transcript without counting it as a request:
-    /// the short intent request judged it as nothing, a stop or a pause.
-    pub(crate) async fn forget_transcript(&self, said: Said) {
-        let _order = self.order.lock().await;
-        let state = self.state();
-        let mut timers = self.timers.lock();
-        let marks = Marks::of(&timers, tokio::time::Instant::now());
-        timers.utterance = None;
-        timers.transcript = None;
-        journal::transcript(state, &marks, &said, OnTranscript::Ignored);
     }
 
     /// An exchange that is not a turn happened now (a card answered by

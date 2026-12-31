@@ -86,6 +86,8 @@ messages! {
     model_not_ready() => "model-not-ready";
     too_many_files() => "too-many-files";
     too_many_images() => "too-many-images";
+    sentence_not_judged() => "sentence-not-judged";
+    sentence_not_taken() => "sentence-not-taken";
     long_file_partly_read(name: &str) => "long-file-partly-read";
     long_file_lines_cut(name: &str, given: i64, asked: i64) => "long-file-lines-cut";
     update_installing() => "update-installing";

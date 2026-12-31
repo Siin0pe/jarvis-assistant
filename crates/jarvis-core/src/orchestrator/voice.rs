@@ -160,7 +160,7 @@ impl Orchestrator {
             // No answer to the card and no request to take its place.
             self.await_answer().await;
         } else if self.judged_while_busy(&text).await {
-            self.judge_spoken(text, lang, spoken);
+            self.judge_spoken(text, lang, spoken).await;
         } else if self.hears(&text).await {
             self.on_said(text, lang, spoken).await;
         } else if self.stops_outside_window(&text).await {
@@ -267,7 +267,7 @@ impl Orchestrator {
     /// What `text` is if a window an answer opened hears it: a direct
     /// command always answers (« stop », « oui », « non »); anything else is
     /// read by [`Said::read`].
-    fn said(text: &str) -> Said {
+    pub(super) fn said(text: &str) -> Said {
         if DirectCommand::recognize(text).is_some() {
             return Said::as_read(text, FollowUp::Command);
         }

@@ -64,15 +64,19 @@ impl Orchestrator {
 
     /// « stop », its speech ended at `said_at_ms`: interrupts the turn said
     /// over, as [`interrupt_current`](Self::interrupt_current)
-    /// does. A turn that started after it answers a later request, typed or
+    /// does. A turn asked for after it answers a later request, typed or
     /// said, and goes on: its transcript can come once that turn runs (the
     /// end of the utterance, a short word read again). The user leaves what
     /// a plugin waited for, unless the turn goes on.
     pub(super) async fn interrupt_said(&self, said_at_ms: jarvis_protocol::Timestamp) {
         let mut running = self.running.lock().await;
-        if matches!(&*running, Slot::Turn(current) if current.started_at_ms > said_at_ms) {
+        if matches!(&*running, Slot::Turn(current) if current.asked_at_ms > said_at_ms) {
             tracing::debug!("stop said ahead of the running turn, the turn goes on");
             return;
+        }
+        {
+            let mut shared = self.shared.lock();
+            shared.stopped_said_at_ms = shared.stopped_said_at_ms.max(Some(said_at_ms));
         }
         self.end_turn_in(&mut running).await;
         // After the turn's end: what it declared is forgotten too.
