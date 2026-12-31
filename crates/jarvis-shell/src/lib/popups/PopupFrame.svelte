@@ -1,9 +1,9 @@
 <script lang="ts" module>
   /**
    * Where a popup sits (mockups `Popup*.dc.html`, 1440 × 900):
-   * - `center`: a large modal over the HUD (web search:
-   *   1200 × 732 at 120, 84); the rest of the page is inert meanwhile. While an
-   *   approval card waits it is not modal, and the card is drawn over it.
+   * - `center`: a large modal over the HUD (the whole answer: 1200 × 780 at
+   *   1440 × 900); the rest of the page is inert meanwhile. While an approval
+   *   card waits it is not modal, and the card is drawn over it.
    * - `orb`: a card above the orb, at the bottom right (look at the screen,
    *   file changed: 48 px from the right, 128 px from the bottom), that
    *   leaves the rest of the screen usable.
@@ -15,7 +15,7 @@
 </script>
 
 <script lang="ts">
-  // The frame of the answer panel: its place, its heading, the close button
+  // The frame of the answer's window: its place, its heading, the close button
   // and the privacy line at the bottom that says where the data went. It is a
   // `ui/Dialog`, modal only at the center. What it holds is a surface
   // component that receives typed data only; the frame never renders HTML from
@@ -42,6 +42,8 @@
     eyebrow?: string;
     /** The heading, which also names the dialog. */
     title: string;
+    /** The heading's language, when it is not the HUD's (WCAG 3.1.2). */
+    titleLang?: string;
     /** A line under the heading: where, when, what was asked. */
     subtitle?: string;
     /** The subtitle's language, when it is not the HUD's (WCAG 3.1.2). */
@@ -54,7 +56,7 @@
     /** Drawn before the heading (`PopupWeb`'s small core). */
     badge?: Snippet;
     /**
-     * A panel beside the content, at the center only (`PopupWeb`'s
+     * A panel beside the content, at the center only (the answer's
      * « Sources »): it takes its own heading, the close button and the
      * privacy line, as the mockup draws them.
      */
@@ -69,6 +71,7 @@
     right = 48,
     eyebrow,
     title,
+    titleLang,
     subtitle,
     subtitleLang,
     privacy,
@@ -82,6 +85,18 @@
   const id = $props.id();
 
   const close = $derived({ label: texts.popups.close, onclick: onclose });
+
+  // A press on the veil of a centred window closes it. The dialog is the
+  // target of its own padding too, so the point says which side of it.
+  let pressedOutside = false;
+
+  function outside(event: MouseEvent): boolean {
+    if (placement !== "center" || event.target !== event.currentTarget) return false;
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    return (
+      event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom
+    );
+  }
 </script>
 
 {#snippet privacyLine()}
@@ -93,6 +108,7 @@
 {#snippet heading(cross: typeof close | undefined)}
   <WindowHeader
     {title}
+    {titleLang}
     titleId="{id}-title"
     tone={placement === "center" ? "request" : "section"}
     {eyebrow}
@@ -115,6 +131,11 @@
     placement === "side" ? `--popup-top: ${top}px; --popup-right: ${right}px` : "",
   ].join("; ")}
   {onclose}
+  onpointerdown={(event) => (pressedOutside = outside(event))}
+  onclick={(event) => {
+    // A selection dragged out of the window ends on the veil: it stays open.
+    if (pressedOutside && outside(event)) onclose();
+  }}
 >
   {#if split && aside}
     <section class="main frame-window">
@@ -147,21 +168,23 @@
 
   :global(dialog.popup.center) {
     width: min(var(--width-page), calc(100vw - 2 * var(--edge-x)));
-    height: min(732px, calc(100vh - 2 * var(--space-32)));
+    height: min(var(--height-page), calc(100vh - 2 * var(--edge-y)));
   }
 
   /* The center popup's ground, or its main panel's when it has an aside. */
   :global(dialog.popup.center),
   .main {
-    gap: var(--space-24);
+    gap: var(--space-12);
     padding: var(--space-32) var(--space-48);
     background: var(--panel-solid);
     box-shadow: var(--shadow-popup);
   }
 
-  /* `PopupWeb`'s panels take the same padding on every side. */
+  /* The two columns take the same padding on every side. */
   .main {
+    gap: var(--space-24);
     padding: var(--space-32);
+    background: var(--color-surface);
   }
 
   :global(dialog.popup.orb) {
@@ -180,8 +203,8 @@
   }
 
   /*
-   * `PopupWeb`: two panels side by side, 700 and 476 px of 1200 with 24 px
-   * between, each on its own ground; the dialog itself draws nothing.
+   * The answer beside its sources: two columns, three parts to two, each on
+   * its own ground and scrolling by itself; the dialog itself draws nothing.
    */
   :global(dialog.popup.center.split) {
     padding: 0;
@@ -191,7 +214,8 @@
 
   :global(dialog.popup.center.split[open]) {
     display: grid;
-    grid-template-columns: minmax(0, 700fr) minmax(0, 476fr);
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: minmax(0, 1fr);
     gap: var(--space-24);
   }
 
@@ -207,11 +231,21 @@
   .aside {
     padding: var(--space-32);
     background: var(--color-surface-raised);
-    box-shadow: var(--shadow-popup);
+  }
+
+  /* Flat, so no shadow falls across the gap onto the other column. */
+  .main.frame-window,
+  .aside.frame-window {
+    box-shadow: none;
+  }
+
+  /* The pages' title sits under the line of the cross, which keeps its corner. */
+  .aside :global(.heading) {
+    padding-top: var(--space-16);
   }
 
   .aside .body {
-    margin-top: var(--space-16);
+    margin-top: var(--space-8);
   }
 
   .aside .privacy {
@@ -238,6 +272,11 @@
     .main,
     .aside {
       padding: var(--space-24);
+    }
+
+    /* The cross stays as far from the corner as on a wide window. */
+    .aside :global(.actions) {
+      margin: 0;
     }
   }
 </style>

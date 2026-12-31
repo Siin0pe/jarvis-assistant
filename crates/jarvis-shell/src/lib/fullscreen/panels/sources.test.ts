@@ -25,18 +25,18 @@ describe("sourcesOf", () => {
     expect(
       sourcesOf(turn([{ type: "text", text: "x" }, link("https://www.postgresql.org/docs", "Pool")], null, [link("http://jestjs.io/a")])),
     ).toEqual([
-      { title: "Pool", site: "postgresql.org", shownAtMs: null },
-      { title: "name", site: "jestjs.io", shownAtMs: null },
+      { title: "Pool", site: "postgresql.org", url: "https://www.postgresql.org/docs", shownAtMs: null },
+      { title: "name", site: "jestjs.io", url: "http://jestjs.io/a", shownAtMs: null },
     ]);
   });
 
   it("takes a blank title for no title", () => {
-    expect(sourcesOf(turn([link("https://a.example", "  ")]))).toEqual([{ title: "name", site: "a.example", shownAtMs: null }]);
+    expect(sourcesOf(turn([link("https://a.example", "  ")]))).toEqual([{ title: "name", site: "a.example", url: "https://a.example/", shownAtMs: null }]);
   });
 
   it("lists an address once", () => {
     expect(sourcesOf(turn([link("https://a.example", "A")], [link("https://a.example/", "A again")]))).toEqual([
-      { title: "A", site: "a.example", shownAtMs: null },
+      { title: "A", site: "a.example", url: "https://a.example/", shownAtMs: null },
     ]);
   });
 
@@ -44,9 +44,15 @@ describe("sourcesOf", () => {
     expect(sourcesOf(turn([link("file:///etc/hosts"), link("javascript:alert(1)"), link("not an address")]))).toEqual([]);
   });
 
+  it("lists a page of this computer with no address to link", () => {
+    expect(sourcesOf(turn([link("http://127.0.0.1:8080/x", "Local")]))).toEqual([
+      { title: "Local", site: "127.0.0.1", url: null, shownAtMs: null },
+    ]);
+  });
+
   it("lists the sections of a page as that page", () => {
     expect(sourcesOf(turn([link("https://a.example/d#one", "A"), link("https://a.example/d#two", "B")]))).toEqual([
-      { title: "A", site: "a.example", shownAtMs: null },
+      { title: "A", site: "a.example", url: "https://a.example/", shownAtMs: null },
     ]);
   });
 

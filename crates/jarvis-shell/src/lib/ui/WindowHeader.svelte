@@ -10,6 +10,7 @@
   let {
     title,
     titleId,
+    titleLang,
     level = 2,
     tone = "section",
     eyebrow,
@@ -23,6 +24,8 @@
     title: string;
     /** For the window's `aria-labelledby`. */
     titleId: string;
+    /** The title's language, when it is not the HUD's (WCAG 3.1.2). */
+    titleLang?: string;
     level?: 2 | 3;
     /**
      * How the title reads: a window's name, the user's `request` a centred
@@ -44,7 +47,7 @@
 
   const TITLE = {
     section: "text-section",
-    request: "text-subtitle weight-medium",
+    request: "text-subtitle weight-medium leading-title",
     part: "text-body weight-medium",
   };
 </script>
@@ -56,7 +59,7 @@
     {/if}
     <div class="name">
       {@render badge?.()}
-      <svelte:element this={`h${level}`} id={titleId} class={["title", tone, TITLE[tone]]} tabindex="-1">{title}</svelte:element>
+      <svelte:element this={`h${level}`} id={titleId} class={["title", tone, TITLE[tone]]} lang={titleLang} tabindex="-1">{title}</svelte:element>
     </div>
     {#if subtitle}
       <p class="subtitle text-caption" lang={subtitleLang}>{subtitle}</p>
@@ -109,6 +112,8 @@
   }
 
   .title.request {
+    max-width: var(--width-prose);
+    letter-spacing: var(--tracking-title);
     color: var(--color-text-muted);
   }
 

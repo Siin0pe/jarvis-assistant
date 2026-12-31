@@ -223,6 +223,7 @@
   --width-notice: max(300px, 340 * var(--p));
   --width-prose: calc(640 * var(--p));
   --width-page: calc(1200 * var(--p));
+  --height-page: calc(780 * var(--p));
   --width-nav: calc(240 * var(--p));
   --width-list: calc(340 * var(--p));
   /* The two columns of a narrow window. */
