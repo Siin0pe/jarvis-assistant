@@ -244,11 +244,6 @@ fn correct(id: &str, content: impl Into<String>) -> Command {
     }
 }
 
-fn contents(s: &Setup) -> Vec<String> {
-    let items = s.memory.items();
-    items.into_iter().map(|item| item.content).collect()
-}
-
 #[tokio::test]
 async fn a_corrected_memory_replaces_the_old_text_from_the_next_request() {
     let mut s = setup(vec![says(&["Voilà."])], FakeTools::new(&[]), false);
