@@ -16,8 +16,8 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::agent::{RegisteredTool, ToolExecutor, error_result};
+use crate::home::HomeReader;
 use crate::permissions::ObjectReader;
-use crate::upcoming::UpcomingReader;
 
 /// Plugin notices waiting for the core, at most; a notice past them is
 /// dropped and logged by the MCP client ([ADR-0029]; the
@@ -328,8 +328,8 @@ impl ObjectReader for ToolRegistry {
 }
 
 #[async_trait]
-impl UpcomingReader for ToolRegistry {
-    fn upcoming_requests(&self) -> Vec<(PluginId, NextEventRequest)> {
+impl HomeReader for ToolRegistry {
+    fn home_requests(&self) -> Vec<(PluginId, NextEventRequest)> {
         let plugins = self.plugins.read();
         let mut found = Vec::new();
         for (owner, hosted) in plugins.iter() {
@@ -344,7 +344,7 @@ impl UpcomingReader for ToolRegistry {
         found
     }
 
-    fn upcoming_request(&self, owner: &PluginId) -> Option<NextEventRequest> {
+    fn home_request(&self, owner: &PluginId) -> Option<NextEventRequest> {
         let plugins = self.plugins.read();
         let hosted = plugins.get(owner)?;
         hosted

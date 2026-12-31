@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    ConnectionCard, EngineError, Lang, MailUse, McpSession, PluginEngineSpec, PluginId,
+    CardField, ConnectionCard, EngineError, Lang, MailUse, McpSession, PluginEngineSpec, PluginId,
     PluginNoticeMessage, ProcessExit, SaidResult, SaidTurn, ToolCall, ToolCallId, ToolOutcome,
     ToolPolicy, ToolResult, ToolSpec, TurnId,
 };
@@ -225,6 +225,12 @@ pub trait PlanGate: Send + Sync {
     /// `mail`), kept after the plugin is turned off. By default, nothing.
     fn mail(&self, _plugin: &PluginId, _tool: &str) -> Option<MailUse> {
         None
+    }
+
+    /// The fields of `call`'s approval card (its manifest's `card` or its
+    /// known service's). By default, none.
+    fn card(&self, _call: &ToolCall) -> Vec<CardField> {
+        Vec::new()
     }
 
     /// Whether `tool` of `plugin` receives what the user said and may mark a

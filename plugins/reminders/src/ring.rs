@@ -14,9 +14,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use jarvis_protocol::{
-    Localized, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
-    PLUGIN_UPCOMING_METHOD, PLUGIN_WEATHER_METHOD, PluginNotice, PluginNoticeAction,
-    PluginNoticeClear, PluginNoticeMessage, PluginUpcoming,
+    Localized, NoticeLevel, PLUGIN_HOME_LINE_METHOD, PLUGIN_NOTICE_CLEAR_METHOD,
+    PLUGIN_NOTICE_METHOD, PluginHomeLine, PluginNotice, PluginNoticeAction, PluginNoticeClear,
+    PluginNoticeMessage,
 };
 use rmcp::model::{CustomNotification, ServerNotification};
 use rmcp::service::RoleServer;
@@ -346,10 +346,11 @@ pub(crate) async fn schedule(
         };
         episodes.schedule_failed = false;
         let wait = next.as_ref().map_or(MAX_SLEEP, |next| {
-            Duration::from_millis(next.at_ms.get().saturating_sub(now).max(1)).min(MAX_SLEEP)
+            Duration::from_millis(next.at_ms.saturating_sub(now).max(1)).min(MAX_SLEEP)
         });
-        let upcoming = PluginNoticeMessage::Upcoming(PluginUpcoming { next });
-        if notices.send(upcoming).await.is_err() {
+        let line = next.as_ref().and_then(|next| words::home_line(next, now));
+        let message = PluginNoticeMessage::Home(PluginHomeLine { line });
+        if notices.send(message).await.is_err() {
             return;
         }
         if !wait_next(&reminders, &notices, &stop, wait).await {
@@ -392,12 +393,7 @@ fn notification(message: &PluginNoticeMessage) -> Option<CustomNotification> {
         PluginNoticeMessage::Clear(clear) => {
             (PLUGIN_NOTICE_CLEAR_METHOD, serde_json::to_value(clear))
         }
-        PluginNoticeMessage::Upcoming(upcoming) => {
-            (PLUGIN_UPCOMING_METHOD, serde_json::to_value(upcoming))
-        }
-        PluginNoticeMessage::Weather(weather) => {
-            (PLUGIN_WEATHER_METHOD, serde_json::to_value(weather))
-        }
+        PluginNoticeMessage::Home(home) => (PLUGIN_HOME_LINE_METHOD, serde_json::to_value(home)),
     };
     match params {
         Ok(params) => Some(CustomNotification::new(method, Some(params))),

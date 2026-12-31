@@ -150,7 +150,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    padding: var(--space-12);
+    padding: var(--space-8) var(--space-12);
   }
 
   .preview {
@@ -181,7 +181,7 @@
   }
 
   .retry {
-    min-height: var(--target-compact);
+    min-height: var(--target-inline);
     padding: 0;
     font: inherit;
     color: var(--color-accent);

@@ -132,7 +132,7 @@
     min-height: var(--target-compact);
     padding: 0 var(--space-12);
     font: inherit;
-    font-size: var(--text-small);
+    font-size: var(--text-body);
     color: var(--color-text-soft);
     background: transparent;
     border: 0;

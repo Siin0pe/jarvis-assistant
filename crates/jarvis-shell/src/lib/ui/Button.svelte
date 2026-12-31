@@ -1,7 +1,7 @@
 <script lang="ts" module>
   /** How strongly the button asks to be pressed. */
   export type ButtonVariant = "primary" | "secondary" | "danger" | "warning";
-  /** `regular` is the mockups' 44 px target; `compact` sits in a list row. */
+  /** `regular` is the full click target; `compact` sits in a list row. */
   export type ButtonSize = "regular" | "compact";
 </script>
 
@@ -95,7 +95,7 @@
   .compact {
     min-height: var(--target-compact);
     padding: 0 var(--space-12);
-    font-size: var(--text-small);
+    font-size: var(--text-body);
   }
 
   .primary {

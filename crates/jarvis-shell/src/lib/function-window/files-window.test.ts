@@ -58,6 +58,18 @@ beforeEach(() => {
 });
 
 describe("the files' window", () => {
+  it("takes new sizes without drawing its list again", async () => {
+    const hud = port();
+    start(document, hud.port);
+    hud.hear({ type: "hello", api: 1, lang: "fr", theme: {} });
+    hud.hear(answer(1, RECENT));
+    await settle();
+    const first = document.querySelector("#list .what");
+    hud.hear({ type: "theme", theme: { "--space-12": "calc(12 * 1.1px)" } });
+    expect(document.documentElement.style.getPropertyValue("--space-12")).toBe("calc(12 * 1.1px)");
+    expect(document.querySelector("#list .what")).toBe(first);
+  });
+
   it("lists the last changes once the HUD said hello, newest first, each with its folder", async () => {
     const hud = port();
     start(document, hud.port);

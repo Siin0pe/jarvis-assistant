@@ -57,10 +57,10 @@ describe("Header", () => {
     expect(find(down, ".reason").textContent).toBe(texts.modelState.downHint);
   });
 
-  it("sets the clock at --text-clock on the left and aligns the corner actions, tooltips and help to the right", () => {
+  it("sets the clock at --text-title on the left and aligns the corner actions, tooltips and help to the right", () => {
     const styleOf = (source: string) => (source.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
     const headerStyle = styleOf(HeaderSource);
-    expect(headerStyle).toMatch(/\.time\s*\{[^}]*font-size:\s*var\(--text-clock\)/);
+    expect(headerStyle).toMatch(/\.time\s*\{[^}]*font-size:\s*var\(--text-title\)/);
     expect(headerStyle).toMatch(/\.date\s*\{[^}]*font-size:\s*var\(--text-heading\)/);
     expect(headerStyle).toMatch(/\.clock\s*\{[^}]*align-items:\s*flex-start/);
     expect(headerStyle).toMatch(/\.actions\s*\{[^}]*margin-right:/);
@@ -103,29 +103,48 @@ describe("Header", () => {
   });
 });
 
-describe("Header's weather", () => {
-  const reading = (age: number) => ({
-    place: "Lyon, France",
-    temperatureC: 4,
-    sky: "overcast" as const,
-    readAtMs: AT - age,
+describe("Header's lines under the clock", () => {
+  const lines = [
+    {
+      source: "jarvis.weather",
+      lead: null,
+      text: { en: "4 °C, cloudy", fr: "4 °C, nuageux" },
+      untilMs: AT + 60 * 60_000,
+      open: "credit" as const,
+    },
+    {
+      source: "jarvis.reminders",
+      lead: { en: "10:29", fr: "10:29" },
+      text: { en: "Call Alex", fr: "Appeler Alex" },
+      untilMs: AT + 47 * 60_000,
+      open: "window" as const,
+    },
+  ];
+  const credits = { "jarvis.weather": "https://open-meteo.com/" };
+
+  it("shows each line with its marker and text, a window as a button and a credit as a link", () => {
+    const onopenline = vi.fn();
+    const root = header({ lines, credits, onopenline });
+    const shown = [...root.querySelectorAll(".home-lines .line")];
+    expect(shown.map((line) => line.textContent?.replace(/\s+/g, " ").trim())).toEqual([
+      "4 °C, nuageux",
+      "10:29 Appeler Alex",
+    ]);
+    expect(shown[0].tagName).toBe("A");
+    expect(shown[0].getAttribute("href")).toBe("https://open-meteo.com/");
+    expect(shown[0].getAttribute("target")).toBe("_blank");
+    expect(shown[1].tagName).toBe("BUTTON");
+    (shown[1] as HTMLButtonElement).click();
+    expect(onopenline).toHaveBeenCalledWith("jarvis.reminders", shown[1]);
   });
 
-  it("shows a fresh reading with its place, its time and the service", () => {
-    const root = header({ weather: reading(59 * 60_000) });
-    const text = find(root, ".weather").textContent?.replace(/\s+/g, " ");
-    expect(text).toContain("4 °C");
-    expect(text).toContain("Couvert");
-    expect(text).toContain("Lyon, France");
-    expect(text).toContain("08:43");
-    expect(find(root, ".weather a").getAttribute("href")).toBe("https://open-meteo.com/");
-  });
-
-  it("shows nothing for a reading an hour old, for none, nor in the minimal view", () => {
-    expect(header({ weather: reading(60 * 60_000) }).querySelector(".weather")).toBeNull();
-    expect(header({ weather: reading(-60 * 60_000) }).querySelector(".weather")).toBeNull();
-    expect(header().querySelector(".weather")).toBeNull();
-    expect(header({ weather: reading(0), minimal: true }).querySelector(".weather")).toBeNull();
+  it("shows nothing for a line past its end, a hidden source or the minimal view", () => {
+    const now = { now: () => AT };
+    expect(
+      header({ wallClock: now, lines: [{ ...lines[0], untilMs: AT - 1 }] }).querySelector(".home-lines"),
+    ).toBeNull();
+    expect(header({ lines, hidden: ["jarvis.reminders"] }).querySelectorAll(".line")).toHaveLength(1);
+    expect(header({ lines, minimal: true }).querySelector(".home-lines")).toBeNull();
   });
 });
 

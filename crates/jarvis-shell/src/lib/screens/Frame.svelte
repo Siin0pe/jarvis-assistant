@@ -113,7 +113,7 @@
     display: block;
     width: 100%;
     min-height: var(--field-min);
-    padding: var(--space-8) var(--space-12);
+    padding: var(--space-4) var(--space-12);
     text-align: left;
     font: inherit;
     font-size: var(--text-body);
@@ -136,6 +136,7 @@
 
   .back {
     margin-top: auto;
+    padding-block: var(--space-8);
     color: var(--color-text-muted);
   }
 

@@ -22,6 +22,7 @@ fn reads(tool: CoreToolName) -> ToolRules {
         mail: None,
         opens: None,
         label: Some(core_label(tool)),
+        card: Vec::new(),
     }
 }
 

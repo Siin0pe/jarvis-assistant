@@ -13,6 +13,8 @@ pub enum DuplicateKind {
     Tool,
     /// A plugin it needs (`plugin.requires`).
     Requirement,
+    /// A card field of a tool (`engine.tools.card`).
+    CardField,
 }
 
 impl DuplicateKind {
@@ -24,6 +26,7 @@ impl DuplicateKind {
             Self::Mcp => "mcp",
             Self::Tool => "tool",
             Self::Requirement => "requirement",
+            Self::CardField => "card field",
         }
     }
 }
@@ -168,6 +171,22 @@ pub enum ManifestError {
     /// A tool that confirms a change and asks to resolve dictated folder names.
     #[error("tool {0} confirms a change and cannot use pathLookup = \"spokenFolders\"")]
     SpokenFoldersWithConfirm(String),
+    /// A tool that only reads and declares approval-card fields.
+    #[error("tool {0} only reads and cannot declare card fields")]
+    CardOnRead(String),
+    /// A plugin that declares a line under the clock without the `notify`
+    /// right.
+    #[error("plugin {0} declares a home line without the notify permission")]
+    LineWithoutNotify(String),
+    /// A credit link that is not an https address.
+    #[error("home credit url {0:?} must be an https address")]
+    BadCreditUrl(String),
+    /// A credit text left empty.
+    #[error("home credit needs a text in each language")]
+    EmptyCreditText,
+    /// A text field of an approval card with a label: its value reads alone.
+    #[error("tool {0} card text field cannot have a label")]
+    CardTextWithLabel(String),
 }
 
 #[cfg(test)]
@@ -181,6 +200,7 @@ mod tests {
             (DuplicateKind::Mcp, "mcp"),
             (DuplicateKind::Tool, "tool"),
             (DuplicateKind::Requirement, "requirement"),
+            (DuplicateKind::CardField, "card field"),
         ] {
             let error = ManifestError::Duplicate {
                 kind,

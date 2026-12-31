@@ -49,6 +49,7 @@ fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
         receipt: None,
         suggestion: None,
         label: None,
+        card: Vec::new(),
     }
 }
 
@@ -156,16 +157,15 @@ impl Machine {
         (card, reviewed.remove(0))
     }
 
-    /// The parent folder spelled as it is, in another case (which Windows
-    /// and macOS take for the same), through `..`, and through a link.
+    /// The parent folder spelled as it is (and in another case on a system
+    /// that ignores case), through `..`, and through a link.
     fn spellings(&self, parent: &str) -> Vec<PathBuf> {
-        // Only Unix adds a link below.
-        #[cfg_attr(not(unix), expect(unused_mut, reason = "no link to add"))]
         let mut spellings = vec![
             self.dir.join(parent),
-            self.dir.join(parent.to_uppercase()),
             self.dir.join("music").join("..").join(parent),
         ];
+        #[cfg(any(windows, target_os = "macos"))]
+        spellings.push(self.dir.join(parent.to_uppercase()));
         #[cfg(unix)]
         {
             let link = self.dir.join(format!("link-to-{parent}"));

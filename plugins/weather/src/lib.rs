@@ -1,6 +1,7 @@
-//! `jarvis.weather`, Jarvis's weather plugin (JAR-542, ADR-0185): an MCP
-//! server with no tool, which reads the weather of the user's city from
-//! Open-Meteo and pushes it to the core, repeated each minute.
+//! `jarvis.weather`, Jarvis's weather plugin (JAR-542, ADR-0185, ADR-0210):
+//! an MCP server with no tool, which reads the weather of the user's city
+//! from Open-Meteo and pushes its line under the clock, repeated each
+//! minute.
 
 #![forbid(unsafe_code)]
 
@@ -16,8 +17,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub use client::{Config, ReadError};
 use jarvis_protocol::{
-    NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PLUGIN_WEATHER_METHOD,
-    PluginNotice, PluginNoticeClear, PluginWeather, Timestamp,
+    HomeLine, HomeOpen, Localized, NoticeLevel, PLUGIN_HOME_LINE_METHOD,
+    PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PluginHomeLine, PluginNotice,
+    PluginNoticeClear, Timestamp,
 };
 use rmcp::model::{
     CustomNotification, ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
@@ -29,11 +31,14 @@ use tokio::sync::Mutex;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
 use client::OpenMeteo;
-use watch::{Turn, Watch};
+use watch::{Reading, Turn, Watch};
 
 /// The pause between two turns: the core keeps a reading a full queue
 /// dropped until the next one (ADR-0151, point 4).
 const TURN: Duration = Duration::from_secs(60);
+
+/// A reading this old is no longer the weather (docs/rules/numbers.md).
+const STALE_AFTER_MS: u64 = 60 * 60 * 1_000;
 
 /// The weather plugin's MCP server.
 #[derive(Debug, Clone)]
@@ -98,7 +103,12 @@ async fn run(mut watch: Watch, peer: Peer<RoleServer>) {
             Turn::Nothing => (Vec::new(), None),
             Turn::Reading(reading) => (
                 std::mem::take(&mut clear).into_iter().flatten().collect(),
-                notification(PLUGIN_WEATHER_METHOD, &PluginWeather { reading }),
+                notification(
+                    PLUGIN_HOME_LINE_METHOD,
+                    &PluginHomeLine {
+                        line: Some(home_line(&reading)),
+                    },
+                ),
             ),
             // The other city notice, left by an earlier run, goes.
             Turn::UnknownCity => (
@@ -119,6 +129,31 @@ async fn run(mut watch: Watch, peer: Peer<RoleServer>) {
             }
         }
         tokio::time::sleep(TURN).await;
+    }
+}
+
+/// The line under the clock: the reading's time as its marker, the
+/// temperature, sky and place as its text, the licence's link on a click,
+/// and the hour after which the reading is too old.
+fn home_line(reading: &Reading) -> HomeLine {
+    let lead = jiff::Timestamp::from_millisecond(
+        i64::try_from(reading.read_at_ms.get()).unwrap_or(i64::MAX),
+    )
+    .ok()
+    .map(|time| {
+        let time = time
+            .to_zoned_datetime(jiff::tz::TimeZone::system())
+            .strftime("%H:%M")
+            .to_string();
+        Localized::en_fr(time.clone(), time)
+    });
+    HomeLine {
+        lead,
+        text: words::line(reading.temperature_c, reading.sky, &reading.place),
+        until_ms: Some(Timestamp::new(
+            reading.read_at_ms.get().saturating_add(STALE_AFTER_MS),
+        )),
+        open: Some(HomeOpen::Credit),
     }
 }
 

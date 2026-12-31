@@ -134,6 +134,7 @@ fn delete_policy() -> ToolPolicy {
         receipt: None,
         suggestion: None,
         label: None,
+        card: Vec::new(),
     }
 }
 
@@ -465,6 +466,7 @@ fn plain(name: &str) -> ToolPolicy {
         receipt: None,
         suggestion: None,
         label: None,
+        card: Vec::new(),
     }
 }
 

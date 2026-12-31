@@ -8,6 +8,7 @@ import type { ConnectionState } from "../protocol/ConnectionState";
 import type { CoreSettings } from "../protocol/CoreSettings";
 import type { Event } from "../protocol/Event";
 import type { Exchange } from "../protocol/Exchange";
+import type { HomeEntry } from "../protocol/HomeEntry";
 import type { HudView } from "../protocol/HudView";
 import type { LatencyStats } from "../protocol/LatencyStats";
 import type { Lang } from "../protocol/Lang";
@@ -30,8 +31,6 @@ import type { ToolPlan } from "../protocol/ToolPlan";
 import type { ToolResult } from "../protocol/ToolResult";
 import type { TurnId } from "../protocol/TurnId";
 import type { TurnStatus } from "../protocol/TurnStatus";
-import type { UpcomingItem } from "../protocol/UpcomingItem";
-import type { WeatherReading } from "../protocol/WeatherReading";
 import type { UpdateState } from "../protocol/UpdateState";
 import type { UserDecision } from "../protocol/UserDecision";
 import type { UserInput } from "../protocol/UserInput";
@@ -197,10 +196,8 @@ export interface HudState {
   lastActivityAtMs: number | null;
   /** Notices open, oldest first. */
   notices: Notice[];
-  /** What comes next (`upcoming.changed`); `null` when nothing is to come. */
-  upcoming: UpcomingItem | null;
-  /** The latest weather (`weather.changed`); `null` when there is none. */
-  weather: WeatherReading | null;
+  /** The lines under the clock (`home.changed`), in the order of the settings. */
+  home: HomeEntry[];
   /** The last telemetry tick. */
   telemetry: Telemetry | null;
   /**
@@ -277,8 +274,7 @@ export function initialState(): HudState {
     exchanges: [],
     lastActivityAtMs: null,
     notices: [],
-    upcoming: null,
-    weather: null,
+    home: [],
     telemetry: null,
     history: [],
     model: null,

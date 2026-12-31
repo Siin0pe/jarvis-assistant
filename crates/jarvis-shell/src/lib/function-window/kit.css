@@ -91,7 +91,7 @@ button {
   background: transparent;
   color: var(--color-text);
   font-family: var(--font-condensed);
-  font-size: var(--text-small);
+  font-size: var(--text-body);
   font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-button);
   white-space: nowrap;
@@ -139,7 +139,7 @@ button:focus-visible {
 }
 
 button.primary {
-  min-height: var(--field-min);
+  min-height: var(--target-min);
   padding: 0 var(--space-16);
   color: var(--color-on-accent);
   font-size: var(--text-body);

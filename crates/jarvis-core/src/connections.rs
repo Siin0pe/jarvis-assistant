@@ -140,6 +140,11 @@ impl ConnectionHost {
             .map(|entry| ConnectionInfo {
                 connection: entry.connection.clone(),
                 state: entry.state.borrow().clone(),
+                home: self
+                    .inner
+                    .connector
+                    .home_line(&entry.connection)
+                    .then(|| entry.connection.id().owner()),
             })
             .collect()
     }
@@ -208,6 +213,11 @@ impl ConnectionHost {
         let info = ConnectionInfo {
             connection: connection.clone(),
             state: ConnectionState::Disconnected,
+            home: self
+                .inner
+                .connector
+                .home_line(&connection)
+                .then(|| connection.id().owner()),
         };
         self.inner
             .entries

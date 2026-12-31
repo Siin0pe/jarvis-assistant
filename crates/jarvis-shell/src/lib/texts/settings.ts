@@ -96,10 +96,10 @@ export const settings = {
       get title() { return msg("settings-display-minimalView-title"); },
       get help() { return msg("settings-display-minimalView-help"); },
     },
-    upcoming: {
-      get title() { return msg("settings-display-upcoming-title"); },
-      get help() { return msg("settings-display-upcoming-help"); },
-      get calendarNote() { return msg("settings-display-upcoming-calendarNote"); },
+    homeLines: {
+      get title() { return msg("settings-display-homeLines-title"); },
+      get help() { return msg("settings-display-homeLines-help"); },
+      get disabled() { return msg("settings-display-homeLines-disabled"); },
     },
     mode: {
       get title() { return msg("settings-display-mode-title"); },

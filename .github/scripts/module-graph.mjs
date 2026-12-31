@@ -81,7 +81,7 @@ export function graphGap(dot, root) {
   return null;
 }
 
-/** A library target kind: `lib`, or the explicit kinds Tauri's crate lists. */
+/** A library target kind: `lib`, or an explicit `crate-type`. */
 function isLibrary(kind) {
   return ["lib", "rlib", "dylib", "cdylib", "staticlib"].includes(kind);
 }

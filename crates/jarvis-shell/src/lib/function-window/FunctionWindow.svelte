@@ -203,7 +203,7 @@
   }
 
   /* `CornerActions`' icon buttons: the accent dimmed at rest, lit on
-     hover or focus, a 44 px target around a 20 px drawing. */
+     hover or focus, a target around an icon. */
   .handle,
   .close {
     flex: none;
@@ -212,7 +212,7 @@
     justify-content: center;
     width: var(--target-min);
     height: var(--target-min);
-    padding: calc((var(--target-min) - 20px) / 2);
+    padding: calc((var(--target-min) - var(--icon)) / 2);
     border: 0;
     background: transparent;
     color: var(--color-accent-rest);

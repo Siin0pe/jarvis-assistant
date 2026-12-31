@@ -138,7 +138,7 @@
 
   .text {
     margin: 0;
-    font-size: var(--text-small);
+    font-size: var(--text-body);
     color: var(--color-text);
   }
 

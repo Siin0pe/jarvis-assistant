@@ -6,7 +6,9 @@
 // size follows the words received: it changes once, when they pass what
 // the box's lines hold, the text easing to its new size.
 
-/** Lines of the request (16 px) shown before it scrolls: `stage.ts` keeps room for them. */
+import { SIZES, sized } from "../../design/scale";
+
+/** Lines of the request (the body text) shown before it scrolls: `stage.ts` keeps room for them. */
 export const REQUEST_LINES = 2;
 
 /** Lines of the answer at 28 px shown before it scrolls: `stage.ts` keeps room for them. */
@@ -23,7 +25,12 @@ export function answerLines(height: number): number {
 /** Characters one line holds: `--text-title` (28 px) in Saira Light on `.answer`'s 820 px. */
 const LINE_CHARS = 58;
 
-/** Characters the four lines hold at the full size. */
+/** Characters one line holds at the unit `p`: the title grows with it, the 820 px box does not. */
+export function lineChars(p: number): number {
+  return Math.floor((LINE_CHARS * SIZES["--text-title"].size) / sized("--text-title", p));
+}
+
+/** Characters the four lines hold at the full size, at 1440 × 900. */
 export const FULL_SIZE_CHARS = ANSWER_LINES * LINE_CHARS;
 
 /** The answer's size: full, or smaller for a long answer. */
@@ -32,20 +39,21 @@ export type AnswerSize = "full" | "compact";
 /**
  * The size for an answer of `words` in a box of `lines`, a word with `line`
  * opening a new line, with `receipts` lines under it, which take their room
- * in the same box.
+ * in the same box; a line holds `perLine` characters.
  */
 export function answerSize(
   words: readonly { text: string; line?: boolean }[],
   lines = ANSWER_LINES,
   receipts = 0,
+  perLine = LINE_CHARS,
 ): AnswerSize {
-  let chars = receipts * LINE_CHARS;
+  let chars = receipts * perLine;
   for (const [i, word] of words.entries()) {
     // A space between two words, or a whole line before a line break.
-    if (i > 0) chars += word.line ? LINE_CHARS : 1;
+    if (i > 0) chars += word.line ? perLine : 1;
     chars += word.text.length;
     // Decided: the rest of a long answer is not read.
-    if (chars > lines * LINE_CHARS) return "compact";
+    if (chars > lines * perLine) return "compact";
   }
   return "full";
 }

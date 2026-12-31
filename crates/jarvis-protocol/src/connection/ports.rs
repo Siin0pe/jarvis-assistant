@@ -174,6 +174,13 @@ pub trait McpConnector: Send + Sync {
     /// or is left unanswered too long.
     async fn authorize(&self, connection: &Connection, lang: Lang) -> Result<(), ConnectError>;
 
+    /// The source of the line under the clock that this connector
+    /// declares for `connection`, when it declares one. A connection has
+    /// no manifest: its connector says whether its server offers a line.
+    fn home_line(&self, _connection: &Connection) -> bool {
+        false
+    }
+
     /// Forgets the sign-in tokens kept for `connection` (signed out). A
     /// local connection keeps its environment values until it is removed.
     ///

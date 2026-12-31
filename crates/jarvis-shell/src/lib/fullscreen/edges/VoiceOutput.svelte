@@ -75,13 +75,13 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-4);
-    min-height: var(--target-compact);
+    min-height: var(--target-min);
     padding: 0 var(--space-12);
     border: 0;
     background: none;
     color: var(--color-text-muted);
     font-family: var(--font-condensed);
-    font-size: var(--text-small);
+    font-size: var(--text-body);
     letter-spacing: var(--tracking-button);
     white-space: nowrap;
     cursor: pointer;
@@ -105,8 +105,8 @@
   }
 
   svg {
-    width: 18px;
-    height: 18px;
+    width: var(--icon);
+    height: var(--icon);
     fill: none;
     stroke: currentColor;
     stroke-width: var(--stroke-icon);

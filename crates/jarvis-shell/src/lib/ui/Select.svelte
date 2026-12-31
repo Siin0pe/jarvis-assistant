@@ -45,7 +45,7 @@
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);
-    font: var(--weight-regular) var(--text-small) var(--font-sans);
+    font: var(--weight-regular) var(--text-body) var(--font-sans);
     cursor: pointer;
   }
 

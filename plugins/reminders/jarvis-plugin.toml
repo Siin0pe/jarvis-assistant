@@ -10,7 +10,7 @@
 id = "jarvis.reminders"
 name = { en = "Reminders", fr = "Rappels" }
 description = { en = "Creates, lists, changes and postpones your reminders, and rings them on time.", fr = "Crée, liste, modifie et reporte tes rappels, et les fait sonner à l'heure." }
-version = "0.1.15"
+version = "0.1.17"
 api = "1"
 icon = "bell"
 defaultEnabled = true
@@ -18,6 +18,9 @@ permissions = ["notify"]
 
 [front.window]
 page = "window/index.html"
+
+[home]
+line = true
 
 [engine]
 mcp = [{ name = "reminders", bin = "jarvis-reminders" }]

@@ -122,6 +122,7 @@ impl ConnectionHost {
             // Copy: returned to the caller while the host keeps its entry.
             connection: connection.clone(),
             state: ConnectionState::Disconnected,
+            home: None,
         };
         self.inner
             .entries

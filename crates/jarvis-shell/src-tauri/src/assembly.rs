@@ -20,11 +20,10 @@ use std::sync::Arc;
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    ConnectionHost, EventBus, JourneyHost, LanguageGate, Memory, ModelInstaller,
-    ModelsFolderService, Onboarding, Orchestrator, OrchestratorConfig, OrchestratorPorts,
-    PermissionGate, PluginHost, ProfileManager, Profiles, RecognitionChoice, ServerSearch,
-    SessionManager, StatusBoard, Telemetry, ToolRegistry, UpcomingReader, UpcomingWatch,
-    UpdateManager,
+    ConnectionHost, EventBus, HomeReader, HomeWatch, JourneyHost, LanguageGate, Memory,
+    ModelInstaller, ModelsFolderService, Onboarding, Orchestrator, OrchestratorConfig,
+    OrchestratorPorts, PermissionGate, PluginHost, ProfileManager, Profiles, RecognitionChoice,
+    ServerSearch, SessionManager, StatusBoard, Telemetry, ToolRegistry, UpdateManager,
 };
 use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
@@ -118,8 +117,8 @@ pub struct Jarvis {
     windows: PluginWindows,
     /// The connections to MCP servers online (`connection.*`).
     connections: ConnectionHost,
-    /// Reads permitted connected upcoming sources (Google Agenda) in the background.
-    upcoming: UpcomingWatch,
+    /// Reads the permitted connected sources that declare a line in the background.
+    home: HomeWatch,
     /// The search for a service's server (`connection.search`).
     search: Arc<ServerSearch>,
     /// The native dialog that confirms a local MCP program (`connection.add_local`).
@@ -305,15 +304,15 @@ impl Jarvis {
             language: settings.language,
         });
         orchestrator.answer_plugins(&plugins, &links.plugins);
-        let upcoming = UpcomingWatch::new(
-            plugins.upcoming(),
-            registry as Arc<dyn UpcomingReader>,
+        let home = HomeWatch::new(
+            plugins.home(),
+            registry as Arc<dyn HomeReader>,
             Arc::new(permissions.clone()),
             bus.clone(),
             Arc::new(SystemClock),
             {
                 let orchestrator = Arc::clone(&orchestrator);
-                Arc::new(move || orchestrator.settings().display.hide_upcoming)
+                Arc::new(move || orchestrator.settings().display.hidden_home_lines)
             },
         );
         let local_consent = Arc::new(NativeConsent::new(
@@ -411,7 +410,7 @@ impl Jarvis {
             plugins,
             windows,
             connections,
-            upcoming,
+            home,
             search,
             local_consent,
         })
@@ -529,7 +528,7 @@ impl Jarvis {
         // Returns at once: each plugin starts on its own task.
         self.plugins.start();
         // Subscribes ahead of the connections so no `Connected` event is missed.
-        self.upcoming.start();
+        self.home.start();
         // Returns at once too: each connection connects on its own task.
         self.connections.start();
         // Returns at once: the folder a move left is cleaned on its own task.

@@ -175,7 +175,7 @@
   .failure {
     position: fixed;
     left: 50%;
-    bottom: var(--space-64);
+    bottom: var(--space-48);
     transform: translateX(-50%);
     margin: 0;
     padding: var(--space-8) var(--space-12);

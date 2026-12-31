@@ -43,17 +43,22 @@ pub(super) fn receipt(
     if let Some(said) = own {
         return Some(said);
     }
-    // A mail names who gets it, as its card did.
-    let mail = sends.then(|| sending_card::mail_of(call, lang)).flatten();
-    if let Some(mail) = mail {
+    // A sending tool names who gets the action, as its card did.
+    let label = rules.label.as_ref().or(call.label.as_ref());
+    let title = sends
+        .then(|| sending_card::sending_title(call, &rules.card, label, lang))
+        .flatten();
+    if let Some(title) = title {
         if !done {
-            return Some(mail);
+            return Some(title);
         }
         // « Mail envoyé à … », in the tool's own words.
-        return Some(match (receipt, sending_card::recipients_of(call)) {
-            (Some(own), Some(to)) => sent(own.get(lang), &to, lang),
-            _ => finished(&mail, lang),
-        });
+        return Some(
+            match (receipt, sending_card::people_of(call, &rules.card)) {
+                (Some(own), Some(to)) => sent(own.get(lang), &to, lang),
+                _ => finished(&title, lang),
+            },
+        );
     }
     let step = step(call, rules, name, lang);
     if !done {
@@ -72,9 +77,9 @@ pub(super) fn receipt(
     Some(settings_tool::changed(call, lang).unwrap_or_else(|| finished(&step, lang)))
 }
 
-/// `done`, what was done with a mail, and who got it.
+/// `done`, what was done, and who it went to.
 fn sent(done: &str, to: &str, lang: Lang) -> String {
-    messages::receipt_sent(lang, done, to)
+    messages::with_people(lang, done, to)
 }
 
 /// `step`, once done, for a call with no receipt of its own.

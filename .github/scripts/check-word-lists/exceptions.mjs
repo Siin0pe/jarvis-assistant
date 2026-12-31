@@ -24,8 +24,6 @@ export const EXCEPTIONS = {
   "crates/jarvis-voice/src/reading/en.rs": 124,
   "crates/jarvis-voice/src/reading/fr.rs": 199,
   "crates/jarvis-voice/src/reading/regnal.rs": 117,
-  "crates/jarvis-voice/src/stt/endpoint/unfinished/en.rs": 18,
-  "crates/jarvis-voice/src/stt/endpoint/unfinished/fr.rs": 98,
   "crates/jarvis-voice/src/words/en.rs": 3,
   "crates/jarvis-voice/src/words/fr.rs": 3,
   "plugins/reminders/src/given/change/en.rs": 35,
@@ -40,6 +38,4 @@ export const EXCEPTIONS = {
   "plugins/reminders/src/said/fr.rs": 174,
   "plugins/reminders/src/said_length/en.rs": 517,
   "plugins/reminders/src/said_length/fr.rs": 1125,
-  "plugins/system/src/calculate/words/en.rs": 218,
-  "plugins/system/src/calculate/words/fr.rs": 101,
 };

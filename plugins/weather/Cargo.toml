@@ -1,6 +1,6 @@
 [package]
 name = "jarvis-weather"
-description = "Jarvis's weather plugin: reads the weather of the city the user typed from Open-Meteo and pushes it to the full screen."
+description = "Jarvis's weather plugin: reads the weather of the city the user typed from Open-Meteo and pushes its line under the clock."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,6 +17,7 @@ path = "src/main.rs"
 jarvis-plugin-kit.workspace = true
 # The reading pushed to the core, and the plugin's catalogues.
 jarvis-protocol.workspace = true
+jiff.workspace = true
 reqwest = { workspace = true, features = ["native-tls", "query"] }
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 serde.workspace = true

@@ -9,15 +9,12 @@
 //! spec's example used `snake_case`, see ADR-0012). Unknown fields are
 //! refused so a typo never silently drops a setting.
 
-use std::fmt;
-
-use serde::de::value::MapAccessDeserializer;
-use serde::de::{MapAccess, Visitor};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::access::{MailUse, PathLookup, ToolAccess};
-use super::interface::FrontSurface;
+use super::card::CardField;
+use super::interface::{FrontSurface, HomeSurface, english_or_table};
 use super::settings::SettingDecl;
 use crate::ids::PluginId;
 use crate::tool::{Localized, ToolLabel};
@@ -30,33 +27,6 @@ pub const PLUGIN_API: &str = "1";
 /// The longest suggestion phrase of a tool, in characters (JAR-544).
 pub const SUGGESTION_MAX_CHARS: usize = 32;
 
-/// A text written as one English string, as a plugin without translations
-/// does, or as a table per language.
-fn english_or_table<'de, D>(deserializer: D) -> Result<Localized, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    struct Text;
-
-    impl<'de> Visitor<'de> for Text {
-        type Value = Localized;
-
-        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-            formatter.write_str("a string or a table of texts per language")
-        }
-
-        fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<Localized, E> {
-            Ok(Localized::new(text))
-        }
-
-        fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Localized, A::Error> {
-            Localized::deserialize(MapAccessDeserializer::new(map))
-        }
-    }
-
-    deserializer.deserialize_any(Text)
-}
-
 /// A plugin manifest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -68,6 +38,10 @@ pub struct PluginManifest {
     pub engine: Option<EngineSurface>,
     /// Front surface: the plugin's window.
     pub front: Option<FrontSurface>,
+    /// The line the function declares under the clock (`[home]`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub home: Option<HomeSurface>,
     /// Settings the user fills in the HUD (`[[settings]]`).
     #[serde(default)]
     pub settings: Vec<SettingDecl>,
@@ -278,8 +252,8 @@ pub struct ToolPolicy {
     pub hears_request: bool,
     /// What the tool does for the user's mails: `reads`, `drafts` or `sends`.
     /// Without it, the tool is taken to touch no mail. A tool that sends
-    /// names its recipients in `to` and `cc`, so an address nothing gave is
-    /// refused before the card.
+    /// names its recipients in its `card` fields of kind `people`, so an
+    /// address nothing gave is refused before the card.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub mail: Option<MailUse>,
@@ -306,6 +280,12 @@ pub struct ToolPolicy {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub suggestion: Option<Localized>,
+    /// The fields of the tool's approval card, in the order they read: the
+    /// labels, the people an action goes to (`people`) and the long texts
+    /// (`text`), last after an empty line. An argument no field names is
+    /// shown raw after them. Only for a tool that does not only read.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub card: Vec<CardField>,
 }
 
 /// One MCP server of a plugin.

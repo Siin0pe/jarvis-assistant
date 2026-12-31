@@ -190,8 +190,8 @@
   }
 
   svg {
-    width: 20px;
-    height: 20px;
+    width: var(--icon);
+    height: var(--icon);
     fill: none;
     stroke: currentColor;
     stroke-width: var(--stroke-icon);
