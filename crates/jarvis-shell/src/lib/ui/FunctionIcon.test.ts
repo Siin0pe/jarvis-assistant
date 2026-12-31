@@ -19,6 +19,8 @@ describe("FunctionIcon", () => {
 
     expect(find(root, "img").getAttribute("src")).toBe(`data:image/svg+xml,${encodeURIComponent(HOSTILE)}`);
     expect(root.querySelector("svg, script, a, path, [onload]")).toBeNull();
+    // The shape the user sees: the same URL, as the mask of the theme's colour.
+    expect(find(root, ".drawing").style.getPropertyValue("--drawing")).toBe(`url("data:image/svg+xml,${encodeURIComponent(HOSTILE)}")`);
   });
 
   it("shows the neutral icon for a plugin with no file", () => {
