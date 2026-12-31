@@ -9,7 +9,7 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 use super::builtin::BuiltinPlugin;
-use super::restarts::{AfterCrash, CALM, PLUGIN_START_LIMIT, Restarts};
+use super::restarts::{AfterCrash, PLUGIN_START_LIMIT, Restarts};
 use super::settings;
 use super::state::{Entry, Inner};
 use crate::home::HomeDecl;
@@ -234,14 +234,10 @@ fn with_restarts<R>(
         .map(|entry| change(&mut entry.restarts))
 }
 
-/// Leaves the plugin stopped after its restarts, and tells the user: said
-/// aloud during a conversation when the answers are, else only shown. The
-/// notice asks whether to restart it, unless the user just
-/// did and it failed again within [`CALM`]. Nothing when the user disabled
-/// it meanwhile: a plugin just turned off is not reported as broken.
+/// Leaves the plugin stopped after its restarts, and shows the user a
+/// notice. Nothing when the user disabled it meanwhile: a plugin just turned
+/// off is not reported as broken.
 fn give_up(inner: &Inner, plugin_id: &PluginId, cancel: &CancellationToken, reason: String) {
-    // Read before the host's lock: they take locks of their own.
-    let delivery = inner.offer.delivery(|| (inner.voice_output)());
     let mut plugins = inner.plugins.lock();
     let Some(entry) = plugins.get_mut(plugin_id) else {
         return;
@@ -254,15 +250,9 @@ fn give_up(inner: &Inner, plugin_id: &PluginId, cancel: &CancellationToken, reas
     // Its task ends here: the plugin no longer runs. `enable` starts it
     // again.
     entry.run = None;
-    let again = entry
-        .relaunched
-        .take()
-        .is_some_and(|at| at.elapsed() < CALM);
     publish_state(inner, plugin_id, entry, PluginState::Failed { reason });
-    // Still under the lock: an `enable` that follows finds the question.
+    // Still under the lock: an `enable` that follows finds the notice.
     let language = inner.bus.language();
-    let asked = (plugin_id, entry.plugin.manifest.plugin.name.get(language));
-    inner
-        .offer
-        .announce(&inner.bus, language, delivery, asked, again);
+    let down = (plugin_id, entry.plugin.manifest.plugin.name.get(language));
+    inner.down_notices.show(&inner.bus, language, down);
 }

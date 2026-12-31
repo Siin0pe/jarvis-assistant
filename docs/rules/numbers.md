@@ -44,7 +44,6 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Model server health | `/health` every 10 s; 3 failed checks in a row or a crash: restart; 3 restarts, then `down`; count reset after 10 min clear | ADR-0013 | confirmed |
 | Crashed plugin | restarted 3 times, then disabled with a notice | §6.4 | confirmed |
 | Plugin restarts forgotten | after 10 min running without a crash | model server's rule, ADR-0013 | proposed |
-| Plugin that fails « again at once » | given up within 10 min of turning it on again: said, not asked | restart forgetting time, ADR-0061 | proposed |
 | Plugin start | 30 s at most for servers to start and list tools, else counted as a crash | tool timeout (§6.2) | proposed |
 | Weather (`REFRESH_MS`, `STALE_AFTER_MS`) | read every 15 min, each minute after a failure; line hidden after 60 min | [Open-Meteo](https://open-meteo.com/en/docs) quarter-hour data; four missed reads; ADR-0185, ADR-0210 | proposed |
 | Weather bounds (`TIMEOUT`, `BODY_BYTES`, `PLACES_MAX`, `NOTICE_CHARS`, `HOME_LINE_TEXT_CHARS`) | 30 s, 64 KiB, 5 places, 300/notice, 300 chars per line text or marker | §6.2; unmeasured; ADR-0208, ADR-0210; `PluginNotice::text`, `HOME_LINE_TEXT_CHARS` | proposed |

@@ -1,6 +1,6 @@
 # ADR-0061: A plugin given up is turned on again by voice
 
-- Status: Proposed; « or when the user's validation mode asks » (point 3) superseded by [ADR-0084](ADR-0084-tool-permission-set-by-the-user.md): or when its permission asks; point 2 amended by [ADR-0099](ADR-0099-plugins-off-offered-by-the-model.md); the direct command of point 1 superseded by [ADR-0219](ADR-0219-only-stop-yes-and-no-act-without-the-model.md)
+- Status: Proposed; « or when the user's validation mode asks » (point 3) superseded by [ADR-0084](ADR-0084-tool-permission-set-by-the-user.md): or when its permission asks; point 2 amended by [ADR-0099](ADR-0099-plugins-off-offered-by-the-model.md); the direct command of point 1 superseded by [ADR-0219](ADR-0219-only-stop-yes-and-no-act-without-the-model.md); the question of point 1 and points 4 and 5 superseded by [ADR-0225](ADR-0225-a-plugin-given-up-is-only-shown.md)
 - Date: 2026-12-08
 - Ticket: JAR-176
 

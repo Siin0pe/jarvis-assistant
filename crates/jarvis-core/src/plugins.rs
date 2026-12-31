@@ -27,8 +27,8 @@ use crate::home::HomeBoard;
 use crate::plugins_tool::SpokenTool;
 
 mod builtin;
+mod down_notice;
 mod notices;
-mod offer;
 mod registry;
 mod relaunch;
 pub(crate) mod restarts;
@@ -41,9 +41,9 @@ pub use builtin::BuiltinPlugin;
 pub use registry::{PLUGIN_NOTICES_KEPT, ToolRegistry};
 pub use restarts::PLUGIN_START_LIMIT;
 
+use down_notice::DownNotices;
 use notices::NoticeRelay;
 pub use notices::VoiceOutput;
-use offer::Offer;
 use restarts::Restarts;
 use state::{Entry, Inner};
 use supervision::{launch, set_state, stop, take_run};
@@ -96,7 +96,7 @@ impl PluginHost {
                 bus,
                 store,
                 voice_output,
-                offer: Offer::default(),
+                down_notices: DownNotices::default(),
                 plugins: Mutex::new(plugins),
                 spoken_tools,
                 requirements,
@@ -226,9 +226,7 @@ impl PluginHost {
                     continue;
                 }
                 entry.restarts = Restarts::default();
-                entry.relaunched = matches!(entry.state, PluginState::Failed { .. })
-                    .then(tokio::time::Instant::now);
-                self.inner.offer.withdraw(&self.inner.bus, &id);
+                self.inner.down_notices.withdraw(&self.inner.bus, &id);
                 launch(&self.inner, &id, entry);
                 launched.push(id);
             }
@@ -276,7 +274,7 @@ impl PluginHost {
                             .get(self.inner.bus.language());
                         also_off.push(name.to_owned());
                     }
-                    self.inner.offer.withdraw(&self.inner.bus, &id);
+                    self.inner.down_notices.withdraw(&self.inner.bus, &id);
                     let run = take_run(entry);
                     Some((id, run))
                 })
