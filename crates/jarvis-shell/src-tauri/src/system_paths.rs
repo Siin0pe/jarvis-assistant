@@ -1,11 +1,13 @@
 //! The file system, as the permission gate needs it: canonical
-//! paths, and the protected folders of this system by default.
+//! paths, the protected folders of this system by default, and what it runs
+//! by itself.
 
 use std::io;
 use std::path::PathBuf;
 
 use jarvis_core::{PathLookup, PathResolver};
 
+mod shells;
 mod spelling;
 
 /// Resolves paths on the real file system with `soft-canonicalize`: links
@@ -76,7 +78,19 @@ pub(crate) fn default_protected_folders() -> Vec<String> {
         .collect()
 }
 
-// One module per system (ADR-0234): the protected folders of each.
+/// The files and folders this system or a shell runs by itself, at the
+/// session's start or when a terminal opens (ADR-0240): a change to one is
+/// asked every time.
+pub(crate) fn startup_places() -> Vec<String> {
+    dirs::home_dir()
+        .map_or_default(|home| system::startup_places(&home))
+        .into_iter()
+        .map(|place| place.to_string_lossy().into_owned())
+        .collect()
+}
+
+// One module per system (ADR-0234): the protected folders of each, and what
+// it runs by itself.
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
@@ -100,9 +114,11 @@ use self::other as system;
 #[cfg(test)]
 mod case_change_tests;
 #[cfg(test)]
-mod parent_tests;
+pub(crate) mod parent_tests;
 #[cfg(test)]
 mod spoken_folder_tests;
+#[cfg(test)]
+mod startup_tests;
 
 #[cfg(test)]
 mod tests {

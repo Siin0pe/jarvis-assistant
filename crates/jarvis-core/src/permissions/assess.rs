@@ -92,6 +92,7 @@ fn judge_paths<'a>(
     folders: &Folders<'_>,
     resolver: &dyn PathResolver,
 ) -> Result<Judged<'a>, String> {
+    let folders = folders.for_tool(policy);
     // On the canonical paths, which are also what the tool gets.
     let mut canonical_paths = Vec::with_capacity(policy.paths.len());
     let mut in_protected = false;

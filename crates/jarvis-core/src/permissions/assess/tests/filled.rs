@@ -15,6 +15,7 @@ fn deletion(path: &str, on: bool, rules: &Rules) -> Assessed {
         installation: &[],
         forbidden: &[FolderKey::new(Path::new("/vault"))],
         protected: &[FolderKey::new(Path::new("/keys"))],
+        startup: &[],
         filled_deletion: on,
     };
     let policy = ToolRules::try_from(ToolPolicy {
@@ -120,6 +121,7 @@ fn a_tool_that_does_not_delete_is_not_held_back_by_a_filled_folder() {
         installation: &[],
         forbidden: &[],
         protected: &[],
+        startup: &[],
         filled_deletion: false,
     };
     let policy = ToolRules::try_from(ToolPolicy {
@@ -148,6 +150,7 @@ fn a_tool_cannot_pass_the_switch_by_naming_its_deletion_otherwise() {
         installation: &[],
         forbidden: &[],
         protected: &[],
+        startup: &[],
         filled_deletion: false,
     };
     let call = delete("/home/me/full");

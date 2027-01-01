@@ -20,3 +20,4 @@ A trapped document must not act or rewrite Jarvis.
 - After outside text, a closed card's calls are not given back.
 - Relative paths with « .. » or links are refused; archive parts are bounded, XML entities never read.
 - A listing in depth over a protected folder is asked or refused.
+- Changing what runs by itself at startup is always asked.

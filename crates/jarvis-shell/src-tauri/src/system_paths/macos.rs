@@ -1,8 +1,11 @@
 //! macOS: the system, its shared libraries and configuration, the
 //! programs, the user's keychains, and their SSH and GnuPG keys.
-//! `/etc` is a link to `/private/etc`.
+//! `/etc` is a link to `/private/etc`. What runs by itself: the user's
+//! launch agents and the shells' files.
 
 use std::path::{Path, PathBuf};
+
+use super::shells;
 
 pub(super) fn protected_folders(home: Option<&Path>) -> Vec<PathBuf> {
     let mut folders: Vec<_> = [
@@ -24,4 +27,10 @@ pub(super) fn protected_folders(home: Option<&Path>) -> Vec<PathBuf> {
         ]);
     }
     folders
+}
+
+pub(super) fn startup_places(home: &Path) -> Vec<PathBuf> {
+    std::iter::once(home.join("Library").join("LaunchAgents"))
+        .chain(shells::startup_places(home, &home.join(".config")))
+        .collect()
 }
