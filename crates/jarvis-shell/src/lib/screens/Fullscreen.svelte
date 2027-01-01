@@ -463,6 +463,7 @@
 
   <div
     class="bottom"
+      class:squeezed={at.talk.bottom > at.foot}
     style:left="{at.talk.left}px"
     style:width="{at.talk.width}px"
     style:top="{at.talk.top}px"
@@ -598,6 +599,29 @@
     align-items: center;
     gap: var(--space-8);
     transition: left var(--duration-enter) var(--ease-out);
+  }
+
+  /* Files or a long line take part of the zone: the answer's box gives way
+     and scrolls, and nothing is drawn past the zone, under them. */
+  .bottom.squeezed {
+    overflow: hidden auto;
+    scrollbar-width: none;
+  }
+
+  .bottom.squeezed > :global(.conversation) {
+    min-height: 0;
+  }
+
+  .bottom.squeezed :global(.answer-frame) {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 1;
+    /* Two lines stay readable; under that, the zone scrolls. */
+    min-height: calc(2 * var(--leading-list) * var(--text-subtitle));
+  }
+
+  .bottom.squeezed :global(.answer-frame > .scroll) {
+    min-height: 0;
   }
 
   /* The bar of functions, midway down a side, its icons on the line of the

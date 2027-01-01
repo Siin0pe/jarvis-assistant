@@ -355,7 +355,8 @@
     gap: var(--space-8);
     width: max-content;
     max-width: min(var(--width-prose), 100vw - 2 * var(--edge-x));
-    max-height: var(--size-entry-height);
+    /* Two rows of files, then it scrolls: the answer keeps its room. */
+    max-height: min(var(--size-entry-height), calc(2 * var(--target-min) + var(--space-8)));
     overflow-y: auto;
     padding-bottom: var(--space-12);
   }
