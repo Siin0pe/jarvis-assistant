@@ -27,13 +27,16 @@
 /** The version of the contract this file speaks. */
 export const API = 1;
 
+const TEXT_FIELDS =
+  'textarea, input:not([type]), input[type="text"], input[type="password"], input[type="search"], input[type="number"]';
+
 /**
  * Connects `doc` to Jarvis through `port`: at load and at each change of
  * language or theme, `doc` takes Jarvis's look, `onhello` runs, and the HUD
  * hears `ready`, which shows the page's frame; `onchanged` runs when the
  * plugin's data may have changed. From the first `hello`, the HUD hears the
  * content's height at each change, and `close` on an Escape the page left
- * alone.
+ * alone, outside a filled field.
  * @param {Port} port
  * @param {Document} doc
  * @param {{ onhello: (hello: Hello) => void, onchanged: () => void }} handlers
@@ -55,7 +58,15 @@ export function connect(port, doc, { onhello, onchanged }) {
   };
   // The HUD hears no key of the frame.
   doc.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing) port.post({ type: "close" });
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+    // From a filled field, the first press only leaves it, as in the HUD.
+    const field = /** @type {Partial<HTMLInputElement>} */ (event.target);
+    if (field.matches?.(TEXT_FIELDS) && field.value !== "") {
+      event.preventDefault();
+      field.blur?.();
+      return;
+    }
+    port.post({ type: "close" });
   });
   port.listen((data) => {
     if (typeof data !== "object" || data === null) return;

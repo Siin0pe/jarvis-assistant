@@ -49,4 +49,18 @@ describe("connect", () => {
     doc.body.dispatchEvent(escape());
     expect(post).toHaveBeenCalledWith({ type: "close" });
   });
+
+  it("only leaves a filled field on the first Escape", () => {
+    const { doc, post } = page();
+    const field = doc.body.appendChild(doc.createElement("textarea"));
+    field.value = "brouillon";
+    const blur = vi.spyOn(field, "blur");
+    const escape = () => new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    field.dispatchEvent(escape());
+    expect(blur).toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
+    field.value = "";
+    field.dispatchEvent(escape());
+    expect(post).toHaveBeenCalledWith({ type: "close" });
+  });
 });

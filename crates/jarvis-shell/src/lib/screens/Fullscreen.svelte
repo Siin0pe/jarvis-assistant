@@ -40,7 +40,7 @@
   import Suggestions from "../fullscreen/Suggestions.svelte";
   import { suggestionsFor } from "../fullscreen/suggestions";
   import FunctionWindow from "../function-window/FunctionWindow.svelte";
-  import { inside, type Point, type Size } from "../function-window/place";
+  import { GAP, inside, type Point, type Size } from "../function-window/place";
   import NoticeStack from "../notices/NoticeStack.svelte";
   import { readyVersion } from "../notices/update";
   import { currentKeySystem } from "../platform";
@@ -278,7 +278,6 @@
    * the page loads its page again.
    */
   let stack: PluginId[] = $state([]);
-  const room = $derived({ width, height });
   // A function turned off takes its window with it.
   const shown = $derived(
     windows.flatMap((w) => {
@@ -324,8 +323,10 @@
     const { width, height } = sizeOf(open);
     return { width, height: drawn[open.id] || height };
   }
+  /** Where a window may be moved: the full screen down to the bottom bar. */
+  const above = $derived({ width, height: height - at.talk.bottom + GAP });
   const atPoint = (open: { id: PluginId; moved: Point | null; height?: number }): Point =>
-    open.moved === null ? at.window.at : inside(open.moved, boxOf(open), room);
+    open.moved === null ? at.window.at : inside(open.moved, boxOf(open), above);
 
   /** A narrowed box holds one suggestion: a second row would reach the footer. */
   const offered = $derived(at.talk.width < READING_WIDTH * at.unit ? suggestions.slice(0, 1) : suggestions);
@@ -377,7 +378,7 @@
   function move(id: PluginId, to: Point): void {
     windows = windows.map((w) => {
       if (w.id !== id) return w;
-      return { id, moved: inside(to, boxOf(w), room), height: sizeOf(w).height };
+      return { id, moved: inside(to, boxOf(w), above), height: sizeOf(w).height };
     });
   }
 
@@ -390,7 +391,8 @@
 
   /** The window Escape closes: the one in front, when the windows show. */
   function onescape(event: KeyboardEvent): void {
-    const last = stack.at(-1);
+    // A function turned off keeps its window for later, out of reach.
+    const last = stack.filter((id) => shown.some((w) => w.id === id)).at(-1);
     if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || last === undefined) return;
     if (minimal || card) return;
     // Only from where nothing else takes Escape: the page itself, its title
@@ -407,7 +409,10 @@
   const updateReady = $derived(readyVersion(hud?.update ?? null) !== null);
 </script>
 
-<svelte:window {onkeydown} onkeydowncapture={onescape} onkeyup={onpttkeyup} onblur={hold.release} />
+<svelte:window {onkeydown} onkeyup={onpttkeyup} onblur={hold.release} />
+<!-- After the tooltips and dialogs, which take Escape on the window's capture,
+     and before the window's own, which reduces the full screen. -->
+<svelte:document onkeydown={onescape} />
 
 <div
   class="fullscreen"

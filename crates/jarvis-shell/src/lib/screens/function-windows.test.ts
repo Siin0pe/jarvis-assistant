@@ -32,6 +32,13 @@ beforeAll(() => {
   for (const [name, value] of Object.entries(sizes)) {
     Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => value });
   }
+  // A window is drawn 300 high: a move needs its height.
+  Object.defineProperty(HTMLDivElement.prototype, "offsetHeight", {
+    configurable: true,
+    get(this: HTMLDivElement) {
+      return this.getAttribute("role") === "dialog" ? 300 : 0;
+    },
+  });
   const settings = (window as HappyDomWindow).happyDOM?.settings;
   if (!settings) return;
   prevIframeLoading = { disable: settings.disableIframePageLoading, enable: settings.enableIframePageLoading };
@@ -40,6 +47,7 @@ beforeAll(() => {
 });
 afterAll(() => {
   for (const name of Object.keys(sizes)) Reflect.deleteProperty(HTMLElement.prototype, name);
+  Reflect.deleteProperty(HTMLDivElement.prototype, "offsetHeight");
   const settings = (window as HappyDomWindow).happyDOM?.settings;
   if (!settings || !prevIframeLoading) return;
   settings.disableIframePageLoading = prevIframeLoading.disable;
@@ -215,6 +223,43 @@ describe("a function's window", () => {
     flushSync();
     expect(windowOf(root)).toBeNull();
     expect(escape.defaultPrevented).toBe(true);
+  });
+
+  it("ignores a page that asks to close while it does not hold the focus", async () => {
+    const { root } = await mount("left", () => "about:blank");
+    icon(root).click();
+    flushSync();
+    const frame = find<HTMLIFrameElement>(windowOf(root)!, "iframe");
+    const send = fromPage(frame);
+    icon(root).focus();
+    send({ type: "close" });
+    expect(windowOf(root)).not.toBeNull();
+  });
+
+  it("closes on Escape the window that shows, not the one of a function turned off", async () => {
+    const { root, store } = await mount();
+    icon(root).click();
+    flushSync();
+    find<HTMLButtonElement>(root, '.bar [data-plugin="jarvis.notes"]').click();
+    flushSync();
+    publish(store, { type: "plugin.state", pluginId: "jarvis.notes", state: { status: "disabled" } });
+    icon(root).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    flushSync();
+    expect(windowOf(root)).toBeNull();
+  });
+
+  it("stops above the bottom bar when dragged down", async () => {
+    const { root } = await mount();
+    icon(root).click();
+    flushSync();
+    const opened = windowOf(root)!;
+    const foot = corner(opened).y + parseFloat(opened.style.maxHeight);
+    const handle = find(opened, ".handle");
+    for (let i = 0; i < 60; i += 1) {
+      handle.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    }
+    flushSync();
+    expect(corner(opened).y + 300).toBeLessThanOrEqual(Math.ceil(foot));
   });
 
   it("moves with the arrows on its handle, and opens again in its place", async () => {
