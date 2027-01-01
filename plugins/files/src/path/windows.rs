@@ -2,23 +2,29 @@
 //! or names an alternate data stream, so a name holding one is a path; and a
 //! rename may change only the case.
 
-/// Whether a rename to the same name in another case goes through: it does,
-/// the exclusive rename (`MoveFileExW`) takes the source for no other file.
-pub(super) const CASE_ONLY_RENAME: bool = true;
+use super::contract::NameRules;
 
-/// Whether `text` is refused as a bare name here: it holds a `:`.
-pub(super) fn refuses(text: &str) -> bool {
-    text.contains(':')
+pub(super) struct SystemNames;
+
+impl NameRules for SystemNames {
+    /// It does: the exclusive rename (`MoveFileExW`) takes the source for no
+    /// other file.
+    const CASE_ONLY_RENAME: bool = true;
+
+    /// A `:` is refused.
+    fn refuses(text: &str) -> bool {
+        text.contains(':')
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::refuses;
+    use super::{NameRules as _, SystemNames};
 
     #[test]
     fn a_colon_makes_a_name_a_path() {
-        assert!(refuses("C:notes.txt"));
-        assert!(refuses("notes.txt:stream"));
-        assert!(!refuses("notes.txt"));
+        assert!(SystemNames::refuses("C:notes.txt"));
+        assert!(SystemNames::refuses("notes.txt:stream"));
+        assert!(!SystemNames::refuses("notes.txt"));
     }
 }
