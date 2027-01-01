@@ -40,16 +40,27 @@
     actions.reset();
     void reader.open(id);
   }
-  // The newest conversation opens with the screen, as the mockup shows it.
-  void list.search("").then(() => {
+  // The newest conversation opens with the listing, as the mockup shows it.
+  async function load(): Promise<void> {
+    await list.search("");
     const first = list.sessions[0];
     if (first !== undefined && reader.selected === null) open(first.id);
-  });
+  }
+  void load();
 </script>
 
 <Frame {nav} label={texts.nav.history} showLabel={false} column="list">
   {#snippet side()}
-    <SessionList {list} selected={reader.selected} onselect={open} />
+    {#if list.blank === null}
+      <SessionList {list} selected={reader.selected} onselect={open} />
+    {/if}
   {/snippet}
-  <SessionDetail {reader} {actions} nowMs={list.nowMs} listed={list.sessions.length > 0} />
+  <SessionDetail
+    {reader}
+    {actions}
+    nowMs={list.nowMs}
+    listed={list.sessions.length > 0}
+    blank={list.blank}
+    onretry={() => void load()}
+  />
 </Frame>

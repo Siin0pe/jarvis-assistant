@@ -13,6 +13,8 @@ pub(super) struct Past {
     pub(super) actions: &'static [(&'static str, Decision)],
     pub(super) answer: &'static str,
     pub(super) status: TurnStatus,
+    /// A second request of the same conversation, and its answer.
+    pub(super) follow_up: Option<(&'static str, &'static str)>,
 }
 
 const fn past(
@@ -30,6 +32,7 @@ const fn past(
         actions: &[],
         answer,
         status: TurnStatus::Done,
+        follow_up: None,
     }
 }
 
@@ -37,6 +40,10 @@ const fn past(
 /// `Historique.dc.html` begins.
 pub(super) const PASTS: &[Past] = &[
     Past {
+        follow_up: Some((
+            "Détaille les erreurs du build",
+            "Voici les erreurs du build :\n\n- test_db_connect : délai dépassé après 5 secondes.\n- test_db_pool : même délai, sur la deuxième connexion.\n\nLes deux viennent de db.connect, qui attend la base sans relancer. La base démarre en 8 secondes sur le runner, plus que le délai des tests. Je propose de passer le délai à 20 secondes et de relancer la suite.\n\nRien d'autre ne change entre les exécutions : même commit, même image, mêmes variables. Le premier test échoue toujours, le second seulement quand le premier a pris toute la réserve de connexions.",
+        )),
         actions: &[
             ("Lire l'état du dernier build", Decision::Allow),
             ("Ouvrir logs/test.log", Decision::Allow),
@@ -47,7 +54,7 @@ pub(super) const PASTS: &[Past] = &[
             9,
             42,
             "Cherche les derniers résultats du build et résume-moi les erreurs.",
-            "Le dernier build a échoué sur deux tests d'intégration, tous deux sur le délai de connexion à la base. Relancés avec 20 secondes de délai, ils passent.",
+            "Le dernier build a échoué sur deux tests, tous deux sur le délai de connexion à la base. Relancés avec 20 secondes de délai, ils passent.",
         )
     },
     Past {

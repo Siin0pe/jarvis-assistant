@@ -1,6 +1,6 @@
 # The HUD's texts (ADR-0248): the history.
-past-history-search = Search
-past-history-searchPlaceholder = Search for a request
+past-history-search = Search the history
+past-history-searchHint = Searches the start of each conversation's first request.
 past-history-today = Today
 past-history-yesterday = Yesterday
 past-history-loading = Loading the history…

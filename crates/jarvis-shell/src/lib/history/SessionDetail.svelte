@@ -5,8 +5,10 @@
   // as in the full screen (JAR-317), never `{@html}`. Each message has its
   // time, and a conversation of several days names each of them.
   // « Reprendre » continues it and « Supprimer » deletes it, after a
-  // second press.
+  // second press. With no history at all, or none readable, the column says
+  // so under the screen's name.
   import { tick } from "svelte";
+  import { focusOnMount } from "../nav/focus";
   import type { Lang } from "../protocol/Lang";
   import type { Session } from "../protocol/Session";
   import { shownText } from "../stores/answer";
@@ -17,6 +19,7 @@
   import FileChips from "../ui/FileChips.svelte";
   import ReceiptLine from "../ui/ReceiptLine.svelte";
   import type { SessionActions } from "./actions.svelte";
+  import type { Blank } from "./list.svelte";
   import { groupByDay, timeLabel, whenLabel } from "./days";
   import type { SessionFailure, SessionReader } from "./session.svelte";
   import Message from "../ui/Message.svelte";
@@ -27,12 +30,17 @@
     actions,
     nowMs,
     listed,
+    blank,
+    onretry,
   }: {
     reader: SessionReader;
     actions: SessionActions;
     nowMs: number;
     /** Whether the list shows a conversation to choose; without one, the column stays empty. */
     listed: boolean;
+    /** Why there is no history to show at all; the page then says so in place of a conversation. */
+    blank: Blank | null;
+    onretry: () => void;
   } = $props();
 
   const detailId = $props.id();
@@ -87,7 +95,17 @@
 {/snippet}
 
 <div class="detail" aria-busy={reader.loading} tabindex="-1" bind:this={detail}>
-  {#if reader.loading}
+  {#if blank !== null}
+    <h1 class="title text-subtitle weight-semibold leading-title" tabindex="-1" {@attach focusOnMount}>{texts.nav.history}</h1>
+    {#if blank === "empty"}
+      <p class="note text-body top" role="status">{texts.history.empty}</p>
+    {:else}
+      <p class="note text-body top unreadable" role="alert">
+        {blank === "unavailable" ? texts.history.unavailable : texts.history.failed}
+      </p>
+      <div><Button class="retry" onclick={onretry}>{texts.history.retry}</Button></div>
+    {/if}
+  {:else if reader.loading}
     <p class="note text-body" role="status">{texts.history.sessionLoading}</p>
   {:else if reader.failure !== null}
     <p class="note text-body" role="alert">{failures[reader.failure]}</p>
@@ -96,7 +114,7 @@
     {@const days = groupByDay(session.turns, (turn) => turn.startedAtMs, nowMs)}
     <article aria-labelledby="{detailId}-title">
       <header>
-        <h1 id="{detailId}-title" class="text-subtitle weight-semibold leading-title" lang={title(session).lang}>{title(session).text}</h1>
+        <h1 id="{detailId}-title" class="title text-subtitle weight-semibold leading-title" lang={title(session).lang}>{title(session).text}</h1>
         <p class="meta text-body">{whenLabel(session.updatedAtMs, nowMs)}</p>
       </header>
       {#each days as day (day.key)}
@@ -125,9 +143,9 @@
               </div>
             {/if}
             {#if actions.length > 0}
-              <ul class="actions text-caption" aria-label={texts.history.actionsLabel}>
+              <ul class="actions" aria-label={texts.history.actionsLabel}>
                 {#each actions as action (action.id)}
-                  <li class:receipt={action.receipt}>
+                  <li class={action.receipt ? "receipt text-caption" : "text-body"}>
                     {#if action.receipt}<ReceiptLine
                         text={action.text}
                         lang={action.lang}
@@ -138,15 +156,13 @@
               </ul>
             {/if}
             {#if turn.output !== ""}
-              <div class="message">
-                <p class="answer text-body" lang={turn.lang}>{shownText(turn.output)}</p>
-                {#if turn.endedAtMs !== null}
-                  {@render timeOf(turn.endedAtMs)}
-                {/if}
-              </div>
+              <p class="answer text-body" lang={turn.lang}>{shownText(turn.output)}</p>
             {/if}
             {#if end !== null}
               <p class="end text-caption">{texts.history.end[end]}</p>
+            {/if}
+            {#if turn.output !== "" && turn.endedAtMs !== null}
+              <div class="answered">{@render timeOf(turn.endedAtMs)}</div>
             {/if}
           </section>
         {/each}
@@ -156,7 +172,7 @@
     <p class="note text-body">{texts.history.pick}</p>
   {/if}
 
-  {#if reader.session !== null}
+  {#if blank === null && reader.session !== null}
     {@const session = reader.session}
     <footer aria-busy={actions.busy}>
       {#if actions.confirming === session.id}
@@ -197,17 +213,14 @@
     outline: none;
     display: flex;
     flex-direction: column;
-    gap: var(--space-24);
-  }
-
-  article {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-24);
   }
 
   h1 {
     margin: 0;
+  }
+
+  .title {
+    letter-spacing: var(--tracking-title);
     /* A long first request: two lines, then an ellipsis; the bubble has it whole. */
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -217,14 +230,23 @@
   }
 
   .meta {
-    margin: var(--space-4) 0 0;
+    margin: var(--space-8) 0 var(--space-16);
     color: var(--color-text-muted);
   }
 
   .turn {
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: var(--space-24);
+    gap: var(--space-12);
+    padding-bottom: var(--space-24);
+  }
+
+  /* In the space under the exchange, so it moves nothing of the mockup's. */
+  .answered {
+    position: absolute;
+    bottom: 0;
+    left: 0;
   }
 
   h2 {
@@ -274,16 +296,16 @@
   .actions {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
     margin: 0;
-    padding: 0 0 0 var(--space-4);
+    padding: 0;
     list-style: none;
     color: var(--color-text-muted);
   }
 
-  /* What was changed reads before what was only looked at. */
-  .actions .receipt {
-    color: var(--color-text-soft);
+  /* A receipt stands apart from the steps around it. */
+  .actions .receipt:not(:first-child),
+  .actions .receipt + li {
+    margin-top: var(--space-12);
   }
 
   .answer {
@@ -302,8 +324,17 @@
     color: var(--color-text-muted);
   }
 
+  .top {
+    margin-top: var(--space-12);
+  }
+
+  .unreadable {
+    color: var(--color-text);
+  }
+
   footer {
     margin-top: auto;
+    padding-top: var(--space-16);
     display: flex;
     flex-direction: column;
     gap: var(--space-8);
