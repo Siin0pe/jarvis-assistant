@@ -76,7 +76,8 @@ mod tests {
     fn an_unknown_zone_is_an_error_that_says_what_to_give() {
         for zone in ["Tokyo", "", "Asia/Nowhere", "../zone"] {
             let error = time(Some(zone)).expect_err(zone).to_string();
-            assert!(error.contains("Asia/Tokyo"), "{error}");
+            assert!(error.contains("unknown_time_zone"), "{error}");
+            assert!(error.contains("IANA name"), "{error}");
         }
     }
 

@@ -217,7 +217,7 @@ mod tests {
     };
 
     #[test]
-    fn unknown_stale_and_jarvis_ids_are_refused_with_a_relist_hint() {
+    fn unknown_stale_and_jarvis_ids_are_refused() {
         let windows = || {
             Ok(vec![
                 window(10, "jarvis-shell", ON_SCREEN),
@@ -229,7 +229,7 @@ mod tests {
             let err = place_with(bad, WindowPlace::Left, windows, |_, _| Ok(())).unwrap_err();
             assert!(matches!(err, SystemError::UnknownWindow), "{bad:?}: {err}");
             let text = err.to_string();
-            assert!(text.contains("system.programs"), "{text}");
+            assert!(text.contains("not among the open windows"), "{text}");
             assert!(!text.contains(SECRET_TITLE), "{text}");
             assert!(!text.contains(SECRET_APP), "{text}");
 
