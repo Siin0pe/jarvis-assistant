@@ -43,17 +43,33 @@ impl Orchestrator {
             }
         };
         if handled == Handled::ByTheModel {
-            // As a typed request (`turn.submit`): a model that cannot answer
-            // starts no turn, which would only fail.
-            if self.model_ready().is_err() {
-                self.confirm(Confirmation::ModelNotReady, lang);
-                return;
-            }
-            let started = self.start(UserInput::Voice { text, lang }, Some(at)).await;
-            // Its one refusal: an update is being installed.
-            if started.is_err() {
-                self.confirm(Confirmation::UpdateInstalling, lang);
-            }
+            self.request(text, lang, at, None).await;
+        }
+    }
+
+    /// Starts the turn of the spoken request `text`; one the judge found,
+    /// numbered `judged`, only while nothing since took its place.
+    pub(super) async fn request(
+        &self,
+        text: String,
+        lang: Lang,
+        at: SpokenAt,
+        judged: Option<u64>,
+    ) {
+        // As a typed request (`turn.submit`): a model that cannot answer
+        // starts no turn, which would only fail.
+        if self.model_ready().is_err() {
+            self.confirm(Confirmation::ModelNotReady, lang);
+            return;
+        }
+        let input = UserInput::Voice { text, lang };
+        let started = match judged {
+            Some(order) => self.start_judged(input, at, order).await,
+            None => self.start(input, Some(at)).await.map(drop),
+        };
+        // Its one refusal: an update is being installed.
+        if started.is_err() {
+            self.confirm(Confirmation::UpdateInstalling, lang);
         }
     }
 
@@ -62,7 +78,9 @@ impl Orchestrator {
         match command {
             // Never sent to the model: it would answer « stop » with a
             // sentence.
-            DirectCommand::Interrupt => self.interrupt_said(spoken.at.end_ms).await,
+            DirectCommand::Interrupt => {
+                self.interrupt_said(spoken.at.end_ms, None).await;
+            }
             DirectCommand::Yes | DirectCommand::No => {
                 if command == DirectCommand::Yes
                     && (self.may_be_his_voice(&spoken).await

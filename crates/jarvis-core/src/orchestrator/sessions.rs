@@ -50,6 +50,7 @@ impl Orchestrator {
     /// between, and any draining turn task finishes before the session is
     /// replaced or Jarvis shuts down (ADR-0165).
     async fn close_held(&self, mut running: MutexGuard<'_, Slot>) {
+        self.drop_judged(None);
         self.end_turn_in(&mut running).await;
         self.wait_draining().await;
         let profile = self.profiles.active();

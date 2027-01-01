@@ -477,7 +477,7 @@ impl Relay {
                 } else if matches!(envelope.event, Event::PermissionDecision { .. })
                     && envelope.turn_id.as_ref() == Some(&self.log.turn_id)
                 {
-                    self.log.listen.on_question_answered().await;
+                    self.log.listen.on_card_answered(&self.log.turn_id).await;
                 }
             }
             Err(RecvError::Lagged(_) | RecvError::Closed) => wait.hush(),

@@ -16,6 +16,9 @@ pub(super) struct Running {
     /// When it started, on the core's clock: a « stop » whose speech ends
     /// earlier is for an earlier turn.
     pub(super) started_at_ms: jarvis_protocol::Timestamp,
+    /// When it was asked for: the end of the speech of a spoken request,
+    /// else its start. What was said before it is about an earlier turn.
+    pub(super) asked_at_ms: jarvis_protocol::Timestamp,
     pub(super) cancel: DropGuard,
     /// Closes the turn under the session lock when the core interrupts it
     /// without waiting for `task` (ADR-0165).

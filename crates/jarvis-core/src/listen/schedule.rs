@@ -40,6 +40,8 @@ pub(super) struct Timers {
     /// end wait for its end. Held by its id so a late end of an earlier turn
     /// never makes the controller think the new one ended.
     pub(super) running_turn: Option<TurnId>,
+    /// A card of the running turn was answered.
+    pub(super) card_answered: bool,
     /// Jarvis speaks (`tts.started` without its `tts.ended` yet): the
     /// return to rest and the conversation's end wait for the end of the
     /// speech.
@@ -273,6 +275,7 @@ mod tests {
             }),
             opened_by: Opener::Answer,
             running_turn: Some(TurnId::new("t1")),
+            card_answered: true,
             speaking: true,
             speech_cut: true,
             key: Key::Held,

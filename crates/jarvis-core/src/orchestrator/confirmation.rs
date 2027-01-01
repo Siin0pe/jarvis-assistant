@@ -26,6 +26,12 @@ pub(super) enum Confirmation {
     TooManyImages,
     /// A spoken request while an update is installed: no turn starts.
     UpdateInstalling,
+    /// A sentence said while Jarvis was busy, which the judge did not answer
+    /// for.
+    NotJudged,
+    /// A request said while Jarvis was busy, which the listening no longer
+    /// takes without « Jarvis ».
+    NotTaken,
 }
 
 impl Confirmation {
@@ -39,6 +45,8 @@ impl Confirmation {
             Self::TooManyFiles => messages::too_many_files(lang),
             Self::TooManyImages => messages::too_many_images(lang),
             Self::UpdateInstalling => messages::update_installing(lang),
+            Self::NotJudged => messages::sentence_not_judged(lang),
+            Self::NotTaken => messages::sentence_not_taken(lang),
         }
     }
 }
@@ -84,6 +92,16 @@ mod tests {
                 Confirmation::UpdateInstalling,
                 "Jarvis se met à jour : redemande dans un instant.",
                 "Jarvis is updating: ask again in a moment.",
+            ),
+            (
+                Confirmation::NotJudged,
+                "Je n'ai pas pu traiter ta phrase. Redis-la, ou dis « stop » pour m'arrêter.",
+                "I couldn't handle what you said. Say it again, or say “stop” to stop me.",
+            ),
+            (
+                Confirmation::NotTaken,
+                "Je n'ai pas pris ta phrase. Dis « Jarvis », puis ta demande.",
+                "I didn't take that. Say “Jarvis”, then your request.",
             ),
         ] {
             assert_eq!(confirmation.text(Lang::Fr), french, "{confirmation:?}");

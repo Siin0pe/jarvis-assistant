@@ -39,6 +39,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Model cold start | < 60 s | §6.3 | confirmed |
 | Model server start | `/health` every 500 ms, 120 s at most, `starting` shown | ADR-0013 | confirmed |
 | Server slots | 4 (`--parallel 4`), `--kv-unified`, full `--ctx-size` | ADR-0195 | confirmed |
+| Short intent request (`JUDGE_TIMEOUT`, `orchestrator/judge.rs`) | 3 s at most, then the sentence is given up and said on screen | ENF-01's 90th percentile for a first word; not measured on this request, ADR-0195 | proposed |
 | Model server's device list | 10 s at most for `llama-server --list-devices`; past it launch leaves the card to llama-server (`Timings::device_listing`) | project default: it loads backends, no model, ADR-0125 | proposed |
 | Card's counters on Windows | read again when 5 s old (`gpu/latest.rs`) | WMI slower than a tick; PR review | proposed |
 | Model server health | `/health` every 10 s; 3 failed checks in a row or a crash: restart; 3 restarts, then `down`; count reset after 10 min clear | ADR-0013 | confirmed |

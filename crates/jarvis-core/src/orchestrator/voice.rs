@@ -156,16 +156,22 @@ impl Orchestrator {
     /// A final transcript: judged while Jarvis is busy, else a request or a
     /// stop outside a window, then the partial text cleared.
     async fn on_final(self: &Arc<Self>, text: String, lang: Lang, spoken: SpokenAt) {
+        // Before any wait: a stop by hand meanwhile covers this sentence.
+        let order = {
+            let mut shared = self.shared.lock();
+            shared.transcripts += 1;
+            shared.transcripts
+        };
         if self.calls_over_a_card(&text).await {
             // No answer to the card and no request to take its place.
             self.await_answer().await;
         } else if self.judged_while_busy(&text).await {
-            self.judge_spoken(text, lang, spoken);
+            self.judge_spoken(text, lang, spoken, order).await;
         } else if self.hears(&text).await {
             self.on_said(text, lang, spoken).await;
         } else if self.stops_outside_window(&text).await {
             tracing::debug!("stop outside a listening window");
-            self.interrupt_said(spoken.end_ms).await;
+            self.interrupt_said(spoken.end_ms, None).await;
         } else {
             // Never the transcript: it is what the user said (ENF-10).
             tracing::info!(state = ?self.listen.state(), "not a request, voice ignored");
@@ -267,7 +273,7 @@ impl Orchestrator {
     /// What `text` is if a window an answer opened hears it: a direct
     /// command always answers (« stop », « oui », « non »); anything else is
     /// read by [`Said::read`].
-    fn said(text: &str) -> Said {
+    pub(super) fn said(text: &str) -> Said {
         if DirectCommand::recognize(text).is_some() {
             return Said::as_read(text, FollowUp::Command);
         }
@@ -290,6 +296,7 @@ impl Orchestrator {
     /// The voice first: a listening transition under way would delay it.
     /// The turn last: what is said while it ends is no longer a request.
     pub(super) async fn suspend(&self) {
+        self.drop_judged(None);
         self.cut_voice().await;
         self.listen.pause().await;
         self.interrupt_current().await;
