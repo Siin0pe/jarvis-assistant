@@ -65,8 +65,8 @@ pub(crate) fn specs() -> Vec<ToolSpec> {
         ),
         spec(
             GET_EVENT,
-            "Reads the full details of one Outlook calendar event, by its id. The id comes from \
-             outlook_list_events: load and call it first. Never ask the user for an id.",
+            "Reads the full details of one Outlook calendar event, by its id. The id comes \
+            from outlook_list_events.",
             json!({
                 "type": "object",
                 "properties": {
@@ -94,10 +94,10 @@ pub(crate) fn specs() -> Vec<ToolSpec> {
         ),
         spec(
             UPDATE_EVENT,
-            "Changes an existing event in the user's Outlook calendar, by its id. Give only the \
-             fields to change; a new time needs both `start` and `end`. The guests cannot be \
-             changed. The id comes from outlook_list_events: load and call it first. \
-             Never ask the user for an id. The user confirms on a card before it is changed.",
+            "Changes an existing event in the user's Outlook calendar, by its id. Give only \
+            the fields to change; a new time needs both `start` and `end`. The guests \
+            cannot be changed. The id comes from outlook_list_events. The user confirms on \
+            a card before it is changed.",
             json!({
                 "type": "object",
                 "properties": {

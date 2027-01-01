@@ -74,7 +74,7 @@ pub(crate) fn specs() -> Vec<ToolSpec> {
         spec(
             GET_MESSAGE,
             "Reads the whole text of one Outlook e-mail, by its id. The id comes from \
-             outlook_search_messages: load and call it first. Never ask the user for an id.",
+            outlook_search_messages.",
             json!({
                 "type": "object",
                 "properties": { "messageId": text("The e-mail's id, as outlook_search_messages gave it.") },
@@ -88,8 +88,7 @@ pub(crate) fn specs() -> Vec<ToolSpec> {
         ),
         spec(
             SEND_MESSAGE,
-            "Sends an e-mail from the user's Outlook mailbox, once they confirm it. Call it \
-             only when the user asks to send one.",
+            "Sends an e-mail from the user's Outlook mailbox, once they confirm it.",
             mail(),
         ),
     ]

@@ -8,7 +8,7 @@
 id = "jarvis.outlook"
 name = { en = "Outlook", fr = "Outlook" }
 description = { en = "Reads, writes and sends your Outlook e-mails and manages your Outlook calendar once the account is linked in Connexions.", fr = "Lit, écrit et envoie tes mails Outlook et gère ton agenda Outlook une fois le compte lié dans Connexions." }
-version = "0.1.1"
+version = "0.1.2"
 api = "1"
 icon = "icon.svg"
 defaultEnabled = false
