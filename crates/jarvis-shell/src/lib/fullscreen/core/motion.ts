@@ -55,25 +55,27 @@ interface ModeMotion {
   drift: number;
 }
 
+// A calm of its own, so a pause never reads as a frozen Jarvis: the arcs
+// and the sweep stop where they were, the graduations turn three times
+// slower, and the whole spectrum breathes at once, once in 6 s.
+const PAUSED: ModeMotion = {
+  r1: 1 / 3,
+  r2: 0,
+  sweep: 0,
+  pulseMs: 6_000,
+  travels: false,
+  opacity: [0.08, 0.25],
+  level: null,
+  beat: false,
+  drift: 0.3,
+};
+
 /** Motion of each state, from the orb's states (`Orbe.dc.html`). */
 export const MODE_MOTION: Record<CoreMode, ModeMotion> = {
   // `.slow`: the arcs at 30 s where the orb turns them in 12 s, the spectrum
   // at 4 s; the sweep once a minute.
   rest: { r1: 1, r2: 0.4, sweep: 0.1, pulseMs: 4_000, travels: true, opacity: [0.1, 0.35], level: null, beat: false, drift: 1 },
-  // A calm of its own, so a pause never reads as a frozen Jarvis: the arcs
-  // and the sweep stop where they were, the graduations turn three times
-  // slower, and the whole spectrum breathes at once, once in 6 s.
-  paused: {
-    r1: 1 / 3,
-    r2: 0,
-    sweep: 0,
-    pulseMs: 6_000,
-    travels: false,
-    opacity: [0.08, 0.25],
-    level: null,
-    beat: false,
-    drift: 0.3,
-  },
+  paused: PAUSED,
   listening: { r1: 1, r2: 1, sweep: 1, pulseMs: 1_400, travels: true, opacity: [0.25, 1], level: "input", beat: false, drift: 0.5 },
   // `.fast`: the arcs in 2.5 s where the orb turns them in 12 s.
   thinking: { r1: 1, r2: 4.8, sweep: 2, pulseMs: 1_400, travels: true, opacity: [0.15, 0.5], level: null, beat: false, drift: 0.8 },
@@ -82,6 +84,8 @@ export const MODE_MOTION: Record<CoreMode, ModeMotion> = {
   // Waking up: the sweep runs three times as fast and the pulse goes round
   // the bars, from dim to bright, until the model is ready.
   waking: { r1: 1, r2: 2, sweep: 3, pulseMs: 1_400, travels: true, opacity: [0.1, 0.8], level: null, beat: false, drift: 0.3 },
+  // A failed model moves as calmly as a pause, in the colour of a failure.
+  down: PAUSED,
 };
 
 /** The spectrum: 72 bars around the centre, their lengths repeating (`Main.dc.html`). */

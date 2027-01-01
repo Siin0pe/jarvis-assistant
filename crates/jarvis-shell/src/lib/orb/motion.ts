@@ -27,7 +27,7 @@ const BREATH_CORE = [0.7, 1.2] as const;
 const BREATH_LOW = 0.4;
 
 /** One full turn of the arc, backwards (`.m2`): slow at rest, fast while thinking. */
-const ARC_TURN_MS: Record<Exclude<OrbState, "paused">, number> = {
+const ARC_TURN_MS: Record<Exclude<OrbState, "paused" | "down">, number> = {
   rest: 30_000,
   listening: 12_000,
   thinking: 2_500,
@@ -58,14 +58,15 @@ const WAKE_LOW = 0.25;
 const PULSE_STAGGER_MS = 120;
 
 /** Colors and strengths of each state: `c`, `so` and `co` of the mockup. */
-export const LOOK: Record<OrbState, { color: string; spectrum: number; core: number }> = {
+export const LOOK: Record<OrbState, { color: string; bar?: string; spectrum: number; core: number }> = {
   rest: { color: "var(--color-accent)", spectrum: 0.35, core: 0.35 },
   paused: { color: "var(--color-text-muted)", spectrum: 0.15, core: 0.3 },
   listening: { color: "var(--color-accent)", spectrum: 1, core: 0.7 },
   thinking: { color: "var(--color-accent)", spectrum: 0.5, core: 0.5 },
-  speaking: { color: "var(--color-text)", spectrum: 1, core: 0.95 },
+  speaking: { color: "var(--color-accent)", bar: "var(--color-text)", spectrum: 1, core: 0.95 },
   waiting: { color: "var(--color-warning)", spectrum: 1, core: 0.9 },
   waking: { color: "var(--color-accent)", spectrum: 0.8, core: 0.6 },
+  down: { color: "var(--color-danger)", spectrum: 0.15, core: 0.3 },
 };
 
 /**
@@ -81,7 +82,11 @@ const DRIFT: Record<OrbState, number> = {
   speaking: 0.4,
   waiting: 0.3,
   waking: 0.3,
+  down: 0.3,
 };
+
+/** Paused, and a failed model, which moves as calmly. */
+const isCalm = (state: OrbState): state is "paused" | "down" => state === "paused" || state === "down";
 
 /**
  * The arc's fixed angle with less motion: thinking turns it half a turn, so
@@ -163,7 +168,7 @@ const STILL_RAYS: readonly number[] = new Array<number>(SPECTRUM_LINES).fill(1);
 export function frameAt(nowMs: number, { state, level, still }: OrbInput, spin?: Spin): OrbFrame {
   if (still) return stillFrame(state);
   const { ticksDeg, arcDeg, ms } = spin ?? startSpin(nowMs, state);
-  if (state === "paused") return pausedFrame(ticksDeg, arcDeg, ms);
+  if (isCalm(state)) return pausedFrame(state, ticksDeg, arcDeg, ms);
   if (state === "waking") return wakingFrame(ticksDeg, arcDeg, ms);
   const period = pulseMs(state);
   const { spectrum, core } = LOOK[state];
@@ -182,8 +187,8 @@ export function frameAt(nowMs: number, { state, level, still }: OrbInput, spin?:
 }
 
 /** The pause's calm frame: the angles given, the heart and every line breathing together. */
-function pausedFrame(ticksDeg: number, arcDeg: number, ms: number): OrbFrame {
-  const { spectrum, core } = LOOK.paused;
+function pausedFrame(state: "paused" | "down", ticksDeg: number, arcDeg: number, ms: number): OrbFrame {
+  const { spectrum, core } = LOOK[state];
   const breath = ease(bounce(ms, BREATH_HALF_MS));
   return {
     ticksDeg,
@@ -254,8 +259,8 @@ export function startSpin(nowMs: number, state: OrbState): Spin {
   return {
     atMs: nowMs,
     ms: nowMs,
-    ticksDeg: turn(nowMs, state === "paused" ? PAUSED_TICKS_TURN_MS : TICKS_TURN_MS),
-    arcDeg: state !== "paused" ? -turn(nowMs, ARC_TURN_MS[state]) : 0,
+    ticksDeg: turn(nowMs, isCalm(state) ? PAUSED_TICKS_TURN_MS : TICKS_TURN_MS),
+    arcDeg: isCalm(state) ? 0 : -turn(nowMs, ARC_TURN_MS[state]),
   };
 }
 
@@ -265,7 +270,7 @@ export function startSpin(nowMs: number, state: OrbState): Spin {
  */
 export function advance(spin: Spin, nowMs: number, state: OrbState): Spin {
   const step = stepMs(spin.atMs, nowMs);
-  if (state === "paused") {
+  if (isCalm(state)) {
     // The arc stays where it was; the ticks turn on, slower.
     return {
       ...spin,

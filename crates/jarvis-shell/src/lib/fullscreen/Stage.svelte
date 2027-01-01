@@ -181,13 +181,14 @@
   <div
     class="core"
     style:opacity={entry.core}
+    style:--core-scale={at.core.scale}
     style:left="{at.core.x}px"
     style:top="{at.core.top}px"
     style:transform={entry.core === 1
       ? `translateX(-50%) scale(${at.core.scale})`
       : `translateX(-50%) scale(${at.core.scale * (0.82 + 0.18 * entry.core)}) rotate(${-20 * (1 - entry.core)}deg)`}
   >
-    <CentralCore {store} />
+    <CentralCore {store} activityShown={showActivity && activity.rows.length > 0} />
   </div>
 
   {#if showSources}

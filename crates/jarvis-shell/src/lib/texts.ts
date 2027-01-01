@@ -22,4 +22,4 @@ export const texts = {
   ...settings,
 } as const;
 
-export { closedTexts, coreTexts, panelTexts } from "./texts/core";
+export { closedTexts, coreTexts, deafTexts, panelTexts } from "./texts/core";

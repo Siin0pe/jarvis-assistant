@@ -76,7 +76,7 @@ describe("the orb's frame", () => {
         expect(f.spectrum).toBe(still.spectrum);
         // A paused heart breathes around its strength, a waking one fills
         // up to it from half; every other holds it.
-        if (state === "paused") expect(Math.abs(f.core - still.core)).toBeLessThanOrEqual(0.1);
+        if (state === "paused" || state === "down") expect(Math.abs(f.core - still.core)).toBeLessThanOrEqual(0.1);
         else if (state === "waking") {
           expect(f.core).toBeLessThanOrEqual(still.core + 1e-9);
           expect(f.core).toBeGreaterThanOrEqual(still.core / 2 - 1e-9);
