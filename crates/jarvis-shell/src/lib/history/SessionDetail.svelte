@@ -250,7 +250,7 @@
   }
 
   h2 {
-    margin: 0;
+    margin: 0 0 var(--space-12);
     text-align: center;
     color: var(--color-text-muted);
   }
