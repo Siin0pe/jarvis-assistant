@@ -106,6 +106,7 @@ describe("coreCenter", () => {
     expect(coreCenter(state, coreMode(state)).caption).toBe("Le modèle démarre");
     state.models.items[0].status = { state: "failed", failure: "server" };
     expect(coreCenter(state, coreMode(state)).caption).toBeNull();
+    state.models.items[0].status = { state: "downloading" };
     state.models.phase = "paused";
     expect(coreCenter(state, coreMode(state)).caption).toBeNull();
   });
