@@ -235,7 +235,7 @@
         tabindex={bodyScrollable ? 0 : -1}
       >
         {#if hasAnswer}
-          <p class="answer text-body" lang={turn?.lang}>{text}</p>
+          <div class="answer text-body"><p lang={turn?.lang}>{text}</p></div>
         {/if}
         {#if receipts.length > 0}
           <ul class="receipts text-caption" aria-label={texts.answer.receipts}>
@@ -281,7 +281,7 @@
      leading by a few pixels, which would otherwise trigger a scroll bar even
      when every line fits. */
   .request > *,
-  .answer,
+  .answer > *,
   .receipts li {
     margin: 0;
     overflow: clip;
@@ -307,6 +307,9 @@
 
   .answer {
     color: var(--color-text);
+  }
+
+  .answer > p {
     white-space: pre-line;
   }
 
