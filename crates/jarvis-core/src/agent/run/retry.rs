@@ -79,8 +79,8 @@ impl Retry {
         }
     }
 
-    /// The text of the last step of a turn ended on a repetition, when what it
-    /// says is still held back: an awaited tool not called. `after_answer`
+    /// The text of the last step, without tools, when what it says is still
+    /// held back: an awaited tool not called. `after_answer`
     /// then never asks again.
     pub(super) fn last_step(&mut self) -> Option<StepText> {
         match self.state {

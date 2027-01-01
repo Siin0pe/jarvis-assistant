@@ -338,3 +338,18 @@ async fn a_repetition_while_a_tool_is_awaited_says_the_question_again() {
     assert_eq!(said, format!("Il est midi.\n{REMINDER}"));
     assert_eq!(requests.len(), 4);
 }
+
+/// Malformed calls end no wait: after the 12th, the last answer is still held
+/// to it.
+#[tokio::test]
+async fn malformed_calls_while_a_tool_is_awaited_say_the_question_again() {
+    let tools = study();
+    let mut answers: Vec<Answer> = (0..12).map(|_| calls(&[(ANSWER, "{not json")])).collect();
+    answers.push(says(&["Bravo."]));
+    let (said, requests) =
+        heard(vec![asked()], "1789.", answers, &tools, FakeGate::default()).await;
+
+    assert_eq!(said, format!("Bravo.\n{REMINDER}"));
+    assert_eq!(tools.called(), Vec::<String>::new());
+    assert_eq!(requests.len(), 13);
+}

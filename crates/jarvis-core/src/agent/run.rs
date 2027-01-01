@@ -392,9 +392,10 @@ struct Last(
 );
 
 /// After twelve steps, or a call repeated for nothing, the model says what it
-/// did and what is left, without tools; returns the tokens it used. After a
-/// repetition, what it says stays held to what the turn's answers are held to
-/// (`Retry::last_step`). Plugins' words still waiting end the turn instead.
+/// did and what is left, without tools; returns the tokens it used. While the
+/// awaited tool was not called, what it says stays held to what the turn's
+/// answers are held to (`Retry::last_step`). Plugins' words still waiting end
+/// the turn instead.
 async fn wrap_up(
     parts: &Parts,
     last: Last,
@@ -411,7 +412,7 @@ async fn wrap_up(
     request.tools.clear();
     // No tool is sent with this one.
     prompt::bound(&mut request.messages, &mut history_turns, budget);
-    let guard = repeats.stuck().then(|| retry.last_step()).flatten();
+    let guard = retry.last_step();
     let held = guard.is_some();
     let step = guard.unwrap_or_else(StepText::open);
     let Answer { finish, said, .. } = answer(parts, &request, step, cancel, events).await?;
