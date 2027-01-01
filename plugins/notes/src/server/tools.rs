@@ -56,7 +56,7 @@ pub(crate) fn list() -> Vec<Tool> {
         Tool::new(
             NotesTool::Update.name(),
             "Replace the text of one note. The new text takes the place of the whole old \
-            one: what is left out is lost.",
+            one: what is left out is lost. notes.list gives only the start of a note.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
