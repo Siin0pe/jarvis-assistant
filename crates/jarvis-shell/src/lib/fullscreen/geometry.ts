@@ -46,6 +46,8 @@ export interface Places {
   side: number;
   /** The widest the top right column may be. */
   info: number;
+  /** Its inset from the window's margin, past a bar of functions on the right. */
+  infoInset: number;
   /** The core's centre, top and scale. */
   core: { x: number; top: number; scale: number };
   /** The request and the answer, under the core. */
@@ -96,6 +98,7 @@ export function places(around: Around): Places {
   const edge = { x: 56 * u, y: 36 * u };
   const foot = edge.y + hit + gap;
   const side = edge.x - (hit - icon) / 2 + 4 * u + hit + gap;
+  const infoInset = around.bar === "right" ? side - edge.x : 0;
   const cardWidth = size(384, 348);
   const windowWidth = size(width < MID_WIDTH ? 360 : 400, 320);
   const sideWidth = size(276, 228);
@@ -176,7 +179,8 @@ export function places(around: Around): Places {
   return {
     unit: u,
     side,
-    info: Math.min(INFO.width * u, Math.max(INFO.min, width - x - INFO.clear * radius - edge.x - gap)),
+    info: Math.min(INFO.width * u, Math.max(INFO.min, width - x - INFO.clear * radius - edge.x - infoInset - gap)),
+    infoInset,
     core: { x, top: coreTop, scale },
     talk: { left: x - talkWidth / 2, top: talkTop, width: talkWidth, bottom: foot },
     sources,

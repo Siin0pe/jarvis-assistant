@@ -73,6 +73,13 @@ describe("Header", () => {
     expect(find<HTMLElement>(header({ infoWidth: 150 }), ".end").style.maxWidth).toBe("150px");
   });
 
+  it("sets the right column in past a bar, and lets the pointer through its empty room", () => {
+    expect(find<HTMLElement>(header({ infoInset: 45 }), ".end").style.marginRight).toBe("45px");
+    const style = (HeaderSource.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(style).toMatch(/header\s*\{[^}]*pointer-events:\s*none/);
+    expect(style).toMatch(/\.start,\s*\.end\s*\{[^}]*pointer-events:\s*auto/);
+  });
+
   it("holds exactly the settings and history actions, no icon for the orb nor the view", () => {
     const root = header({ onminimal: () => {} });
     const buttons = [...root.querySelectorAll("button")];
@@ -358,6 +365,21 @@ describe("Header's help", () => {
     }
     expect(onreduce).toHaveBeenCalledTimes(1);
     expect(onminimal).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the focus where it is on a press inside, and gives it back to its button after a line", async () => {
+    const root = header({ hints });
+    const help = find<HTMLButtonElement>(root, 'button[aria-label="Aide"]');
+    help.click();
+    await Promise.resolve();
+    const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    find(root, "dl").dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+    const line = [...root.querySelectorAll<HTMLButtonElement>("dd button")].at(-1);
+    line?.focus();
+    line?.click();
+    await Promise.resolve();
+    expect(document.activeElement).toBe(help);
   });
 
   it("closes on a press outside, not inside", async () => {

@@ -68,8 +68,14 @@
     if (event.key !== "Escape" || !helpOpen) return;
     event.preventDefault();
     event.stopPropagation();
-    helpOpen = false;
+    closeHelp();
+  }
+
+  // A focus inside the corner goes back to the help's button, not to the page
+  // with the panel that hides.
+  function closeHelp(): void {
     if (corner?.contains(document.activeElement)) corner.querySelector<HTMLElement>("button[aria-expanded]")?.focus();
+    helpOpen = false;
   }
 
   function onpointerdown(event: PointerEvent): void {
@@ -145,7 +151,7 @@
                 <Button
                   variant="link"
                   onclick={() => {
-                    helpOpen = false;
+                    closeHelp();
                     move();
                   }}>{hint.action}</Button
                 >

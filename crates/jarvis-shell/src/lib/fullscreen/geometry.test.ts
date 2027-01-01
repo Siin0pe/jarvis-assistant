@@ -57,6 +57,15 @@ describe("the top right column", () => {
   });
 });
 
+describe("the top right column beside a bar on the right", () => {
+  it.each(SIZES)("ends before the bar at %i × %i", (width, height) => {
+    const at = places(around(width, height, { bar: "right" }));
+    expect(at.infoInset).toBe(at.side - 56 * at.unit);
+    expect(at.infoInset).toBeGreaterThan(0);
+    expect(places(around(width, height)).infoInset).toBe(0);
+  });
+});
+
 describe("nothing covers anything", () => {
   const cases: [string, Partial<Around>][] = [
     ["a card", { card: true, activity: true }],

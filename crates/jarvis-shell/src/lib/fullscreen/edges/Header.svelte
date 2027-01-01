@@ -35,6 +35,7 @@
     credits = {},
     onopenline,
     infoWidth,
+    infoInset = 0,
     cornerHeight = $bindable(0),
     startHeight = $bindable(0),
   }: {
@@ -70,6 +71,8 @@
     onopenline?: (source: PluginId, anchor: HTMLElement) => void;
     /** The widest the right column may be, so it stays clear of the core. */
     infoWidth?: number;
+    /** The right column's inset from the margin, past a bar of functions on that side. */
+    infoInset?: number;
     /** The top right corner's height, under which the right column starts. */
     cornerHeight?: number;
     /** The top left corner's height, under which the left column starts. */
@@ -111,7 +114,7 @@
     <h1 class="visually-hidden" tabindex="-1" use:focusOnMount>{texts.brand.name}</h1>
     <CornerActions {onsettings} {onhistory} {onreduce} {onminimal} {minimal} {hints} {updateReady} />
   </div>
-  <div class="end text-caption" style:max-width={infoWidth === undefined ? null : `${infoWidth}px`} bind:offsetHeight={cornerHeight}>
+  <div class="end text-caption" style:max-width={infoWidth === undefined ? null : `${infoWidth}px`} style:margin-right={infoInset === 0 ? null : `${infoInset}px`} bind:offsetHeight={cornerHeight}>
     {#if !minimal}
       <time class="clock" datetime={clock.datetime}>
         <span class="time num text-title weight-light leading-cap">{clock.time}</span>
@@ -149,6 +152,13 @@
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
+    /* Its empty middle and foot leave the panels under it to the pointer. */
+    pointer-events: none;
+  }
+
+  .start,
+  .end {
+    pointer-events: auto;
   }
 
   h1,
