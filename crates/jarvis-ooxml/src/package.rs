@@ -9,8 +9,9 @@
 //! can inflate to gigabytes.
 
 use std::fs::File;
-use std::io::{Read as _, Write as _};
+use std::io::{Cursor, Read, Seek, Write as _};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use tempfile::NamedTempFile;
 use zip::result::ZipError;
@@ -23,17 +24,57 @@ use crate::error::Error;
 /// pages is a few megabytes of XML.
 pub const MAX_PART_BYTES: u64 = 64 * 1024 * 1024;
 
-/// One document package on disk.
-#[derive(Debug, Clone)]
+/// Where a package is read from: its file, or the bytes held.
+trait Source: Read + Seek {}
+
+impl<T: Read + Seek> Source for T {}
+
+/// One document package.
+#[derive(Clone)]
 pub struct Package {
     path: PathBuf,
+    /// The bytes, when the caller has read them already.
+    held: Option<Arc<[u8]>>,
+}
+
+// The bytes held are the user's document: never printed.
+impl std::fmt::Debug for Package {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Package")
+            .field("path", &self.path)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Package {
     /// The package at `path`, which the caller has already canonicalized.
     #[must_use]
     pub fn new(path: PathBuf) -> Self {
-        Self { path }
+        Self { path, held: None }
+    }
+
+    /// The package whose `bytes` the caller has read from `path`: the file is
+    /// not opened again, so what is read is what the caller checked. Read
+    /// only.
+    #[must_use]
+    pub fn from_bytes(path: PathBuf, bytes: Arc<[u8]>) -> Self {
+        Self {
+            path,
+            held: Some(bytes),
+        }
+    }
+
+    /// The archive, to read `part` of it.
+    fn archive(&self, part: &str) -> Result<ZipArchive<Box<dyn Source>>, Error> {
+        let source: Box<dyn Source> = match &self.held {
+            Some(bytes) => Box::new(Cursor::new(Arc::clone(bytes))),
+            None => Box::new(File::open(&self.path).map_err(|source| Error::Io {
+                path: display(&self.path),
+                source,
+            })?),
+        };
+        ZipArchive::new(source).map_err(|source| not_a_package(&self.path, part, source))
     }
 
     /// Where the package is.
@@ -50,22 +91,45 @@ impl Package {
     ///
     /// Those of [`Package::read_part`].
     pub fn check_xml_parts(&self) -> Result<(), Error> {
-        let file = File::open(&self.path).map_err(|source| Error::Io {
-            path: display(&self.path),
-            source,
-        })?;
-        let mut archive = ZipArchive::new(file)
-            .map_err(|source| not_a_package(&self.path, "the package", source))?;
+        let is_xml = |name: &str| {
+            Path::new(name)
+                .extension()
+                .is_some_and(|extension| extension == "xml" || extension == "rels")
+        };
+        self.check(is_xml, u64::MAX, || Ok(()))
+    }
+
+    /// Checks that no part, whatever its name, holds more than
+    /// [`MAX_PART_BYTES`] once decompressed, nor all of them more than
+    /// `total`: for a library that reads a part under any name. `go_on` is
+    /// asked before each part, and its error stops the check.
+    ///
+    /// # Errors
+    ///
+    /// That of `go_on`, and those of [`Package::read_part`].
+    pub fn check_parts<E: From<Error>>(
+        &self,
+        total: u64,
+        go_on: impl FnMut() -> Result<(), E>,
+    ) -> Result<(), E> {
+        self.check(|_| true, total, go_on)
+    }
+
+    fn check<E: From<Error>>(
+        &self,
+        wanted: impl Fn(&str) -> bool,
+        total: u64,
+        mut go_on: impl FnMut() -> Result<(), E>,
+    ) -> Result<(), E> {
+        let mut archive = self.archive("the package")?;
+        let mut left = total;
         for index in 0..archive.len() {
+            go_on()?;
             let mut entry = archive
                 .by_index(index)
                 .map_err(|source| not_a_package(&self.path, "the package", source))?;
-            let is_xml = entry.name().is_ok_and(|name| {
-                Path::new(name.as_ref())
-                    .extension()
-                    .is_some_and(|extension| extension == "xml" || extension == "rels")
-            });
-            if !is_xml {
+            // A name that cannot be read is checked too.
+            if entry.name().is_ok_and(|name| !wanted(name.as_ref())) {
                 continue;
             }
             let read = std::io::copy(
@@ -76,12 +140,17 @@ impl Package {
                 path: display(&self.path),
                 source,
             })?;
+            let refused = |reason: String| Error::Document {
+                path: display(&self.path),
+                reason,
+            };
             if read > MAX_PART_BYTES {
-                return Err(Error::Document {
-                    path: display(&self.path),
-                    reason: format!("a part holds more than {} MiB", MAX_PART_BYTES >> 20),
-                });
+                let max = MAX_PART_BYTES >> 20;
+                return Err(refused(format!("a part holds more than {max} MiB")).into());
             }
+            left = left
+                .checked_sub(read)
+                .ok_or_else(|| refused(format!("its parts hold more than {} MiB", total >> 20)))?;
         }
         Ok(())
     }
@@ -94,12 +163,7 @@ impl Package {
     /// [`Error::Document`] when it is not a `ZIP` archive or has no such
     /// part.
     pub fn read_part(&self, part: &str) -> Result<Vec<u8>, Error> {
-        let file = File::open(&self.path).map_err(|source| Error::Io {
-            path: display(&self.path),
-            source,
-        })?;
-        let mut archive =
-            ZipArchive::new(file).map_err(|source| not_a_package(&self.path, part, source))?;
+        let mut archive = self.archive(part)?;
         let mut entry = archive
             .by_name(part)
             .map_err(|source| not_a_package(&self.path, part, source))?;
@@ -146,13 +210,7 @@ impl Package {
     /// [`Error::Io`] when the file cannot be read, and
     /// [`Error::Document`] when it is not a `ZIP` archive.
     pub fn has_part(&self, part: &str) -> Result<bool, Error> {
-        let file = File::open(&self.path).map_err(|source| Error::Io {
-            path: display(&self.path),
-            source,
-        })?;
-        let archive =
-            ZipArchive::new(file).map_err(|source| not_a_package(&self.path, part, source))?;
-        Ok(archive.index_for_name(part).is_some())
+        Ok(self.archive(part)?.index_for_name(part).is_some())
     }
 
     /// Rewrites the package with `bytes` in place of `part`, every other entry
@@ -176,6 +234,12 @@ impl Package {
     /// Those of [`Package::replace_part`], for each part named.
     pub fn change_parts(&self, replaced: &[(&str, &[u8])], removed: &[&str]) -> Result<(), Error> {
         let part = replaced.first().map_or("the package", |(name, _)| *name);
+        if self.held.is_some() {
+            return Err(Error::Document {
+                path: display(&self.path),
+                reason: "a package held in memory is not written".to_owned(),
+            });
+        }
         let folder = self.path.parent().ok_or_else(|| Error::Document {
             path: display(&self.path),
             reason: "the file has no folder to write in".to_owned(),

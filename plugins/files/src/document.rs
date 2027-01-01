@@ -5,9 +5,12 @@
 
 use std::io::Cursor;
 use std::path::Path;
+use std::sync::Arc;
 
 use bytesize::ByteSize;
-use calamine::{CellType, Data, Range, Reader as _, SheetType, open_workbook_auto_from_rs};
+use calamine::{
+    CellType, Data, Range, Reader as _, SheetType, Sheets, Xls, open_workbook_auto_from_rs,
+};
 use jarvis_ooxml::Package;
 use jarvis_ooxml::sheet::{awaits_calculation, cell_text};
 use tokio_util::sync::CancellationToken;
@@ -16,6 +19,14 @@ use crate::error::FilesError;
 
 /// The largest document opened: what one part of an Office file may hold.
 pub(crate) const DOCUMENT_MAX_BYTES: u64 = jarvis_ooxml::MAX_PART_BYTES;
+
+/// The most a workbook's parts may hold together once decompressed
+/// (proposed).
+const UNPACKED_MAX_BYTES: u64 = 4 * jarvis_ooxml::MAX_PART_BYTES;
+
+/// How a compound file starts: an old `.xls`. Anything else is read as a
+/// `ZIP` package, whatever may stand before the archive.
+const COMPOUND_FILE: [u8; 4] = [0xD0, 0xCF, 0x11, 0xE0];
 
 /// A kind of document, told by the file's extension: its reader needs it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,7 +115,7 @@ impl Gathered {
 pub(crate) fn text(
     kind: Document,
     path: &Path,
-    bytes: &[u8],
+    bytes: Vec<u8>,
     max: usize,
     cancel: &CancellationToken,
 ) -> Result<String, FilesError> {
@@ -113,11 +124,14 @@ pub(crate) fn text(
         max,
         full: false,
     };
+    // The file is not opened again: what is read is what `path` held when it
+    // was checked.
+    let package = |bytes: Vec<u8>| Package::from_bytes(path.to_owned(), bytes.into());
     match kind {
-        Document::Pdf => pdf(path, bytes, cancel, &mut out)?,
-        Document::Word => word(path, cancel, &mut out)?,
-        Document::Slides => slides(path, cancel, &mut out)?,
-        Document::Workbook => workbook(path, bytes, cancel, &mut out)?,
+        Document::Pdf => pdf(path, &bytes, cancel, &mut out)?,
+        Document::Word => word(&package(bytes), cancel, &mut out)?,
+        Document::Slides => slides(&package(bytes), cancel, &mut out)?,
+        Document::Workbook => workbook(path, bytes.into(), cancel, &mut out)?,
     }
     Ok(out.done())
 }
@@ -144,6 +158,10 @@ fn pdf(
 ) -> Result<(), FilesError> {
     let document =
         sillstone_pdf::Document::open(bytes).map_err(|error| unreadable(path, &error))?;
+    // No page of it would be read: one refusal, not one note per page.
+    if document.is_encrypted() {
+        return Err(unreadable(path, &"it is encrypted"));
+    }
     for index in 0..document.pages() {
         wanted(cancel)?;
         let page = match document.page_text(index) {
@@ -160,9 +178,13 @@ fn pdf(
     Ok(())
 }
 
-fn word(path: &Path, cancel: &CancellationToken, out: &mut Gathered) -> Result<(), FilesError> {
+fn word(
+    package: &Package,
+    cancel: &CancellationToken,
+    out: &mut Gathered,
+) -> Result<(), FilesError> {
     wanted(cancel)?;
-    for page in jarvis_ooxml::docx::read_pages(path)? {
+    for page in jarvis_ooxml::docx::pages_in(package)? {
         if !(out.line(&format!("[Page {}]", page.number)) && out.line(&page.text)) {
             break;
         }
@@ -170,12 +192,12 @@ fn word(path: &Path, cancel: &CancellationToken, out: &mut Gathered) -> Result<(
     Ok(())
 }
 
-fn slides(path: &Path, cancel: &CancellationToken, out: &mut Gathered) -> Result<(), FilesError> {
-    let package = Package::new(path.to_owned());
-    for (index, part) in jarvis_ooxml::pptx::slide_parts(&package)?
-        .iter()
-        .enumerate()
-    {
+fn slides(
+    package: &Package,
+    cancel: &CancellationToken,
+    out: &mut Gathered,
+) -> Result<(), FilesError> {
+    for (index, part) in jarvis_ooxml::pptx::slide_parts(package)?.iter().enumerate() {
         wanted(cancel)?;
         let slide = package.load(part)?;
         let text = slide
@@ -190,23 +212,24 @@ fn slides(path: &Path, cancel: &CancellationToken, out: &mut Gathered) -> Result
 
 fn workbook(
     path: &Path,
-    bytes: &[u8],
+    bytes: Arc<[u8]>,
     cancel: &CancellationToken,
     out: &mut Gathered,
 ) -> Result<(), FilesError> {
     let mut old_results = false;
-    // An `.xlsx` or an `.ods` is a ZIP package; `.xls` is not.
-    if bytes.starts_with(b"PK") {
-        let package = Package::new(path.to_owned());
-        // `calamine` decompresses a part whatever its size.
-        package.check_xml_parts()?;
+    let source = Cursor::new(Arc::clone(&bytes));
+    let mut workbook = if bytes.starts_with(&COMPOUND_FILE) {
+        Sheets::Xls(Xls::new(source).map_err(|error| unreadable(path, &error))?)
+    } else {
+        let package = Package::from_bytes(path.to_owned(), bytes);
+        // `calamine` decompresses a part whatever its size and its name.
+        package.check_parts(UNPACKED_MAX_BYTES, || wanted(cancel))?;
         if package.has_part("xl/workbook.xml")? {
             let book = package.load("xl/workbook.xml")?;
             old_results = book.root().is_some_and(awaits_calculation);
         }
-    }
-    let mut workbook =
-        open_workbook_auto_from_rs(Cursor::new(bytes)).map_err(|error| unreadable(path, &error))?;
+        open_workbook_auto_from_rs(source).map_err(|error| unreadable(path, &error))?
+    };
     let names: Vec<String> = workbook
         .sheets_metadata()
         .iter()
@@ -267,11 +290,16 @@ fn sheet(
             break;
         };
         let value = values.next_if(|(place, _)| *place == at);
-        let value = value.map_or_default(|(_, value)| cell_text(value));
+        let value = value.map(|(_, value)| cell_text(value));
         let formula = formulas.next_if(|(place, _)| *place == at);
-        let cell = match formula {
-            Some((_, formula)) if old_results || value.is_empty() => not_computed(formula),
-            _ => value,
+        let cell = match (formula, value) {
+            (Some((_, formula)), value) if old_results || value.is_none() => not_computed(formula),
+            // Saved both by a spreadsheet for an empty result and by a
+            // library that computes nothing.
+            (Some((_, formula)), Some(value)) if value.is_empty() => {
+                format!("{} (empty result, or not computed yet)", written(formula))
+            }
+            (_, value) => value.unwrap_or_default(),
         };
         if cell.is_empty() {
             continue;
@@ -300,10 +328,15 @@ fn sheet(
 /// A formula in place of a result the file does not hold, or may hold old: a
 /// total never goes missing, and an old one never passes for the new one.
 fn not_computed(formula: &str) -> String {
+    format!("{} (not computed yet)", written(formula))
+}
+
+/// The formula as a spreadsheet shows it.
+fn written(formula: &str) -> String {
     // An OpenDocument formula starts with its namespace.
     let formula = formula.strip_prefix("of:").unwrap_or(formula);
     let formula = formula.strip_prefix('=').unwrap_or(formula);
-    format!("={formula} (not computed yet)")
+    format!("={formula}")
 }
 
 #[cfg(test)]

@@ -126,12 +126,12 @@ fn a_presentation_gives_its_slides() {
 }
 
 #[test]
-fn a_workbook_gives_a_formula_with_no_saved_result_as_written() {
+fn a_workbook_never_drops_a_formula_saved_with_an_empty_result() {
     let dir = tempfile::tempdir().expect("a folder");
     let path = dir.path().join("budget.xlsx");
     let mut workbook = Workbook::new();
     let sheet = workbook.add_worksheet();
-    // No saved result: the library writes « 0 » otherwise.
+    // An empty saved result: the library writes « 0 » otherwise.
     sheet.set_formula_result_default("");
     sheet.write(0, 0, "Loyer").expect("written");
     sheet.write(0, 1, 700).expect("written");
@@ -147,8 +147,9 @@ fn a_workbook_gives_a_formula_with_no_saved_result_as_written() {
 
     assert_eq!(
         read_text(&path),
-        "[Sheet \"Sheet1\"]\n1: Loyer\t700\n3: Total\t=SUM(B1:B2) (not computed yet)\n\
-         4: \t\t\t=B3*2 (not computed yet)\n"
+        "[Sheet \"Sheet1\"]\n1: Loyer\t700\n\
+         3: Total\t=SUM(B1:B2) (empty result, or not computed yet)\n\
+         4: \t\t\t=B3*2 (empty result, or not computed yet)\n"
     );
 }
 
@@ -278,15 +279,37 @@ fn a_long_document_stops_at_its_limit_and_says_so_and_a_cancelled_read_stops() {
         .expect("written");
     let cancel = CancellationToken::new();
     // 16 falls inside a letter of two bytes.
-    let cut = text(Document::Word, &path, &[], 16, &cancel).expect("read");
+    let bytes = fs::read(&path).expect("read");
+    let cut = text(Document::Word, &path, bytes.clone(), 16, &cancel).expect("read");
     assert_eq!(
         cut,
         "[Page 1]\nééé\n[the text stops here: only its first 16 B are given]"
     );
     cancel.cancel();
-    let cancelled = text(Document::Word, &path, &[], 1024, &cancel);
+    let cancelled = text(Document::Word, &path, bytes, 1024, &cancel);
     assert!(
         matches!(cancelled, Err(FilesError::Cancelled)),
         "{cancelled:?}"
+    );
+}
+
+#[test]
+fn a_part_too_large_is_refused_whatever_its_name_and_what_stands_before_the_archive() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let large = "a".repeat(usize::try_from(jarvis_ooxml::MAX_PART_BYTES).expect("small") + 1);
+    let path = package(
+        dir.path(),
+        "bomb.xlsx",
+        &[("xl/worksheets/sheet1.dat", &large)],
+    );
+    let mut bytes = vec![0];
+    bytes.extend(fs::read(&path).expect("read"));
+    fs::write(&path, bytes).expect("written");
+    let refused = read(&path.to_string_lossy(), &CancellationToken::new())
+        .expect_err("refused")
+        .to_string();
+    assert!(
+        refused.contains("a part holds more than 64 MiB"),
+        "{refused}"
     );
 }

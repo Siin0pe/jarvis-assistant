@@ -149,7 +149,7 @@ pub fn read(path: &str, cancel: &CancellationToken) -> Result<Content, FilesErro
     if let Some(kind) = Document::of(path) {
         let bytes = opened.whole(DOCUMENT_MAX_BYTES)?;
         let max = usize::try_from(READ_MAX_BYTES).unwrap_or(usize::MAX);
-        return document::text(kind, path, &bytes, max, cancel).map(Content::Text);
+        return document::text(kind, path, bytes, max, cancel).map(Content::Text);
     }
     match String::from_utf8(opened.whole(READ_MAX_BYTES)?) {
         Ok(text) => Ok(Content::Text(text)),

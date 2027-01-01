@@ -87,8 +87,17 @@ pub fn read(path: &str) -> Result<String, Error> {
 /// [`Error::Io`] when the file cannot be read, and [`Error::Document`] when it
 /// is not a Word package or its XML cannot be read.
 pub fn read_pages(path: &Path) -> Result<Vec<Page>, Error> {
-    let document = load(path)?;
-    Ok(pages_of(&document))
+    // A copy: the package owns its path, the caller keeps using its own.
+    pages_in(&Package::new(path.to_path_buf()))
+}
+
+/// [`read_pages`], of a package the caller built.
+///
+/// # Errors
+///
+/// Those of [`load`].
+pub fn pages_in(package: &Package) -> Result<Vec<Page>, Error> {
+    Ok(pages_of(&body(package)?))
 }
 
 /// Reads and parses the main part of a Word package.
@@ -100,7 +109,11 @@ pub fn read_pages(path: &Path) -> Result<Vec<Page>, Error> {
 /// Word body.
 pub fn load(path: &Path) -> Result<XmlDocument, Error> {
     // A copy: the package owns its path, the caller keeps using its own.
-    let package = Package::new(path.to_path_buf());
+    body(&Package::new(path.to_path_buf()))
+}
+
+fn body(package: &Package) -> Result<XmlDocument, Error> {
+    let path = package.path();
     let bytes = package.read_part(WORD_PART)?;
     let document = xml::parse(&bytes).map_err(|error| Error::Document {
         path: display(path),
