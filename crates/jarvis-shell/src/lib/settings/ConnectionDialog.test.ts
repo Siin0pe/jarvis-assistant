@@ -264,6 +264,14 @@ describe("the window that adds a connection", () => {
     expect(root.querySelector("dialog")).toBeNull();
   });
 
+  it("keeps the title and the actions out of what a step scrolls past", async () => {
+    const { dialog } = await open();
+    await enter(dialog(), "gmail");
+    const foot = find<HTMLElement>(dialog(), ".content > .foot:last-child");
+    expect([...foot.querySelectorAll("button")].map((one) => one.textContent?.trim())).toEqual(["Se connecter", "Retour"]);
+    expect(dialog().querySelector(".content h2")).toBeNull();
+  });
+
   it("reads a pasted address: sign-in service, rights asked, a name to change, no publisher", async () => {
     const { dialog, sent } = await open();
     await enter(dialog(), NOTES);
