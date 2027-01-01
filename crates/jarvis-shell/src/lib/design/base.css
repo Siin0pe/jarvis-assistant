@@ -415,3 +415,8 @@ textarea.hud-field-box {
 .hud-field-box.line:focus-visible {
   outline: none;
 }
+
+.hud-field-box.line:disabled {
+  color: var(--color-text);
+  opacity: var(--opacity-disabled);
+}

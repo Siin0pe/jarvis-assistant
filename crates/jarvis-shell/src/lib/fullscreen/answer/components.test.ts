@@ -398,7 +398,8 @@ describe("the entry", () => {
     key(document.body, { key: "Q" });
     await tick();
     expect(field().value).toBe("Q");
-    expect(document.activeElement).toBe(field());
+    // The focus follows the character, once the field holds it.
+    await vi.waitFor(() => expect(document.activeElement).toBe(field()));
     enter(field());
     await vi.waitFor(() => expect(field().value).toBe(""));
     expect(sent).toEqual([{ type: "turn.submit", text: "Q", attachments: null }]);
@@ -426,6 +427,7 @@ describe("the entry", () => {
     const button = primary();
     expect(label()).toBe("Parler");
     button.click();
+    flushSync();
     await vi.waitFor(() => expect(button.hasAttribute("aria-disabled")).toBe(false));
     write("Bonjour");
     expect(label()).toBe("Envoyer");
