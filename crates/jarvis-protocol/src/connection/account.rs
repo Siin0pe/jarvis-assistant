@@ -87,7 +87,7 @@ pub struct AccountInfo {
     /// Its name for the user, in each language.
     pub name: Localized,
     /// What the user reads before linking it, when the manifest says it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub summary: Option<Localized>,
     /// The scopes the manifest asks.
