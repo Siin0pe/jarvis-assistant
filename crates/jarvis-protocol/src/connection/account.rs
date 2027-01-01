@@ -86,6 +86,10 @@ pub struct AccountInfo {
     pub account_id: AccountId,
     /// Its name for the user, in each language.
     pub name: Localized,
+    /// What the user reads before linking it, when the manifest says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub summary: Option<Localized>,
     /// The scopes the manifest asks.
     pub scopes: Vec<String>,
     /// Where it stands.

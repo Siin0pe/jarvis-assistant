@@ -194,6 +194,7 @@ fn decl(scopes: &[&str]) -> AccountDecl {
         id: AccountId::new("echo"),
         authorization_parameters: std::collections::BTreeMap::new(),
         name: jarvis_protocol::Localized::en_fr("Echo account", "Compte Écho"),
+        summary: None,
         authorization_url: jarvis_protocol::ConnectionUrl::parse(
             "https://accounts.example/authorize",
         )
@@ -215,6 +216,7 @@ async fn a_plugin_account_signs_in_on_localhost() {
         id: AccountId::new("outlook"),
         authorization_parameters: std::collections::BTreeMap::new(),
         name: jarvis_protocol::Localized::en_fr("Outlook", "Outlook"),
+        summary: None,
         authorization_url: jarvis_protocol::ConnectionUrl::parse(
             "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize",
         )

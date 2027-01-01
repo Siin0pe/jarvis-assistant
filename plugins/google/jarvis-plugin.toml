@@ -9,7 +9,7 @@
 id = "jarvis.google"
 name = { en = "Google", fr = "Google" }
 description = { en = "Reads and changes your Google e-mails, calendar, files, spreadsheets, documents and presentations once the accounts are linked in Connexions.", fr = "Lit et modifie tes mails, ton agenda, tes fichiers, tableaux, documents et présentations Google une fois les comptes liés dans Connexions." }
-version = "0.1.2"
+version = "0.1.3"
 api = "1"
 icon = "icon.svg"
 defaultEnabled = false
@@ -28,6 +28,7 @@ authorizationParameters = { access_type = "offline", prompt = "consent" }
 [[accounts]]
 id = "gmail"
 name = { en = "Gmail", fr = "Gmail" }
+summary = { en = "Your e-mails and drafts. Requires a Gmail mailbox.", fr = "Tes mails et tes brouillons. Il faut une boîte Gmail." }
 authorizationUrl = "https://accounts.google.com/o/oauth2/v2/auth"
 tokenUrl = "https://oauth2.googleapis.com/token"
 clientId = "${JARVIS_GOOGLE_CLIENT_ID}"

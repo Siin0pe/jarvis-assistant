@@ -237,7 +237,11 @@ impl PluginManifest {
         )?;
         for account in &self.accounts {
             if !is_slug(account.id.as_str())
-                || account.name.values().any(|text| text.trim().is_empty())
+                || account
+                    .name
+                    .values()
+                    .chain(account.summary.iter().flat_map(Localized::values))
+                    .any(|text| text.trim().is_empty())
             {
                 return Err(ManifestError::BadAccount(account.id.to_string()));
             }

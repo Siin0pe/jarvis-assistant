@@ -11,6 +11,7 @@ mod approval;
 mod cards;
 mod docs;
 mod fetch;
+mod mailbox;
 mod names;
 mod object_lookup;
 mod offered;

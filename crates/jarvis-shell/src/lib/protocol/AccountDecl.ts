@@ -18,6 +18,11 @@ id: AccountId,
  */
 name: Localized, 
 /**
+ * What the user reads of the account before linking it: what it opens
+ * and what it requires, in each language.
+ */
+summary?: Localized, 
+/**
  * The authorization endpoint of the service.
  */
 authorizationUrl: ConnectionUrl, 

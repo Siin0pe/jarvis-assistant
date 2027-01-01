@@ -9,6 +9,7 @@ use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult, MetaO
 use serde_json::{Map, Value, json};
 use tokio_util::sync::CancellationToken;
 
+use crate::mailbox::NO_MAILBOX;
 use crate::server::GoogleServer;
 use crate::test_server::{Behaviour, Fake};
 
@@ -521,4 +522,51 @@ async fn prepare_card_answers_the_card_the_refusal_and_the_lookup() {
         json!({ "tool": "get_file_metadata", "kind": "file" })
     );
     assert_eq!(fake.ran(), [] as [(String, Value); 0]);
+}
+
+/// The text of a call's error against a fake Google that answers `said`.
+async fn error_read(said: &'static str, name: &str, arguments: Value) -> String {
+    let fake = Fake::start(Behaviour {
+        call_error: Some(said),
+        ..Behaviour::default()
+    })
+    .await;
+    let server = GoogleServer::new(&fake.config()).expect("a server");
+    let meta = meta_of(&[("gmail", "short-token")], true);
+    let result = complete(
+        call(&server, &meta, name, arguments)
+            .await
+            .expect("a tool result"),
+    );
+    assert_eq!(result.is_error, Some(true));
+    let texts: Vec<&str> = result
+        .content
+        .iter()
+        .filter_map(|block| block.as_text().map(|said| said.text.as_str()))
+        .collect();
+    texts.join("\n")
+}
+
+#[tokio::test]
+async fn an_account_without_a_mailbox_is_said_as_a_fact() {
+    let said = "Gmail is not enabled for this Google Account";
+    for (name, arguments) in [
+        ("search_threads", json!({})),
+        (
+            "send_message",
+            json!({ "to": ["alex@example.com"], "subject": "Test", "body": "Test" }),
+        ),
+    ] {
+        assert_eq!(
+            error_read(said, name, arguments).await,
+            NO_MAILBOX,
+            "{name}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn another_error_of_google_passes_as_said() {
+    let said = "Requested entity was not found.";
+    assert_eq!(error_read(said, "search_threads", json!({})).await, said);
 }

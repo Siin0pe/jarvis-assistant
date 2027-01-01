@@ -25,6 +25,11 @@ pub struct AccountDecl {
     /// English string.
     #[serde(deserialize_with = "english_or_table")]
     pub name: Localized,
+    /// What the user reads of the account before linking it: what it opens
+    /// and what it requires, in each language.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub summary: Option<Localized>,
     /// The authorization endpoint of the service.
     pub authorization_url: ConnectionUrl,
     /// The token endpoint of the service.
