@@ -85,6 +85,7 @@ export const panelTexts = {
     get title() { return msg("core-activity-title"); },
     /** The steps no longer shown, above the list. */
     earlier: (n: number) => msg("core-activity-earlier", { count: n }),
+    later: (n: number) => msg("core-activity-later", { count: n }),
     /** What a step's right column says, by its state; a step done shows its duration. */
     state: {
       get planned() { return msg("core-activity-state-planned"); },
@@ -100,7 +101,6 @@ export const panelTexts = {
   },
   sources: {
     get title() { return msg("core-sources-title"); },
-    caption: (n: number) => msg("core-sources-caption", { count: n }),
     more: (n: number) => msg("core-sources-more", { count: n }),
   },
 } as const;

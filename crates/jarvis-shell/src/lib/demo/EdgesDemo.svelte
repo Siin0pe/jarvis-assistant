@@ -2,7 +2,7 @@
   // The full screen fed by a replayed fixture, its plugins listed by Rust's
   // `plugin.list` outcome. One page under four names, so the
   // capture bench reaches each case by name alone:
-  // - `?demo=edges`: the web search of the mockup, three icons in the bar;
+  // - `?demo=edges`: the web search of the mockup, an icon in the bar for each function with a window;
   // - `?demo=home`: every zone at once, a message among them;
   // - `?demo=edges_bare`: the same with no plugin listed (no chip; the header's
   //   corner actions stay);
@@ -28,6 +28,7 @@
   import { demoSend, refuseAll } from "./outcomes";
   import { parseDemoParams } from "./params";
   import { ReplayClock, ReplaySource } from "./replay";
+  import { listedWith, study } from "./window-plugins";
 
   /** The mockup's time, in the machine's time zone, whatever it is. */
   const MOCKUP_TIME = new Date(2026, 11, 1, 9, 42).getTime();
@@ -62,7 +63,10 @@
   if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
   const barParam = search.get("bar");
   const bar: FunctionBar | null = barParam === "left" || barParam === "top" || barParam === "right" ? barParam : null;
-  const base: Send = shown.plugins ? demoSend : refuseAll;
+  // The mockup's five functions: the scripted list has no revision cards.
+  const listing: Send = async (command) =>
+    command.type === "plugin.list" ? listedWith(await demoSend(command), study()) : demoSend(command);
+  const base: Send = shown.plugins ? listing : refuseAll;
   const CONNECTIONS: CommandOutcome = {
     status: "connections",
     connections: [

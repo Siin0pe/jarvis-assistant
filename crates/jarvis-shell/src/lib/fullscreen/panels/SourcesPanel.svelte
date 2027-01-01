@@ -25,8 +25,7 @@
 </script>
 
 <Panel title={texts.title}>
-  <p class="caption text-caption">{texts.caption(sources.length)}</p>
-  <ol class="text-body">
+  <ol class="text-caption leading-list">
     {#each listed.rows as source (`${source.site}\u0000${source.title}`)}
       {@const motion = lineMotion(source.shownAtMs, nowMs, still)}
       <li
@@ -36,22 +35,17 @@
       >
         <div class="inner" style:transform={motion.moving ? `translateY(${motion.offsetPx}px)` : null}>
           {source.title}
-          <span class="site text-caption">{source.site}</span>
+          <span class="site">{source.site}</span>
         </div>
       </li>
     {/each}
   </ol>
   {#if listed.more > 0}
-    <p class="site text-caption">{texts.more(listed.more)}</p>
+    <p class="more text-caption leading-list">{texts.more(listed.more)}</p>
   {/if}
 </Panel>
 
 <style>
-  /* The mockup sets the caption 2 px under the title, the list 14 px under it. */
-  .caption {
-    margin: calc(var(--space-4) - var(--space-12)) 0 var(--space-12);
-    color: var(--color-text-muted);
-  }
   ol {
     margin: 0;
     padding: 0;
@@ -76,7 +70,11 @@
   li {
     overflow-wrap: anywhere;
   }
-  .site {
+  .more {
+    margin: var(--space-8) 0 0;
+  }
+  .site,
+  .more {
     display: block;
     color: var(--color-text-muted);
   }

@@ -119,15 +119,9 @@ chrome-notices-more = { $count ->
     [one] { $count } more message
    *[other] { $count } more messages
 }
-core-activity-earlier = { $count ->
-    [one] { $count } earlier step
-   *[other] { $count } earlier steps
-}
+core-activity-earlier = { $count } earlier
+core-activity-later = { $count } later
 core-activity-progress = { $done }/{ $total }
-core-sources-caption = { $count ->
-    [one] { $count } page
-   *[other] { $count } pages
-}
 core-sources-more = { $count ->
     [one] { $count } more page
    *[other] { $count } more pages

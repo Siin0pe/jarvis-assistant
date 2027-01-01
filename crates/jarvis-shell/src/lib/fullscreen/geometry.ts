@@ -65,7 +65,7 @@ export interface Places {
 }
 
 /** Under this window height, the columns hold less. */
-const LOW_HEIGHT = 760;
+export const LOW_HEIGHT = 760;
 /** Under this window height, the messages wait while a card does. */
 const CARD_ALONE_HEIGHT = 880;
 /** Under this window width, a window beside the bar takes Activity's place. */

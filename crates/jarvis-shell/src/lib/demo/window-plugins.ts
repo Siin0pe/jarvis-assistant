@@ -3,6 +3,7 @@
 // and which of them read (run unseen, as the core runs a tool whose effect reads).
 // Dev only.
 
+import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { PluginId } from "../protocol/PluginId";
 import type { PluginInfo } from "../protocol/PluginInfo";
 
@@ -15,6 +16,14 @@ export interface WindowPlugin {
   answer(tool: string, args: Record<string, unknown>): string;
   /** Its entry in `plugin.list`, made from another function's when the core's list lacks it. */
   info(listed: PluginInfo[]): PluginInfo | null;
+}
+
+/** `outcome`'s plugins with `added`'s entry, unless it lists that function already. */
+export function listedWith(outcome: CommandOutcome, added: WindowPlugin): CommandOutcome {
+  if (outcome.status !== "plugins") return outcome;
+  if (outcome.plugins.some((known) => known.manifest.plugin.id === added.id)) return outcome;
+  const entry = added.info(outcome.plugins);
+  return entry === null ? outcome : { ...outcome, plugins: [...outcome.plugins, entry] };
 }
 
 /** The reminders: three to come. */

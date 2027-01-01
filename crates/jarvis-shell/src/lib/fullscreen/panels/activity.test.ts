@@ -4,7 +4,7 @@ import type { ToolLabel } from "../../protocol/ToolLabel";
 import { apply, initialState, type TurnView } from "../../stores/hud";
 import { stateAt } from "../../stores/replayed";
 import { seconds } from "../seconds";
-import { ROWS_SHOWN, STEPS_SHOWN, activityRows, boxState, type ActivityLine } from "./activity";
+import { STEPS_SHOWN, STEPS_SHOWN_LOW, activityRows, type ActivityLine } from "./activity";
 
 const rowsAt = async (atMs?: number) => activityRows((await stateAt("activity_turn", atMs)).turn, "fr");
 const brief = (lines: ActivityLine[]) =>
@@ -31,18 +31,13 @@ function turnOf(calls: [string, string, number | null][], label: ToolLabel | nul
 
 describe("the Activity panel's rows", () => {
   it("are empty with no turn, or a turn with no step", async () => {
-    expect(activityRows(null)).toEqual({ rows: [], earlier: 0, shownAtMs: null });
+    expect(activityRows(null)).toEqual({ rows: [], earlier: 0, later: 0, shownAtMs: null });
     expect((await rowsAt(400)).rows).toEqual([]);
   });
 
-  it("name each step as the core did, with its duration once it ended, the reads of one tool in one box", async () => {
-    const { rows } = await rowsAt(1_300);
-    expect(brief(rows)).toEqual([
+  it("give each step its line, a tool's reads in a row named by what each does", async () => {
+    expect(brief((await rowsAt(1_300)).rows)).toEqual([
       ["État du dernier build", "done", "0,4 s"],
-      // The box runs while one of its calls does.
-      ["Lire un fichier", "running", null],
-    ]);
-    expect(brief(rows[1].steps)).toEqual([
       // A failed call shows as one.
       ["Lire logs/ci.log", "failed", "0,2 s"],
       ["Lire logs/test.log", "running", null],
@@ -108,106 +103,32 @@ describe("the Activity panel's rows", () => {
     turn.status = "interrupted";
     turn.permission = null;
     turn.steps[2].result = null;
-    const { rows } = activityRows(turn);
-    expect(rows.map((r) => r.state)).toEqual(["done", "failed", "skipped"]);
-    expect(rows[1].steps.map((s) => s.state)).toEqual(["failed", "stopped"]);
+    expect(activityRows(turn).rows.map((r) => r.state)).toEqual(["done", "failed", "stopped", "skipped"]);
   });
 
-  it("keep the latest lines and count the steps before them", async () => {
+  it(`keep the latest ${STEPS_SHOWN} steps, ${STEPS_SHOWN_LOW} when asked, and count the ones before`, async () => {
     const turn = (await stateAt("activity_turn")).turn as TurnView;
     for (let i = 0; i < 4; i++) turn.steps.unshift({ ...turn.steps[0], id: `extra-${i}` });
-    const { rows, earlier } = activityRows(turn);
-    // npm test, the box of two reads (its head and two lines), the build, one extra.
-    expect(rows.map((r) => r.id)).toEqual(["extra-0", "call-a1", "call-a2", "call-a4"]);
-    expect(rows.reduce((lines, r) => lines + 1 + r.steps.length, 0)).toBe(ROWS_SHOWN);
-    expect(earlier).toBe(3);
+    const full = activityRows(turn);
+    expect(full.rows.map((r) => r.id)).toEqual(["extra-0", "call-a1", "call-a2", "call-a3", "call-a4"]);
+    expect(full.earlier).toBe(3);
+    const low = activityRows(turn, "fr", STEPS_SHOWN_LOW);
+    expect(low.rows.map((r) => r.id)).toEqual(["call-a2", "call-a3", "call-a4"]);
+    expect(low.earlier).toBe(5);
   });
 });
 
-describe("a box of calls", () => {
-  it("opens with a tool's second call in a row and keeps its first call's id as it grows", async () => {
-    const one = (await rowsAt(1_200)).rows;
-    expect(one.map((r) => [r.id, r.label, r.steps.length])).toEqual([
-      ["call-a1", "État du dernier build", 0],
-      ["call-a2", "Lire un fichier", 0],
-    ]);
-    const two = (await rowsAt(1_300)).rows;
-    expect(two.map((r) => [r.id, r.steps.length])).toEqual([
-      ["call-a1", 0],
-      ["call-a2", 2],
-    ]);
-  });
-
-  it("holds only calls of one tool that follow each other, and only tools with a label", () => {
-    const apart = turnOf([
-      ["a", "files.search", 300],
-      ["b", "files.read", 300],
-      ["c", "files.search", 300],
-    ]);
-    expect(activityRows(apart).rows.map((r) => r.steps.length)).toEqual([0, 0, 0]);
-    const unnamed = turnOf(
-      [
-        ["a", "files.search", 300],
-        ["b", "files.search", 300],
-      ],
-      null,
-    );
-    expect(activityRows(unnamed).rows).toHaveLength(2);
-  });
-
-  it("names each call as the core summed it up, and takes their durations together once all ended", () => {
-    const { rows } = activityRows(
-      turnOf([
-        ["a", "files.search", 1_200],
-        ["b", "files.search", 300],
-      ]),
-      "fr",
-    );
-    expect(brief(rows)).toEqual([["Chercher des fichiers", "done", "1,5 s"]]);
-    expect(brief(rows[0].steps)).toEqual([
-      ["résumé a", "done", "1,2 s"],
-      ["résumé b", "done", "0,3 s"],
-    ]);
-  });
-
-  it(`lists its latest ${STEPS_SHOWN} calls and counts the earlier ones`, () => {
-    const calls = Array.from({ length: STEPS_SHOWN + 2 }, (_, i): [string, string, number] => [`c${i}`, "files.search", 300]);
-    const [row] = activityRows(turnOf(calls)).rows;
-    expect(row.steps.map((s) => s.id)).toEqual(calls.slice(2).map(([id]) => id));
-    expect(row.earlier).toBe(2);
-  });
-
-  it("lists its calls from its second call's coming, and changes with each call's end", () => {
-    // turn.started at 1 000, a's call at 2 000, its result at 3 000, b's call at 4 000.
-    const [row] = activityRows(
-      turnOf([
-        ["a", "files.search", 300],
-        ["b", "files.search", null],
-      ]),
-    ).rows;
-    expect(row.shownAtMs).toBe(2_000);
-    expect(row.steps.map((s) => s.shownAtMs)).toEqual([4_000, 4_000]);
-    expect(row.steps.map((s) => s.changedAtMs)).toEqual([3_000, 4_000]);
-    expect(row.changedAtMs).toBe(4_000);
+describe("a step still to end", () => {
+  it("stays listed, the lines starting at it rather than at the latest", () => {
+    const done = ["b", "c", "d", "e", "f"].map((id): [string, string, number] => [id, "files.search", 300]);
+    const { rows, earlier, later } = activityRows(turnOf([["a", "files.search", null], ...done]));
+    expect(rows.map((r) => r.id)).toEqual(["a", "b", "c", "d", "e"]);
+    expect([earlier, later]).toEqual([0, 1]);
   });
 });
 
-describe("boxState", () => {
-  it("waits, runs, or ends as its calls did, a failure first", () => {
-    expect(boxState(["done", "waiting"])).toBe("waiting");
-    expect(boxState(["planned", "planned"])).toBe("planned");
-    expect(boxState(["done", "planned"])).toBe("running");
-    expect(boxState(["failed", "running"])).toBe("running");
-    expect(boxState(["done", "done"])).toBe("done");
-    expect(boxState(["done", "failed"])).toBe("failed");
-    expect(boxState(["refused", "done"])).toBe("done");
-    expect(boxState(["refused", "stopped"])).toBe("stopped");
-    expect(boxState(["refused", "skipped"])).toBe("skipped");
-  });
-});
-
-describe("the steps' times in the store", () => {
-  it("record when the core named each step and when it ended", () => {
+describe("the steps' times", () => {
+  it("are kept by the store, and move a line's right column when its step ends", () => {
     const turn = turnOf([
       ["a", "files.search", 300],
       ["b", "files.search", null],
@@ -216,13 +137,25 @@ describe("the steps' times in the store", () => {
       [2_000, 3_000],
       [4_000, null],
     ]);
+    expect(activityRows(turn).rows.map((r) => r.changedAtMs)).toEqual([3_000, 4_000]);
   });
 });
 
-describe("seconds", () => {
-  it("writes a duration as the mockup, in French", () => {
-    expect(seconds(400)).toBe("0,4 s");
-    expect(seconds(2_300)).toBe("2,3 s");
-    expect(seconds(0)).toBe("0,0 s");
+describe("calls of one tool in a row", () => {
+  const labels = (turn: TurnView) => activityRows(turn, "fr").rows.map((r) => r.label);
+
+  it("are each named as the core summed them up, once the second one comes", async () => {
+    expect((await rowsAt(1_200)).rows.map((r) => r.label)).toEqual(["État du dernier build", "Lire un fichier"]);
+    expect(labels(turnOf([["a", "files.search", 300], ["b", "files.search", 300]]))).toEqual(["résumé a", "résumé b"]);
+  });
+
+  it("keep their tool's label when another call parts them, or with no label at all", () => {
+    const apart = turnOf([
+      ["a", "files.search", 300],
+      ["b", "files.read", 300],
+      ["c", "files.search", 300],
+    ]);
+    expect(labels(apart)).toEqual(Array(3).fill("Chercher des fichiers"));
+    expect(labels(turnOf([["a", "files.search", 300], ["b", "files.search", 300]], null))).toEqual(["résumé a", "résumé b"]);
   });
 });

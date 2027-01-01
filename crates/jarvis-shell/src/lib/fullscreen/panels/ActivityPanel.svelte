@@ -1,25 +1,25 @@
 <script lang="ts">
   // The Activity panel: the steps of the turn shown, as the core
-  // named them, with their duration, the one waiting for the user's « oui »
-  // in amber, a failure in red. Calls of one same tool in a row share a box
-  // that lists each call and grows with the next. A line grows in from
-  // nothing, and its right column fades in when it changes, on the store's
-  // clock (`motion.ts`). Only shown when there is a step.
-  import type { Snippet } from "svelte";
+  // named them, with their duration or how they stand, coloured by state:
+  // running, waiting for the user's « oui », failed, refused or stopped. A
+  // line grows in from nothing, and its right column fades in when it
+  // changes, on the store's clock (`motion.ts`). Only shown with a step.
   import Panel from "../../ui/Panel.svelte";
   import { panelTexts } from "../../texts";
   import { seconds } from "../seconds";
-  import type { ActivityLine, ActivityRow } from "./activity";
+  import type { ActivityLine } from "./activity";
   import { lineMotion, statusOpacity } from "./motion";
 
   let {
     rows,
     earlier,
+    later = 0,
     nowMs,
     still,
   }: {
-    rows: ActivityRow[];
+    rows: ActivityLine[];
     earlier: number;
+    later?: number;
     /** The store's clock, for the lines' motion. */
     nowMs: number;
     /** No motion (ENF-07). */
@@ -35,48 +35,32 @@
   }
 </script>
 
-{#snippet head(line: ActivityLine)}
-  <span class="head"><span class="label" lang={line.lang}>{line.label}</span><span class="status num" style:opacity={statusOpacity(line.changedAtMs, nowMs, still)}>{status(line)}</span></span>
-{/snippet}
-
-<!-- A line coming in: its height grows from none with its opacity, its text rises 14 px. -->
-{#snippet growing(shownAtMs: number | null, className: string, content: Snippet)}
-  {@const motion = lineMotion(shownAtMs, nowMs, still)}
-  <li
-    class={className}
-    class:moving={motion.moving}
-    style:grid-template-rows={motion.moving ? `${motion.opacity}fr` : null}
-    style:opacity={motion.moving ? motion.opacity : null}
-  >
-    <div class="inner" style:transform={motion.moving ? `translateY(${motion.offsetPx}px)` : null}>
-      {@render content()}
-    </div>
-  </li>
-{/snippet}
-
 <Panel title={texts.title}>
   {#if earlier > 0}
-    <p class="earlier text-caption">{texts.earlier(earlier)}</p>
+    <p class="earlier text-caption leading-list">{texts.earlier(earlier)}</p>
   {/if}
-  <ol class="rows text-body">
+  <ol class="rows text-caption leading-list">
     {#each rows as row (row.id)}
-      {#snippet box()}
-        {@render head(row)}
-        {#if row.steps.length > 0}
-          <ol class="steps text-body">
-            {#if row.earlier > 0}
-              <li class="earlier-steps text-caption">{texts.earlier(row.earlier)}</li>
-            {/if}
-            {#each row.steps as step (step.id)}
-              {#snippet call()}{@render head(step)}{/snippet}
-              {@render growing(step.shownAtMs, step.state, call)}
-            {/each}
-          </ol>
-        {/if}
-      {/snippet}
-      {@render growing(row.shownAtMs, `row ${row.state}`, box)}
+      <!-- A line coming in: its height grows from none with its opacity, its text rises 14 px. -->
+      {@const motion = lineMotion(row.shownAtMs, nowMs, still)}
+      <li
+        class={row.state}
+        class:moving={motion.moving}
+        style:grid-template-rows={motion.moving ? `${motion.opacity}fr` : null}
+        style:opacity={motion.moving ? motion.opacity : null}
+      >
+        <div class="inner" style:transform={motion.moving ? `translateY(${motion.offsetPx}px)` : null}>
+          <span class="head">
+            <span class="label" lang={row.lang}>{row.label}</span>
+            <span class="status num" style:opacity={statusOpacity(row.changedAtMs, nowMs, still)}>{status(row)}</span>
+          </span>
+        </div>
+      </li>
     {/each}
   </ol>
+  {#if later > 0}
+    <p class="later text-caption leading-list">{texts.later(later)}</p>
+  {/if}
 </Panel>
 
 <style>
@@ -87,23 +71,10 @@
   }
   /* The space above a line lies inside the part that grows, so a line
      coming in pushes the next ones down smoothly. */
-  .rows > li + li > .inner::before {
+  li + li > .inner::before {
     content: "";
     display: block;
-    height: var(--space-12);
-  }
-  .steps {
-    margin-top: var(--space-4);
-    padding-left: var(--space-12);
-    border-left: var(--stroke-hairline) solid var(--color-line);
-  }
-  .steps > li + li > .inner::before {
-    content: "";
-    display: block;
-    height: var(--space-4);
-  }
-  .steps .label {
-    color: var(--color-text-muted);
+    height: var(--space-8);
   }
   .moving {
     display: grid;
@@ -125,34 +96,36 @@
   }
   .status {
     flex: none;
-    color: var(--color-text-muted);
-  }
-  .earlier,
-  .earlier-steps {
+    white-space: nowrap;
     color: var(--color-text-muted);
   }
   .earlier {
-    margin: calc(var(--space-4) - var(--space-12)) 0 var(--space-12);
-  }
-  .earlier-steps {
-    margin-bottom: var(--space-4);
-  }
-  /* The mockup's amber line: the step waits for « oui ». */
-  .waiting > .inner > .head,
-  .waiting > .inner > .head .status {
-    color: var(--color-warning);
-  }
-  .failed > .inner > .head .label,
-  .failed > .inner > .head .status {
-    color: var(--color-danger);
-  }
-  .planned > .inner > .head .label,
-  .skipped > .inner > .head .label,
-  .refused > .inner > .head .label,
-  .stopped > .inner > .head .label {
+    margin: calc(-1 * var(--space-8)) 0 var(--space-8);
     color: var(--color-text-muted);
   }
-  .refused > .inner > .head .label {
+  .later {
+    margin: var(--space-8) 0 0;
+    color: var(--color-text-muted);
+  }
+  .running,
+  .running .status {
+    color: var(--color-accent);
+  }
+  .waiting,
+  .waiting .status {
+    color: var(--color-warning);
+  }
+  .failed,
+  .failed .status {
+    color: var(--color-danger);
+  }
+  .planned,
+  .skipped,
+  .refused,
+  .stopped {
+    color: var(--color-text-muted);
+  }
+  .refused .label {
     text-decoration: line-through;
   }
 </style>

@@ -15,12 +15,12 @@
   import { ENTERED, ENTRY_MS, entryAt, type EntryFrame } from "./entry";
   import { ENTER } from "../popups/motion";
   import ActivityPanel from "./panels/ActivityPanel.svelte";
-  import { activityRows, type ActivityRows } from "./panels/activity";
+  import { STEPS_SHOWN, STEPS_SHOWN_LOW, activityRows, type ActivityRows } from "./panels/activity";
   import { activityMoves, panelMotion } from "./panels/motion";
   import SourcesPanel from "./panels/SourcesPanel.svelte";
   import { sourcesOf, type Source } from "./panels/sources";
   import Links from "../ui/drawing/Links.svelte";
-  import { places, type Places } from "./geometry";
+  import { LOW_HEIGHT, places, type Places } from "./geometry";
 
   let {
     store,
@@ -44,12 +44,14 @@
     hidePanels?: boolean;
   } = $props();
 
-  const activity = $derived(activityRows(store.state.turn, store.state.settings?.language));
-  const sources = $derived(sourcesOf(store.state.turn));
-  const still = $derived(stillMotion(store.state.settings?.reducedMotion));
-
   let width = $state(1440);
   let height = $state(900);
+
+  const activity = $derived(
+    activityRows(store.state.turn, store.state.settings?.language, height > 0 && height < LOW_HEIGHT ? STEPS_SHOWN_LOW : STEPS_SHOWN),
+  );
+  const sources = $derived(sourcesOf(store.state.turn));
+  const still = $derived(stillMotion(store.state.settings?.reducedMotion));
 
   // Read once: the entry plays once, from the screen's opening.
   const opened = untrack(() => openedAtMs ?? store.clock.now());
@@ -210,7 +212,7 @@
       style:opacity={rightIn}
       style:transform={slide(1, rightIn)}
     >
-      <ActivityPanel rows={activityShown.rows} earlier={activityShown.earlier} nowMs={now} {still} />
+      <ActivityPanel rows={activityShown.rows} earlier={activityShown.earlier} later={activityShown.later} nowMs={now} {still} />
     </div>
   {/if}
 </div>
