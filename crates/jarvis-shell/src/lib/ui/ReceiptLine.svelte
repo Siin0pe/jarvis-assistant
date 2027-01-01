@@ -13,7 +13,7 @@
   const done = $derived(outcome === "done" || outcome === "agreed");
 </script>
 
-<span class="receipt" class:done><span class="mark" aria-hidden="true"><Icon name={done ? "check" : "close"} /></span> <span {lang}>{text}</span>{texts.history.action[outcome]}</span>
+<span class="receipt" class:done><span class="mark" aria-hidden="true"><Icon name={done ? "check" : "close"} /></span><span {lang}>{text}</span>{texts.history.action[outcome]}</span>
 
 <style>
   .receipt {
