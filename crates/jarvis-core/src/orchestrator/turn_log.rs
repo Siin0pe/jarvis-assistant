@@ -6,9 +6,10 @@ use std::time::Instant;
 
 use jarvis_protocol::{
     Event, HudView, LatencyStats, Millis, NoticeId, NoticeLevel, TokenUsage, ToolCall, ToolResult,
-    TurnId, TurnStatus,
+    TurnId, TurnStatus, VoiceLink,
 };
 use parking_lot::Mutex;
+use tokio_util::sync::CancellationToken;
 
 use super::state::Shared;
 use crate::events::{Delivery, EventBus};
@@ -25,6 +26,9 @@ pub(super) struct TurnLog {
     /// Told of the turn's end: the automatic pause counts again, and the
     /// follow-up window opens.
     pub(super) listen: Arc<ListenController>,
+    /// Cancelled by a pause the model judged: nothing more of the turn is
+    /// said (ADR-0245).
+    pub(super) muted: CancellationToken,
 }
 
 impl TurnLog {
@@ -102,6 +106,23 @@ impl TurnLog {
         shared.append(&self.turn_id, &text);
         self.publish(Event::TurnDelta { text });
         true
+    }
+
+    /// A pause the model judged, while this turn runs: the voice first
+    /// (ADR-0245), then listening pauses. The turn goes on, shown only
+    /// (ADR-0245). `stop_turn`, not `stop`: a sentence on its way to the
+    /// voice, the first one included, stays unsaid.
+    pub(super) async fn silence_and_pause(&self, voice: &dyn VoiceLink) {
+        self.muted.cancel();
+        self.shared.lock().question_cut();
+        voice.stop_turn(self.turn_id.clone()).await;
+        // The voice takes a stopped turn for an ended one: this one goes on,
+        // and a « stop » heard while it does still ends it (ADR-0244).
+        if self.is_open() {
+            voice.turn_started(self.turn_id.clone()).await;
+        }
+        self.publish_if_open(Event::SpeechSentence { end: None });
+        self.listen.pause().await;
     }
 
     /// Whether this turn is still open (not ended yet).

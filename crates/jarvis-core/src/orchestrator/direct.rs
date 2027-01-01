@@ -3,7 +3,7 @@
 //! anything else starts a turn.
 //!
 //! « stop » cuts the voice and the turn (EF-05); the short intent request's
-//! `pause` pauses listening (EF-26);
+//! `pause` silences Jarvis and pauses listening (EF-26, ADR-0245);
 //! « oui » and « non » answer the card the running turn waits on (ADR-0239),
 //! for the calls exactly as the card shows them;
 //! a « oui » the card does not take by voice is asked on screen (ADR-0240,
@@ -110,13 +110,6 @@ impl Orchestrator {
             }
         }
         Handled::Here
-    }
-
-    /// « pause », said through the short intent request or the model's
-    /// `listen.pause`: listening pauses, the turn that runs goes on.
-    pub(super) async fn pause(&self) {
-        self.forget_awaited();
-        self.listen.pause().await;
     }
 
     /// Answers with a ready-made phrase in `lang`: said aloud

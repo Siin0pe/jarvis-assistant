@@ -5,8 +5,9 @@
 //! A direct command only knows a phrase said alone, so « mets-toi en
 //! pause s'il te plaît » or « arrête de parler, Jarvis » goes to the model,
 //! which calls one of these. Each ends the turn: the model is not asked
-//! again. The turn's relay pauses listening (`ListenController::pause`, the
-//! direct command's path) or cuts the voice when it sees the call; the loop
+//! again. The turn's relay silences the voice and pauses listening, as the
+//! short intent request's `pause` does (ADR-0245), or cuts the voice when it
+//! sees the call; the loop
 //! then ends the turn, done after a pause and interrupted after a stop, with
 //! nothing more said than the model's own words.
 //!

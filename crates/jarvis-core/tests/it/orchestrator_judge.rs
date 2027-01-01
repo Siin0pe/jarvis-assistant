@@ -57,32 +57,6 @@ async fn a_judged_stop_ends_the_turn_through_the_short_request() {
 }
 
 #[tokio::test]
-async fn a_judged_pause_pauses_listening_and_ends_the_turn() {
-    let (mut s, turn) = thinking(vec![Answer::Hang(text(&["Bonjour."]))]).await;
-    s.judge.queue(Some(SpokenIntent::Pause));
-    s.voice.emit(said("Pause.", Lang::Fr));
-    let ended = until_ended(&mut s.events, &turn).await;
-    assert!(matches!(
-        ended.last().unwrap().event,
-        Event::TurnEnded {
-            status: TurnStatus::Interrupted,
-            ..
-        }
-    ));
-    eventually(|| s.orchestrator.listen_state() == ListenState::Paused).await;
-    for _ in 0..100 {
-        tokio::task::yield_now().await;
-    }
-    let after = std::iter::from_fn(|| s.events.try_recv().ok());
-    let said: Vec<_> = ended
-        .into_iter()
-        .chain(after)
-        .filter(|envelope| matches!(envelope.event, Event::Notice { .. }))
-        .collect();
-    assert!(said.is_empty(), "no phrase of Jarvis's: {said:?}");
-}
-
-#[tokio::test]
 async fn a_judged_nothing_leaves_the_turn_running() {
     let (s, turn) = thinking(vec![Answer::Hang(text(&["Bonjour."]))]).await;
     s.judge.queue(Some(SpokenIntent::Nothing));

@@ -76,12 +76,7 @@ impl Orchestrator {
             Some(SpokenIntent::Stop) => {
                 self.interrupt_said(spoken.end_ms, Some(order)).await;
             }
-            Some(SpokenIntent::Pause) => {
-                // Not once a later turn runs: it would be paused over.
-                if self.interrupt_said(spoken.end_ms, Some(order)).await {
-                    self.pause().await;
-                }
-            }
+            Some(SpokenIntent::Pause) => self.pause_said(spoken.end_ms, order).await,
             Some(SpokenIntent::Request) => {
                 if self.listen.hears_judged(sentence).await {
                     self.request(text, lang, spoken, Some(order)).await;
