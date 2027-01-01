@@ -18,11 +18,17 @@ export interface OrbMenuState {
   listen: ListenState | null;
   /** Whether Jarvis answers aloud. */
   voiceOutput: boolean | null;
+  /** Whether Jarvis works or speaks: « Arrêter la voix » takes the listening item's place. */
+  busy: boolean;
 }
 
-/** The items shown: the voice's only once the core said whether it is on. */
-export function menuItems({ voiceOutput }: OrbMenuState): readonly OrbMenuItem[] {
-  return voiceOutput === null ? ORB_MENU_ITEMS.filter((item) => item !== "voice") : ORB_MENU_ITEMS;
+/**
+ * The items shown: stop while Jarvis is busy, else the listening one; the
+ * voice's only once the core said whether it is on.
+ */
+export function menuItems({ voiceOutput, busy }: OrbMenuState): readonly OrbMenuItem[] {
+  const hidden: OrbMenuItem = busy ? "listen" : "stop";
+  return ORB_MENU_ITEMS.filter((item) => item !== hidden && (item !== "voice" || voiceOutput !== null));
 }
 
 /** What an item asks. */

@@ -10,7 +10,7 @@ import type { Event } from "../protocol/Event";
 import type { ListenState } from "../protocol/ListenState";
 import type { Command } from "../protocol/Command";
 import { HudStore } from "../stores/hud.svelte";
-import { texts } from "../texts";
+import { coreTexts, texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import OrbWindow from "./OrbWindow.svelte";
 import orbWindowSource from "./OrbWindow.svelte?raw";
@@ -37,6 +37,13 @@ function setListen(store: HudStore, listen: ListenState): void {
 function setVoiceOutput(store: HudStore, enabled: boolean): void {
   lastSeq += 1;
   store.receive({ seq: lastSeq, tsMs: 0, turnId: null, event: { type: "voice.output", enabled } });
+  flushSync();
+}
+
+/** Jarvis's voice playing, as the core's event says. */
+function setSpeaking(store: HudStore): void {
+  lastSeq += 1;
+  store.receive({ seq: lastSeq, tsMs: 0, turnId: null, event: { type: "speech.state", speaking: true } });
   flushSync();
 }
 
@@ -103,7 +110,7 @@ async function closed(root: HTMLElement): Promise<void> {
 }
 
 describe("the orb's menu", () => {
-  it("opens on a right click, with the ARIA roles and the five items", () => {
+  it("opens on a right click, with the ARIA roles and its items", () => {
     const root = render(OrbWindow, { store: storeWith("idle"), send: fakeSend().send, onopen: () => {} });
     expect(orb(root).getAttribute("aria-haspopup")).toBe("menu");
     expect(orb(root).getAttribute("aria-expanded")).toBe("false");
@@ -115,7 +122,6 @@ describe("the orb's menu", () => {
     expect(items(root).map((each) => each.textContent?.trim())).toEqual([
       "Ouvrir Jarvis",
       "Écouter",
-      "Arrêter la voix",
       "Réglages",
       "Quitter Jarvis",
     ]);
@@ -181,8 +187,11 @@ describe("the orb's menu", () => {
 
   it("stops the voice with speech.stop, from Enter on the item", async () => {
     const { send, sent } = fakeSend();
-    const root = render(OrbWindow, { store: storeWith("active"), send, onopen: () => {} });
+    const store = storeWith("active");
+    setSpeaking(store);
+    const root = render(OrbWindow, { store, send, onopen: () => {} });
     rightClick(root);
+    expect(items(root).map((each) => each.textContent?.trim())).not.toContain("Mettre l'écoute en pause");
     item(root, "Arrêter la voix").focus();
     press("Enter");
     await vi.waitFor(() => expect(sent).toEqual([{ type: "speech.stop" }]));
@@ -224,7 +233,7 @@ describe("the orb's menu", () => {
     const words = () => items(root).map((each) => each.textContent?.trim());
     expect(words()).not.toContain("Couper le son");
     setVoiceOutput(store, true);
-    expect(words().slice(2, 5)).toEqual(["Arrêter la voix", "Couper le son", "Réglages"]);
+    expect(words().slice(1, 4)).toEqual(["Écouter", "Couper le son", "Réglages"]);
     item(root, "Couper le son").click();
     await vi.waitFor(() => expect(sent).toEqual([{ type: "voice.output", enabled: false }]));
     await closed(root);
@@ -316,9 +325,19 @@ describe("the orb's menu", () => {
   });
 
   it("keeps the empty notices live region in the accessibility tree", () => {
-    const rule = /\.content > :global\(\.notices:not\(:has\(\*\)\)\)\s*\{([^}]*)\}/.exec(orbWindowSource)?.[1];
+    const rule = /\.above:not\(:has\(:global\(p\), :global\(button\)\)\)\s*\{([^}]*)\}/.exec(orbWindowSource)?.[1];
     expect(rule).toContain("position: absolute");
     expect(rule).not.toContain("display: none");
+  });
+
+  it("writes the state left of the orb, and nothing at rest", () => {
+    const store = storeWith("idle");
+    const root = render(OrbWindow, { store, send: fakeSend().send, onopen: () => {} });
+    expect(root.querySelector(".pill")).toBeNull();
+    setListen(store, "active");
+    expect(find(root, ".pill").textContent).toBe(coreTexts.listening.title);
+    setListen(store, "paused");
+    expect(find(root, ".pill").textContent).toBe(coreTexts.paused.title);
   });
 
   it("says why an item did nothing, until the next press", async () => {

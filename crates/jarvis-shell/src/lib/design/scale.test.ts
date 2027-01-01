@@ -96,6 +96,18 @@ describe("the design scale", () => {
     expect(written).toEqual(["--p: 1px", "--p: 0.8px"]);
   });
 
+  it("reads the unit from the area it is given, as the orb's window its screen", () => {
+    const written: string[] = [];
+    const view = {
+      innerWidth: 96,
+      innerHeight: 96,
+      document: { documentElement: { style: { setProperty: (name: string, value: string) => written.push(`${name}: ${value}`) } } },
+      addEventListener: () => {},
+    };
+    followUnit(view as unknown as Window, () => ({ width: 1440, height: 900 }));
+    expect(written).toEqual(["--p: 1px"]);
+  });
+
   // A function's page gets these values: a size that read the viewport would
   // be measured on its own frame.
   it("reads no viewport nor container in a token", () => {

@@ -1,8 +1,9 @@
 <script lang="ts">
   // The reduced window: borderless and transparent, it holds the
-  // orb; a click on it brings the full screen back: the orb's six states
-  // and the approval card. Above the orb, the core's notices; the window
-  // grows to hold them, then shrinks back to the orb (`fit.ts`).
+  // orb; a click on it brings the full screen back. Left of the orb, a pill
+  // writes its state, none at rest. Above it, the core's notices, the reply
+  // and the approval card; the window grows to hold them, then shrinks back
+  // to the orb (`fit.ts`). What is too tall for the screen scrolls.
   //
   // A right click on the orb, the Menu key or Shift+F10 opens its menu:
   // an HTML menu in this window, for the tray icon's actions and Jarvis's
@@ -13,8 +14,10 @@
   import { tick } from "svelte";
   import Approval from "../approval/Approval.svelte";
   import type { Send } from "../bridge/send";
+  import { coreCenter } from "../fullscreen/core/mode";
   import NoticeStack from "../notices/NoticeStack.svelte";
   import Orb from "../orb/Orb.svelte";
+  import { deafness, orbState } from "../orb/state";
   import OrbButton from "../ui/OrbButton.svelte";
   import OrbMenu from "../reduced/OrbMenu.svelte";
   import Reply from "../reduced/Reply.svelte";
@@ -54,13 +57,24 @@
   // From the store alone: this window may not send `status` (`may_send`).
   drawTheme(() => store?.state.theme ?? null);
 
-  // The orb inside the button's hairline border.
-  const ORB_SIZE = 78;
+  // The orb inside the button's hairline border, 78 px in all.
+  const ORB_SIZE = 76;
 
-  /** The state the menu's listening and voice items follow. */
+  const mode = $derived(store === null ? "rest" : orbState(store.state));
+
+  /** The state the menu's listening, stop and voice items follow. */
   const core = $derived<OrbMenuState>({
     listen: store?.state.listen?.value ?? null,
     voiceOutput: store?.state.voiceOutput ?? null,
+    // Thinking with the voice off, there is no speech to stop.
+    busy: mode === "speaking" || (mode === "thinking" && store?.state.voiceOutput !== false),
+  });
+
+  /** The state in the central core's words; none at rest, Jarvis hearing its name. */
+  const pill = $derived.by(() => {
+    if (store === null) return null;
+    const quiet = mode === "rest" && deafness(store.state) === null && (store.state.voiceMode ?? "listen") === "listen";
+    return quiet ? null : coreCenter(store.state, mode).title;
   });
   let content: HTMLElement | undefined = $state();
   let orbButton: HTMLButtonElement | undefined = $state();
@@ -170,41 +184,57 @@
 
 <div class="orb-window">
   <!-- Never the webview's own context menu, on the menu either. -->
-  <div class="content" role="presentation" bind:this={content} oncontextmenu={(event) => event.preventDefault()}>
-    {#if store !== null && send !== undefined}
-      <Approval {store} {send} />
-    {/if}
-    {#if store !== null}
-      <NoticeStack notices={store.state.notices} {send} />
-      <Reply {store} {visible} onclose={() => orbButton?.focus()} />
-    {/if}
-    {#if send !== undefined && menuOpen}
-      <div class="menu-root" bind:this={menuRoot}>
-        <OrbMenu {core} onchoose={(item) => void chooseItem(item)} onclose={() => void closeMenu()} />
-      </div>
-    {/if}
-    {#if menuError !== null}
-      <Message tone="error" class="menu-error frame-line" role="alert">{menuError}</Message>
-    {/if}
-    {#if feedFailed}
-      <Message tone="error" class="feed-error frame-line" role="alert">{texts.bridge.feedFailed}</Message>
-    {/if}
-    <OrbButton
-      bind:ref={orbButton}
-      aria-label={texts.nav.openFullscreen}
-      aria-haspopup={send === undefined ? undefined : "menu"}
-      aria-expanded={send === undefined ? undefined : menuOpen}
-      onclick={openFullscreen}
-      {oncontextmenu}
-      onkeydown={onOrbKeydown}
-    >
+  <div
+    class="content"
+    role="presentation"
+    style:--room="{window.screen.availHeight}px"
+    bind:this={content}
+    oncontextmenu={(event) => event.preventDefault()}
+  >
+    <div class="above">
       {#if store !== null}
-        <!-- The six states, drawn from the core's events. -->
-        <Orb {store} size={ORB_SIZE} {visible} />
-      {:else}
-        <span class="core" aria-hidden="true"></span>
+        <div class="column">
+          <NoticeStack notices={store.state.notices} {send} />
+        </div>
+        <Reply {store} {visible} onclose={() => orbButton?.focus()} />
       {/if}
-    </OrbButton>
+      {#if store !== null && send !== undefined}
+        <Approval {store} {send} />
+      {/if}
+      {#if send !== undefined && menuOpen}
+        <div class="menu-root" bind:this={menuRoot}>
+          <OrbMenu {core} onchoose={(item) => void chooseItem(item)} onclose={() => void closeMenu()} />
+        </div>
+      {/if}
+      {#if menuError !== null}
+        <Message tone="error" class="menu-error frame-line" role="alert">{menuError}</Message>
+      {/if}
+      {#if feedFailed}
+        <Message tone="error" class="feed-error frame-line" role="alert">{texts.bridge.feedFailed}</Message>
+      {/if}
+    </div>
+    <div class="bottom">
+      {#if pill !== null}
+        <!-- The orb's own status region reads the state aloud. -->
+        <p class="pill frame-line text-body" aria-hidden="true">{pill}</p>
+      {/if}
+      <OrbButton
+        bind:ref={orbButton}
+        aria-label={texts.nav.openFullscreen}
+        aria-haspopup={send === undefined ? undefined : "menu"}
+        aria-expanded={send === undefined ? undefined : menuOpen}
+        onclick={openFullscreen}
+        {oncontextmenu}
+        onkeydown={onOrbKeydown}
+      >
+        {#if store !== null}
+          <!-- The six states, drawn from the core's events. -->
+          <Orb {store} size={ORB_SIZE} {visible} />
+        {:else}
+          <span class="core" aria-hidden="true"></span>
+        {/if}
+      </OrbButton>
+    </div>
   </div>
 </div>
 
@@ -218,6 +248,9 @@
   /* The orb at the bottom right, 8 px in from the 96 px window's edges
      (centered in it); the card above it, as on mockup 02. */
   .orb-window {
+    /* The mockup's widths on a small screen, without the full screen's floors. */
+    --width-card: var(--width-card-unit);
+    --width-notice: var(--width-notice-unit);
     box-sizing: border-box;
     height: 100%;
     position: relative;
@@ -225,44 +258,84 @@
   }
 
   /* Anchored at the bottom right, 8 px in (`ORB_WINDOW_MARGIN`), at its own
-     size whatever the window's: the window is sized from it. */
+     size whatever the window's: the window is sized from it. No taller than
+     the screen less the orb's distance to its edge. */
   .content {
     position: absolute;
     right: var(--space-8);
     bottom: var(--space-8);
     width: max-content;
+    max-height: calc(var(--room) - var(--space-48) - var(--space-16));
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  /* What shows above the orb, the mockup's 20 px above it. The messages and
+     the reply give way when the screen is too low; the card never does. */
+  .above {
+    min-height: 0;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
     gap: var(--space-8);
+    margin-bottom: calc(var(--space-12) + var(--space-8));
   }
 
-  /* An empty notices region leaves the flow without leaving the accessibility
-     tree, so a first notice is still announced; the orb keeps the mockup's
-     12 px above it, together with the stack's 8 px. */
-  .content > :global(.notices:not(:has(*))) {
+  .above > :global(*) {
+    flex: none;
+  }
+
+  .column {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .above > :global(.column),
+  .above > :global(.reply) {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+
+  .column {
+    overflow-y: auto;
+  }
+
+  /* With nothing to show, the column leaves the flow without leaving the
+     accessibility tree, so a first notice is still announced. */
+  .above:not(:has(:global(p), :global(button))) {
     position: absolute;
     pointer-events: none;
   }
 
+  /* As on the mockup: messages alone sit one gap higher, the menu one lower. */
+  .above:has(:global(.notice)):not(:has(:global(.reply), :global([data-approval-card]), .menu-root)) {
+    margin-bottom: calc(var(--space-12) + var(--space-16));
+  }
+
+  .above:has(> .menu-root) {
+    margin-bottom: var(--space-12);
+  }
+
   /* The window is transparent: the count needs a face to be read on any
      desktop. */
-  .content > :global(.notices > .more) {
+  .column > :global(.notices > .more) {
     padding: 0 var(--space-4);
     background: var(--panel-solid);
   }
 
-  .content > :global(.orb) {
-    margin-top: var(--space-12);
+  .bottom {
+    display: flex;
+    align-items: center;
+    gap: var(--space-12);
   }
 
-  /* Directly above the orb, the mockup gives the messages one gap more. */
-  .content > :global(.notices:has(*) + .orb) {
-    margin-top: calc(var(--space-12) + var(--space-8));
-  }
-
-  .menu-root {
-    align-self: flex-end;
+  .pill {
+    margin: 0;
+    padding: var(--space-8) var(--space-16);
+    white-space: nowrap;
+    color: var(--color-text);
   }
 
   /* An item the core refused: above the orb, where the menu was. */

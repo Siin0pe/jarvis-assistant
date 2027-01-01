@@ -22,6 +22,13 @@ const REPLY_TEXT = pair(
   ["font-size", "color"],
   { anchor: ANCHOR },
 );
+const PILL = pair(
+  "orb.pill",
+  "#pill .pill",
+  ".orb-window .pill",
+  ["right", "top", "height", "background-color", "border-top-color", "font-size", "color"],
+  { anchor: ANCHOR },
+);
 const NOTICES = pair("orb.notices", "#notices-orb", ".orb-window .notices", ["right", "bottom", "width"], { anchor: ANCHOR });
 const NOTICE = pair(
   "orb.notice",
@@ -48,10 +55,10 @@ const MENU_ITEM = pair(
 export default {
   name: "orb",
   states: [
-    { name: "orb", mockup: "orb", demo: null, pairs: [ORB] },
-    { name: "orb-menu", mockup: "orb-menu", demo: null, pairs: [ORB, MENU, MENU_ITEM] },
-    { name: "orb-card", mockup: "orb-card", demo: { demo: "card_orb", t: 4000 }, pairs: [ORB, CARD] },
-    { name: "orb-answer", mockup: "orb-answer", demo: { demo: "reduced_answer", t: 3030 }, pairs: [ORB, REPLY, REPLY_TEXT] },
+    { name: "orb", mockup: "orb", demo: { demo: "reduced_orb", t: 1000 }, pairs: [ORB] },
+    { name: "orb-menu", mockup: "orb-menu", demo: { demo: "reduced_menu", t: 2000 }, pairs: [ORB, MENU, MENU_ITEM] },
+    { name: "orb-card", mockup: "orb-card", demo: { demo: "card_orb", t: 4000 }, pairs: [ORB, CARD, PILL] },
+    { name: "orb-answer", mockup: "orb-answer", demo: { demo: "reduced_answer", t: 3030 }, pairs: [ORB, REPLY, REPLY_TEXT, PILL] },
     { name: "orb-notices", mockup: "orb-notices", demo: { demo: "reduced_notices", t: 3300 }, pairs: [ORB, NOTICES, NOTICE] },
   ],
 };

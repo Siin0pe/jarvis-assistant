@@ -349,25 +349,22 @@ describe("the reduced window's reply box", () => {
     expect(replyOf(root)).toBeNull();
   });
 
-  it("never steals focus, makes overflowing zones keyboard-focusable, and follows new text until scrolled up", () => {
+  it("never steals focus, and cuts a long answer until « Lire en entier » shows it whole", async () => {
     const { store, root } = mountBubble();
     const orb = find<HTMLButtonElement>(root, "button.orb");
     orb.focus();
 
-    send(store, "turn-scroll", {
+    send(store, "turn-long", {
       type: "turn.started", lang: "fr",
       input: { source: "voice", text: "Une longue demande", lang: "fr" },
     });
-    send(store, "turn-scroll", { type: "turn.delta", text: "Première partie." });
+    send(store, "turn-long", { type: "turn.delta", text: "a".repeat(260) });
     expect(document.activeElement).toBe(orb);
+    expect(find(root, ".reply .answer").textContent).toBe("a".repeat(260));
+    expect(root.querySelector(".reply .read-all")).toBeNull();
 
     const request = find<HTMLElement>(root, ".reply .request");
-    const answer = find<HTMLElement>(root, ".reply .answer");
     expect(request.tabIndex).toBe(-1);
-    expect(answer.tabIndex).toBe(-1);
-
-    let answerHeight = 300;
-    const scrolledTo: ScrollToOptions[] = [];
     Object.defineProperties(request, {
       scrollHeight: { value: 120, configurable: true },
       clientHeight: { value: 40, configurable: true },
@@ -377,34 +374,31 @@ describe("the reduced window's reply box", () => {
     flushSync();
     expect(request.tabIndex).toBe(0);
 
-    Object.defineProperties(answer, {
-      scrollHeight: { get: () => answerHeight, configurable: true },
-      clientHeight: { value: 80, configurable: true },
-      scrollTop: { value: 0, configurable: true, writable: true },
-      scrollTo: {
-        value: (options: ScrollToOptions) => {
-          scrolledTo.push(options);
-          answer.scrollTop = options.top ?? 0;
-        },
-        configurable: true,
-      },
-    });
-    send(store, "turn-scroll", { type: "turn.delta", text: " Deuxième partie." });
-    expect(answer.tabIndex).toBe(0);
-    expect(answer.scrollTop).toBe(220);
+    send(store, "turn-long", { type: "turn.delta", text: "fin" });
+    const answer = find<HTMLElement>(root, ".reply .answer");
+    expect(answer.textContent).toBe(`${"a".repeat(260)}…`);
+    expect(answer.tabIndex).toBe(-1);
 
-    // Scrolling up suspends auto-follow.
-    answer.scrollTop = 220;
-    answer.dispatchEvent(new Event("scroll"));
-    answer.scrollTop = 40;
-    answer.dispatchEvent(new Event("scroll"));
+    find<HTMLButtonElement>(root, ".reply .read-all").click();
     flushSync();
+    expect(answer.textContent).toBe(`${"a".repeat(260)}fin`);
+    expect(answer.tabIndex).toBe(0);
+    expect(root.querySelector(".reply .read-all")).toBeNull();
+    await vi.waitFor(() => expect(document.activeElement).toBe(answer));
+  });
 
-    const before = scrolledTo.length;
-    answerHeight = 420;
-    send(store, "turn-scroll", { type: "turn.delta", text: " Troisième partie." });
-    expect(scrolledTo.length).toBe(before);
-    expect(answer.scrollTop).toBe(40);
+  it("shows the receipt of each action under the answer", () => {
+    const { store, root } = mountBubble();
+    send(store, "turn-done", {
+      type: "turn.started", lang: "fr",
+      input: { source: "voice", text: "Note le lait", lang: "fr" },
+    });
+    send(store, "turn-done", {
+      type: "tool.result",
+      result: { callId: "a", content: [], outcome: "done", undo: null, receipt: "Note ajoutée" },
+      durationMs: 20,
+    });
+    expect(find(root, ".reply .receipts").textContent).toContain("Note ajoutée");
   });
 
   it("stops observing a paragraph that leaves the page", () => {

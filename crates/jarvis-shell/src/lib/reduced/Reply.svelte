@@ -1,19 +1,22 @@
 <script lang="ts">
   // The reduced window's reply box, above the orb: shows the request (omitted
   // for Jarvis's own notices) and the names of its files, the received answer
-  // as plain text without voice pacing (`shownText`, never `{@html}`), any
-  // interrupted or failed ending in a `role="status"` region, and « Fermer ».
+  // as plain text without voice pacing (`shownText`, never `{@html}`), its
+  // receipts, any interrupted or failed ending in a `role="status"` region,
+  // and « Fermer ». A long answer is cut; « Lire en entier » shows it whole,
+  // scrolling in place when the screen is too low.
   //
   // Shown only for a turn running or seen while the reduced window is visible
   // (`store.listen` catches short turns that start and finish in one batch,
   // before any `$effect` runs), or still spoken aloud when the window appears.
   // Hidden while an approval card is open, reopened by speech under an id other
   // than the turn's, and forgotten when the window hides. Never takes focus.
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import { endingOf } from "../fullscreen/answer/ending";
-  import { Follow, atBottom } from "../fullscreen/answer/follow";
+  import { atBottom } from "../fullscreen/answer/follow";
   import { filesOf, requestOf } from "../fullscreen/answer/request";
   import { ANSWER_LINES, REQUEST_LINES } from "../fullscreen/answer/size";
+  import { briefReceipts, receiptLines, receiptsOf } from "../receipts";
   import { shownText } from "../stores/answer";
   import { isRunning, type TurnView } from "../stores/hud";
   import type { HudStore } from "../stores/hud.svelte";
@@ -23,6 +26,10 @@
   import Card from "../ui/Card.svelte";
   import FileChips from "../ui/FileChips.svelte";
   import Message from "../ui/Message.svelte";
+  import ReceiptLine from "../ui/ReceiptLine.svelte";
+
+  /** The characters of a long answer shown before « Lire en entier » (`numbers.md`). */
+  const CUT_CHARS = 260;
 
   let {
     store,
@@ -42,6 +49,9 @@
   /** A turn the user closed with « Fermer »: its later pieces never reopen it. */
   let dismissed: TurnView | null = $state(null);
 
+  /** The turn the user asked to read whole. */
+  let wholeOf: TurnView | null = $state(null);
+
   function sameTurn(a: TurnView | null, b: TurnView | null): boolean {
     if (a === null || b === null) return false;
     return a === b || (a.id !== null && a.id === b.id);
@@ -49,6 +59,7 @@
 
   $effect(() => {
     if (!visible) {
+      wholeOf = null;
       kept = null;
       dismissed = null;
       return;
@@ -107,7 +118,19 @@
   const answer = $derived(turn === null ? "" : shownText(turn.text).trim());
   const hasAnswer = $derived(answer !== "");
   const ending = $derived(endingOf(turn));
-  const shown = $derived(active && (asked || hasAnswer || ending !== null));
+  const receipts = $derived(receiptsOf(turn));
+  const shown = $derived(active && (asked || hasAnswer || ending !== null || receipts.length > 0));
+
+  // By code point, so the cut never splits a character.
+  const letters = $derived(Array.from(answer));
+  const long = $derived(letters.length > CUT_CHARS || receipts.length > receiptLines(ANSWER_LINES));
+  const whole = $derived(sameTurn(turn, wholeOf));
+  const text = $derived(
+    whole || letters.length <= CUT_CHARS ? answer : `${letters.slice(0, CUT_CHARS).join("").trimEnd()}…`,
+  );
+  const brief = $derived(
+    whole ? { shown: receipts, others: 0, othersNotDone: 0 } : briefReceipts(receipts, receiptLines(ANSWER_LINES)),
+  );
 
   let requestBox: HTMLElement | null | undefined = $state();
   let requestText: HTMLElement | null | undefined = $state();
@@ -137,47 +160,12 @@
   });
 
   let box: HTMLElement | null | undefined = $state();
-  let answerText: HTMLElement | null | undefined = $state();
-  const follow = new Follow();
-  let answerScrollable = $state(false);
 
-  $effect(() => {
-    void [turn, shown];
-    follow.reset();
-    untrack(() => {
-      if (box) box.scrollTop = 0;
-    });
-  });
-
-  $effect(() => {
-    if (!shown) {
-      answerScrollable = false;
-      return;
-    }
-    void [answer, ending];
-    repin();
-  });
-
-  $effect(() => {
-    if (!answerText || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => repin());
-    observer.observe(answerText);
-    return () => observer.disconnect();
-  });
-
-  function repin(): void {
-    if (!box) {
-      answerScrollable = false;
-      return;
-    }
-    follow.pin(box, still);
-    answerScrollable = box.scrollTop > 0 || !atBottom(box);
-  }
-
-  function onAnswerScroll(): void {
-    if (!box) return;
-    follow.scrolled(box);
-    answerScrollable = box.scrollTop > 0 || !atBottom(box);
+  /** Shows the answer whole; the button leaves, so the answer takes the focus. */
+  async function readAll(): Promise<void> {
+    wholeOf = turn;
+    await tick();
+    box?.focus();
   }
 
   function close(): void {
@@ -192,7 +180,7 @@
     class="reply"
     failed={ending?.failed ?? false}
     enter={!still}
-    style="--request-lines: {REQUEST_LINES}; --answer-lines: {ANSWER_LINES}"
+    style="--request-lines: {REQUEST_LINES}"
   >
     {#if asked}
       <!-- Focusable once it scrolls, so a long request scrolls with the keyboard too. -->
@@ -211,22 +199,34 @@
       </div>
     {/if}
     {#if hasAnswer}
-      <!-- Focusable once it scrolls, so a long answer scrolls with the keyboard too. -->
+      <!-- Focusable once whole, so a long answer scrolls with the keyboard too. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (the box scrolls: the keyboard must reach it) -->
       <div
-        class="answer scroll text-body"
+        class="answer text-body"
         bind:this={box}
-        onscroll={onAnswerScroll}
         role="region"
         aria-label={texts.answer.region}
-        tabindex={answerScrollable ? 0 : -1}
+        tabindex={whole ? 0 : -1}
       >
-        <p lang={turn?.lang} bind:this={answerText}>{answer}</p>
+        <p lang={turn?.lang}>{text}</p>
       </div>
+    {/if}
+    {#if receipts.length > 0}
+      <ul class="receipts text-caption" aria-label={texts.answer.receipts}>
+        {#each brief.shown as receipt (receipt.id)}
+          <li><ReceiptLine text={receipt.text} lang={turn?.lang} outcome={receipt.outcome} /></li>
+        {/each}
+        {#if brief.others > 0}
+          <li>{texts.answer.otherReceipts(brief.others, brief.othersNotDone, brief.shown.length === 0)}</li>
+        {/if}
+      </ul>
     {/if}
     <div class="footer">
       <Message tone={ending?.failed ? "error" : "neutral"} class="ending" role="status">{ending?.text ?? ""}</Message>
-      <Button size="compact" onclick={close}>{texts.popups.close}</Button>
+      {#if long && !whole}
+        <Button variant="quiet" class="read-all" onclick={() => void readAll()}>{texts.answer.readAll}</Button>
+      {/if}
+      <Button variant="quiet" class="close" onclick={close}>{texts.popups.close}</Button>
     </div>
   </Card>
 {/if}
@@ -240,33 +240,33 @@
     gap: var(--space-8);
   }
 
-  .scroll {
+  .request {
+    --lines: var(--request-lines);
+    --line: calc(var(--leading-list) * var(--text-body));
+    flex: none;
     max-height: calc(var(--lines) * var(--line));
     overflow-y: auto;
+    color: var(--color-text-muted);
   }
 
   /* Keep the text as tall as its lines: Saira's glyph boxes exceed its
      leading by a few pixels, which would otherwise trigger a scroll bar even
      when every line fits. */
-  .scroll > * {
+  .request > *,
+  .answer > * {
     margin: 0;
     overflow: clip;
     overflow-wrap: anywhere;
-  }
-
-  .request {
-    --lines: var(--request-lines);
-    --line: calc(var(--leading-list) * var(--text-body));
-    color: var(--color-text-muted);
   }
 
   .asked > p {
     margin: 0;
   }
 
+  /* The one part that gives way on a low screen. */
   .answer {
-    --lines: var(--answer-lines);
-    --line: calc(var(--leading-body) * var(--text-body));
+    min-height: 0;
+    overflow-y: auto;
     color: var(--color-text);
   }
 
@@ -274,10 +274,22 @@
     white-space: pre-line;
   }
 
+  .receipts {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--color-text-muted);
+  }
+
   .footer {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-12);
+    gap: var(--space-4) var(--space-12);
+  }
+
+  /* Mounted before it says anything; empty, it takes no room. */
+  .footer > :global(.ending:empty) {
+    position: absolute;
   }
 </style>
