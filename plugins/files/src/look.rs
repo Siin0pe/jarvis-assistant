@@ -2,6 +2,7 @@
 
 use std::collections::VecDeque;
 use std::fs;
+use std::path::Path;
 
 use tokio_util::sync::CancellationToken;
 
@@ -64,14 +65,13 @@ pub fn search(path: &str, query: &str, cancel: &CancellationToken) -> Result<Str
     let mut folders = VecDeque::from([folder.to_path_buf()]);
     let mut visited = 0_usize;
     'walk: while let Some(current) = folders.pop_front() {
-        // Read again: what was a folder when it was listed may be a link by
-        // now, and `read_dir` would follow it.
-        if fs::symlink_metadata(&current).is_ok_and(|now| now.is_symlink()) {
-            continue;
-        }
-        let Ok(entries) = fs::read_dir(&current) else {
-            unread += 1;
-            continue;
+        let entries = match entries_of(&current) {
+            Ok(Some(entries)) => entries,
+            Ok(None) => continue,
+            Err(_) => {
+                unread += 1;
+                continue;
+            }
         };
         for entry in entries {
             if cancel.is_cancelled()
@@ -108,6 +108,16 @@ pub fn search(path: &str, query: &str, cancel: &CancellationToken) -> Result<Str
         hits.push(format!("[{unread} entries could not be read]"));
     }
     Ok(hits.join("\n"))
+}
+
+/// The entries of `folder`, `None` when it is a link: what was a folder when
+/// it was listed may be one by now, and `read_dir` would follow it. Only the
+/// folder itself is read again, not those above it.
+fn entries_of(folder: &Path) -> std::io::Result<Option<fs::ReadDir>> {
+    if fs::symlink_metadata(folder)?.is_symlink() {
+        return Ok(None);
+    }
+    fs::read_dir(folder).map(Some)
 }
 
 /// What a call gives the model.
@@ -224,14 +234,13 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn a_search_never_follows_a_link_to_a_folder() {
+    fn a_folder_that_became_a_link_is_not_read() {
         let dir = tempfile::tempdir().expect("a folder");
         let outside = tempfile::tempdir().expect("another folder");
-        fs::write(outside.path().join("report"), "").expect("written");
-        std::os::unix::fs::symlink(outside.path(), dir.path().join("away")).expect("linked");
-        let root = dir.path().to_string_lossy();
-        let found = search(&root, "report", &CancellationToken::new()).expect("searched");
-        assert_eq!(found, "Nothing found.");
+        let link = dir.path().join("away");
+        std::os::unix::fs::symlink(outside.path(), &link).expect("linked");
+        assert!(super::entries_of(&link).expect("looked at").is_none());
+        assert!(super::entries_of(dir.path()).expect("read").is_some());
     }
 
     #[test]
