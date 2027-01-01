@@ -11,7 +11,8 @@
 <style>
   kbd {
     display: inline-block;
-    padding: var(--space-4) var(--space-8);
+    /* The mockup keeps 2 px above and below at every size. */
+    padding: var(--stroke-mark) var(--space-8);
     border: var(--stroke-hairline) solid var(--color-line-strong);
     border-bottom-width: var(--stroke-mark);
     border-radius: var(--radius);

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The full screen's corner actions: the settings and the history open from
-// the header, and « Réduire en orbe » does what Escape does (tested in
-// `MainWindow.test.ts`). A fresh
+// the header, and the help's « Réduire en orbe » does what Escape does (tested
+// in `MainWindow.test.ts`). A fresh
 // store reads the recorded settings and the registered shortcuts from its
 // first snapshot.
 import { flushSync, mount, unmount } from "svelte";
@@ -95,9 +95,12 @@ describe("the full screen's corner actions", () => {
 
   it("reduces to the orb, and stays on the full screen for the way back", () => {
     const { nav, root, windows } = fullscreen();
-    const button = find<HTMLButtonElement>(root, 'button[aria-label="Réduire en orbe"]');
-    expect(button.type).toBe("button");
-    button.click();
+    find<HTMLButtonElement>(root, 'button[aria-label="Aide"]').click();
+    const line = [...root.querySelectorAll<HTMLButtonElement>(".help dd button")].find(
+      (b) => b.textContent === texts.keys.reduce.action,
+    );
+    expect(line?.type).toBe("button");
+    line!.click();
     expect(windows.reduce).toHaveBeenCalledOnce();
     expect(windows.restore).not.toHaveBeenCalled();
     expect(nav.screen).toEqual({ name: "fullscreen" });
@@ -487,7 +490,7 @@ describe("the minimal view", () => {
   const button = (root: HTMLElement, label: string) => root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
   const ctrlE = (more: KeyboardEventInit = {}) => press("keydown", { key: "e", ctrlKey: true, ...more });
   const { minimalView: MINIMAL, showAll: ALL, settings: SETTINGS } = texts.nav;
-  // The toggle keeps its name; its tooltip says what the next press does.
+  // The view's button keeps its name; its tooltip says what a press does.
   const viewButton = (root: HTMLElement, says: string) => {
     const found = button(root, MINIMAL);
     return found?.querySelector(".tooltip")?.textContent === says ? found : null;
@@ -500,7 +503,7 @@ describe("the minimal view", () => {
     const field = find<HTMLInputElement>(root, ".entry input");
     expect(answer.textContent?.replace(/\s+/g, " ")).toContain("Lyon");
 
-    button(root, MINIMAL)!.click();
+    ctrlE();
     await settle();
     expect(button(root, SETTINGS)).toBeNull();
     expect(root.querySelector("header time")).toBeNull();
@@ -520,7 +523,7 @@ describe("the minimal view", () => {
   });
 
   it("leaves the focus where it was when its button is clicked", () => {
-    const { root } = mid();
+    const { root } = mid(true);
     const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
     button(root, MINIMAL)!.dispatchEvent(down);
     expect(down.defaultPrevented).toBe(true);
@@ -534,6 +537,14 @@ describe("the minimal view", () => {
     expect(document.activeElement).toBe(find(root, "h1"));
   });
 
+  it("gives the first action the focus « Tout afficher » held", async () => {
+    const { root } = mid(true);
+    button(root, MINIMAL)!.focus();
+    button(root, MINIMAL)!.click();
+    await settle();
+    expect(document.activeElement).toBe(button(root, SETTINGS));
+  });
+
   it("is switched by Ctrl+E, once per press, at the revision read last", async () => {
     const { root, sent } = mid();
     ctrlE();
@@ -544,7 +555,8 @@ describe("the minimal view", () => {
     expect(viewButton(root, ALL)).not.toBeNull();
     ctrlE();
     await settle();
-    expect(viewButton(root, MINIMAL)).not.toBeNull();
+    expect(button(root, MINIMAL)).toBeNull();
+    expect(button(root, SETTINGS)).not.toBeNull();
     const updates = sent.filter((command) => command.type === "settings.update") as Extract<Command, { type: "settings.update" }>[];
     expect(updates.map((command) => command.settings.display.minimalView)).toEqual([true, false]);
     expect(updates.map((command) => command.settings.revision)).toEqual([4, 5]);

@@ -1,6 +1,6 @@
 <script lang="ts" module>
   /** How strongly the button asks to be pressed. */
-  export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger" | "warning";
+  export type ButtonVariant = "primary" | "secondary" | "quiet" | "link" | "danger" | "warning";
   /** `compact` is the button of a screen; `regular` is the large one of an answer to give. */
   export type ButtonSize = "regular" | "compact";
 </script>
@@ -8,7 +8,8 @@
 <script lang="ts">
   // A button of the HUD: primary (cyan, filled), secondary (outlined) or danger
   // (outlined in the error color), with chamfered corners; quiet is a word in
-  // the accent, with no outline. It holds no state:
+  // the accent, with no outline; link is a word of the text around it, in its
+  // face and colour. It holds no state:
   // it shows what it is given and calls `onclick`. Its face is the condensed
   // one.
   import type { Snippet } from "svelte";
@@ -41,7 +42,7 @@
     "button",
     variant,
     size,
-    variant === "quiet" ? "text-caption" : "text-body weight-medium leading-title",
+    variant === "quiet" ? "text-caption" : variant === "link" ? "" : "text-body weight-medium leading-title",
     { "weight-semibold": variant === "primary" },
     extra,
   ]}
@@ -124,6 +125,23 @@
 
   .quiet:hover:not(:disabled, [aria-disabled="true"]) {
     text-decoration: underline;
+  }
+
+  .link {
+    min-height: 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+  }
+
+  .link::before,
+  .link::after {
+    display: none;
+  }
+
+  .link:hover {
+    color: var(--color-text);
   }
 
   .primary {

@@ -15,17 +15,19 @@ const LINE_FIRST = pair(
   "lines.first",
   "#main .infos .line:nth-child(3)",
   ".fullscreen header .home-lines .line:nth-child(1)",
-  ["text"],
+  ["text", "right", "top", "height", "font-size", "color"],
 );
 const LINE_LAST = pair(
   "lines.last",
   "#main .infos .line:nth-child(4)",
   ".fullscreen header .home-lines .line:nth-child(2)",
-  ["text"],
+  ["text", "right", "top", "height", "font-size", "color"],
 );
 const BASE = [CORNER, ICON, CLOCK, DATE];
 const LINES = [LINE_FIRST, LINE_LAST];
-const STATE = pair("model.line", "#main .infos .state", ".fullscreen header .end .model", [...RECT, ...TYPE]);
+// The app's words for a state differ from the mockup's: the anchored edge and
+// the height, not the width.
+const STATE = pair("model.line", "#main .infos .state", ".fullscreen header .end .model", ["right", "top", "height", ...TYPE]);
 const MARK = pair("update.mark", "#main .corner .ib:first-child .dot", ".fullscreen header .corner .action:first-child .mark", [
   ...RECT,
   "background-color",
@@ -43,10 +45,10 @@ export default {
   name: "corners",
   states: [
     { name: "rest", mockup: "rest", demo: full("rest", 2000), pairs: [...BASE, ...LINES] },
-    { name: "help", mockup: "help", demo: null, pairs: [...BASE, HELP] },
+    { name: "help", mockup: "help", demo: { ...full("rest", 2000), click: 'header .corner button[aria-label="Aide"]' }, pairs: [...BASE, HELP] },
     { name: "update", mockup: "update", demo: full("updates", 5000), pairs: [...BASE, MARK] },
     { name: "starting", mockup: "starting", demo: full("model_starting", 2000), pairs: [...BASE, STATE] },
-    { name: "downloading", mockup: "downloading", demo: null, pairs: [...BASE, STATE] },
+    { name: "downloading", mockup: "downloading", demo: { demo: "edges", query: { fixture: "rest", model: "downloading" }, t: 2000 }, pairs: [...BASE, STATE] },
     { name: "down", mockup: "down", demo: full("model_down", 2500), pairs: [...BASE, STATE] },
   ],
 };

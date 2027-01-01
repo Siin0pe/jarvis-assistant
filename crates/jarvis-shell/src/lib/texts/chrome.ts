@@ -65,7 +65,6 @@ export const chrome = {
     get settingsUpdate() { return msg("chrome-nav-settingsUpdate"); },
     get history() { return msg("chrome-nav-history"); },
     /** The corner's way to the orb, as Escape does. */
-    get reduce() { return msg("chrome-nav-reduce"); },
     /** The full screen's corner button: only the orb and the words, and back. */
     get minimalView() { return msg("chrome-nav-minimalView"); },
     get showAll() { return msg("chrome-nav-showAll"); },
