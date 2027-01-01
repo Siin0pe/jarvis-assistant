@@ -1,9 +1,10 @@
 //! The card the model server computes on, for the probes that ask it.
 
-use jarvis_model::{Device, LlamaServerManager, Placement, RunningServer};
 use jarvis_protocol::{GpuBackend, GraphicsCard};
 
 use super::nvml::NvmlProbe;
+use crate::devices::{Device, Placement};
+use crate::manager::{LlamaServerManager, RunningServer};
 
 /// The card the language model can run on: the one llama-server's list gives,
 /// with NVIDIA's driver when it is an NVIDIA card. When llama-server names no
@@ -48,7 +49,7 @@ pub(crate) fn nvidia_index(running: Option<&RunningServer>) -> Option<u32> {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_model::{DeviceId, DeviceMemory};
+    use crate::devices::{DeviceId, DeviceMemory};
     use jarvis_protocol::Mib;
 
     use super::{

@@ -25,7 +25,7 @@ use jarvis_core::{
     PermissionGate, PluginHost, ProfileManager, Profiles, RecognitionChoice, ServerSearch,
     SessionManager, StatusBoard, Telemetry, ToolRegistry, UpdateManager,
 };
-use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager};
+use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager, SystemGpu};
 use jarvis_protocol::{
     Catalogues, CoreSettings, CoreStatus, CpuProbe, Engine, GpuProbe, LaunchSettings, ModelServer,
     ModelStore, ModelsLocation, PluginStore, ProfileStore, ServerHost, SettingsStore, Updater,
@@ -38,7 +38,6 @@ use crate::builtin_plugins::PluginSources;
 use crate::clock::SystemClock;
 use crate::connection_consent::NativeConsent;
 use crate::cpu::SystemCpu;
-use crate::gpu;
 use crate::i18n;
 use crate::plugin_windows::PluginWindows;
 use config::{config_store, shown_theme, system_time_zone};
@@ -338,7 +337,7 @@ impl Jarvis {
             Arc::new(permissions.clone()),
             version,
         );
-        let gpu: Arc<dyn GpuProbe> = gpu::system(Arc::clone(&server));
+        let gpu: Arc<dyn GpuProbe> = Arc::new(SystemGpu::new(Arc::clone(&server)));
         let cpu: Arc<dyn CpuProbe> = Arc::new(SystemCpu::default());
         let telemetry = telemetry::of(&bus, &orchestrator, &voice, &gpu, &cpu);
         let recognition = Arc::new(RecognitionChoice::new(settings.recognition_model));

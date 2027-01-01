@@ -3650,6 +3650,7 @@ dependencies = [
  "getrandom 0.4.3",
  "jarvis-process",
  "jarvis-protocol",
+ "nvml-wrapper",
  "parking_lot 0.13.0",
  "proptest",
  "reqwest",
@@ -3664,6 +3665,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "url",
+ "wmi",
 ]
 
 [[package]]
@@ -3929,7 +3931,6 @@ dependencies = [
  "jarvis-storage",
  "jarvis-voice",
  "jiff 1.1.1",
- "nvml-wrapper",
  "parking_lot 0.13.0",
  "rfd",
  "serde",
@@ -3949,7 +3950,6 @@ dependencies = [
  "tokio-util",
  "tracing",
  "tracing-subscriber",
- "wmi",
 ]
 
 [[package]]
