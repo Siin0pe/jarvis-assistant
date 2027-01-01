@@ -244,9 +244,9 @@
   const chooseModel = $derived(
     !minimal &&
       hud?.model?.state === "down" &&
-      !isRunning(turn) &&
       turn?.status !== "failed" &&
-      turn?.status !== "interrupted",
+      turn?.status !== "interrupted" &&
+      !isRunning(turn),
   );
   // What the view hides or drops may hold the focus.
   $effect(() => {
