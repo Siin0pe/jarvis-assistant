@@ -11,8 +11,8 @@ use super::names::StudyTool;
 pub(super) fn decks() -> Tool {
     Tool::new(
         StudyTool::Decks.name(),
-        "List the user's revision card decks, with each deck's cards and the cards due today. \
-         Then study.cards_due to review them.",
+        "List the user's revision card decks, with each deck's cards and the cards due \
+        today. study.cards_due lists the cards to review.",
         rmcp::object!({
             "type": "object",
             "properties": {},
@@ -25,10 +25,10 @@ pub(super) fn decks() -> Tool {
 pub(super) fn cards_due() -> Tool {
     Tool::new(
         StudyTool::CardsDue.name(),
-        "List the revision cards due today, the longest waiting first, each with its number, its \
-         question and its answer. To review them aloud, ask one question at a time, never say \
-         the answer before the user gives theirs, then call study.review_card with whether they \
-         knew it.",
+        "List the revision cards due today, the longest waiting first, each with its \
+        number, its question and its answer. To review them aloud, ask one question at a \
+        time and never say the answer before the user gives theirs. study.review_card \
+        counts whether they knew it.",
         rmcp::object!({
             "type": "object",
             "properties": {
