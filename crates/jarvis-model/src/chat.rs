@@ -25,7 +25,7 @@ pub use stream::ChatStream;
 /// not count, since they go on while its inference is stuck; the progress it
 /// gives of a long prompt does (`return_progress`). Never a limit on a whole
 /// answer.
-const SILENCE_LIMIT: Duration = Duration::from_secs(600);
+const SILENCE_LIMIT: Duration = Duration::from_mins(10);
 
 /// The error of a server that gave nothing for [`SILENCE_LIMIT`].
 fn silent() -> ChatError {

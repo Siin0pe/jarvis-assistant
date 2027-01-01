@@ -52,11 +52,11 @@ fn drain(stream: &mut ChatStream) -> Result<Vec<ChatEvent>, ChatError> {
 
 /// Runs `future` with the timer the silence limit needs.
 fn block_on<T>(future: impl Future<Output = T>) -> T {
-    tokio::runtime::Builder::new_current_thread()
+    let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_time()
         .build()
-        .unwrap()
-        .block_on(future)
+        .unwrap_or_else(|err| panic!("cannot build a runtime with timers: {err}"));
+    runtime.block_on(future)
 }
 
 /// Every event of `stream`, or its first error.
@@ -429,7 +429,7 @@ async fn a_slow_answer_is_never_cut() {
     );
     assert_eq!(stream.next().await, Ok(Some(ChatEvent::Text("Oui".into()))));
     // The reader's own time between two events is not the server's silence.
-    tokio::time::sleep(Duration::from_secs(3600)).await;
+    tokio::time::sleep(Duration::from_hours(1)).await;
     assert!(matches!(
         stream.next().await,
         Ok(Some(ChatEvent::Finished(_)))
@@ -442,7 +442,7 @@ async fn a_server_that_only_pings_ends_in_an_error() {
     let mut stream = paced_stream(vec![(Duration::ZERO, format!("data: {text}\n\n"))]);
     assert_eq!(stream.next().await, Ok(Some(ChatEvent::Text("Bon".into()))));
     let asked = Instant::now();
-    let error = tokio::time::timeout(Duration::from_secs(1200), stream.next())
+    let error = tokio::time::timeout(Duration::from_mins(20), stream.next())
         .await
         .expect("still waiting on a silent server")
         .unwrap_err();
@@ -450,5 +450,5 @@ async fn a_server_that_only_pings_ends_in_an_error() {
         error,
         ChatError::Connection("the model server gave nothing for 600 s".into())
     );
-    assert!(asked.elapsed() >= Duration::from_secs(600), "cut too early");
+    assert!(asked.elapsed() >= Duration::from_mins(10), "cut too early");
 }
