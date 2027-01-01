@@ -139,7 +139,7 @@
   // No fixture downloads a model: `&model=downloading` sets that state.
   $effect(() => {
     if (search.get("model") === "downloading" && replay !== null && replay.store.state.model?.state !== "downloading") {
-      replay.store.state.model = { state: "downloading", doneBytes: 42, totalBytes: 100 };
+      replay.store.state.model = { state: "downloading", file: "model.gguf", doneBytes: 42, totalBytes: 100 };
     }
   });
 
