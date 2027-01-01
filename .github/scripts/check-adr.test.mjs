@@ -57,6 +57,15 @@ test("a cited number that no decision has fails, with the file and line", () => 
   ]);
 });
 
+test("each number of a list or a range is a citation", () => {
+  const lists = ["/", ", ", " and ", " to ", "–"].map((separator) => `${cite(1000)}${separator}0999`);
+  const files = new Map([[record(1000), "text"], ["notes.md", lists.join("\n")]]);
+  assert.deepEqual(
+    decisionProblems(files),
+    lists.map((_, index) => `notes.md:${index + 1}: ${cite("0999")} is cited and does not exist`),
+  );
+});
+
 test("the command fails on a repository that breaks a limit, and passes once mended", () => {
   const root = mkdtempSync(join(tmpdir(), "check-adr-"));
   const env = cleanGitEnv();
@@ -72,6 +81,8 @@ test("the command fails on a repository that breaks a limit, and passes once men
     assert.ok(broken.stderr.includes(`notes.md:1: ${cite(1001)}`), broken.stderr);
     writeFileSync(join(root, "notes.md"), `see ${cite(1000)}`);
     assert.equal(run().status, 0);
+    writeFileSync(join(root, record(1000, "binary")), "a\0b");
+    assert.equal(run().status, 1, "a binary file of the folder still counts");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
