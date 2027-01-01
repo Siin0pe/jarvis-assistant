@@ -547,11 +547,12 @@ test("workflow jobs wire the detector, the Rust gate, module-cycles, supply-chai
     }
   }
 
-  const agentDocsStep = jobs
-    .get("supply-chain")
-    .steps.find((step) => step.run === "node .github/scripts/check-agent-docs.mjs");
-  assert.ok(agentDocsStep, "supply-chain must run check-agent-docs.mjs");
-  assert.equal(agentDocsStep.hasIf, false, "supply-chain check-agent-docs step must run unconditionally");
+  // A documentation-only pull request is the one these two check.
+  for (const script of ["check-agent-docs.mjs", "check-adr.mjs"]) {
+    const docsStep = jobs.get("supply-chain").steps.find((step) => step.run === `node .github/scripts/${script}`);
+    assert.ok(docsStep, `supply-chain must run ${script}`);
+    assert.equal(docsStep.hasIf, false, `the supply-chain ${script} step must run unconditionally`);
+  }
 
   // `Release profile` builds every published plugin, the offered ones included.
   const ciLines = readLines(".github/workflows/ci.yml");

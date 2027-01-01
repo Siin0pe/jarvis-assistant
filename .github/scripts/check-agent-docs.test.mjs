@@ -10,7 +10,6 @@ import {
   bulletProblems,
   chainProblems,
   commandProblems,
-  decisionProblems,
   duplicateProblems,
   isRuleFile,
   indexProblems,
@@ -301,14 +300,4 @@ test("Commands block fails on missing section, missing code block, or absent scr
   assert.match(found[6], /AGENTS\.md:9: npm --workspace is missing a workspace name/);
   assert.match(found[7], /AGENTS\.md:10: npm -w is missing a workspace name/);
   assert.match(found[8], /AGENTS\.md:11: npm -w is missing a workspace name/);
-});
-
-test("two decisions never share a number", () => {
-  const one = "docs/decisions/ADR-0234-one.md";
-  const other = "docs/decisions/ADR-0234-other.md";
-  const alone = ["docs/decisions/ADR-0235-alone.md", "docs/decisions/README.md", "docs/ADR-0234-elsewhere.md"];
-  assert.deepEqual(decisionProblems([one, ...alone]), []);
-  const found = decisionProblems([one, other, ...alone]);
-  assert.equal(found.length, 1);
-  assert.match(found[0], /^ADR-0234 .*ADR-0234-one\.md, .*ADR-0234-other\.md/);
 });
