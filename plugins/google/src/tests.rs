@@ -5,11 +5,13 @@
 //! answered only when the core showed the card, and the translated actions.
 
 use jarvis_protocol::{MCP_META_ACCOUNTS, MCP_META_ASKED, PLUGIN_PREPARE_TOOL};
-use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult, MetaObject};
+use rmcp::model::{
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, MetaObject,
+};
 use serde_json::{Map, Value, json};
 use tokio_util::sync::CancellationToken;
 
-use crate::mailbox::NO_MAILBOX;
+use crate::mailbox::{NO_MAILBOX, explained};
 use crate::server::GoogleServer;
 use crate::test_server::{Behaviour, Fake};
 
@@ -569,4 +571,12 @@ async fn an_account_without_a_mailbox_is_said_as_a_fact() {
 async fn another_error_of_google_passes_as_said() {
     let said = "Requested entity was not found.";
     assert_eq!(error_read(said, "search_threads", json!({})).await, said);
+}
+
+#[test]
+fn a_mail_that_quotes_the_error_is_read_as_it_is() {
+    let read = CallToolResult::success(vec![ContentBlock::text(
+        "Subject: help. It says: Gmail is not enabled for this Google Account",
+    )]);
+    assert_eq!(explained(read.clone()), read);
 }
