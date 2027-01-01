@@ -18,7 +18,7 @@
 // 5. down, then waking: the first-launch journey is over and the model
 //    failed (`model.health` `down`), or loads (`stopped`, `downloading` or
 //    `starting`), so a failure never reads as rest.
-// 6. listening (ACTIVE).
+// 6. listening (ACTIVE), a microphone being there.
 // 7. paused: paused, or no voice to hear the user (`voice.health`
 //    `no_device` or `failed`).
 // 8. rest (IDLE, or nothing heard yet).
@@ -74,7 +74,8 @@ export function orbState(state: HudState): OrbState {
   if (running) return "thinking";
   if (modelDown(state)) return "down";
   if (waking(state)) return "waking";
-  if (state.listen?.value === "active") return "listening";
+  // A window opened by the shortcut hears nothing without a microphone.
+  if (state.listen?.value === "active" && deafness(state) !== "noDevice") return "listening";
   if (state.listen?.value === "paused" || deafness(state) !== null) return "paused";
   return "rest";
 }

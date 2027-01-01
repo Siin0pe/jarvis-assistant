@@ -115,6 +115,7 @@ core-ptt-speaking-title = Je te réponds
 core-ptt-speaking-caption = Maintiens Espace pour m'interrompre
 core-ptt-waiting-title = Jarvis attend ta réponse
 core-ptt-waiting-caption = Dis « oui » ou « non », Espace maintenu
+core-ptt-waiting-no-only = Dis « non », Espace maintenu
 core-activity-title = Activité
 core-activity-state-planned = à venir
 core-activity-state-waiting = ton accord

@@ -49,7 +49,9 @@ function phraseOf(state: HudState, mode: CoreMode): CoreCenter {
       const title = coreTexts.waiting.title;
       if (deaf !== null || microphone === "muted") return { title, caption: coreTexts.waiting.onCard };
       // The core says whether a spoken « oui » is taken (ADR-0251).
-      if (state.turn?.permission?.spokenYes === false) return { title, caption: coreTexts.waiting.noOnly };
+      if (state.turn?.permission?.spokenYes === false) {
+        return { title, caption: microphone === "ptt" ? closedTexts.ptt.waiting.noOnly : coreTexts.waiting.noOnly };
+      }
       return microphone === "ptt" ? closedTexts.ptt.waiting : coreTexts.waiting;
     }
     case "speaking":
@@ -70,17 +72,22 @@ function phraseOf(state: HudState, mode: CoreMode): CoreCenter {
 
 /**
  * The model starts, or downloads: its percentage from `model.health`, else
- * from the running installation of a language model (`models.state`).
+ * from the language models of the running installation (`models.state`).
+ * None while their installation is paused or failed: nothing starts.
  */
-function loadingCaption(state: HudState): string {
+function loadingCaption(state: HudState): string | null {
   const health = state.model;
   if (health?.state === "downloading") {
     return health.totalBytes ? coreTexts.waking.downloading(percent(health.doneBytes, health.totalBytes)) : coreTexts.waking.downloadingUnknown;
   }
   const install = state.models;
-  const fetching =
-    install?.phase === "running" && install.items.some((item) => item.part === "language" && item.status.state !== "ready");
-  if (fetching && install.totalBytes > 0) return coreTexts.waking.downloading(percent(install.doneBytes, install.totalBytes));
+  const missing = install?.items.filter((item) => item.part === "language" && item.status.state !== "ready") ?? [];
+  if (health?.state !== "starting" && missing.length > 0) {
+    if (install?.phase === "paused" || install?.phase === "failed") return null;
+    const total = missing.reduce((sum, item) => sum + item.totalBytes, 0);
+    const done = missing.reduce((sum, item) => sum + item.doneBytes, 0);
+    if (install?.phase === "running" && total > 0) return coreTexts.waking.downloading(percent(done, total));
+  }
   return coreTexts.waking.caption;
 }
 

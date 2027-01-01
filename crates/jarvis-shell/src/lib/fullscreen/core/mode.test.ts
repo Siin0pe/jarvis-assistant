@@ -79,6 +79,12 @@ describe("coreCenter", () => {
     expect(coreCenter(state, coreMode(state))).toEqual({ title: "Voix indisponible", caption: "Écris ta demande" });
   });
 
+  it("asks for Space to refuse a card that takes no spoken « oui » in push to talk", async () => {
+    const state = await stateAt("permission_untrusted", 4_000);
+    state.voiceMode = "ptt";
+    expect(coreCenter(state, coreMode(state)).caption).toBe("Dis « non », Espace maintenu");
+  });
+
   it("gives the percentage of a download under way", async () => {
     const state = await stateAt("model_starting", 2_000);
     state.model = { state: "downloading", file: "model.gguf", doneBytes: 42, totalBytes: 100 };
@@ -89,12 +95,15 @@ describe("coreCenter", () => {
       items: [
         { modelId: "llm", part: "language", lang: null, status: { state: "downloading" }, doneBytes: 7, totalBytes: 10 },
       ],
-      doneBytes: 7,
-      totalBytes: 10,
+      doneBytes: 27,
+      totalBytes: 100,
       remainingMs: null,
       error: null,
     };
+    // The language model's share, not the whole installation's.
     expect(coreCenter(state, coreMode(state)).caption).toBe("Téléchargement du modèle : 70 %");
+    state.models.phase = "paused";
+    expect(coreCenter(state, coreMode(state)).caption).toBeNull();
   });
 
   it("points to the steps shown beside the core while Jarvis thinks", async () => {

@@ -86,6 +86,7 @@ describe("each state of the orb, from the core's events", () => {
     expect(orbState(after(idle, noDevice))).toBe("paused");
     expect(orbState(after(idle, failed))).toBe("paused");
     expect(orbState(after(idle, noDevice, started))).toBe("thinking");
+    expect(orbState(after(active, noDevice))).toBe("paused");
   });
 
   it("paused at PAUSED", () => {

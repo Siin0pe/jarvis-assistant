@@ -188,7 +188,7 @@
       ? `translateX(-50%) scale(${at.core.scale})`
       : `translateX(-50%) scale(${at.core.scale * (0.82 + 0.18 * entry.core)}) rotate(${-20 * (1 - entry.core)}deg)`}
   >
-    <CentralCore {store} activityShown={showActivity} />
+    <CentralCore {store} activityShown={showActivity && activity.rows.length > 0} />
   </div>
 
   {#if showSources}

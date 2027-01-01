@@ -180,4 +180,17 @@ describe("the orb's label at rest", () => {
       expect(find(root, '[role="status"]').textContent).toBe(label);
     }
   });
+
+  it("says why Jarvis cannot hear, in place of the pause it draws", () => {
+    const store = new HudStore({ now: () => 0 });
+    const root = render(Orb, { store });
+    for (const [voice, label] of [
+      [{ state: "no_device" }, "Aucun micro"],
+      [{ state: "failed", reason: "gave up" }, "Voix indisponible"],
+    ] as const) {
+      store.state.voice = voice;
+      flushSync();
+      expect(find(root, '[role="status"]').textContent).toBe(label);
+    }
+  });
 });

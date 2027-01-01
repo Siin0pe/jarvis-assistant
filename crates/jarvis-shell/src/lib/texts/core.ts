@@ -77,7 +77,8 @@ export const closedTexts = {
     },
     waiting: {
       get title() { return msg("core-ptt-waiting-title"); },
-      get caption() { return msg("core-ptt-waiting-caption"); }
+      get caption() { return msg("core-ptt-waiting-caption"); },
+      get noOnly() { return msg("core-ptt-waiting-no-only"); }
     },
   },
 } as const;

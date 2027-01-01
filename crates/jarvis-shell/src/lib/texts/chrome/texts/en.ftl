@@ -115,6 +115,7 @@ core-ptt-speaking-title = Here's my answer
 core-ptt-speaking-caption = Hold Space to interrupt me
 core-ptt-waiting-title = Jarvis is waiting for you
 core-ptt-waiting-caption = Say “yes” or “no”, holding Space
+core-ptt-waiting-no-only = Say “no”, holding Space
 core-activity-title = Activity
 core-activity-state-planned = upcoming
 core-activity-state-waiting = your approval
