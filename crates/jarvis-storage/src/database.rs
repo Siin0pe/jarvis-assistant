@@ -118,7 +118,7 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
             "ALTER TABLE memory_items ADD COLUMN task TEXT;
     CREATE INDEX memory_by_procedure_task ON memory_items (task) WHERE kind = 'procedure';",
         ),
-        // 7: no plugin waits for an answer any more (ADR-0234): a tool
+        // 7: no plugin waits for an answer any more (ADR-0237): a tool
         // result's `awaits` leaves the recorded turns, as `Turn` refuses an
         // unknown field. The question it repeated stays in the turn's call
         // and result.
