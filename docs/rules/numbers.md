@@ -41,7 +41,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Model server's device list | 10 s at most for `llama-server --list-devices`; past it launch leaves the card to llama-server (`Timings::device_listing`) | project default: it loads backends, no model | proposed |
 | Card's counters on Windows | read again when 5 s old (`gpu/latest.rs`) | WMI slower than a tick; PR review | proposed |
 | Server silent (`SILENCE_LIMIT`) | 600 s no headers or payload, pings not counted; no answer limit | openai-python `DEFAULT_TIMEOUT`; prompt batches unmeasured | proposed |
-| Model server health | `/health` every 10 s; 3 failed checks in a row, a crash or a request left silent (`SILENCE_LIMIT`): restart; 3 restarts, then `down`; count reset after 10 min clear | project default | confirmed |
+| Model server health | `/health` every 10 s; 3 failed checks in a row, a crash or silence: restart; 3 restarts, then `down`; reset after 10 min clear | project default | confirmed |
 | Crashed plugin | restarted 3 times, then disabled with a notice | §6.4 | confirmed |
 | Plugin restarts forgotten | after 10 min running without a crash | model server's rule | proposed |
 | Plugin start | 30 s at most for servers to start and list tools, else counted as a crash | tool timeout (§6.2) | proposed |
