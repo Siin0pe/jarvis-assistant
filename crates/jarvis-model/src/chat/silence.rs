@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use jarvis_protocol::ChatError;
+use jarvis_protocol::{ChatError, ModelEndpoint, ModelServer};
 
 /// How long llama-server may give nothing, before its headers or between two
 /// payloads of its answer, until it is taken as frozen: the default timeout of
@@ -18,4 +18,16 @@ pub(super) fn silent() -> ChatError {
         "the model server gave nothing for {} s",
         SILENCE_LIMIT.as_secs()
     ))
+}
+
+/// Has `server` restart the launch at `endpoint` when `error` is its silence:
+/// no other error says it is stuck.
+pub(super) fn report_silence(
+    server: &dyn ModelServer,
+    endpoint: &ModelEndpoint,
+    error: &ChatError,
+) {
+    if *error == silent() {
+        server.restart_silent(endpoint);
+    }
 }

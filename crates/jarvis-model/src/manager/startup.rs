@@ -148,6 +148,7 @@ pub(super) async fn launch_until_ready(
                     },
                     process_id: process.id(),
                     placement,
+                    silent: CancellationToken::new(),
                 },
                 process,
             });

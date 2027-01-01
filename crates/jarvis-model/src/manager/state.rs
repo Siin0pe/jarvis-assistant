@@ -6,6 +6,7 @@ use jarvis_protocol::{GraphicsChoice, LaunchSettings, ModelEndpoint, ModelHealth
 use parking_lot::Mutex;
 use reqwest::Client;
 use tokio::sync::{OnceCell, watch};
+use tokio_util::sync::CancellationToken;
 
 use super::config::LlamaServerConfig;
 use crate::devices::{Devices, Placement};
@@ -20,6 +21,9 @@ pub(super) struct Serving {
     pub(super) process_id: Option<u32>,
     /// What it was told to compute on; `None` when that was left to it.
     pub(super) placement: Option<Placement>,
+    /// Cancelled once the server stayed silent on a request: this launch is
+    /// to be restarted.
+    pub(super) silent: CancellationToken,
 }
 
 /// State shared with the supervision task.
@@ -62,6 +66,21 @@ impl Inner {
     pub(super) fn ready(&self, serving: Serving) {
         *self.serving.lock() = Some(serving);
         self.publish(ModelHealth::Ready);
+    }
+
+    /// Takes the server at `endpoint` out of service, if it is still the one
+    /// served, for the supervision task to restart it.
+    pub(super) fn withdraw_silent(&self, endpoint: &ModelEndpoint) {
+        let mut serving = self.serving.lock();
+        let Some(withdrawn) = serving.take_if(|serving| serving.endpoint == *endpoint) else {
+            return;
+        };
+        withdrawn.silent.cancel();
+        // Sent under the lock, which `publish` would take again: a `stop`
+        // meanwhile publishes `stopped` after this, never before.
+        let health = ModelHealth::Starting;
+        tracing::info!(state = health.kind(), "model server state");
+        self.health.send_replace(health);
     }
 
     /// The user's settings, read for a launch that starts now.

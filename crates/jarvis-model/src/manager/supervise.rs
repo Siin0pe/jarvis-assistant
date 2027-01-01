@@ -1,5 +1,6 @@
 //! The supervision task: brings the server up, watches it, and restarts it
-//! after a crash or when it stops answering (ENF-05).
+//! after a crash, when it stops answering (ENF-05) or when it stays silent on
+//! a request.
 
 use std::sync::Arc;
 
@@ -121,6 +122,7 @@ async fn monitor(
                 try_kill(&mut *running.process).await?;
                 return Ok(None);
             }
+            () = running.serving.silent.cancelled() => return restart_silent(inner, running).await,
             exit = running.process.wait() => {
                 let reason = format!("llama-server exited: {}", exit.status);
                 return Ok(Some(Failure {
@@ -138,6 +140,9 @@ async fn monitor(
                     () = cancel.cancelled() => {
                         try_kill(&mut *running.process).await?;
                         return Ok(None);
+                    }
+                    () = running.serving.silent.cancelled() => {
+                        return restart_silent(inner, running).await;
                     }
                     checked = health::probe(
                         &inner.client,
@@ -166,4 +171,22 @@ async fn monitor(
             }
         }
     }
+}
+
+/// Kills a server that stayed silent on a request. Its endpoint is already
+/// withdrawn, so a failed kill is published as `down`, which the user can
+/// leave, rather than left as `starting`.
+async fn restart_silent(
+    inner: &Inner,
+    running: &mut Running,
+) -> Result<Option<Failure>, ModelError> {
+    if let Err(error) = try_kill(&mut *running.process).await {
+        inner.publish(ModelHealth::Down {
+            reason: error.to_string(),
+        });
+        return Err(error);
+    }
+    Ok(Some(Failure::new(
+        "llama-server gave nothing to a request".to_owned(),
+    )))
 }

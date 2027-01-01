@@ -15,10 +15,12 @@ use reqwest::{Client, StatusCode};
 
 mod silence;
 mod stream;
+mod watched;
 mod wire;
 
-use silence::{SILENCE_LIMIT, silent};
+use silence::{SILENCE_LIMIT, report_silence, silent};
 pub use stream::ChatStream;
+use watched::WatchedStream;
 
 /// Sends chat requests to llama-server.
 #[derive(Debug, Clone)]
@@ -132,7 +134,7 @@ fn status_error(status: u16, body: String) -> ChatError {
 
 /// The local model for the agent loop: llama-server through
 /// [`LlamaClient`], at the address and key its [`ModelServer`] gives while it
-/// is ready.
+/// is ready. A server silent on a request is reported, so it is restarted.
 #[derive(Clone)]
 pub struct LocalModel {
     client: LlamaClient,
@@ -162,8 +164,16 @@ impl ChatModel for LocalModel {
             .endpoint()
             .await
             .ok_or_else(|| ChatError::Connection("the model server is not ready".to_owned()))?;
-        let stream = self.client.chat(&endpoint, request).await?;
-        Ok(Box::new(stream))
+        let stream = self
+            .client
+            .chat(&endpoint, request)
+            .await
+            .inspect_err(|error| report_silence(&*self.server, &endpoint, error))?;
+        Ok(Box::new(WatchedStream::new(
+            stream,
+            Arc::clone(&self.server),
+            endpoint,
+        )))
     }
 }
 

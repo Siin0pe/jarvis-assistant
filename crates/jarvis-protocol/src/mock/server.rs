@@ -117,6 +117,8 @@ impl ModelServer for MockModelServer {
         self.endpoint.lock().clone()
     }
 
+    fn restart_silent(&self, _silent: &ModelEndpoint) {}
+
     fn launch_with(&self, settings: LaunchSettings) {
         *self.launch.lock() = settings;
     }
