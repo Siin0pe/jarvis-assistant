@@ -183,6 +183,27 @@ async fn a_late_report_of_a_silent_launch_leaves_the_next_one_alone() {
 }
 
 #[tokio::test]
+async fn silent_restarts_count_until_down() {
+    let served = served(Answer::Ok).await;
+    let mut updates = served.manager.health_updates();
+    for _restart in 0..timings().max_restarts {
+        let Some(endpoint) = served.manager.endpoint().await else {
+            panic!("no endpoint once ready");
+        };
+        served.manager.restart_silent(&endpoint);
+        wait_for(&mut updates, |h| *h == ModelHealth::Ready).await;
+    }
+    let Some(endpoint) = served.manager.endpoint().await else {
+        panic!("no endpoint once ready");
+    };
+
+    served.manager.restart_silent(&endpoint);
+
+    wait_for(&mut updates, |h| matches!(h, ModelHealth::Down { .. })).await;
+    assert_eq!(served.fake.launches(), 4);
+}
+
+#[tokio::test]
 async fn a_silent_server_that_cannot_be_killed_is_down() {
     let served = served(Answer::Ok).await;
     served.fake.state().kill_fails = true;
