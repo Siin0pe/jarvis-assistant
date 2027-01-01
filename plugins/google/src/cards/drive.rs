@@ -1,4 +1,4 @@
-//! Cards for Google Drive changes (ADR-0145): one clear sentence per tool
+//! Cards for Google Drive changes (ADR-0238): one clear sentence per tool
 //! (`create_file`, `copy_file`, `update_file`, `share_file`, `trash_file`),
 //! naming the file from the title Google gave and never showing a raw
 //! `fileId`. Lookup tools parse their arguments into typed structs with
@@ -15,7 +15,7 @@ use super::messages;
 /// server's tool, which this card leaves untouched.
 const CREATE_FILE_KEYS: [&str; 3] = ["title", "textContent", "contentMimeType"];
 
-/// A Google Drive sharing role (ADR-0145).
+/// A Google Drive sharing role (ADR-0238).
 #[derive(Clone, Copy)]
 enum ShareRole {
     Reader,
@@ -209,7 +209,7 @@ struct TrashFile {
     _file_id: (),
 }
 
-/// A Drive lookup change whose arguments are all known and valid (ADR-0145).
+/// A Drive lookup change whose arguments are all known and valid (ADR-0238).
 enum LookupChange<'a> {
     Copy {
         title: Option<&'a str>,
@@ -275,7 +275,7 @@ fn parse_object<'a, T>(
 }
 
 /// Why a Drive lookup call cannot be described honestly on a card, `None` when
-/// every argument it carries is shown and valid (ADR-0145).
+/// every argument it carries is shown and valid (ADR-0238).
 fn invalid_call(call: &ToolCall) -> Option<String> {
     parse_lookup(call)?.err()
 }

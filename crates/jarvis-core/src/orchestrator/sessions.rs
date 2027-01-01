@@ -48,7 +48,7 @@ impl Orchestrator {
     /// [`close_session`](Self::close_session), with the running lock taken by
     /// the caller. It is held while the session changes: no turn starts in
     /// between, and any draining turn task finishes before the session is
-    /// replaced or Jarvis shuts down (ADR-0165).
+    /// replaced or Jarvis shuts down (ADR-0241).
     async fn close_held(&self, mut running: MutexGuard<'_, Slot>) {
         self.drop_judged(None);
         self.end_turn_in(&mut running).await;

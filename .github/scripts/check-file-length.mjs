@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-/** The most lines a source file may have (ADR-0150). */
+/** The most lines a source file may have (ADR-0250). */
 export const MAX_LINES = 800;
 
 /**
@@ -22,7 +22,7 @@ export const ALLOWED = [];
 
 /**
  * Folders whose files are not checked: vendored code stays as upstream wrote
- * it (ADR-0042), and generated protocol bindings come from ts-rs.
+ * it (ADR-0244), and generated protocol bindings come from ts-rs.
  */
 export const EXCLUDED = ["vendor/", "crates/jarvis-shell/src/lib/protocol/"];
 

@@ -10,7 +10,7 @@
 //! projectors (tens of gigabytes: name the ones wanted), or the ones named,
 //! into `--dest`, by default the models folder the running application
 //! records in `models-folder.txt` (refused if that folder is missing, so an
-//! absent disk is never recreated: ADR-0128), else `<data>/models/`
+//! absent disk is never recreated: ADR-0243), else `<data>/models/`
 //! (`JARVIS_DATA_DIR` moves the data folder). It goes on after a model fails
 //! and exits with an error if any did. It reads the manifest built into the
 //! binary.
@@ -27,7 +27,7 @@ use jarvis_protocol::ModelPart;
 use lexopt::prelude::{Long, Value, ValueExt};
 
 /// The pointer `DataDir::create` writes in the data folder for the Windows
-/// uninstaller (ADR-0128).
+/// uninstaller (ADR-0243).
 const MODELS_FOLDER_FILE: &str = "models-folder.txt";
 
 /// Same data-folder lookup as `jarvis-storage::DataDir::resolve` (`JARVIS_DATA_DIR`,
@@ -45,7 +45,7 @@ fn default_models_dir() -> anyhow::Result<PathBuf> {
 
 /// Resolves the models folder from the data folder `root`: reads
 /// `models-folder.txt` when present and refuses a pointed folder that does
-/// not exist (ADR-0128: its disk may be absent, so it is never recreated);
+/// not exist (ADR-0243: its disk may be absent, so it is never recreated);
 /// without the pointer, returns `<root>/models`, which `Installer::open`
 /// may create.
 fn models_dir_from_data(root: &Path) -> anyhow::Result<PathBuf> {
@@ -84,7 +84,7 @@ fn models_dir_from_data(root: &Path) -> anyhow::Result<PathBuf> {
 }
 
 /// The models folder `models-folder.txt` names: UTF-16LE with a BOM and a
-/// line end, as `DataDir::create` writes it (ADR-0128).
+/// line end, as `DataDir::create` writes it (ADR-0243).
 fn read_pointer(bytes: &[u8]) -> anyhow::Result<PathBuf> {
     let Some(body) = bytes.strip_prefix(&[0xFF, 0xFE]) else {
         bail!("{MODELS_FOLDER_FILE} has no UTF-16LE BOM");

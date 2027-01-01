@@ -118,7 +118,7 @@ pub(crate) fn lines(rings: &[Ring<'_>], now_ms: u64) -> Result<String, Reminders
 }
 
 /// The names of the reminders `rings` lists, by id, for the permission card
-/// (ADR-0112).
+/// (ADR-0239).
 pub(crate) fn names(rings: &[Ring<'_>]) -> BTreeMap<String, String> {
     rings
         .iter()

@@ -3,7 +3,7 @@
 //! (EF-27), with the application in the background. Their keys
 //! are settings, changed while Jarvis runs.
 //!
-//! The shell decides nothing about listening (ADR-0005): a press sends its
+//! The shell decides nothing about listening (ADR-0247): a press sends its
 //! `listen.*` command to the core, which owns every listening state.
 //! Registering goes through [`GlobalKeys`], so a test without a screen
 //! checks it with a fake; `tauri-plugin-global-shortcut` implements it in
@@ -11,7 +11,7 @@
 //!
 //! A shortcut that cannot be had never stops the start: it stays off, the
 //! settings show why (`shortcuts.state`, `shortcut.list`), and a notice
-//! says it when its keys are refused or invalid (ADR-0014, a degraded
+//! says it when its keys are refused or invalid (ADR-0234, a degraded
 //! function says so).
 
 use std::sync::Arc;

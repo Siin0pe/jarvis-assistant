@@ -1,4 +1,4 @@
-# The HUD's texts (ADR-0175): the functions and the connections.
+# The HUD's texts (ADR-0248): the functions and the connections.
 functions-functions-label = Fonctions
 functions-functions-lead = Ce que Jarvis sait faire. Active une fonction, puis choisis pour chaque outil s'il agit seul ou te demande d'abord.
 functions-functions-loading = Lecture des fonctions…

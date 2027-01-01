@@ -1,6 +1,6 @@
-//! The wake on the name « Jarvis » at rest (spec §6.1, ADR-0080): the
+//! The wake on the name « Jarvis » at rest (spec §6.1, ADR-0245): the
 //! listening thread transcribes each utterance the speech detector finds,
-//! and a transcript that says the name wakes him (ADR-0197): `voice.wake`,
+//! and a transcript that says the name wakes him (ADR-0245): `voice.wake`,
 //! then the whole transcript as the request.
 
 use jarvis_protocol::spoken_name::is_spoken_name;

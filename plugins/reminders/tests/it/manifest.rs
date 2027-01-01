@@ -8,7 +8,7 @@ use jarvis_protocol::{PluginManifest, PluginPermission, ToolAsk};
 const MANIFEST: &str = include_str!("../../jarvis-plugin.toml");
 
 /// What one declared tool says: its name, whether it reads and whether its
-/// result is untrusted, its id arguments (ADR-0112), and when it asks.
+/// result is untrusted, its id arguments (ADR-0239), and when it asks.
 type Declared<'a> = (&'a str, bool, bool, Vec<&'a str>, ToolAsk);
 
 #[test]

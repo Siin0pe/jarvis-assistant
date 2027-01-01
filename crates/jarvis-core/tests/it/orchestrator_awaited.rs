@@ -1,7 +1,7 @@
 //! What leaves a plugin's wait without the model: « stop » and « merci » said,
 //! « pause » judged while Jarvis speaks, « Arrêter » and the pause of the HUD. The next
 //! request is answered at once, and the turn recorded again without it
-//! (JAR-478, ADR-0155).
+//! (JAR-478, ADR-0237).
 
 #![expect(
     clippy::unwrap_used,

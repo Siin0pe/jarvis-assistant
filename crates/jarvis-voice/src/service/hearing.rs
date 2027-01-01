@@ -13,21 +13,21 @@
 //! Jarvis speaks, so a voice over his answer cuts it whatever the listening
 //! state (EF-05, §6.1), and at rest while his name is listened for: the
 //! name is looked for in the transcript ([`names_jarvis`]) before
-//! `voice.wake` is sent ([ADR-0080]).
+//! `voice.wake` is sent ([ADR-0245]).
 //!
-//! [ADR-0080]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0080-wake-by-transcript.md
+//! [ADR-0245]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0245-listening.md
 //!
 //! While Jarvis is silent, a stop that opens the utterance ends the turn that
-//! thinks, before the transcript ([`silent_turn`], ADR-0188).
+//! thinks, before the transcript ([`silent_turn`], ADR-0244).
 //!
 //! Barge-in comes from the text: as soon as an utterance heard over
 //! Jarvis's voice opens on « stop », Jarvis stops. Speech alone is not
-//! enough: what AEC3 leaves of his voice (ADR-0036) still reaches the
+//! enough: what AEC3 leaves of his voice (ADR-0244) still reaches the
 //! speech detector. Every other text heard over him arrives whole: the
 //! words of a transcript are never compared with his own; a lone « oui »
 //! or « non » while he speaks is still taken for his echo. With the medium
 //! and heavy recognition models, a second pass transcribes a request's
-//! audio again once it has ended ([`whole`], ADR-0100).
+//! audio again once it has ended ([`whole`], ADR-0244).
 
 use jarvis_protocol::{Lang, Timestamp, TurnId, VoiceEvent};
 

@@ -9,7 +9,7 @@ use super::ProfileManager;
 use crate::model_install::ModelReady;
 
 /// The active profile starts its server again when the language model it
-/// names has just been installed (ADR-0071): the server could not
+/// names has just been installed (ADR-0243): the server could not
 /// start before (its file was not there), or runs on the file that the
 /// install replaced.
 impl ModelReady for ProfileManager {

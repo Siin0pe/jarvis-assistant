@@ -142,7 +142,7 @@ impl Orchestrator {
                 // Judged once: an earlier turn's end says nothing more.
                 status = Some(TurnStatus::Done);
                 // An interrupted turn still drains: waited for without the
-                // lock, so requests go on, then judged again (ADR-0165).
+                // lock, so requests go on, then judged again (ADR-0241).
                 if !self.draining.is_empty() {
                     drop(running);
                     self.wait_draining().await;
@@ -465,7 +465,7 @@ mod tests {
     };
 
     /// A turn can end before the task that waits for it subscribes, since
-    /// the core closes an interrupted turn without its tools (ADR-0165).
+    /// the core closes an interrupted turn without its tools (ADR-0241).
     #[tokio::test]
     async fn an_end_published_before_the_subscription_is_read_in_the_session() {
         let bus = crate::events::EventBus::new();

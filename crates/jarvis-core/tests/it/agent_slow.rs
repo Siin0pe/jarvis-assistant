@@ -1,4 +1,4 @@
-//! A slow tool's sentence (ADR-0108): streamed by the loop as the call
+//! A slow tool's sentence (ADR-0239): streamed by the loop as the call
 //! starts, in the turn's language, and never given to the model.
 
 use crate::support::fakes;

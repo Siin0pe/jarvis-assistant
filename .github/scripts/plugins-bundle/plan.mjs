@@ -51,7 +51,7 @@ export function manifestNeeds(text) {
   const programs = strings("bin");
   for (const program of programs) {
     if (program.includes("/") || program.includes(".")) {
-      throw new Error(`the program ${program} must be a bare name (ADR-0060)`);
+      throw new Error(`the program ${program} must be a bare name (ADR-0237)`);
     }
   }
   // `./skills/` names the folder `skills`: the files are matched by prefix.
@@ -98,7 +98,7 @@ export function pluginSection(text) {
 
 /**
  * The `[plugin]` section's `id`, `requires` (the plugins it needs, by
- * id, ADR-0095) and `icon` (an SVG file of the folder), as the manifests
+ * id, ADR-0237) and `icon` (an SVG file of the folder), as the manifests
  * write them: each key on one line, `id` and `icon` a basic string,
  * `requires` an array of them. `id` and `icon` are null when the section
  * names none; a value it cannot read fails rather than being skipped.
@@ -161,7 +161,7 @@ export function exeSuffix(triple) {
  * `bundle` part of the configuration naming them. A program is a sidecar
  * (`binaries/<name>-<triple>`, which Tauri writes beside the executable as
  * `<name>`); a manifest, its icon, its skills, window and catalogues folders are resources under `plugins/<folder>/`,
- * the folder the application reads (ADR-0060).
+ * the folder the application reads (ADR-0237).
  *
  * @param {Array<{ folder: string, programs: string[], skills: string | null, window?: string | null, texts?: string | null, icon?: string | null }>} plugins
  * @param {string} triple The Rust target the installer is built for.

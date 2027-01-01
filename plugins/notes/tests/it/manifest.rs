@@ -38,7 +38,7 @@ fn the_plugin_is_off_asks_no_right_and_names_its_ids() {
             ("notes.list", true, false, ToolAsk::Never, vec![]),
             ("notes.read", true, false, ToolAsk::Never, id()),
             ("notes.update", false, false, ToolAsk::Never, id()),
-            // A note removed asks first (ADR-0112).
+            // A note removed asks first (ADR-0239).
             ("notes.remove", false, false, ToolAsk::Default, id()),
         ]
     );

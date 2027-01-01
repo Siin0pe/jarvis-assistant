@@ -84,7 +84,7 @@ pub struct HomeLineRequest {
 }
 
 /// A connected source that builds its line under the clock without the model
-/// (ADR-0210).
+/// (ADR-0237).
 #[async_trait]
 pub trait HomeLineSource: Send + Sync {
     /// The call the core must allow through its gate before reading the line;

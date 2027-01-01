@@ -1,5 +1,5 @@
 //! The listening models installed after the voice started
-//! (ADR-0080): when the last of them goes from downloading to ready, the
+//! (ADR-0245): when the last of them goes from downloading to ready, the
 //! installer tells the voice once, so Jarvis hears his name without a
 //! restart; models already installed, or only some of them, tell nothing.
 //! The voice opens once every listening model and voice is installed. With a
@@ -146,7 +146,7 @@ async fn voice_opens(installer: &ModelInstaller, patience: Duration) -> bool {
 #[tokio::test]
 async fn no_listed_model_does_not_open_the_voice() {
     // Before the journey's folder step is left, the installer lists no model
-    // (ADR-0129): the voice waits instead of opening with nothing.
+    // (ADR-0243): the voice waits instead of opening with nothing.
     let installer = ModelInstaller::new(
         EventBus::new(),
         Arc::new(InstantStore {

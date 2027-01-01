@@ -1,4 +1,4 @@
-//! A file too long for the request, read whole all the same (ADR-0179).
+//! A file too long for the request, read whole all the same (ADR-0236).
 //!
 //! Given the start of a long file, a small model answers as if it were the
 //! whole (« aucune mention de réunion »), whatever a note tells it. So the core

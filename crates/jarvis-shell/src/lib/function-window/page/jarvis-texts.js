@@ -1,5 +1,5 @@
 // A function window's words, read from its plugin's Fluent catalogues
-// (ADR-0175), which Jarvis serves as the module `texts.js`.
+// (ADR-0248), which Jarvis serves as the module `texts.js`.
 //
 // This is the one source; `.github/scripts/plugins-bundle/window-script.mjs`
 // copies it into each plugin's window folder, where git ignores the copy, and

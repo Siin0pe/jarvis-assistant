@@ -1,4 +1,4 @@
-//! The connections' MCP servers (ADR-0102, ADR-0181): [`HttpConnector`]
+//! The connections' MCP servers (ADR-0238): [`HttpConnector`]
 //! implements the protocol's [`McpConnector`] for a server online with
 //! rmcp's Streamable HTTP client and its implementation of the MCP
 //! authorization (OAuth 2.1 with PKCE, protected resource metadata, Client ID
@@ -428,7 +428,7 @@ impl McpConnector for HttpConnector {
     async fn forget(&self, connection: &Connection) -> Result<(), ConnectError> {
         if connection.url().is_none() {
             // A local connection keeps its environment values until removal;
-            // the host erases them from the vault (ADR-0181).
+            // the host erases them from the vault (ADR-0238).
             return Ok(());
         }
         let vault = Arc::clone(&self.vault);

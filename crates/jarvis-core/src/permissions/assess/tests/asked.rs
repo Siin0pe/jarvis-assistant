@@ -1,4 +1,4 @@
-//! Each tool's permission (ADR-0084): « Demander » asks, « Toujours » runs,
+//! Each tool's permission (ADR-0239): « Demander » asks, « Toujours » runs,
 //! a mail sent and an invitation included (EF-20).
 
 use jarvis_protocol::{PermissionRequest, PlanId, ToolPlan};
@@ -206,7 +206,7 @@ fn a_formula_is_asked_whatever_its_permission() {
 
 /// A formula written to a file inside a protected folder keeps its each-time
 /// off-computer effect: it stays asked each time and still refuses a spoken
-/// « oui » after untrusted text (ADR-0106).
+/// « oui » after untrusted text (ADR-0251).
 #[test]
 fn a_formula_in_a_protected_folder_keeps_its_effect_and_refuses_spoken_yes() {
     let policy = ToolPolicy {

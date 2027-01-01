@@ -1,5 +1,5 @@
 //! [`McpRegistry`]: the official registry of MCP servers
-//! (`registry.modelcontextprotocol.io`, ADR-0140), read with
+//! (`registry.modelcontextprotocol.io`, ADR-0238), read with
 //! `GET /v0.1/servers`, in a bounded time and size.
 //!
 //! The registry is a third party's format, in preview: its unknown fields

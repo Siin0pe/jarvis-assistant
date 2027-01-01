@@ -1,5 +1,5 @@
 //! The speaker's synthesis and playback threads run above other programs,
-//! as far as the system allows (ADR-0032, ADR-0035): each fake reads its
+//! as far as the system allows (ADR-0244): each fake reads its
 //! thread's priority back from the system.
 
 use std::sync::mpsc::{self, Sender};

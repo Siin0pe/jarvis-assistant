@@ -1,4 +1,4 @@
-//! The Secret Service, reached over the D-Bus session bus (ADR-0014).
+//! The Secret Service, reached over the D-Bus session bus (ADR-0234).
 
 use std::collections::HashMap;
 use std::sync::Arc;

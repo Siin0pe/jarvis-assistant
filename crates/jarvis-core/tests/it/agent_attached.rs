@@ -1,5 +1,5 @@
 //! A request with files: the model reads their names and types, and opens
-//! them itself (ADR-0222).
+//! them itself (ADR-0236).
 
 use crate::support::{attached, fakes};
 

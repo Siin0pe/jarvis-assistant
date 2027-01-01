@@ -1,6 +1,6 @@
 //! The permission gate, read from `permissions.toml` or, before it exists,
-//! from the spec's defaults (ADR-0024), guarding Jarvis's data and
-//! installation folders (ADR-0077).
+//! from the spec's defaults (ADR-0239), guarding Jarvis's data and
+//! installation folders (ADR-0240).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -15,10 +15,10 @@ use crate::system_paths::{SystemPaths, default_protected_folders};
 
 /// The permission gate, on `permissions.toml` or, before it exists, the
 /// spec's defaults: each tool at its default permission, this system's
-/// protected folders (ADR-0024). The data folder and the
+/// protected folders (ADR-0239). The data folder and the
 /// installation's folders, `exe_dir` the folder of Jarvis's executable, are
-/// refused whatever they say (ADR-0077). A notice names the tools whose
-/// rules on one value the file still holds (ADR-0161).
+/// refused whatever they say (ADR-0240). A notice names the tools whose
+/// rules on one value the file still holds (ADR-0239).
 pub(super) fn permission_gate(
     data: &DataDir,
     installation: &[PathBuf],
@@ -125,7 +125,7 @@ mod texts {
     }
 }
 
-/// The installation's folders (ADR-0077): the folder of Jarvis's executable,
+/// The installation's folders (ADR-0240): the folder of Jarvis's executable,
 /// where its programs and the plugins' servers are, the plugins' programs
 /// folder when it is another one, and the folder of the plugins' manifests,
 /// read at the next start. On Windows the resources are beside the

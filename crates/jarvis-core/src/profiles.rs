@@ -79,9 +79,9 @@ struct Inner {
     /// without it, `profile.add` is refused.
     model_files: OnceLock<Arc<dyn ModelFiles>>,
     /// The model's name of each profile of the catalogue, set at assembly:
-    /// a notice names a profile as the settings show it (ADR-0087).
+    /// a notice names a profile as the settings show it.
     catalogue_names: OnceLock<HashMap<ModelProfileId, String>>,
-    /// Held by a models folder move, set at assembly (ADR-0128).
+    /// Held by a models folder move, set at assembly (ADR-0243).
     move_gate: OnceLock<Arc<ModelsMoveGate>>,
     /// What sizes the context of the next launch (`context_size.rs`).
     context: Mutex<sizing::ContextSizing>,
@@ -180,7 +180,7 @@ impl ProfileManager {
 
     /// Whether the active profile is written in `config.toml`: read from
     /// it at start, or chosen since by `profile.select`. The first-launch
-    /// journey does not leave its model step before (ADR-0072).
+    /// journey does not leave its model step before.
     #[must_use]
     pub fn chosen(&self) -> bool {
         self.inner.chosen.load(Ordering::Acquire)
@@ -188,7 +188,7 @@ impl ProfileManager {
 
     /// A first start seeds the catalogue with a profile active without
     /// writing it: that active profile is not a choice, so `profile.select`
-    /// for it must record one (ADR-0072 point 2).
+    /// for it must record one.
     pub fn forget_choice(&self) {
         self.inner.chosen.store(false, Ordering::Release);
     }
@@ -204,7 +204,7 @@ impl ProfileManager {
 
     /// Gives the manager the model's name of each profile of the catalogue
     /// (`jarvis_models::catalogue::models`), so a notice says « Qwen3.5-9B »,
-    /// never the profile's id (ADR-0087). Set once, at assembly.
+    /// never the profile's id. Set once, at assembly.
     pub fn catalogue_names(&self, models: &[CatalogueModel]) {
         let names = models
             .iter()

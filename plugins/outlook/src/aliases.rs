@@ -1,6 +1,6 @@
 //! The short id the model reads of each Outlook object (mail or event), in
 //! place of Graph's: only letters and digits, short enough to be given again
-//! in a later turn (ADR-0180), where a Graph id is long and may end in « = ».
+//! in a later turn (ADR-0239), where a Graph id is long and may end in « = ».
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash as _, Hasher as _};

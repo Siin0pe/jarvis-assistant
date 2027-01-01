@@ -60,7 +60,7 @@ pub enum Place {
     },
 }
 
-/// Where to put an open window (ADR-0149).
+/// Where to put an open window (ADR-0235).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Arrangement {
     /// Reduced to the taskbar.
@@ -77,7 +77,7 @@ pub enum Arrangement {
     OtherScreen,
 }
 
-/// Whether a window closed after being asked to (ADR-0149).
+/// Whether a window closed after being asked to (ADR-0235).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CloseOutcome {
     /// No longer among the open windows of the taskbar.

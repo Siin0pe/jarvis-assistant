@@ -1,4 +1,4 @@
-//! A typed request sent with files (`turn.submit`, ADR-0126).
+//! A typed request sent with files (`turn.submit`, ADR-0240).
 
 #![expect(
     clippy::unwrap_used,

@@ -1,4 +1,4 @@
-//! The spoken answers on or off (`voice.output`, EF-14, ADR-0026): applied at
+//! The spoken answers on or off (`voice.output`, EF-14, ADR-0246): applied at
 //! once, then recorded for the next start.
 
 use std::convert::Infallible;

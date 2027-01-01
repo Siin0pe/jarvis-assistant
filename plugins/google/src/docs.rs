@@ -1,4 +1,4 @@
-//! Google Docs' tools and translated actions (ADR-0148): `read_doc` is
+//! Google Docs' tools and translated actions (ADR-0238): `read_doc` is
 //! offered directly, and `update_doc` is hidden behind `append_to_doc` and
 //! `replace_in_doc`, translated right before sending.
 
@@ -17,7 +17,7 @@ const DOCUMENT_ID: (&str, &str) = (
      (docs.google.com/document/d/ID/edit) or from search_files when Google Drive is linked.",
 );
 
-/// Google Docs' tools as the model gets them (ADR-0148): `read_doc` alone from
+/// Google Docs' tools as the model gets them (ADR-0238): `read_doc` alone from
 /// Google's list, and two narrow translated actions backed by `update_doc`.
 pub(crate) const OFFERED: Offered = Offered {
     kept: Kept::Reworded,
@@ -70,7 +70,7 @@ pub(crate) const OFFERED: Offered = Offered {
 };
 
 /// Reads a document's title from Google before showing the card for a Docs
-/// change (ADR-0148). Only `title` is kept from `read_doc`'s structured
+/// change (ADR-0238). Only `title` is kept from `read_doc`'s structured
 /// answer; deduced from the REST API and `ReadDocResponse`, never tried with
 /// a real account.
 pub(crate) const OBJECT: ObjectLookup = ObjectLookup {

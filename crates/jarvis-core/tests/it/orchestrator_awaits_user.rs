@@ -1,5 +1,5 @@
 //! A turn that waits for the user outside Jarvis, a sign-in in the browser
-//! (ADR-0134): what is shown meanwhile, and what ends the wait or leaves it.
+//! (ADR-0238): what is shown meanwhile, and what ends the wait or leaves it.
 
 #![expect(
     clippy::unwrap_used,

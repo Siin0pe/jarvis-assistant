@@ -102,7 +102,7 @@ pub enum EngineEvent {
     ToolUse(ToolCall),
     /// An allowed call starts whose tool is slow (its manifest's `slow`):
     /// the sentence that says the wait, in the turn's language, said by
-    /// the core, never the model (ADR-0108).
+    /// the core, never the model (ADR-0239).
     ToolSlow {
         /// The slow call, so its [`EngineEvent::ToolResult`] closes its own
         /// wait notice even when adjacent reads run together.
@@ -112,14 +112,14 @@ pub enum EngineEvent {
     },
     /// An allowed call waits for the user outside Jarvis, a sign-in in the
     /// browser: the sentence that says so, in the turn's language, shown
-    /// until the call's result (ADR-0134).
+    /// until the call's result (ADR-0238).
     ToolAwaitsUser(String),
     /// A tool call the gate refused: it never runs, so no
     /// `tool.call` goes out, but the turn keeps it, and the history and a
     /// snapshot show it as refused by its result.
     ToolRefused(ToolCall),
     /// A running tool reports progress (MCP progress notification), or the
-    /// core the part under way of the long file it gave (ADR-0179).
+    /// core the part under way of the long file it gave (ADR-0236).
     ToolProgress {
         /// The running call.
         call_id: ToolCallId,
@@ -189,7 +189,7 @@ pub struct PluginEngineSpec {
     /// Its MCP servers.
     pub servers: Vec<McpServerSpec>,
     /// Its skills, read from its `skills/` folder by the application: the
-    /// core reads no file (ADR-0023).
+    /// core reads no file (ADR-0235).
     pub skills: Vec<SkillDoc>,
     /// Permission metadata of its sensitive tools.
     pub tools: Vec<ToolPolicy>,
@@ -229,7 +229,7 @@ pub enum EngineError {
     },
 }
 
-/// Runs turns: model calls, tool calls, guards (ADR-0003).
+/// Runs turns: model calls, tool calls, guards (ADR-0236).
 #[async_trait]
 pub trait Engine: Send + Sync {
     /// Runs one turn and streams its progress.
@@ -278,7 +278,7 @@ pub trait Engine: Send + Sync {
     /// outside any turn. Single consumer, the core, which drops those of
     /// plugins without the `notify` permission. Bounded: a plugin is another
     /// process and may send without end, so the host drops a notice past
-    /// its queue and logs it rather than grow Jarvis's memory (ADR-0029).
+    /// its queue and logs it rather than grow Jarvis's memory (ADR-0241).
     fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>>;
 }
 
@@ -305,7 +305,7 @@ pub trait VoiceLink: Send + Sync {
     async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError>;
     /// Queues a sentence spoken only if `still_relevant` is not cancelled
     /// before playback begins: if the step it announces finishes first, the
-    /// voice drops it without cutting speech already playing (ADR-0118).
+    /// voice drops it without cutting speech already playing (ADR-0241).
     async fn speak_while(
         &self,
         text: String,
@@ -370,7 +370,7 @@ pub trait VoiceLink: Send + Sync {
     fn levels(&self) -> watch::Receiver<VoiceLevels>;
     /// The voice events. Single consumer, the core: the first call returns
     /// the receiver, later calls `None`. Unbounded on purpose, an exception
-    /// to bounding every queue (ADR-0029): the voice chain sends a few
+    /// to bounding every queue (ADR-0241): the voice chain sends a few
     /// events per sentence and must never wait, or the microphone falls
     /// behind, and no `voice.final` or `voice.bargein` may be dropped.
     fn take_events(&self) -> Option<mpsc::UnboundedReceiver<VoiceEvent>>;
@@ -484,7 +484,7 @@ impl From<&CoreSettings> for LaunchSettings {
     }
 }
 
-/// The local model server (`llama-server`, ADR-0002; spec §6.3).
+/// The local model server (`llama-server`, ADR-0242; spec §6.3).
 #[async_trait]
 pub trait ModelServer: Send + Sync {
     /// Starts the server for `profile`, or restarts it on another profile.

@@ -18,8 +18,8 @@
 </script>
 
 <script lang="ts">
-  // The choices of the window's field: the known services (ADR-0104) or the
-  // servers a search found (ADR-0140). The field keeps the focus and names
+  // The choices of the window's field: the known services (ADR-0238) or the
+  // servers a search found (ADR-0238). The field keeps the focus and names
   // the selected one.
   import ServiceIcon from "./connect/ServiceIcon.svelte";
 

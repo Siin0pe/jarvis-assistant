@@ -1,7 +1,7 @@
 //! The HUD's event feed: what the shell sends the webview over
 //! the channel the HUD opens. The first message is a [`Feed::Snapshot`] of
 //! the core; then come the bus's events, in `seq` order, in batches. A feed
-//! that fell more than the bus keeps behind (1,024 events, ADR-0027) gets a
+//! that fell more than the bus keeps behind (1,024 events, ADR-0241) gets a
 //! new snapshot instead of the events it missed: never a silent gap.
 
 use serde::{Deserialize, Serialize};

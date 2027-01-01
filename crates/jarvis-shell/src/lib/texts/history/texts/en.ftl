@@ -1,4 +1,4 @@
-# The HUD's texts (ADR-0175): the history.
+# The HUD's texts (ADR-0248): the history.
 past-history-search = Search
 past-history-searchPlaceholder = Search for a request
 past-history-today = Today

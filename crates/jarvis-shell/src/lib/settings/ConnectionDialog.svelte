@@ -1,14 +1,14 @@
 <script lang="ts">
-  // The window that adds a connection (ADR-0103): one field for a service's
+  // The window that adds a connection (ADR-0238): one field for a service's
   // name or a server's address, then its rights, the sign-in in the browser
   // and how it ended. A name the catalogue does not hold is searched for
-  // (`connection.search`, ADR-0140), and the server chosen is read before it
+  // (`connection.search`, ADR-0238), and the server chosen is read before it
   // is shown. Connected, a known service offers a request
   // that « Essayer » sends. Nothing is recorded before « Se
   // connecter » (`connection.add`, then `connection.connect`). After a failure
   // « Réessayer » only connects; after a refused command it repeats that one.
   // « Annuler » and « Rouvrir la page » sign out first. A program installed on
-  // the computer has its own form (`connection.add_local`, ADR-0181), which a
+  // the computer has its own form (`connection.add_local`, ADR-0238), which a
   // known program fills (`connect/programs.ts`); after its
   // failure, « Changer le programme » removes it and shows the form again.
   // Each step is a

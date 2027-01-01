@@ -6,7 +6,7 @@
 //! The model can never widen what it may do: [`SETTINGS`] is the whole list
 //! of what it can change, and the permissions (each tool's permission,
 //! rules, protected and forbidden folders) are not in it. A change is a
-//! [`Change`], a type that cannot hold one of them (ADR-0007, ADR-0030).
+//! [`Change`], a type that cannot hold one of them (ADR-0239, ADR-0240).
 
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock, Weak};
@@ -57,7 +57,7 @@ pub(crate) enum NewValue {
 }
 
 /// The arguments of `settings.set`, parsed strictly: the model's output is
-/// untrusted (ADR-0007). Flat, not an enum tagged by `key` (AGENTS.md).
+/// untrusted (ADR-0239). Flat, not an enum tagged by `key` (AGENTS.md).
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SetArgs {
@@ -187,7 +187,7 @@ pub(crate) fn changed(call: &ToolCall, lang: Lang) -> Option<String> {
 
 /// Whether the user must approve `call` on a card, this time: a
 /// `settings.set` of a setting about privacy, data sent online, or listening
-/// and stopping (ADR-0055). `false` for any other call.
+/// and stopping (ADR-0239). `false` for any other call.
 ///
 /// # Errors
 ///

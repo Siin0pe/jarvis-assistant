@@ -12,7 +12,7 @@
 //! log lines after `run_return`. The menu is built from Rust: no window's
 //! capability grants anything for it.
 //!
-//! Per system (ADR-0048): on Linux the icon is an AppIndicator, which reports no click and shows
+//! Per system: on Linux the icon is an AppIndicator, which reports no click and shows
 //! no tooltip, so « Ouvrir Jarvis » in its menu is the way back; on Windows
 //! the user, not Jarvis, decides whether the icon stays in view.
 

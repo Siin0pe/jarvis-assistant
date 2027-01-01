@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One action's receipt (ADR-0132): a tick only when it was done, a cross
+  // One action's receipt (ADR-0239): a tick only when it was done, a cross
   // and how it ended otherwise. The mark is drawn for the eye; a screen
   // reader hears the words, which say the same.
   import { texts } from "../texts";

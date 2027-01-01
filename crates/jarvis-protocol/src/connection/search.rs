@@ -1,4 +1,4 @@
-//! The search for a service's MCP server (ADR-0140): the public registry
+//! The search for a service's MCP server (ADR-0238): the public registry
 //! port ([`ServerRegistry`]), what it lists, and what `connection.search`
 //! answers.
 
@@ -62,7 +62,7 @@ pub struct RegistryRemote {
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum ServerOrigin {
-    /// Jarvis's own catalogue (ADR-0104).
+    /// Jarvis's own catalogue (ADR-0238).
     Catalogue,
     /// The public registry of MCP servers.
     Registry,

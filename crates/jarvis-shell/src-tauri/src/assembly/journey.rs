@@ -1,9 +1,9 @@
 //! The first-launch journey and the language model's installation, wired
-//! together (ADR-0072): the journey decides when the language model
+//! together: the journey decides when the language model
 //! may download, the installer lists what the journey and the active profile
 //! want, and the profiles adopt a model that is not installed yet. The
 //! voice hears of the listening models installed after it started, the
-//! recognition model chosen among them (ADR-0100).
+//! recognition model chosen among them (ADR-0244).
 
 use std::path::Path;
 use std::sync::Arc;
@@ -63,11 +63,11 @@ impl Journey {
             voice,
         } = parts;
         // A retired profile is listed and named only when it is the choice
-        // the file records, the active catalogue profile at start (ADR-0123).
+        // the file records, the active catalogue profile at start (ADR-0243).
         let active = profiles.active();
         let chosen = active.origin.is_catalogue().then_some(&active.name);
         let catalogue = jarvis_models::catalogue::models(manifest, chosen);
-        // A notice names a profile of the catalogue by its model (ADR-0087).
+        // A notice names a profile of the catalogue by its model.
         profiles.catalogue_names(&catalogue);
         let onboarding = Arc::new(Onboarding::new(
             bus.clone(),
@@ -122,7 +122,7 @@ impl Journey {
 /// Checks the active profile's files now rather than when the model starts
 /// in the background. A profile that names a `models.lock` id has its model
 /// installed by the first start: its file is not there yet, which is not an
-/// error (ADR-0071).
+/// error (ADR-0243).
 pub(super) fn check_active_profile(
     profiles: &ProfileManager,
     program: &Path,

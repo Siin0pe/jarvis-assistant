@@ -1,5 +1,5 @@
 // A text the core or a manifest gives in each language (`Localized`,
-// ADR-0175): the HUD only picks the language, English when it is absent.
+// ADR-0248): the HUD only picks the language, English when it is absent.
 
 import type { Lang } from "./protocol/Lang";
 import type { Localized } from "./protocol/Localized";

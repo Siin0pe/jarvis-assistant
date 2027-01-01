@@ -48,7 +48,7 @@ test("the Windows installer empties the plugins' folder before it copies this ve
   assert.match(preinstall[1], /^\s*RMDir \/r "\$INSTDIR\\plugins"\s*$/m);
 });
 
-test("the test plugin is never shipped (ADR-0060)", () => {
+test("the test plugin is never shipped (ADR-0237)", () => {
   assert.ok(!SHIPPED.includes("echo"));
 });
 

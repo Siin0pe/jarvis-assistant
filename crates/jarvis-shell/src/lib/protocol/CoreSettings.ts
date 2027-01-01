@@ -33,7 +33,7 @@ language: Lang,
 /**
  * Silence after a wake by the shortcut or on screen before listening
  * goes back to rest (§6.1), 8 000 by default. A wake by « Jarvis »
- * comes with its request (ADR-0197).
+ * comes with its request (ADR-0245).
  */
 idleTimeoutMs: Millis, 
 /**
@@ -48,13 +48,13 @@ autoPauseMs: Millis,
 followUpMs: Millis, 
 /**
  * Saying « Jarvis » wakes Jarvis, `true` by default: his
- * name is looked for in the transcript at rest (ADR-0080). When off,
+ * name is looked for in the transcript at rest (ADR-0245). When off,
  * only the shortcut and the HUD wake him, and nothing is transcribed
  * at rest.
  */
 wakeWord: boolean, 
 /**
- * Push to talk (ADR-0124), `false` by default: when on, Jarvis hears
+ * Push to talk (ADR-0245), `false` by default: when on, Jarvis hears
  * only while the key or the button is held, neither his name nor a
  * follow-up.
  */
@@ -65,7 +65,7 @@ pushToTalk: boolean,
 inputDevice: string | null, 
 /**
  * Voice by language: the id of a voice model of `models.lock`
- * (ADR-0035). A missing one uses the language's first voice there; a
+ * (ADR-0244). A missing one uses the language's first voice there; a
  * language with no voice is not spoken.
  */
 voices: { [key in Lang]?: string }, 
@@ -83,7 +83,7 @@ voiceOutput: boolean,
  */
 echoCancellation: boolean, 
 /**
- * The speech recognition model, light by default (ADR-0100). A model
+ * The speech recognition model, light by default (ADR-0244). A model
  * not installed yet is downloaded, and the light one transcribes until
  * it is ready; the change applies without a restart.
  */

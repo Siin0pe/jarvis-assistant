@@ -1,6 +1,6 @@
 // The machine step's view: what the core read of the graphics card, the
 // processor and the memory, and what follows or what to do when the card is
-// not enough or could not be read (ADR-0072). Pure: the step only renders
+// not enough or could not be read. Pure: the step only renders
 // these. Every value comes from `OnboardingState.machine`; the HUD guesses
 // none of it, and a value the system did not give is not shown.
 

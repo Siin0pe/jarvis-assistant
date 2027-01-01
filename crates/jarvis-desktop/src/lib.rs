@@ -3,7 +3,7 @@
 //!
 //! A caller never names a system: it calls the functions below. The system is
 //! chosen once, here, for the whole crate. Each one is a folder that
-//! implements every trait of `contract.rs` (ADR-0137), so a new need is a
+//! implements every trait of `contract.rs` (ADR-0235), so a new need is a
 //! trait and a file per system, and a new system is a folder.
 //!
 //! ```
@@ -126,7 +126,7 @@ pub fn raise_window(window: &Window) -> Result<RaiseOutcome, DesktopError> {
     system::SystemWindows.raise(window)
 }
 
-/// Puts `window`, one of [`open_windows`], into `arrangement` (ADR-0149).
+/// Puts `window`, one of [`open_windows`], into `arrangement` (ADR-0235).
 ///
 /// # Errors
 ///
@@ -137,7 +137,7 @@ pub fn place_window(window: &Window, arrangement: Arrangement) -> Result<(), Des
     system::SystemWindows.place(window, arrangement)
 }
 
-/// Minimizes `window`, one of [`open_windows`], to the taskbar (ADR-0149).
+/// Minimizes `window`, one of [`open_windows`], to the taskbar (ADR-0235).
 ///
 /// # Errors
 ///
@@ -148,7 +148,7 @@ pub fn minimize_window(window: &Window) -> Result<(), DesktopError> {
 }
 
 /// Asks `window`, one of [`open_windows`], to close, without killing its
-/// application, and waits briefly to see whether it closed (ADR-0149).
+/// application, and waits briefly to see whether it closed (ADR-0235).
 ///
 /// # Errors
 ///

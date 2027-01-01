@@ -39,7 +39,7 @@ pub struct CancellerSettings {
 /// the first reference sample until [`CancellerSettings::tail`] after the last
 /// one, the microphone goes through AEC3 in blocks of 10 ms. AEC3 estimates
 /// the delay between the reference and its echo itself (up to 608 ms,
-/// its delay estimator's reach, ADR-0036) and keeps what it learned of the room from
+/// its delay estimator's reach, ADR-0244) and keeps what it learned of the room from
 /// one answer to the next.
 ///
 /// [`EchoReference`]: crate::EchoReference

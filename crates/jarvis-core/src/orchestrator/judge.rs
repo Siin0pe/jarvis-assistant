@@ -70,7 +70,7 @@ impl Orchestrator {
             return;
         }
         match intent {
-            // The turn goes on (ADR-0195), and the user knows the sentence
+            // The turn goes on (ADR-0242), and the user knows the sentence
             // did nothing.
             None => self.tell_dropped(Confirmation::NotJudged, lang),
             Some(SpokenIntent::Stop) => {

@@ -206,7 +206,7 @@ async fn a_preference_after_text_from_outside_is_asked_on_a_card() {
     let card = next_card(&mut s.events).await;
     assert_eq!(card.calls[0].call.tool, "memory.remember");
     assert_eq!(card.untrusted_sources, ["web.fetch"]);
-    // This time only: the text may have chosen the preference (ADR-0030).
+    // This time only: the text may have chosen the preference (ADR-0240).
     assert_eq!(card.calls[0].always, AlwaysOffer::Never);
     assert_eq!(AlwaysOffer::of_card(&card.calls), AlwaysOffer::Never);
     assert_eq!(s.memory.items(), [], "nothing before the answer");

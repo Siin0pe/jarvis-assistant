@@ -33,7 +33,7 @@ const DECODED_MAX_BYTES: u64 = 256 * 1024 * 1024;
 const WIDTH_MAX: u32 = 65_535;
 
 /// Held while an image is decoded: the core asks for several files at once
-/// (ADR-0168), and one image takes up to 575 MB. Opening and reading the file
+/// (ADR-0236), and one image takes up to 575 MB. Opening and reading the file
 /// stay outside, so a network drive that hangs holds back no other file.
 static DECODING: Mutex<()> = Mutex::new(());
 

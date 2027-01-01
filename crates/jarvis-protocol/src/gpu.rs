@@ -6,7 +6,7 @@
 //! The card itself, its memory and its driver are read once, for the
 //! first-launch journey's « The machine » step: [`GraphicsCard`]. The user
 //! chooses what the language model runs on with [`GraphicsChoice`]
-//! (ADR-0125).
+//! (ADR-0242).
 
 use async_trait::async_trait;
 use jarvis_protocol_derive::WireName;

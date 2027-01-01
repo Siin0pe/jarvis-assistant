@@ -1,7 +1,7 @@
 //! One tool call, assessed alone (spec §6.6): its paths canonicalized and
 //! checked against Jarvis's data and installation folders, refused, and the protected folders,
-//! asked (rule 1, ADR-0028, ADR-0054), the rules applied, and whether the user
-//! validates it, given its tool's permission (ADR-0084). Nothing here waits or
+//! asked (rule 1, ADR-0240), the rules applied, and whether the user
+//! validates it, given its tool's permission (ADR-0239). Nothing here waits or
 //! publishes.
 
 use std::path::Path;
@@ -51,16 +51,16 @@ pub(super) enum Assessed {
         reason: String,
     },
     /// It never runs: it deletes a folder that is not empty, and the user has
-    /// not turned that on (ADR-0130).
+    /// not turned that on (ADR-0239).
     FolderDeletionOff(ToolCall),
 }
 
 /// Why a path at `place` is refused with no question, `None` when it is not.
 fn refusal(place: Place, canonical: &str) -> Option<String> {
     match place {
-        // Jarvis's own settings, models (ADR-0128), installation (ADR-0077)
+        // Jarvis's own settings, models (ADR-0243), installation (ADR-0240)
         // and user-forbidden folders: refused with no question, as is a
-        // change to a folder that holds one of them (ADR-0054).
+        // change to a folder that holds one of them (ADR-0240).
         Place::Refused { holds: false, name } => Some(format!("{canonical} is in {name}")),
         Place::Refused { holds: true, name } => Some(format!("{canonical} holds {name}")),
         Place::Protected | Place::HoldsProtected | Place::Elsewhere => None,
@@ -99,7 +99,7 @@ fn judge_paths<'a>(
     let mut held: Vec<String> = Vec::new();
     // A tool that reads is judged as a change on a parent folder unless it
     // says it stays at the folder's own level: one that walks the tree
-    // could return what a guarded folder holds (ADR-0054).
+    // could return what a guarded folder holds (ADR-0240).
     let changes = !policy.shallow;
     for pointer in &policy.paths {
         // A path the gate did not see is never allowed: a tool could fall
@@ -188,7 +188,7 @@ pub(super) fn assess(
         return refused(call, "a permission rule refuses it".to_owned());
     }
     // Not a question while the user has not turned it on: refused, and the
-    // result names the switch (ADR-0130, ADR-0217).
+    // result names the switch (ADR-0239, ADR-0247).
     if filled && !folders.filled_deletion {
         call.decision = Some(Decision::Deny);
         return Assessed::FolderDeletionOff(call);
@@ -200,7 +200,7 @@ pub(super) fn assess(
     }
     let declared = declared_ask(&call, policy);
     // The call's effect: its declared ask only when `confirmWhen` lets it,
-    // raised to each time for a folder deleted with its content (ADR-0130).
+    // raised to each time for a folder deleted with its content (ADR-0239).
     let mut call_effect = policy.effect;
     call_effect.ask = if filled {
         ToolAsk::EachTime
@@ -210,7 +210,7 @@ pub(super) fn assess(
     // A protected folder, a sensitive setting or a folder deleted with its
     // content is asked whatever a rule allows. A one-shot off-computer effect
     // keeps its own effect over `ProtectedFolder` so a spoken « oui » stays
-    // refused after untrusted text (ADR-0106).
+    // refused after untrusted text (ADR-0251).
     let remote = declared == Some(ToolAsk::EachTime) && policy.effect.leaves;
     let reason = if remote {
         None
@@ -222,7 +222,7 @@ pub(super) fn assess(
         None
     };
     let asked_once = reason.is_some() || call_effect.ask == ToolAsk::EachTime;
-    // The tool's permission (ADR-0084): « Demander » set by the user asks,
+    // The tool's permission (ADR-0239): « Demander » set by the user asks,
     // « Toujours » runs, and with neither the tool keeps its default: it asks
     // when it has an effect that asks or a guard of the core.
     let asked_by_rule = effect == Some(Decision::Ask);
@@ -351,7 +351,7 @@ fn said_with_held(lang: Lang, said: String, held: &[String]) -> String {
 
 /// `summary`, then the protected folders the call takes along or could
 /// return, in `lang`, so the user sees what goes with a parent folder
-/// (ADR-0054).
+/// (ADR-0240).
 fn with_held(lang: Lang, summary: String, held: &[String]) -> String {
     match held {
         [] => summary,
@@ -361,7 +361,7 @@ fn with_held(lang: Lang, summary: String, held: &[String]) -> String {
 }
 
 /// A tool its plugin's manifest does not describe is refused with no
-/// question (ADR-0053): the gate knows neither what it does nor which of its
+/// question (ADR-0237): the gate knows neither what it does nor which of its
 /// arguments are paths, so a « oui » could open Jarvis's data folder.
 pub(super) fn undescribed(call: ToolCall) -> Assessed {
     // Also a plugin disabled during the turn: its policies are gone.

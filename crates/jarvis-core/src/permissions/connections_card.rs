@@ -1,4 +1,4 @@
-//! A `connections.add` (ADR-0105, ADR-0178): it gives Jarvis a server
+//! A `connections.add` (ADR-0238): it gives Jarvis a server
 //! online that reaches the user's account, so it is asked on a card
 //! whatever the tool's permission, as a sensitive setting is, and the
 //! user's « oui » counts for this time only. The card names the connection
@@ -7,7 +7,7 @@
 //! service and the found server from the search, never from the model's
 //! arguments.
 //!
-//! A `connections.link` (ADR-0134) is asked the same way. Its card names an
+//! A `connections.link` (ADR-0238) is asked the same way. Its card names an
 //! account Jarvis knows and says what linking it gives.
 
 use jarvis_protocol::{

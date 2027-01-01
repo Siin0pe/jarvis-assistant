@@ -263,7 +263,7 @@ async fn an_answer_leaves_the_next_utterance_to_be_heard() {
     assert_ne!(started.last().unwrap().turn_id, Some(turn));
 }
 
-/// The bound on requests without « Jarvis » (ADR-0097) holds over a turn
+/// The bound on requests without « Jarvis » (ADR-0245) holds over a turn
 /// too, and the sentence it refuses is told.
 #[tokio::test]
 async fn a_judged_request_past_the_bound_is_refused_on_screen() {

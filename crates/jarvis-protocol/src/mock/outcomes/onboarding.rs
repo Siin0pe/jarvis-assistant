@@ -10,7 +10,7 @@ use crate::onboarding::{
 };
 
 /// `onboarding.restart`: the journey opened again at its first step, held in
-/// memory and not written (ADR-0072 point 6), the machine and the catalogue
+/// memory and not written, the machine and the catalogue
 /// as the first launch reads them.
 #[must_use]
 pub fn onboarding_restarted() -> CommandOutcome {

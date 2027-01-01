@@ -1,11 +1,11 @@
-# Jarvis's music plugin (JAR-553, ADR-0158): the player the user already has
+# Jarvis's music plugin (JAR-553, ADR-0235): the player the user already has
 # open, driven through the system's media controls. No account, no network and
 # no window touched.
 #
 # A title is written by whoever published the song or the video, and a player's
-# name by whoever made it, so every tool is `untrustedOutput` (ADR-0030).
+# name by whoever made it, so every tool is `untrustedOutput` (ADR-0240).
 # Nothing here is hard to undo: no tool asks by default, and each follows its
-# permission (ADR-0084).
+# permission (ADR-0239).
 [plugin]
 id = "jarvis.music"
 name = { en = "Music", fr = "Musique" }

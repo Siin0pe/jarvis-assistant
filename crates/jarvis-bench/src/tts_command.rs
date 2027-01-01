@@ -40,7 +40,7 @@ pub(crate) struct TtsArgs {
     #[arg(long, default_value_t = 2)]
     pub(crate) threads: u32,
     /// Weights of Kyutai's Pocket TTS: `auto` is int8 where the build and
-    /// the processor have AVX2 and FMA, f32 otherwise (ADR-0042).
+    /// the processor have AVX2 and FMA, f32 otherwise (ADR-0244).
     #[arg(long, value_enum, default_value_t = PrecisionArg::Auto)]
     pub(crate) precision: PrecisionArg,
     /// Speaks each answer this many times.
@@ -62,7 +62,7 @@ pub(crate) enum Voice {
     /// the bench, not a model.
     Fake,
     /// Kyutai's Pocket TTS through Kyutai's own model code (vendored,
-    /// ADR-0042), with its predefined voices.
+    /// ADR-0244), with its predefined voices.
     KyutaiPocket,
 }
 

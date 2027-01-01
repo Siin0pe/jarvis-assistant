@@ -1,4 +1,4 @@
-//! Jarvis woken by his name in Nemotron's transcript at rest (ADR-0080),
+//! Jarvis woken by his name in Nemotron's transcript at rest (ADR-0245),
 //! through the real listening chain: [`SystemVoice`]'s Silero VAD
 //! v6 and Nemotron 3.5 Streaming (`blank_penalty` 2.0, 2 threads), the echo
 //! filter and the look for the name, on synthetic clips played into a file
@@ -286,7 +286,7 @@ async fn the_name_in_the_transcript_wakes_jarvis_and_nothing_else_does() {
     if heard_run {
         return;
     }
-    // Proposed floors (ADR-0080).
+    // Proposed floors (ADR-0245).
     assert_eq!(
         tally.false_wakes, 0,
         "a sentence without the name woke Jarvis"

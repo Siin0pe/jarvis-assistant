@@ -192,7 +192,7 @@ async fn a_list_of_some_days_says_them_and_counts_the_others() {
     );
 }
 
-/// The core adds this date to the receipt (ADR-0230).
+/// The core adds this date to the receipt (ADR-0236).
 #[tokio::test]
 async fn a_new_reminder_gives_its_date_for_the_receipt() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -212,7 +212,7 @@ async fn a_new_reminder_gives_its_date_for_the_receipt() {
 }
 
 /// Creating, changing or postponing a reminder names it in `_meta["jarvis/names"]`
-/// so later turns can act on it and show its current name on the card (ADR-0184).
+/// so later turns can act on it and show its current name on the card (ADR-0239).
 #[tokio::test]
 async fn create_update_and_snooze_name_the_reminder_in_meta() {
     let dir = tempfile::tempdir().expect("tempdir");

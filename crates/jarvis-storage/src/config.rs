@@ -1,6 +1,6 @@
 //! `config.toml` (spec §6.6): the settings, the model profiles, the theme,
 //! the onboarding journey, the plugins' choices and their settings' plain
-//! values, and the connections the user added (ADR-0102).
+//! values, and the connections the user added (ADR-0238).
 //!
 //! The file is parsed into its protocol type, so an unknown or mistyped key
 //! is refused. `permissions.toml` is [`permissions`](crate::permissions)'s.
@@ -51,7 +51,7 @@ pub struct Config {
     /// does, which the system alone says.
     #[serde(default)]
     pub autostart_asked: bool,
-    /// Where the first-launch journey stands (ADR-0072).
+    /// Where the first-launch journey stands.
     #[serde(default)]
     pub onboarding: Option<OnboardingProgress>,
     /// The GGUF file the user brought (`profile.add`), as an
@@ -60,12 +60,12 @@ pub struct Config {
     #[serde(default)]
     pub custom_model: Option<String>,
     /// Where the models live when the user moved them (`modelsFolder`,
-    /// ADR-0128): an absolute path ending in `Jarvis/models`; a missing key
+    /// ADR-0243): an absolute path ending in `Jarvis/models`; a missing key
     /// keeps `<data>/models/`.
     #[serde(default)]
     pub models_folder: Option<ModelsFolder>,
     /// The models folders previous moves left (`previousModelsFolder`,
-    /// ADR-0128): one path or a list of absolute paths ending in `models`,
+    /// ADR-0243): one path or a list of absolute paths ending in `models`,
     /// without `..`; files identical in the current folder are deleted at
     /// the next start, and each cleaned folder is removed from the list. A
     /// single entry is written as text so older versions still read it.
@@ -95,7 +95,7 @@ pub struct Config {
 
 /// One connection of `[connections]`, its id the table's key. An online
 /// connection keeps the file's shape it had before local connections
-/// (ADR-0102, ADR-0181): `name`, `url` and, when known, `publisher`.
+/// (ADR-0238): `name`, `url` and, when known, `publisher`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 pub enum SavedConnection {
@@ -200,7 +200,7 @@ impl Config {
     }
 
     /// The settings, and the model profiles with the active one for the
-    /// core's `ProfileManager`: the file is read once at start (ADR-0022).
+    /// core's `ProfileManager`: the file is read once at start (ADR-0235).
     #[must_use]
     pub fn into_parts(self) -> (CoreSettings, SavedProfiles) {
         let profiles = SavedProfiles {
@@ -327,7 +327,7 @@ fn optional_string<E: serde::de::Error>(
 /// Keys of `[settings]` that no setting reads: dropped when the file is
 /// read, so a file that holds one loads. `wakeThreshold` is a wake word
 /// sensitivity: the name is read in the transcript, with no threshold
-/// (ADR-0080).
+/// (ADR-0245).
 const UNUSED_SETTINGS: &[&str] = &["wakeThreshold"];
 
 /// Parses `[settings]` over its defaults, without its `UNUSED_SETTINGS`.

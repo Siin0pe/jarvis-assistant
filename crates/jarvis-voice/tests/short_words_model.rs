@@ -34,7 +34,7 @@ mod audio;
 const FRAME: usize = SAMPLE_RATE as usize / 50;
 
 /// Silence fed after a clip: the speech detector ends speech after 500 ms
-/// of it (ADR-0033), and the listening loop recovers the take then.
+/// of it, and the listening loop recovers the take then.
 const END_SILENCE: Duration = Duration::from_millis(500);
 
 fn env_dir(name: &str) -> PathBuf {

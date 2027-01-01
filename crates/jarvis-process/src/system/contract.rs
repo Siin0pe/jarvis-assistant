@@ -1,4 +1,4 @@
-//! The contract each system's adapter implements (ADR-0014).
+//! The contract each system's adapter implements (ADR-0234).
 
 use std::future::Future;
 use std::io;

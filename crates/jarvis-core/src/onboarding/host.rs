@@ -58,7 +58,7 @@ impl JourneyHost {
 
     /// Installs what the new active profile names whenever the profile
     /// changes while the language model is wanted: the installer follows
-    /// the profile (ADR-0072 point 5). Runs until the bus closes; spawned
+    /// the profile. Runs until the bus closes; spawned
     /// inside the async runtime.
     pub fn follow_profile(&self, bus: &EventBus, journey: Arc<dyn LanguageGate>) {
         let installer = Arc::clone(&self.installer);

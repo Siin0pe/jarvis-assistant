@@ -6,7 +6,7 @@ use std::time::Duration;
 
 /// Delays and limits of the supervision.
 ///
-/// [`Timings::default`] holds the values decided for Jarvis (ADR-0013);
+/// [`Timings::default`] holds the values decided for Jarvis (ADR-0242);
 /// tests shorten them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Timings {
@@ -72,7 +72,7 @@ impl LlamaServerConfig {
 mod tests {
     use super::{Duration, LlamaServerConfig, PathBuf, Timings};
 
-    /// The values the specification and ADR-0013 decided; see AGENTS.md.
+    /// The values the specification and ADR-0242 decided; see AGENTS.md.
     #[test]
     fn the_default_timings_are_the_decided_ones() {
         let timings = Timings::default();

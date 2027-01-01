@@ -1,4 +1,4 @@
-//! The shell's Fluent catalogues (ADR-0175): the tray menu and tooltip, the
+//! The shell's Fluent catalogues (ADR-0248): the tray menu and tooltip, the
 //! shell's notices and the start failure window read `texts/<lang>.ftl`.
 
 use jarvis_protocol::{CatalogueError, Catalogues, Lang};

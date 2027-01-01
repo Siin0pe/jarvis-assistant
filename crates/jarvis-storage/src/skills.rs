@@ -1,6 +1,6 @@
 //! A plugin's skills on disk: the `.md` files of its `skills/` folder (spec
 //! §6.2). They are read here, once at start, and given to
-//! the engine as [`SkillDoc`]s: the core reads no file (ADR-0023).
+//! the engine as [`SkillDoc`]s: the core reads no file (ADR-0235).
 
 use std::fs;
 use std::io;

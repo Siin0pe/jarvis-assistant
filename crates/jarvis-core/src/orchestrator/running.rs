@@ -21,7 +21,7 @@ pub(super) struct Running {
     pub(super) asked_at_ms: jarvis_protocol::Timestamp,
     pub(super) cancel: DropGuard,
     /// Closes the turn under the session lock when the core interrupts it
-    /// without waiting for `task` (ADR-0165).
+    /// without waiting for `task` (ADR-0241).
     pub(super) log: TurnLog,
     pub(super) task: JoinHandle<()>,
 }

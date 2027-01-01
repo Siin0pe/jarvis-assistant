@@ -16,7 +16,7 @@ const LISTED_MAX: usize = 30;
 const TITLE_MAX: usize = 100;
 
 /// The windows as the model reads them, and each listed window's name by
-/// its `w<id>` for the permission card (ADR-0112, ADR-0149).
+/// its `w<id>` for the permission card (ADR-0239, ADR-0235).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Listed {
     pub(crate) text: String,

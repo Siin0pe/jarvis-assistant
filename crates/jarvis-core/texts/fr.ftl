@@ -1,4 +1,4 @@
-# Catalogue du cœur (ADR-0175) : ce que Jarvis affiche et dit.
+# Catalogue du cœur (ADR-0248) : ce que Jarvis affiche et dit.
 still-answering = Je n'ai pas fini de répondre.
 confirm-on-screen = Confirme celle-là à l'écran.
 unclear-answer = Je n'ai pas compris si je dois le faire.

@@ -1,4 +1,4 @@
-//! Linking an account of the catalogue for a request (ADR-0134): the model's
+//! Linking an account of the catalogue for a request (ADR-0238): the model's
 //! `connections.link`, once the user confirmed it on its card. The account
 //! is recorded unless it is already, then connected as « Lier » does in
 //! « Fonctions », its sign-in page opening in the browser; the caller

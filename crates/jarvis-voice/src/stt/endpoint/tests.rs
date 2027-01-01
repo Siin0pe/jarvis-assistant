@@ -41,7 +41,7 @@ pub(super) fn engine(script: Vec<ScriptedUtterance>, word_ms: u64, end_ms: u64) 
     )
 }
 
-/// ADR-0033's detector settings.
+/// ADR-0244's detector settings.
 pub(super) fn settings() -> EndpointSettings {
     EndpointSettings::with_detector(&SileroVadSettings {
         threshold: 0.5,

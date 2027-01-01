@@ -1,5 +1,5 @@
 //! The plugin's manifest: the rights the settings show, and the tool
-//! policies the permission gate reads (ADR-0007, ADR-0030).
+//! policies the permission gate reads (ADR-0239, ADR-0240).
 
 use jarvis_protocol::{Lang, PluginManifest, PluginPermission};
 
@@ -35,7 +35,7 @@ fn every_tool_reads_and_their_output_comes_from_outside() {
         assert!(!tool.effect.changes, "{} changes nothing", tool.name);
         assert!(
             tool.untrusted_output,
-            "{} returns text from outside (ADR-0030)",
+            "{} returns text from outside (ADR-0240)",
             tool.name
         );
         assert!(tool.summary.is_some(), "{} is announced", tool.name);

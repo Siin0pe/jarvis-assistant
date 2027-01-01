@@ -102,7 +102,7 @@ async fn gives_up_after_three_restarts() {
     assert_eq!(s.manager.endpoint().await, None);
 }
 
-/// ADR-0013: llama-server's output may hold user content. Its last error
+/// ADR-0242: llama-server's output may hold user content. Its last error
 /// line reaches the `down` reason shown in the HUD, never a log line, at any
 /// level: not after a crash, a failed restart, nor a start that fails.
 #[tokio::test]

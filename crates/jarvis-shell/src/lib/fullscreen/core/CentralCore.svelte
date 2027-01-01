@@ -2,7 +2,7 @@
   // The full screen's central core: graduated rings, the arcs with
   // their amber mark, the spectrum, and at the centre the state in words
   // and the step under way. It only shows the
-  // store's state (ADR-0005). `frames.ts` paces the frames, `motion.ts`
+  // store's state (ADR-0247). `frames.ts` paces the frames, `motion.ts`
   // computes them, `paint.ts` draws them on one canvas.
   import { untrack } from "svelte";
   import type { HudStore } from "../../stores/hud.svelte";

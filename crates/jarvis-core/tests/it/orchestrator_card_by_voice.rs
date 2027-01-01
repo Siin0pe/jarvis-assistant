@@ -1,6 +1,6 @@
 //! Accepting a card aloud: the question's end opens a window while the turn
 //! waits, and the user's words over the question, or after it, cut the voice
-//! and never the card they answer (ADR-0157).
+//! and never the card they answer (ADR-0251).
 
 use crate::support::asked;
 use crate::support::orchestrator as support;

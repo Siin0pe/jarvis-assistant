@@ -1,5 +1,5 @@
 //! Where the models go on the first launch: choosing and recording the
-//! folder before any download (ADR-0128, ADR-0129).
+//! folder before any download (ADR-0243).
 
 use jarvis_protocol::{CommandError, CommandOutcome, ModelsFolderProblem, OnboardingStep};
 
@@ -7,7 +7,7 @@ use super::{Onboarding, policy};
 
 impl Onboarding {
     /// `onboarding.models_folder`: checks `choice`, creates and records it as
-    /// the models folder before any download (ADR-0129). Answered with the
+    /// the models folder before any download (ADR-0243). Answered with the
     /// journey's state when the folder changed, `accepted` when it is the one
     /// already in use.
     ///

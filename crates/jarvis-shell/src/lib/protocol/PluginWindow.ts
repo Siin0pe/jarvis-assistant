@@ -5,7 +5,7 @@
  * sandboxed frame of its own origin, with its own CSP. The page only runs
  * its own plugin's tools (`tool.run`, judged by the gate like any call) and
  * hears only their results and when its plugin's data may have changed
- * (ADR-0093).
+ * (ADR-0237).
  */
 export type PluginWindow = { 
 /**

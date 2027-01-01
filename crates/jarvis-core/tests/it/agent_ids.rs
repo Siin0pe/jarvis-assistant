@@ -1,5 +1,5 @@
 //! An identifier the model passes must come from a tool result of the turn
-//! (ADR-0112): a reminder cancelled by an id the model made up never
+//! (ADR-0239): a reminder cancelled by an id the model made up never
 //! reaches the plugin, and the model is told to list first.
 
 use crate::support::{fakes, permissions};
@@ -259,7 +259,7 @@ fn reminders_gate(
 /// An id from an earlier turn of a built-in plugin is replayed as `{id: name}`,
 /// accepted for a change without re-listing, and forces a confirmation card
 /// naming the object with no « always », even when the tool is set to
-/// « Toujours » (ADR-0184).
+/// « Toujours » (ADR-0239).
 #[tokio::test]
 async fn an_earlier_plugin_id_is_replayed_and_forces_a_named_card_even_on_always() {
     let (gate, mut events) = reminders_gate(permissions::allowing(&["reminders.update"])).unwrap();
@@ -357,7 +357,7 @@ async fn an_earlier_plugin_id_is_replayed_and_forces_a_named_card_even_on_always
 }
 
 /// « Jamais » on a tool stays refused even when the call uses an earlier id
-/// (ADR-0184).
+/// (ADR-0239).
 #[tokio::test]
 async fn a_tool_set_to_never_stays_refused_with_an_earlier_id() {
     let (gate, _) = reminders_gate(permissions::with_rules(vec![permissions::whole(
@@ -508,7 +508,7 @@ async fn a_past_turn_dropped_by_the_context_budget_no_longer_supplies_its_ids() 
     );
 }
 
-/// Online accounts stay on ADR-0180: their earlier ids serve lookups without
+/// Online accounts stay on ADR-0239: their earlier ids serve lookups without
 /// forcing a card, and never allow a change.
 #[tokio::test]
 async fn an_online_account_keeps_earlier_ids_read_only() {

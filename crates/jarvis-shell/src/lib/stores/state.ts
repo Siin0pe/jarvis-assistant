@@ -1,5 +1,5 @@
 // What the HUD shows, as the store keeps it: one state for every screen,
-// holding only what the core said (ADR-0005). This module is the leaf of the
+// holding only what the core said (ADR-0247). This module is the leaf of the
 // store: the types and the state before any event; `apply.ts` changes it.
 
 import type { Answer } from "./answer";

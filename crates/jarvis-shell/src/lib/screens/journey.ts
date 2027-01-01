@@ -1,4 +1,4 @@
-// The first-launch journey's view logic (ADR-0072): the step before
+// The first-launch journey's view logic: the step before
 // and after the one the core names, whether « Suivant » can be offered yet,
 // and the download bar the frame carries while models download.
 // Pure: the screen only renders these.
@@ -40,7 +40,7 @@ export function mayGoNext(journey: OnboardingState, install: ModelInstall | null
 
 /**
  * Whether the HUD may offer « Terminer » from the current step. A relaunched
- * journey ends from any step, whatever `models.state` says (ADR-0072 point 6):
+ * journey ends from any step, whatever `models.state` says:
  * its models are already installed. A first run ends from its last step,
  * once every model is ready.
  */

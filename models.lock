@@ -16,7 +16,7 @@
 # list only voices Jarvis installs itself. A language model and its
 # vision projector are installed for the selected profile only (JAR-253);
 # the second pass of the medium or heavy recognition model, when chosen in
-# the settings only (ADR-0100).
+# the settings only (ADR-0244).
 
 version = 1
 
@@ -24,7 +24,7 @@ version = 1
 
 [[models]]
 id = "silero-vad-v6"
-description = "Silero VAD v6.3, voice activity detection, chosen over v5 by the bench of JAR-84 (ADR-0033)"
+description = "Silero VAD v6.3, voice activity detection, chosen over v5 by the bench of JAR-84"
 license = "MIT"
 homepage = "https://github.com/snakers4/silero-vad"
 app = "listening"
@@ -139,8 +139,7 @@ size = 153692328
 sha256 = "7a38ed8b13f014ad632b09ff8d22e0c6f1359dd046af9235d281dfae841b9ab9"
 unpack = "tar_bz2"
 
-# The voices of Jarvis: Kyutai's Pocket TTS (ADR-0042, replacing ADR-0032's
-# choice), run by jarvis-voice through Kyutai's vendored code (JAR-128). One
+# The voices of Jarvis: Kyutai's Pocket TTS (ADR-0244), run by jarvis-voice through Kyutai's vendored code (JAR-128). One
 # model per language and several predefined voice states each, from the
 # repository without voice cloning (not gated), each under CC0 or CC BY 4.0
 # (no non-commercial dataset). A model Jarvis speaks with has a
@@ -151,7 +150,7 @@ unpack = "tar_bz2"
 
 [[models]]
 id = "pocket-tts-fr-estelle"
-description = "Kyutai Pocket TTS french (6 layers, 110M parameters) with the predefined voice estelle (female), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
+description = "Kyutai Pocket TTS french (6 layers, 110M parameters) with the predefined voice estelle (female), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0244)"
 license = "CC-BY-4.0 (weights, Kyutai); voice state from Kyutai's own recording developpeuse-3.wav, CC0 (kyutai/tts-voices README)"
 homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
 app = "voice"
@@ -182,7 +181,7 @@ speaker = 0
 
 [[models]]
 id = "pocket-tts-fr-anna"
-description = "Kyutai Pocket TTS french (6 layers, 110M parameters) with the predefined voice anna (female), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
+description = "Kyutai Pocket TTS french (6 layers, 110M parameters) with the predefined voice anna (female), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0244)"
 license = "CC-BY-4.0 (weights, Kyutai); voice state from VCTK speaker p228, CC BY 4.0 (CSTR, University of Edinburgh)"
 homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
 app = "voice"
@@ -213,7 +212,7 @@ speaker = 0
 
 [[models]]
 id = "pocket-tts-fr-marius"
-description = "Kyutai Pocket TTS french (6 layers, 110M parameters) with the predefined voice marius (male), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
+description = "Kyutai Pocket TTS french (6 layers, 110M parameters) with the predefined voice marius (male), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0244)"
 license = "CC-BY-4.0 (weights, Kyutai); voice state from Kyutai's Unmute Voice Donation Project (Selfie.wav), CC0 (kyutai/tts-voices README)"
 homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
 app = "voice"
@@ -244,7 +243,7 @@ speaker = 0
 
 [[models]]
 id = "pocket-tts-fr-charles"
-description = "Kyutai Pocket TTS french (6 layers, 110M parameters) with the predefined voice charles (male), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
+description = "Kyutai Pocket TTS french (6 layers, 110M parameters) with the predefined voice charles (male), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0244)"
 license = "CC-BY-4.0 (weights, Kyutai); voice state from VCTK speaker p254, CC BY 4.0 (CSTR, University of Edinburgh)"
 homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
 app = "voice"
@@ -275,7 +274,7 @@ speaker = 0
 
 [[models]]
 id = "pocket-tts-en-azelma"
-description = "Kyutai Pocket TTS english (2026-10, 6 layers) with the predefined voice azelma (female), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
+description = "Kyutai Pocket TTS english (2026-10, 6 layers) with the predefined voice azelma (female), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0244)"
 license = "CC-BY-4.0 (weights, Kyutai); voice state from VCTK speaker p303, CC BY 4.0 (CSTR, University of Edinburgh)"
 homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
 app = "voice"
@@ -306,7 +305,7 @@ speaker = 0
 
 [[models]]
 id = "pocket-tts-en-eve"
-description = "Kyutai Pocket TTS english (2026-10, 6 layers) with the predefined voice eve (female), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
+description = "Kyutai Pocket TTS english (2026-10, 6 layers) with the predefined voice eve (female), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0244)"
 license = "CC-BY-4.0 (weights, Kyutai); voice state from VCTK speaker p361, CC BY 4.0 (CSTR, University of Edinburgh)"
 homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
 app = "voice"
@@ -337,7 +336,7 @@ speaker = 0
 
 [[models]]
 id = "pocket-tts-en-charles"
-description = "Kyutai Pocket TTS english (2026-10, 6 layers) with the predefined voice charles (male), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
+description = "Kyutai Pocket TTS english (2026-10, 6 layers) with the predefined voice charles (male), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0244)"
 license = "CC-BY-4.0 (weights, Kyutai); voice state from VCTK speaker p254, CC BY 4.0 (CSTR, University of Edinburgh)"
 homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
 app = "voice"
@@ -368,7 +367,7 @@ speaker = 0
 
 [[models]]
 id = "pocket-tts-en-marius"
-description = "Kyutai Pocket TTS english (2026-10, 6 layers) with the predefined voice marius (male), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
+description = "Kyutai Pocket TTS english (2026-10, 6 layers) with the predefined voice marius (male), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0244)"
 license = "CC-BY-4.0 (weights, Kyutai); voice state from Kyutai's Unmute Voice Donation Project (Selfie.wav), CC0 (kyutai/tts-voices README)"
 homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
 app = "voice"
@@ -520,7 +519,7 @@ sha256 = "70d8ede707bb6c36bdd91c3d728b76378e61a991177cdcc7b65bee70dde5f5e7"
 
 [[models]]
 id = "qwen4-35b-a3b-gsq-iq3-xxs"
-description = "Qwen4-35B-A3B, ISTA-DASLab's GSQ-RCO IQ3_XXS (3.25 bits a weight, 14.03 GB on the GPU) with its n-gram table at Q8_0 as its second file, the challenger of the 16 GB profile (JAR-41, ADR-0071)"
+description = "Qwen4-35B-A3B, ISTA-DASLab's GSQ-RCO IQ3_XXS (3.25 bits a weight, 14.03 GB on the GPU) with its n-gram table at Q8_0 as its second file, the challenger of the 16 GB profile (JAR-41, ADR-0243)"
 license = "Apache-2.0"
 homepage = "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
 app = "language"
@@ -554,7 +553,7 @@ sha256 = "a9a7a9f782a7865bf7df063814d0c7914d4c726979c397f9bcad7bd8a79cc491"
 
 [[models]]
 id = "muse-glimmer-1.5-30b-q4-k-m"
-description = "Muse-Glimmer-1.5-30B, Q4_K_M (embeddings, output and attention at Q8_0), the 30B dense multimodal alternative beside Qwen4-35B-A3B (JAR-467, ADR-0117)"
+description = "Muse-Glimmer-1.5-30B, Q4_K_M (embeddings, output and attention at Q8_0), the 30B dense multimodal alternative beside Qwen4-35B-A3B (JAR-467, ADR-0242)"
 license = "Apache-2.0"
 homepage = "https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF"
 app = "language"
@@ -567,7 +566,7 @@ sha256 = "46f1b94507d91fe7ffe943504e99e6c82dd763ba7cb380de85d9f6cbca16719a"
 
 [[models]]
 id = "muse-glimmer-1.5-30b-mmproj"
-description = "Muse-Glimmer-1.5-30B vision projector, Q8_0 (JAR-467, ADR-0117)"
+description = "Muse-Glimmer-1.5-30B vision projector, Q8_0 (JAR-467, ADR-0242)"
 license = "Apache-2.0"
 homepage = "https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF"
 app = "vision"

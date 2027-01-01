@@ -2,7 +2,7 @@
 //!
 //! Only types, traits and the validation of those types live here. Every type that crosses the
 //! HUD boundary derives [`ts_rs::TS`]: `cargo test` regenerates the TypeScript
-//! bindings in the HUD (ADR-0006).
+//! bindings in the HUD (ADR-0247).
 //!
 //! Serialization conventions:
 //! - message enums are tagged with `type`, using the names of the spec
@@ -22,7 +22,7 @@
 //! let command: Command = serde_json::from_str(r#"{"type":"status"}"#)?;
 //! assert_eq!(command, Command::Status);
 //!
-//! // Unknown fields are refused (ADR-0007).
+//! // Unknown fields are refused (ADR-0240).
 //! let extra = r#"{"type":"turn.interrupt","turnId":"t1","x":1}"#;
 //! assert!(serde_json::from_str::<Command>(extra).is_err());
 //! # Ok::<(), serde_json::Error>(())

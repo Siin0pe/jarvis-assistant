@@ -1,4 +1,4 @@
-//! The core tool that links an account Jarvis knows (ADR-0134): « lis mes
+//! The core tool that links an account Jarvis knows (ADR-0238): « lis mes
 //! mails » with no mailbox linked. `connections.link` takes an account of the
 //! catalogue (for example mail, calendar, files, spreadsheets, documents,
 //! slides), never an address. The gate asks it on a card whatever the tool's permission
@@ -32,7 +32,7 @@ const NOT_LINKABLE: &str = "Not run: this account is already linked, or cannot b
      offered.";
 
 /// The arguments of `connections.link`, parsed strictly: the model's output
-/// is untrusted (ADR-0007).
+/// is untrusted (ADR-0239).
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct LinkArgs {
@@ -277,7 +277,7 @@ fn linked(name: &str, note: &str) -> String {
 }
 
 /// The label of the card's account-link button when `plan` asks to link one
-/// account alone (ADR-0134), from its service's description.
+/// account alone (ADR-0238), from its service's description.
 pub(crate) fn link_label(
     plan: &jarvis_protocol::ToolPlan,
     known: &KnownServices,

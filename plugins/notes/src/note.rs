@@ -7,7 +7,7 @@ use unicode_normalization::char::is_combining_mark;
 
 use crate::error::NotesError;
 
-/// The most notes kept, proposed (ADR-0139).
+/// The most notes kept, proposed (ADR-0237).
 pub const MAX_NOTES: usize = 500;
 /// The longest note, in characters: a mail template's, proposed.
 pub(crate) const TEXT_MAX_CHARS: usize = 4000;

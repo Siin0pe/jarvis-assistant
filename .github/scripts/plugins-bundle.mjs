@@ -1,7 +1,7 @@
-// The plugins the installers ship (ADR-0077): their programs, built
+// The plugins the installers ship (ADR-0240): their programs, built
 // in release by the workflow, become Tauri sidecars, and their folders
 // (manifest and skills) resources under `plugins/`, the folder the
-// application reads (ADR-0060). Then the built installer is listed, and the
+// application reads (ADR-0237). Then the built installer is listed, and the
 // release fails when a shipped plugin is missing from it: what is checked is
 // what was produced, not the configuration.
 //
@@ -15,7 +15,7 @@
 //       lists the installer and fails on a missing plugin file
 //
 // `tauri.conf.json` itself names no plugin: the CI builds of a pull request
-// build no program for it (like the model server, ADR-0070).
+// build no program for it (like the model server, ADR-0242).
 
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -46,7 +46,7 @@ export const PLUGINS = resolve(dirname(fileURLToPath(import.meta.url)), "..", ".
  * The shipped plugins, as their manifests name them. A folder with no
  * manifest fails: the installer would ship a plugin the application refuses.
  * So does a plugin that requires one not shipped: it could never be turned
- * on (ADR-0095). A shipped plugin whose manifest keeps a `${NAME}` placeholder
+ * on (ADR-0237). A shipped plugin whose manifest keeps a `${NAME}` placeholder
  * the build does not fill in is left out.
  */
 export async function shippedPlugins(root = PLUGINS, shipped = SHIPPED, env = process.env) {

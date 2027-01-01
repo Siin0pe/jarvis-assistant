@@ -5,7 +5,7 @@
   // to the project's releases, and « Vérifier automatiquement ». The section
   // only reads `update.state`, the first snapshot's version and
   // `CoreSettings.autoUpdateCheck`, and acts through `update.check`,
-  // `update.install` and `settings.update` (ADR-0005, ADR-0066). The beta
+  // `update.install` and `settings.update` (ADR-0247, ADR-0249). The beta
   // channel and « Installer au prochain redémarrage » are not shown: the
   // first is not offered, the second has no setting.
   import { untrack } from "svelte";

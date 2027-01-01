@@ -1,4 +1,4 @@
-//! Which models a first launch may download on the disk it has (ADR-0129):
+//! Which models a first launch may download on the disk it has (ADR-0243):
 //! one list, from the model the card proposes to the lightest, gives the
 //! model proposed, the ones refused and what blocks a step.
 

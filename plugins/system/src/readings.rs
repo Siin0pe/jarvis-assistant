@@ -95,7 +95,7 @@ pub fn machine() -> Result<String, SystemError> {
 }
 
 /// The open windows and programs, as the model reads them, and the names of
-/// the listed windows by `w<id>` (ADR-0112).
+/// the listed windows by `w<id>` (ADR-0239).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Programs {
     /// What the model reads.

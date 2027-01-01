@@ -1,4 +1,4 @@
-//! A request that needs a mailbox while none is linked (ADR-0134): Jarvis
+//! A request that needs a mailbox while none is linked (ADR-0238): Jarvis
 //! offers to link it, waits for the sign-in however long it takes, then goes
 //! on with the request in the same turn.
 

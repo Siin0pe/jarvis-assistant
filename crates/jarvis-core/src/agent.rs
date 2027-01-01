@@ -1,4 +1,4 @@
-//! [`AgentLoop`]: the agent loop, Jarvis's own (ADR-0003), behind the
+//! [`AgentLoop`]: the agent loop, Jarvis's own (ADR-0236), behind the
 //! [`Engine`] trait (spec §6.2).
 
 use std::sync::Arc;
@@ -186,7 +186,7 @@ impl Engine for AgentLoop {
     }
 }
 
-/// The servers online of the connections (ADR-0102): their tools beside
+/// The servers online of the connections (ADR-0238): their tools beside
 /// the plugins', reviewed by the same gate.
 #[async_trait]
 impl ServerHost for AgentLoop {

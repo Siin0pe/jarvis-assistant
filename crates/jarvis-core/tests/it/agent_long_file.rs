@@ -1,5 +1,5 @@
 //! A file too long for the request is read whole all the same, part by part,
-//! and Jarvis says itself when it did not read the end (ADR-0179).
+//! and Jarvis says itself when it did not read the end (ADR-0236).
 
 use crate::support::{attached, fakes, long_file};
 
@@ -483,7 +483,7 @@ impl ChatModel for SlowModel {
     }
 }
 
-/// The reads of a plan run side by side (ADR-0168): their parts do not, and
+/// The reads of a plan run side by side (ADR-0236): their parts do not, and
 /// each file's wait and progress come before its own result.
 #[tokio::test(start_paused = true)]
 async fn long_files_opened_side_by_side_are_read_one_after_the_other() {

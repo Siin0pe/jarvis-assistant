@@ -1,5 +1,5 @@
 //! The names of Google Sheets' tools that both the catalogue of Google's
-//! servers and the confirmation card read (ADR-0146).
+//! servers and the confirmation card read (ADR-0238).
 
 /// Reads a spreadsheet's title, which the card of a change names.
 pub(crate) const GET_SPREADSHEET: &str = "get_spreadsheet";

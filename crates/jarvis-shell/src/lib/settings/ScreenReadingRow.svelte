@@ -1,5 +1,5 @@
 <script lang="ts">
-  // « Lecture de l'écran » (`CoreSettings::screenReading`, ADR-0088): fast
+  // « Lecture de l'écran » (`CoreSettings::screenReading`, ADR-0242): fast
   // or precise, each with its measured time.
   import type { Send } from "../bridge/send";
   import type { CoreSettings } from "../protocol/CoreSettings";

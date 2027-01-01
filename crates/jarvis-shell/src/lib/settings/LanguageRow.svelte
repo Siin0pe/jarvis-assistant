@@ -4,7 +4,7 @@
   // `settings.update` at the revision read last, shown until the core reports
   // a newer one, and the settings are read again after it; a refusal leaves
   // the list on what the core holds. The list comes from `LANGUAGES`, the
-  // protocol's single declaration (ADR-0175).
+  // protocol's single declaration (ADR-0248).
   import type { Send } from "../bridge/send";
   import { LANGUAGES } from "../i18n";
   import type { Lang } from "../protocol/Lang";

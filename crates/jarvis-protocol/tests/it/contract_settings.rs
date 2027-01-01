@@ -62,7 +62,7 @@ fn core_settings_recognize_with_the_light_model_by_default() {
 #[test]
 fn core_settings_read_the_screen_fast_or_precisely_and_nothing_else() {
     // The projector runs on the graphics card: the default reads precisely
-    // (ADR-0117).
+    // (ADR-0242).
     let value = serde_json::to_value(CoreSettings::default()).unwrap();
     assert_eq!(value["screenReading"], "precise");
     let mut value = value;

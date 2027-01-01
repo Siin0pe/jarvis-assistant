@@ -26,18 +26,18 @@ plan: ToolPlan,
 always: AlwaysOffer, 
 /**
  * Whether a « oui » said aloud answers the card. Never when the voice
- * cannot say the announcement whole, spaces aside (ADR-0156), nor for a
- * card that adds a connection (ADR-0105) or teaches a procedure (ADR-0183).
+ * cannot say the announcement whole, spaces aside (ADR-0251), nor for a
+ * card that adds a connection (ADR-0238) or teaches a procedure (ADR-0246).
  * For the other cards: without
- * text from outside, always; after it (ADR-0030), only for steps that stay
+ * text from outside, always; after it (ADR-0240), only for steps that stay
  * on the computer, said in one sentence, and once Jarvis has said that
  * sentence aloud, which the core checks: the « oui » then answers what the
- * user heard (ADR-0106). Otherwise the « oui » is given on screen.
+ * user heard (ADR-0251). Otherwise the « oui » is given on screen.
  */
 spokenYes: boolean, 
 /**
  * The label of the account-link button: set by the gate when its one
- * call to validate is the core's `connections.link` (ADR-0134), so the
+ * call to validate is the core's `connections.link` (ADR-0238), so the
  * card's buttons say what they do.
  */
 links: Localized | null, };

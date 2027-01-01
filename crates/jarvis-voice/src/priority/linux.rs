@@ -3,7 +3,7 @@
 //! starts from a raised one (ONNX Runtime's pool) is raised too.
 //!
 //! A thread without `CAP_SYS_NICE` cannot lower its nice value itself: it
-//! asks rtkit over D-Bus, as PipeWire does (ADR-0034), then falls back on
+//! asks rtkit over D-Bus, as PipeWire does (ADR-0244), then falls back on
 //! what its `RLIMIT_NICE` allows.
 
 use std::io;

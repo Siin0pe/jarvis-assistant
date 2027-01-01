@@ -40,7 +40,7 @@ impl MemoryControl for Orchestrator {
                         Ok("The preference was remembered.".to_owned())
                     }
                     // The user turned the memory off: nothing is kept, and neither
-                    // the model nor the receipt (ADR-0132) may say it was.
+                    // the model nor the receipt (ADR-0239) may say it was.
                     Ok(false) => Err("the memory is off: nothing was remembered".to_owned()),
                     Err(err) => {
                         // No content in the log (ENF-10).

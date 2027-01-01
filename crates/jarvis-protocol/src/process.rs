@@ -1,5 +1,5 @@
-//! How a child process of Jarvis ended: `llama-server` (ADR-0013) or a
-//! plugin's MCP server (ADR-0046).
+//! How a child process of Jarvis ended: `llama-server` (ADR-0242) or a
+//! plugin's MCP server (ADR-0237).
 
 use std::fmt;
 
@@ -12,7 +12,7 @@ pub struct ProcessExit {
     /// The exit status, such as `exit status: 3`: safe to log.
     pub status: String,
     /// The last non-empty line of the error output, if any. It may hold user
-    /// content (ADR-0013): it may be shown to the user (the model's `down`
+    /// content (ADR-0242): it may be shown to the user (the model's `down`
     /// reason, a plugin's `failed` one), never logged.
     pub last_error_line: Option<String>,
 }

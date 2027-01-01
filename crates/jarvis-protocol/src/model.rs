@@ -20,7 +20,7 @@ use crate::ids::ModelProfileId;
 #[ts(export)]
 pub enum ProfileOrigin {
     /// Installed from the catalogue (`models.lock`): its files are read from
-    /// `<data>/models/<id>/` (ADR-0071).
+    /// `<data>/models/<id>/` (ADR-0243).
     Catalogue {
         /// The `models.lock` id of the language model.
         model_id: String,
@@ -74,14 +74,14 @@ impl ProfileOrigin {
 }
 
 /// One rung of the language model catalogue the onboarding proposes from
-/// ([ADR-0071]): a profile and the size of the card it is for.
+/// ([ADR-0243]): a profile and the size of the card it is for.
 ///
 /// The catalogue chose each tier's model to fit a card of this size at a
 /// 32k context with vision; the memory left is its margin for the desktop.
 /// The rungs are read from `models.lock`, never written in the journey's
 /// code; a tier whose entries the manifest lacks is not proposed.
 ///
-/// [ADR-0071]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0071-language-model-installed-at-first-start.md
+/// [ADR-0243]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0243-models.md
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CatalogueTier {
     /// The profile of the tier, `4gb` to `32gb`.
@@ -110,11 +110,11 @@ pub enum ModelStrength {
     MostCapable,
     /// A newer and faster model for a 16 GB card: Qwen4-35B-A3B at 3.25
     /// bits, ISTA-DASLab's GSQ-RCO `IQ3_XXS`, about 3 B parameters active a
-    /// token where the 27B is dense (ADR-0087).
+    /// token where the 27B is dense.
     FastLarge,
     /// A 30B dense multimodal alternative beside Qwen4-35B-A3B:
     /// Muse-Glimmer-1.5-30B `Q4_K_M` with its `Q8_0` vision projector
-    /// (ADR-0117).
+    /// (ADR-0242).
     DenseCapable,
 }
 
@@ -203,7 +203,7 @@ pub const LOCAL_MODEL_SERVER: &str = "http://127.0.0.1:8080";
 pub const CATALOGUE_CONTEXT: u32 = 32_768;
 
 /// The « 128k » of the context setting, which Automatic takes when the card
-/// holds it (ADR-0141).
+/// holds it (ADR-0242).
 pub const LARGE_CONTEXT: u32 = 4 * CATALOGUE_CONTEXT;
 
 impl ModelProfile {

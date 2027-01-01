@@ -2,7 +2,7 @@
 //! tool that reaches someone: a recipient, a guest. It comes from the user, typed or
 //! said aloud, or from a tool (the mail to answer). The context of a request,
 //! what Jarvis remembers included, does not give one: it is no word the user
-//! says now (ADR-0221). What the model
+//! says now (ADR-0240). What the model
 //! writes while it answers does not count: it filled in `test@example.com`
 //! (JAR-489). An earlier answer does: the user read the address there and
 //! went on (« celle avec un u »), and the results of that turn's tools are

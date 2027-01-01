@@ -1,5 +1,5 @@
 //! What the voice says of a confirmation card's question, and whether it says
-//! all of it: a spoken « oui » answers only a question said whole (ADR-0156).
+//! all of it: a spoken « oui » answers only a question said whole (ADR-0251).
 
 use jarvis_protocol::Lang;
 

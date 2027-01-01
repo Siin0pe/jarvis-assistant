@@ -42,7 +42,7 @@ pub use status::CoreStatus;
 // `name()`: the command's `type` on the wire (`memory.list`), read from each variant's `rename`;
 // it names a command in an error or a log line without its arguments, which may be private.
 #[wire_name(get = "name")]
-// Unknown fields are refused (ADR-0007 §6). ts-rs does not read `deny_unknown_fields` on an enum
+// Unknown fields are refused (ADR-0240). ts-rs does not read `deny_unknown_fields` on an enum
 // (`no-serde-warnings` keeps it quiet); serde applies it, except on unit variants (`status`…),
 // whose extra fields are ignored: they carry no data, so nothing can be smuggled through them.
 #[serde(tag = "type", rename_all_fields = "camelCase", deny_unknown_fields)]
@@ -59,7 +59,7 @@ pub enum Command {
     /// Only typed text and the paths of files: the core builds the other
     /// [`UserInput`](crate::UserInput) sources itself (voice from `voice.final`, action from
     /// `tool.run`, notice from a plugin), so the HUD or the CLI can never pass a request off as a
-    /// plugin's or as Jarvis's own words (ADR-0007 §6).
+    /// plugin's or as Jarvis's own words (ADR-0239).
     #[serde(rename = "turn.submit")]
     TurnSubmit {
         /// The request, as typed; empty when files are sent alone.
@@ -183,7 +183,7 @@ pub enum Command {
     /// read the gate lets run unseen runs outside any turn and answers
     /// [`CommandOutcome::ToolAnswered`]; any other call starts a turn
     /// (`UserInput::Action`), judged by the gate like any call. The HUD
-    /// sets `pluginId` itself: the tool must belong to it (ADR-0093).
+    /// sets `pluginId` itself: the tool must belong to it (ADR-0237).
     #[serde(rename = "tool.run")]
     ToolRun {
         /// The plugin that owns the button.
@@ -297,7 +297,7 @@ pub enum Command {
     HistoryList {
         /// Text searched in each session's preview only: the first 120
         /// characters of its first request, case-insensitive for ASCII.
-        /// Later requests and the answers are not searched (ADR-0012).
+        /// Later requests and the answers are not searched (ADR-0246).
         #[serde(deserialize_with = "crate::required::option")]
         query: Option<String>,
         /// `None` for the first page; then the `next` of the previous answer.
@@ -399,10 +399,10 @@ pub enum Command {
         enabled: bool,
     },
     /// The computer's screens, and the sizes Jarvis can take on each, for
-    /// the settings « Affichage » (ADR-0136).
+    /// the settings « Affichage » (ADR-0247).
     #[serde(rename = "display.screens")]
     DisplayScreens,
-    /// Where the first-launch journey stands (ADR-0072).
+    /// Where the first-launch journey stands.
     #[serde(rename = "onboarding.get")]
     OnboardingGet,
     /// Moves the journey: back at any time, forward one step when accepted.
@@ -420,7 +420,7 @@ pub enum Command {
     #[serde(rename = "onboarding.restart")]
     OnboardingRestart,
     /// Records the models folder picked on the first launch
-    /// (`modelsFolder`, ADR-0128) after checking it can hold the downloads.
+    /// (`modelsFolder`, ADR-0243) after checking it can hold the downloads.
     /// Answered with the updated journey state when the folder changed,
     /// `accepted` when it is the one already in use.
     #[serde(rename = "onboarding.models_folder")]
@@ -434,11 +434,11 @@ pub enum Command {
         /// Which folder.
         folder: JarvisFolder,
     },
-    /// List the connections to MCP servers online (ADR-0102), each with
+    /// List the connections to MCP servers online (ADR-0238), each with
     /// where it stands.
     #[serde(rename = "connection.list")]
     ConnectionList,
-    /// List the catalogue (ADR-0104): the servers online Jarvis knows,
+    /// List the catalogue (ADR-0238): the servers online Jarvis knows,
     /// each with what it can read and change and how its sign-in works.
     #[serde(rename = "connection.catalogue")]
     ConnectionCatalogue,
@@ -450,7 +450,7 @@ pub enum Command {
         /// The address of its MCP endpoint.
         url: ConnectionUrl,
     },
-    /// Look for a service's MCP server (ADR-0140): Jarvis's catalogue, then
+    /// Look for a service's MCP server (ADR-0238): Jarvis's catalogue, then
     /// the public registry, which receives the service's name alone. Each
     /// server is asked in MCP before it is given; nothing is recorded and no
     /// browser opens.

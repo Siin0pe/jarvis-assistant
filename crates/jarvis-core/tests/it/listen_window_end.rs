@@ -1,6 +1,6 @@
 //! The end of a listening window, on tokio's paused clock: « Jarvis »
 //! said alone awaits no transcript (the wake word is read from it,
-//! ADR-0080), and an utterance started in the window that gives none (a
+//! ADR-0245), and an utterance started in the window that gives none (a
 //! cough, a breath, Jarvis's echo) still ends in rest. An utterance that
 //! goes on after a pause once the window ended, or that a shortcut caught
 //! under way, is heard. Awake, Jarvis never drops a request while showing

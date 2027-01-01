@@ -1,6 +1,6 @@
 //! The answer a plugin waits for (`ToolResult::awaits`), read from the
 //! conversation: until its tool is called, what the model says of the user's
-//! answer is not taken as done (JAR-478, ADR-0155).
+//! answer is not taken as done (JAR-478, ADR-0237).
 
 use std::collections::HashMap;
 use std::sync::Arc;

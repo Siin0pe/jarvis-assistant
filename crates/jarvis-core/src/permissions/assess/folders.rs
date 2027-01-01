@@ -1,8 +1,8 @@
-//! Rule 1's folders (ADR-0028): whether a canonical path is in Jarvis's
-//! data folder, its installation folder (ADR-0077) or a folder the user
+//! Rule 1's folders (ADR-0240): whether a canonical path is in Jarvis's
+//! data folder, its installation folder (ADR-0240) or a folder the user
 //! forbids, refused, or in a protected folder, asked. A call that changes something is judged the same way on a
 //! folder that holds one of them, as deleting or moving it takes them along
-//! (ADR-0054).
+//! (ADR-0240).
 //!
 //! Names are compared by the Unicode canonical caseless match (Unicode
 //! §3.13): two names match when `NFD(casefold(NFD(name)))` is the same.
@@ -55,18 +55,18 @@ pub(in crate::permissions) struct Folders<'a> {
     /// Jarvis's data folder: a path in it is refused, whatever the answer.
     pub(in crate::permissions) data: &'a FolderKey,
     /// Jarvis's models folder: refused like the data folder, even absent
-    /// (ADR-0128).
+    /// (ADR-0243).
     pub(in crate::permissions) models: &'a FolderKey,
     /// The installation's folders, where the programs and the plugins'
     /// manifests read at the next start are: refused like the data folder
-    /// (ADR-0077).
+    /// (ADR-0240).
     pub(in crate::permissions) installation: &'a [FolderKey],
     /// The folders the user forbids: a path in one is refused, never asked.
     pub(in crate::permissions) forbidden: &'a [FolderKey],
     /// The protected folders: a path in one is asked, every time.
     pub(in crate::permissions) protected: &'a [FolderKey],
     /// Whether the user lets Jarvis delete a folder that is not empty
-    /// (`PermissionSettings::folder_deletion`, ADR-0130).
+    /// (`PermissionSettings::folder_deletion`, ADR-0239).
     pub(in crate::permissions) filled_deletion: bool,
 }
 
@@ -312,7 +312,7 @@ mod tests {
     #[test]
     fn the_installation_folder_is_refused_like_the_data_folder() {
         // A manifest there is read at the next start: whoever writes it
-        // chooses what runs without a card (ADR-0060, ADR-0077).
+        // chooses what runs without a card (ADR-0237, ADR-0240).
         assert_eq!(
             place("/Apps/JARVIS/plugins/files/jarvis-plugin.toml"),
             inside(INSTALLATION)

@@ -1,4 +1,4 @@
-//! Non-blocking turn interruption (ADR-0165): a new request starts at once
+//! Non-blocking turn interruption (ADR-0241): a new request starts at once
 //! even when the interrupted engine refuses to finish, `turn.ended` fires
 //! exactly once before the next `turn.started`, late writes/results/cards/
 //! measures/speech from the closed turn are ignored, and profile switches,
@@ -443,7 +443,7 @@ async fn late_text_tool_result_and_measures_from_closed_turn_are_ignored() {
     assert_eq!(measures.context_used_tokens, 150);
 }
 
-/// A result of the call `id`, with its receipt (ADR-0132).
+/// A result of the call `id`, with its receipt (ADR-0239).
 fn with_receipt(id: &str, receipt: &str) -> EngineEvent {
     EngineEvent::ToolResult {
         result: ToolResult {

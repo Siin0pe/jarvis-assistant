@@ -13,7 +13,7 @@ use crate::event::EventEnvelope;
 
 /// One line on the named pipe.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-// Unknown fields are refused (ADR-0007 §6); every variant has fields, so
+// Unknown fields are refused (ADR-0240); every variant has fields, so
 // serde applies `deny_unknown_fields` to all of them.
 #[serde(
     tag = "kind",

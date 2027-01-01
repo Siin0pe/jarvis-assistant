@@ -1,4 +1,4 @@
-//! The composition root (ADR-0022): the shell reads the
+//! The composition root (ADR-0235): the shell reads the
 //! configuration and the storage, builds the model server, and plugs the
 //! adapters into the core's ports to make one [`Jarvis`].
 //!
@@ -79,7 +79,7 @@ pub struct Jarvis {
     autostart_asked: bool,
     /// Every record in `config.toml`.
     store: Arc<ConfigStore>,
-    /// The shell's Fluent catalogues (ADR-0175).
+    /// The shell's Fluent catalogues (ADR-0248).
     catalogues: Arc<Catalogues>,
     bus: EventBus,
     profiles: Arc<ProfileManager>,
@@ -176,8 +176,7 @@ impl Jarvis {
         let recorded = connections::recorded(&config)?;
         let (mut settings, saved_profiles) = config.into_parts();
         // A choice written in the file; a first start seeds the catalogue
-        // without writing one, so the journey still records the user's
-        // (ADR-0072).
+        // without writing one, so the journey still records the user's.
         let profile_chosen = saved_profiles.active.is_some();
         let chosen_profile = saved_profiles.active.clone();
         let builtin_catalogue = saved_profiles.profiles.is_empty();
@@ -356,7 +355,7 @@ impl Jarvis {
             voice: &voice,
         });
         // The first-launch screen reads the models folder and checks a new
-        // one before any download (ADR-0129).
+        // one before any download (ADR-0243).
         journey
             .onboarding
             .set_models_location(Arc::new(models_location::ShellModelsLocation::new(
@@ -511,12 +510,12 @@ impl Jarvis {
             .await;
         // The card's memory, for context sizing and the brought-model
         // warning, and on a first launch the recognition model the processor
-        // gets (ADR-0114).
+        // gets (ADR-0243).
         self.onboarding
             .apply_machine(&self.profiles, &self.orchestrator)
             .await;
         // The models folder the first-launch screen shows, and the space its
-        // disk has for the proposed profile's downloads (ADR-0129).
+        // disk has for the proposed profile's downloads (ADR-0243).
         self.onboarding.refresh_models_folder().await;
         // The relays run as long as the server and the voice publish.
         drop(self.orchestrator.relay_model_health(self.server.as_ref()));
@@ -538,7 +537,7 @@ impl Jarvis {
             &self.bus,
             Arc::clone(&self.onboarding) as Arc<dyn LanguageGate>,
         );
-        // And the recognition model chosen in the settings (ADR-0100).
+        // And the recognition model chosen in the settings (ADR-0244).
         Arc::clone(&self.recognition).follow(&self.bus, Arc::clone(&self.models));
         self.profiles
             .follow_context_size(&self.bus, self.settings.context_size);

@@ -16,7 +16,7 @@
  * `{ from, to, reason }`, plus `confirm: true` while the edge awaits a
  * decision (see the header). `jarvis-core` depends on `jarvis-protocol` only, so
  * an adapter crate never reaches the use cases (AGENTS.md, « Ports and
- * adapters »; ADR-0003). An entry is removed when the
+ * adapters »; ADR-0235). An entry is removed when the
  * dependency it names is gone.
  */
 export const ALLOWED = [
@@ -24,7 +24,7 @@ export const ALLOWED = [
   { from: "jarvis-core", to: "jarvis-protocol", reason: "the core depends on the protocol only: its needs are traits there" },
   { from: "jarvis-storage", to: "jarvis-protocol", reason: "adapter: implements the stores of the protocol" },
   { from: "jarvis-model", to: "jarvis-protocol", reason: "adapter: implements `ModelServer` and `ChatModel`" },
-  { from: "jarvis-model", to: "jarvis-process", reason: "shared OS child-process supervision for llama-server (agreed 2026-12-20, ADR-0074)" },
+  { from: "jarvis-model", to: "jarvis-process", reason: "shared OS child-process supervision for llama-server (agreed 2026-12-20)" },
   { from: "jarvis-process", to: "jarvis-protocol", reason: "the exit shared with the plugins' MCP port (`ProcessExit`)" },
   { from: "jarvis-plugins", to: "jarvis-protocol", reason: "adapter: implements `McpLauncher`" },
   { from: "jarvis-plugins", to: "jarvis-process", reason: "starts a plugin's MCP server as a child process" },
@@ -32,8 +32,8 @@ export const ALLOWED = [
   { from: "jarvis-voice", to: "jarvis-protocol", reason: "adapter: implements `VoiceLink` and consumes `VoiceModels`" },
   { from: "jarvis-cli", to: "jarvis-protocol", reason: "the wire types of the local pipe" },
   { from: "jarvis-bench", to: "jarvis-protocol", reason: "the languages and engine types it measures" },
-  { from: "jarvis-bench", to: "jarvis-voice", reason: "development composition root that measures the real voice chain (agreed 2026-12-20, ADR-0074)" },
-  { from: "jarvis-bench", to: "jarvis-models", reason: "development composition root that wires `ManifestVoiceModels` and speaks `models.lock` samples (agreed 2026-12-20, ADR-0074)" },
+  { from: "jarvis-bench", to: "jarvis-voice", reason: "development composition root that measures the real voice chain (agreed 2026-12-20)" },
+  { from: "jarvis-bench", to: "jarvis-models", reason: "development composition root that wires `ManifestVoiceModels` and speaks `models.lock` samples (agreed 2026-12-20)" },
   { from: "jarvis-echo", to: "jarvis-protocol", reason: "the test plugin's manifest and notices" },
   { from: "jarvis-reminders", to: "jarvis-protocol", reason: "the plugin's notices and manifest types" },
   { from: "jarvis-files", to: "jarvis-protocol-derive", reason: "its tools' names written once, read by the list and the dispatch" },
@@ -54,10 +54,10 @@ export const ALLOWED = [
   { from: "jarvis-outlook", to: "jarvis-plugin-kit", reason: "stdio start" },
   { from: "jarvis-google", to: "jarvis-protocol", reason: "the account tokens and protocol types of its tools" },
   { from: "jarvis-google", to: "jarvis-plugin-kit", reason: "stdio start" },
-  { from: "jarvis-system", to: "jarvis-desktop", reason: "the battery, the volume and the applications, the same on every system (ADR-0137)" },
+  { from: "jarvis-system", to: "jarvis-desktop", reason: "the battery, the volume and the applications, the same on every system (ADR-0235)" },
   { from: "jarvis-system", to: "jarvis-spoken", reason: "names compared as they are heard, shared with the files plugin" },
   { from: "jarvis-files", to: "jarvis-spoken", reason: "names compared as they are heard, shared with the system plugin" },
-  { from: "jarvis-screen", to: "jarvis-desktop", reason: "the open windows, to look past Jarvis's own when it hides the screen (ADR-0147)" },
+  { from: "jarvis-screen", to: "jarvis-desktop", reason: "the open windows, to look past Jarvis's own when it hides the screen (ADR-0235)" },
   { from: "jarvis-office", to: "jarvis-ooxml", reason: "reads and writes the closed files of Word, PowerPoint and Excel" },
   { from: "jarvis-study", to: "jarvis-ooxml", reason: "reads a course's .docx and .pptx" },
   { from: "jarvis-files", to: "jarvis-plugin-kit", reason: "atomic write of its journal, data folder and stdio start" },
@@ -68,9 +68,9 @@ export const ALLOWED = [
   { from: "jarvis-study", to: "jarvis-protocol", reason: "the answer the quiz waits for" },
   { from: "jarvis-weather", to: "jarvis-plugin-kit", reason: "stdio start" },
   { from: "jarvis-weather", to: "jarvis-protocol", reason: "the reading and the notice it pushes" },
-  { from: "jarvis-websearch", to: "jarvis-protocol", reason: "the language the model gives a search (`Lang`, ADR-0208)" },
-  { from: "jarvis-notes", to: "jarvis-protocol", reason: "the names in MCP `_meta` for the permission card (`MCP_META_NAMES`, ADR-0112)" },
-  { from: "jarvis-system", to: "jarvis-protocol", reason: "the names in MCP `_meta` for the permission card (`MCP_META_NAMES`, ADR-0112)" },
+  { from: "jarvis-websearch", to: "jarvis-protocol", reason: "the language the model gives a search (`Lang`, ADR-0236)" },
+  { from: "jarvis-notes", to: "jarvis-protocol", reason: "the names in MCP `_meta` for the permission card (`MCP_META_NAMES`, ADR-0239)" },
+  { from: "jarvis-system", to: "jarvis-protocol", reason: "the names in MCP `_meta` for the permission card (`MCP_META_NAMES`, ADR-0239)" },
   { from: "jarvis-office", to: "jarvis-protocol", reason: "refuses invisible and reordering characters on Excel cell arguments (`reorders_text`, `is_invisible`)" },
   { from: "jarvis-shell", to: "jarvis-core", reason: "the composition root assembles the core" },
   { from: "jarvis-shell", to: "jarvis-model", reason: "the composition root wires the model adapter" },

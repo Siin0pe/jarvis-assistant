@@ -1,4 +1,4 @@
-//! Local MCP servers over stdio (ADR-0181): a program the user added, run
+//! Local MCP servers over stdio (ADR-0238): a program the user added, run
 //! without a shell, with the environment reduced to the MCP SDK's list plus
 //! the variables they gave, its own folder first in `PATH`. Its error output
 //! is never logged, and it gets neither notices nor elicitation.

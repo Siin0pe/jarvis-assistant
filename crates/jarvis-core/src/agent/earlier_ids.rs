@@ -1,7 +1,7 @@
 //! Identifiers given in an earlier request of the conversation:
-//! - online accounts (ADR-0180): only `id` values from JSON results, in server
+//! - online accounts (ADR-0239): only `id` values from JSON results, in server
 //!   order, serving lookups only;
-//! - built-in plugins with trusted output (ADR-0184): `{id: name}` pairs from
+//! - built-in plugins with trusted output (ADR-0239): `{id: name}` pairs from
 //!   `_meta["jarvis/names"]`, kept in memory by call id and pruned to the
 //!   current history; a change using one asks a confirmation card naming the
 //!   object.
@@ -15,11 +15,11 @@ use jarvis_protocol::{PluginId, ToolCallId, Turn};
 use serde_json::{Map, Value};
 
 /// Begins a past result of an online account that holds ids; no other text
-/// of a past call does (ADR-0180).
+/// of a past call does (ADR-0239).
 const EARLIER: &str = "Done. Ids it gave, in its order, to read again only: ";
 
 /// Begins a past result of a built-in plugin that holds `{id: name}` pairs
-/// (ADR-0184); distinct from [`EARLIER`], which stays read-only.
+/// (ADR-0239); distinct from [`EARLIER`], which stays read-only.
 const EARLIER_NAMED: &str = "Done. Ids and names from earlier (list again for current details): ";
 
 /// The key that holds an object's own id.
@@ -27,7 +27,7 @@ const ID: &str = "id";
 
 /// Object names returned by built-in plugins' successful calls with trusted
 /// output, kept in memory by [`ToolCallId`] and pruned to the current
-/// conversation history on each turn (ADR-0184).
+/// conversation history on each turn (ADR-0239).
 #[derive(Debug, Default)]
 pub(crate) struct CallNames {
     entries: HashMap<ToolCallId, Arc<BTreeMap<String, String>>>,
@@ -59,7 +59,7 @@ impl CallNames {
 }
 
 /// The latest `{id: name}` replayed from earlier turns, by plugin and id
-/// (ADR-0184). Recorded in chronological order so a later rename replaces an
+/// (ADR-0239). Recorded in chronological order so a later rename replaces an
 /// older name rather than erasing it.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(crate) struct ReplayedNames {
@@ -91,7 +91,7 @@ pub(super) fn given(text: &str, max: usize) -> Option<String> {
 
 /// Whole `(id, name)` pairs of a built-in plugin's past result that fit in
 /// `max` bytes of JSON, preceded by [`EARLIER_NAMED`]; returns the formatted
-/// tool text and the kept pairs, or `None` when none fits (ADR-0184).
+/// tool text and the kept pairs, or `None` when none fits (ADR-0239).
 pub(super) fn given_named(
     names: &BTreeMap<String, String>,
     max: usize,
@@ -131,13 +131,13 @@ pub(super) fn given_named(
 }
 
 /// Whether `text` gives the read-only ids of an online account's earlier
-/// request (ADR-0180).
+/// request (ADR-0239).
 pub(super) fn are_in(text: &str) -> bool {
     text.starts_with(EARLIER)
 }
 
 /// Whether `text` gives the `{id: name}` pairs of a built-in plugin's earlier
-/// request (ADR-0184).
+/// request (ADR-0239).
 pub(super) fn are_named_in(text: &str) -> bool {
     text.starts_with(EARLIER_NAMED)
 }

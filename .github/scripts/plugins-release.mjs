@@ -1,4 +1,4 @@
-// The plugins' packages and their signed list (ADR-0138): one `.zip` per
+// The plugins' packages and their signed list (ADR-0249): one `.zip` per
 // plugin and per system, and `plugins.json`, which `tauri signer sign` signs.
 // `plugins-release.yml` publishes them; the CI of a pull request builds and
 // checks them with a throwaway key (`.github/actions/plugin-packages`).

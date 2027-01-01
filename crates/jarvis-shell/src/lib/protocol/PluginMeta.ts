@@ -12,7 +12,7 @@ export type PluginMeta = {
  */
 id: PluginId, 
 /**
- * Name shown in the HUD, in each language (ADR-0175); the model reads
+ * Name shown in the HUD, in each language (ADR-0248); the model reads
  * the English one. A manifest may write one English string.
  */
 name: Localized, 
@@ -44,7 +44,7 @@ permissions: Array<PluginPermission>,
 hosts: Array<string>, 
 /**
  * The plugins it needs, as `jarvis.office`: turning it on turns them
- * on, turning one of them off turns it off (ADR-0095).
+ * on, turning one of them off turns it off (ADR-0237).
  */
 requires: Array<PluginId>, 
 /**

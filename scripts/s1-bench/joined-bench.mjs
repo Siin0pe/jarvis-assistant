@@ -1,5 +1,5 @@
 // What the model does with a request that goes on after a pause (JAR-423,
-// ADR-0133): the calls it makes when the rest is joined to the request, with
+// ADR-0245): the calls it makes when the rest is joined to the request, with
 // or without the cut start in the history, and when the rest replaces it. The
 // request is cut in its middle, complete then taken back (« non, plutôt… »),
 // complete then followed by another one, or by someone else in the room.

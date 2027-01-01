@@ -1,4 +1,4 @@
-//! The connections (ADR-0102, ADR-0181): MCP servers online that Jarvis
+//! The connections (ADR-0238): MCP servers online that Jarvis
 //! reaches over Streamable HTTP and signs in to with the authorization of the
 //! MCP specification (OAuth 2.1), or local MCP servers the user added as a
 //! program over stdio.
@@ -6,7 +6,7 @@
 //! A connection is the user's data: its name and address or program are
 //! recorded in `config.toml`, its tokens and environment variable values in
 //! the system credential store. Its tools go through the same permission gate
-//! as a plugin's, and what they return is text from outside (ADR-0030).
+//! as a plugin's, and what they return is text from outside (ADR-0240).
 
 use icu_properties::CodePointSetData;
 use icu_properties::props::DefaultIgnorableCodePoint;
@@ -72,7 +72,7 @@ pub fn is_invisible(ch: char) -> bool {
 
 /// `raw` on one line and without reordering characters, trimmed, or `None`
 /// when it holds no visible character: a name a server gives an object for
-/// the permission card (ADR-0112, ADR-0145).
+/// the permission card (ADR-0239, ADR-0238).
 #[must_use]
 pub fn cleaned(raw: &str) -> Option<String> {
     let cleaned: String = raw

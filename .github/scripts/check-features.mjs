@@ -1,4 +1,4 @@
-// ADR-0164: every workspace crate that declares features builds with each of
+// ADR-0250: every workspace crate that declares features builds with each of
 // them alone, with none and with its defaults (`cargo hack --each-feature`,
 // cargo-hack 0.6.48). Two passes: the libraries and binaries alone, where no
 // development dependency can turn a missing feature on, then every target,

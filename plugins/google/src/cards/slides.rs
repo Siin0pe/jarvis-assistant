@@ -1,4 +1,4 @@
-//! Cards for Google Slides changes (ADR-0148): one sentence per translated
+//! Cards for Google Slides changes (ADR-0238): one sentence per translated
 //! action (`replace_in_slides`, `add_slide`), naming the presentation from
 //! the title Google gave and showing every character written. Replacing says
 //! that every occurrence changes, matching case. A call the card cannot show

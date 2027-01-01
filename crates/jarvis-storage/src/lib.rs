@@ -1,4 +1,4 @@
-//! Jarvis local storage (spec §6.6, ADR-0012): the data folder, the TOML
+//! Jarvis local storage (spec §6.6, ADR-0246): the data folder, the TOML
 //! configuration files, the SQLite database of sessions, turns and memory,
 //! the secrets kept in the system credential store, the logs, and the
 //! build's plugins (manifests and skills) read from disk.

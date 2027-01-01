@@ -205,7 +205,7 @@ language_table_ts!(
 /// A tool call requested by the model.
 ///
 /// `arguments` stays untyped here; a tool parses them into its own struct
-/// before anything runs (ADR-0007).
+/// before anything runs (ADR-0239).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
@@ -244,14 +244,14 @@ pub struct ToolResult {
     /// result is `done` or `failed`.
     pub outcome: ToolOutcome,
     /// How to undo what the tool did, when it can be undone (writes backed
-    /// up, ADR-0007): the HUD shows an "Annuler" button that sends
+    /// up, ADR-0239): the HUD shows an "Annuler" button that sends
     /// `tool.run`, and "annule" said aloud makes the model call it.
     pub undo: Option<Undo>,
     /// What the user is told of a call that changes something, in the turn's
     /// language, whatever the model says of it: what was done when `outcome`
     /// is `done` (« Rappel annulé »), the step that was not when it is
     /// another. The core alone writes it, from the tool's declaration; absent
-    /// for a call that changes nothing (ADR-0132).
+    /// for a call that changes nothing (ADR-0239).
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub receipt: Option<String>,
@@ -260,14 +260,14 @@ pub struct ToolResult {
     #[ts(optional)]
     pub awaits: Option<Awaits>,
     /// The date the call recorded, as a plugin words it in each language
-    /// (`_meta["jarvis/recorded"]`, ADR-0230). The core adds it to the
+    /// (`_meta["jarvis/recorded"]`, ADR-0236). The core adds it to the
     /// receipt of a built-in plugin and empties it before publishing the
     /// result.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub recorded: Option<Localized>,
     /// Names of the objects a successful result lists, by identifier
-    /// (`_meta["jarvis/names"]`, ADR-0112). The core keeps them for the turn
+    /// (`_meta["jarvis/names"]`, ADR-0239). The core keeps them for the turn
     /// and empties them before publishing the result.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -456,12 +456,12 @@ fn one_line_len(text: &str) -> usize {
 pub const MCP_META_TURN_ID: &str = "jarvis/turnId";
 
 /// Key of the MCP `_meta` field carrying the turn's language on every
-/// `tools/call` (`"fr"` or `"en"`, [`Lang::code`], ADR-0169).
+/// `tools/call` (`"fr"` or `"en"`, [`Lang::code`], ADR-0237).
 pub const MCP_META_LANG: &str = "jarvis/lang";
 
 /// Key of the MCP `_meta` field set to `true` on a `tools/call` whose card the
 /// user saw: a plugin's server may then answer a service's approval form for
-/// that call only (ADR-0122, JAR-728).
+/// that call only (ADR-0239, JAR-728).
 pub const MCP_META_ASKED: &str = "jarvis/asked";
 
 /// `_meta["jarvis/accounts"]`: the short tokens of a plugin's linked

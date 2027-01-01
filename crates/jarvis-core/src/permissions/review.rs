@@ -69,7 +69,7 @@ impl PermissionGate {
         let mut planned = Vec::with_capacity(assessed.len());
         let mut said = Vec::with_capacity(assessed.len());
         // Text from outside may be what asks for the deletion: the switch is
-        // not named then (ADR-0130).
+        // not named then (ADR-0239).
         let switch = facts
             .untrusted_sources
             .is_empty()
@@ -111,35 +111,35 @@ impl PlanGate for PermissionGate {
             .await;
         let (mut planned, mut said, mut reviewed) = self.sort(assessed, facts);
         // A procedure cannot be created or changed after text from outside
-        // (ADR-0183): refused without a card.
+        // (ADR-0246): refused without a card.
         untrusted::refuse_procedures_after_untrusted(
             &mut planned,
             &mut said,
             &mut reviewed,
             facts.untrusted_sources,
         );
-        // A step that follows text from outside asks a card (ADR-0030): the
+        // A step that follows text from outside asks a card (ADR-0240): the
         // model may be carrying out that text.
         untrusted::ask_core_steps_after_untrusted(&mut planned, facts.untrusted_sources);
         // A procedure always asks a card with its task and steps, with no
-        // « toujours », whatever the tool's permission (ADR-0183; « Jamais »
+        // « toujours », whatever the tool's permission (ADR-0246; « Jamais »
         // was already refused in `assess`).
         untrusted::ask_for_procedures(&mut planned, &mut said, facts.lang);
         // A change acting on an identifier read only in an earlier request
         // always asks a card naming the object, with no « toujours », whatever
-        // the tool's permission (ADR-0184; « Jamais » was already refused in
+        // the tool's permission (ADR-0239; « Jamais » was already refused in
         // `assess`).
         untrusted::ask_for_earlier_ids(&mut planned, facts.earlier_ids);
-        // A plugin left off turns on only on the user's « oui » (ADR-0099).
+        // A plugin left off turns on only on the user's « oui » (ADR-0237).
         plugins_card::ask_to_turn_on(&mut planned, facts);
-        // A connection is added only on the user's click (ADR-0105).
+        // A connection is added only on the user's click (ADR-0238).
         connections_card::ask_to_add(&mut planned, facts.found, facts.lang);
-        // A known account is linked only on the user's « oui » (ADR-0134).
+        // A known account is linked only on the user's « oui » (ADR-0238).
         connections_card::ask_to_link(&mut planned, &mut said, facts.lang, &self.inner.known);
         settings_card::word(&mut planned, facts);
         // Each step's server refuses what a card could not show, names an
         // online object known only by an id, without which the step is
-        // refused, and words its card (ADR-0145, JAR-728).
+        // refused, and words its card (ADR-0238, JAR-728).
         let cards = self
             .ask_sessions(
                 turn_id,
@@ -151,14 +151,14 @@ impl PlanGate for PermissionGate {
             )
             .await;
         // Every call of a connection, and every tool whose card declares its
-        // fields, is shown whole (ADR-0122).
+        // fields, is shown whole (ADR-0239).
         sending_card::word(&mut planned, &mut said, facts.lang, |call| {
             state.policy(call)
         });
         // The cards a session worded, a connection's or a prepared plugin's
-        // (ADR-0145, ADR-0146, ADR-0148, JAR-728).
+        // (ADR-0238, JAR-728).
         session_card::word(&mut planned, &mut said, cards, facts.lang);
-        // The object an id stands for is named (ADR-0112).
+        // The object an id stands for is named (ADR-0239).
         named_card::word(&mut planned, &mut said, facts);
         let announced = planned
             .iter()
@@ -324,12 +324,12 @@ impl PlanGate for PermissionGate {
     fn register(&self, plugin_id: &PluginId, tools: Vec<ToolPolicy>) {
         let Ok(()) = self.change(|state| {
             // Replaces the plugin's tools: one taken off its manifest keeps
-            // no policy (ADR-0053).
+            // no policy (ADR-0237).
             state.policies.retain(|(plugin, _), _| plugin != plugin_id);
             for mut tool in tools {
                 // A tool its manifest's check would refuse is left out, so it
-                // never runs (ADR-0053): the gate never judges a combination
-                // it cannot read (ADR-0116). A manifest is checked before it
+                // never runs (ADR-0237): the gate never judges a combination
+                // it cannot read (ADR-0239). A manifest is checked before it
                 // gets here (`validate`), so this only guards a tool built
                 // elsewhere.
                 if let Err(err) = ToolRules::check(&tool) {
@@ -362,7 +362,7 @@ impl PlanGate for PermissionGate {
 impl PermissionGate {
     /// Asks each step's server, through the [`ObjectReader`](super::ObjectReader)
     /// port, what it refuses, the name of the online object a validated step
-    /// acts on and what its card says (ADR-0145), bounded by [`TOOL_TIMEOUT`]
+    /// acts on and what its card says (ADR-0238), bounded by [`TOOL_TIMEOUT`]
     /// and `cancel` with no lock held. A step refused, or whose object cannot
     /// be named (or whose lookup tool is set to « Jamais »), is moved out of
     /// `planned`/`said` and into `reviewed`. Returns the card of each step
@@ -615,7 +615,7 @@ fn card_of(
 }
 
 /// Reads one step's online object name through `session`, bounded by
-/// [`TOOL_TIMEOUT`] and `cancel` with no lock held (ADR-0145).
+/// [`TOOL_TIMEOUT`] and `cancel` with no lock held (ADR-0238).
 async fn lookup_object(
     session: &dyn McpSession,
     turn_id: &TurnId,

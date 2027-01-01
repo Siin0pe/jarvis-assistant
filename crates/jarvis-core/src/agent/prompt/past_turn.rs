@@ -19,9 +19,9 @@ use super::request::request_parts;
 /// What a past call answered, as the model reads it: never what the tool
 /// gave, which is out of date, may be long, and would let an id or an
 /// address of an earlier turn pass for one read now (`tool_ids.rs`, `given.rs`).
-/// An online account's result keeps its ids alone, to read again (ADR-0180),
+/// An online account's result keeps its ids alone, to read again (ADR-0239),
 /// and a built-in plugin's trusted result keeps its `{id: name}` pairs
-/// (ADR-0184).
+/// (ADR-0239).
 pub(super) const RAN: &str = "Done.";
 
 /// The longest arguments of a past call given again, and the longest ids or
@@ -94,8 +94,8 @@ fn push_calls(
 }
 
 /// What `call` answered, as the model reads it again: the ids an online
-/// account gave (ADR-0180), the `{id: name}` pairs a built-in plugin's trusted
-/// call gave (ADR-0184), else [`RAN`].
+/// account gave (ADR-0239), the `{id: name}` pairs a built-in plugin's trusted
+/// call gave (ADR-0239), else [`RAN`].
 fn answered(
     call: &ToolCall,
     turn: &Turn,

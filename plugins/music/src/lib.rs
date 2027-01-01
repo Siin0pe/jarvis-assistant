@@ -3,7 +3,7 @@
 //! It drives the player the user already has open (Spotify, a browser…)
 //! through the media controls of the system, which need no account: play,
 //! pause, next, previous, and the title playing. It never looks for a song:
-//! the system's controls have no search (ADR-0158).
+//! the system's controls have no search (ADR-0235).
 //!
 //! ```
 //! let _server = jarvis_music::MusicServer::system();

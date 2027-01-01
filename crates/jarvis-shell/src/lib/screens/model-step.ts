@@ -1,6 +1,6 @@
-// The « Le modèle » step's view logic (ADR-0072): the catalogue as
+// The « Le modèle » step's view logic: the catalogue as
 // a list, the model the card proposes, the profile recorded, and the GGUF
-// file the user brings. Pure: the step only renders these (ADR-0005).
+// file the user brings. Pure: the step only renders these (ADR-0247).
 
 import type { CatalogueModel } from "../protocol/CatalogueModel";
 import type { CommandError } from "../protocol/CommandError";
@@ -41,7 +41,7 @@ export function proposedProfile(journey: OnboardingState): ModelProfileId | null
 }
 
 /**
- * The profile the step preselects, as ADR-0072 point 2 asks: the choice
+ * The profile the step preselects, as ADR-0247 asks: the choice
  * recorded in `config.toml` once there is one, the card's proposed tier
  * before (the first start's seeded profile is not a choice). Falls back to
  * the active profile when the card was not read, and to the first model of

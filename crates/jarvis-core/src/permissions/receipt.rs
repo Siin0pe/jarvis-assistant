@@ -1,5 +1,5 @@
 //! What the user is told of a call that changes something, once it ended
-//! (ADR-0132): « Rappel annulé : « appeler le garage » ». The words come from
+//! (ADR-0239): « Rappel annulé : « appeler le garage » ». The words come from
 //! the tool's declaration and the call the gate reviewed, never from the
 //! model's answer, so they hold when the answer is wrong.
 

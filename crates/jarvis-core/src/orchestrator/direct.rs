@@ -4,11 +4,11 @@
 //!
 //! « stop » cuts the voice and the turn (EF-05); the short intent request's
 //! `pause` pauses listening (EF-26);
-//! « oui » and « non » answer the card the running turn waits on (ADR-0010),
+//! « oui » and « non » answer the card the running turn waits on (ADR-0239),
 //! for the calls exactly as the card shows them;
-//! a « oui » the card does not take by voice is asked on screen (ADR-0030,
-//! ADR-0106, ADR-0156). Any other phrase over a card is a request for the
-//! model (ADR-0190), and so is any text typed.
+//! a « oui » the card does not take by voice is asked on screen (ADR-0240,
+//! ADR-0251). Any other phrase over a card is a request for the
+//! model (ADR-0251), and so is any text typed.
 //! A short ready-made phrase says what the user cannot see happen, in the
 //! language they spoke.
 

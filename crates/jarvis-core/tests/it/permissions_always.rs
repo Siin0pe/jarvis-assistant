@@ -1,7 +1,7 @@
 //! « Toujours »: set on a tool, it runs with no card; on a card, it sets the
-//! tool to « Toujours » (ADR-0084), only where the card offers it: after
+//! tool to « Toujours » (ADR-0239), only where the card offers it: after
 //! text from outside the card offers none, and « always » sent anyway
-//! counts once, as the published decision says (ADR-0030).
+//! counts once, as the published decision says (ADR-0240).
 
 use crate::support::fakes;
 use crate::support::permissions as support;

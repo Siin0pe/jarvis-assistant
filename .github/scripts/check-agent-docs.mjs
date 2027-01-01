@@ -1,5 +1,5 @@
 // Keeps the files that agents read short, paired and free of duplicates
-// (AGENTS.md, « Where the rules are »; ADR-0176):
+// (AGENTS.md, « Where the rules are »; ADR-0250):
 //
 // - every rule file stays within its byte ceiling in `MAX_BYTES`, set at the
 //   file's size, lowered as the file shrinks and moved to the new size when
@@ -46,7 +46,7 @@ export const MAX_BULLET_CHARS = 500;
 export const CHAIN_MAX_BYTES = 32 * 1024;
 
 /**
- * The most bytes each rule file may weigh (ADR-0176): each ceiling is set to
+ * The most bytes each rule file may weigh (ADR-0250): each ceiling is set to
  * the file's size and lowered as the file shrinks; moving rules between files
  * sets the receiving file's ceiling to its new size.
  */
@@ -70,7 +70,7 @@ export const MAX_BYTES = new Map([
   ["docs/rules/code.md", 14644],
   ["docs/rules/concurrency.md", 9058],
   ["docs/rules/dependencies.md", 3865],
-  ["docs/rules/numbers.md", 29248],
+  ["docs/rules/numbers.md", 28281],
   ["docs/rules/security.md", 5124],
   ["docs/rules/tests.md", 10772],
   ["plugins/AGENTS.md", 5064],
@@ -292,7 +292,7 @@ export function duplicateProblems(files) {
     .map(([key, where]) => `rule « ${key.startsWith("line:") ? `${key.slice(5, 70)}…` : key} » is written ${where.length} times (${where.join(", ")}): keep one`);
 }
 
-/** The decision numbers that two files of `paths` share: a citation « ADR-0184 » then names neither. */
+/** The decision numbers that two files of `paths` share: a citation « ADR-0239 » then names neither. */
 export function decisionProblems(paths) {
   const places = new Map();
   for (const path of paths) {

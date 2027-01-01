@@ -1,5 +1,5 @@
 //! The name in a transcript: a spelling of it anywhere wakes Jarvis
-//! (ADR-0197), written as a recognizer writes it.
+//! (ADR-0245), written as a recognizer writes it.
 
 use jarvis_voice::names_jarvis;
 

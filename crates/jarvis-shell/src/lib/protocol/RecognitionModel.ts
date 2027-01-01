@@ -2,7 +2,7 @@
 
 /**
  * The speech recognition model the user chooses (« Modèle de
- * reconnaissance », ADR-0100). Nemotron 3.5 ASR Streaming always follows
+ * reconnaissance », ADR-0244). Nemotron 3.5 ASR Streaming always follows
  * the microphone: it ends each utterance, hears « Jarvis » and lets the
  * user cut Jarvis. The medium and heavy models add a second pass: once a
  * request has ended, an offline model transcribes its audio again, more

@@ -9,7 +9,7 @@ use jarvis_protocol::AudioDevice;
 
 use super::error::CaptureError;
 
-/// The audio system, as the capture sees it (ADR-0014: the system's own
+/// The audio system, as the capture sees it (ADR-0234: the system's own
 /// code stays behind this trait).
 pub trait AudioBackend: Send + Sync {
     /// The microphones, the system default marked.

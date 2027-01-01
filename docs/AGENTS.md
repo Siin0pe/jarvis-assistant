@@ -1,13 +1,14 @@
 # AGENTS.md: docs/
 
-Rules for the ADRs, the documentation and the numbers of the specification. The root [AGENTS.md](../AGENTS.md) and the theme files of [docs/rules/](rules/) apply as well.
+Rules for the ADRs, the docs and the spec's numbers. The root [AGENTS.md](../AGENTS.md) and the theme files of [docs/rules/](rules/) apply too.
 
 ## Decisions and facts
 
-- **Never edit an accepted ADR.** A changed decision gets a new ADR that supersedes the old one, and the old one's status says what is superseded.
-- **Take an ADR's number from `main` as it is when the pull request merges, not when it opens**: two branches open at the same time take the same next number. Before merging, list `docs/decisions/` on `origin/main` and renumber if the number is taken.
+- **Write an ADR only when all three hold**: it spans crates or plugins; undoing it takes over a week or touches security or user data; another option will return. Else: numbers.md, `docs/rules/`, `docs/architecture/` or a test.
+- **Change an ADR in place**: at most 20 files of 250 words, no status; a core one names no service, plugin or function.
+- **Take an ADR's number from `main` as it is when the pull request merges, not when it opens**: renumber if taken.
 - **No fake data or invented API behaviour.** Verify crate features and versions on docs.rs or the crate's README before using them. Check a crate's defaults in its source before adding a setting or reporting one as missing. Before stating how the repository is configured, check every source: `main` is protected by a ruleset **and** by branch protection.
-- **Search the ADRs for a value before changing it**: a value in the composition root may be an ADR's decision, and changing it changes behaviour the ADR settled; a new value needs a new ADR.
+- **Search the ADRs for a value before changing it**: a value in the composition root may be an ADR's decision; edit that ADR in the same pull request.
 - **Check a ticket's wording against the spec's text before building it**: a ticket's summary of a requirement can name the wrong part or lot. The spec is in Linear (« Jarvis — Cahier des charges technique et DCD », « Cahier des charges v2 »): read it and cite the passage.
 - **A fact that changes is updated everywhere.** A new crate goes in the workspace `members` (and in `[workspace.dependencies]` when another crate inherits it), the README layout and the crate table of `docs/architecture.md`; a bumped `PROTOCOL_VERSION` or a renamed field is searched with `grep` across `docs/`, `README.md` and `AGENTS.md`. A dependency whose last use moved out is removed (check with `cargo tree -p <crate>`).
 

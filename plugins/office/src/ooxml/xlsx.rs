@@ -3,7 +3,7 @@
 //! `calamine` reads the values. A change goes through the tree of
 //! `jarvis-ooxml` instead of a spreadsheet library: only the sheet, the
 //! workbook's own part and the calculation chain are touched, and every chart,
-//! rule and sparkline stays as it was (ADR-0119).
+//! rule and sparkline stays as it was (ADR-0240).
 
 mod book;
 mod cell;

@@ -1,4 +1,4 @@
-//! The connections to MCP servers online (ADR-0102): their records read
+//! The connections to MCP servers online (ADR-0238): their records read
 //! from `config.toml`, their servers reached by `jarvis-plugins`'
 //! [`HttpConnector`], their tokens in the system credential store, their
 //! sign-in pages opened in the default browser.

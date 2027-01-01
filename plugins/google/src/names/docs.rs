@@ -1,6 +1,6 @@
 //! The names of Google Docs' tools that both the catalogue of Google's
 //! servers and the confirmation card read, and the arguments of the two
-//! changes, which the card shows and the session sends (ADR-0148).
+//! changes, which the card shows and the session sends (ADR-0238).
 
 use serde::Deserialize;
 use serde_json::Value;

@@ -1,11 +1,11 @@
-//! The first-launch journey ([ADR-0072]): which step the
+//! The first-launch journey ([ADR-0247]): which step the
 //! user is on, which moves are allowed, and what `config.toml` keeps of it,
 //! one key, `onboarding`. The core decides, the HUD draws what
-//! `onboarding.state` says (ADR-0005).
+//! `onboarding.state` says (ADR-0247).
 //!
 //! The rules of the journey are in [`policy`], one function each.
 //!
-//! [ADR-0072]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0072-onboarding-journey.md
+//! [ADR-0247]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0247-hud.md
 
 use std::sync::{Arc, OnceLock};
 
@@ -136,7 +136,7 @@ impl Onboarding {
         self.publish();
     }
 
-    /// The recognition model a first launch preselects (ADR-0114): the one
+    /// The recognition model a first launch preselects (ADR-0243): the one
     /// recommended for the processor, once the machine is read, when
     /// `config.toml` holds no step of the journey. `None` once the journey
     /// began or ended: the model in the settings is then the user's own.
@@ -157,7 +157,7 @@ impl Onboarding {
     /// brought-model warning), and on a first launch the recognition model
     /// recommended for the processor, put in the settings through
     /// `orchestrator` so it downloads with the journey's other models
-    /// (ADR-0114).
+    /// (ADR-0243).
     pub async fn apply_machine(&self, profiles: &ProfileManager, orchestrator: &Orchestrator) {
         let machine = self.journey.lock().machine.clone();
         profiles.card_memory(

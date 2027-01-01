@@ -1,7 +1,7 @@
 //! The audio of the utterance under way, kept for the second pass of the
-//! medium and heavy recognition models (ADR-0100): once the stream ends a
+//! medium and heavy recognition models (ADR-0244): once the stream ends a
 //! request, the second pass transcribes that audio again, and its text is
-//! the request (ADR-0211). The stream's text stands for a stop, obeyed
+//! the request (ADR-0244). The stream's text stands for a stop, obeyed
 //! without waiting; for an utterance past [`SECOND_PASS_LONGEST`], whose
 //! second pass would hold the listening thread too long; and when the second
 //! pass hears no word.

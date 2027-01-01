@@ -1,6 +1,6 @@
 //! Scripted approval cards: a system command asked while the
 //! voice listens, as on the reduced mode's mockup, and a mail that follows
-//! text from outside (ADR-0030).
+//! text from outside (ADR-0240).
 
 use serde_json::json;
 
@@ -175,7 +175,7 @@ fn untrusted_send_plan(send: ToolCall) -> ToolPlan {
 }
 
 /// A reply to Paul asked after reading a mail: the card names the reading,
-/// text from outside the step may come from (ADR-0030), and offers no
+/// text from outside the step may come from (ADR-0240), and offers no
 /// « always »: a mail is asked each time; the user answers « Non ».
 #[must_use]
 pub fn permission_untrusted() -> Vec<EventEnvelope> {

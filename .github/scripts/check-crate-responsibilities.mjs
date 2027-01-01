@@ -2,7 +2,7 @@
 // (docs/rules/code.md, « Edges hold the outside »: `rusqlite` only under `database/`,
 // `sherpa-onnx` in the voice's engine modules, `tauri` in the shell's plugin
 // modules), and when an entry of `RESPONSIBILITIES` no longer applies: an exception that no longer applies is removed, as `#[expect]`
-// reports a lint that no longer fires (ADR-0041).
+// reports a lint that no longer fires (ADR-0250).
 //
 // The graph comes from cargo-modules 0.28.0, already installed for
 // check-module-cycles.mjs: `cargo modules dependencies` keeps external items
@@ -25,11 +25,11 @@
 // imports it, so neither is in the map.
 //
 // Linux and Windows run this check in CI (`rust-linux` and `module-cycles`);
-// macOS is out of CI (ADR-0069), so an entry that names macOS is checked only
+// macOS is out of CI (ADR-0234), so an entry that names macOS is checked only
 // when someone runs the script there.
 //
 // clippy's `disallowed_*` lints and `cargo deny`'s bans apply per crate, not
-// per module; this script reads the module graph (ADR-0074).
+// per module; this script reads the module graph.
 //
 // The map is not every dependency: `serde`, `tokio` and the other vocabulary
 // and format crates name no outside world and are free everywhere (AGENTS.md,

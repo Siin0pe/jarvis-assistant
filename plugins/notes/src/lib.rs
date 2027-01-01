@@ -1,7 +1,7 @@
 //! `jarvis.notes`: the notes plugin's MCP server. It keeps what the user asks
 //! to note, each a text, the day it was noted and an id (`n1`, `n2`…) never
 //! given twice, and lists, searches, reads, changes and removes them
-//! (ADR-0139).
+//! (ADR-0237).
 //!
 //! Its record is `notes.json` under
 //! `<data folder>/plugin-data/jarvis.notes/`. Nothing here is logged: a note

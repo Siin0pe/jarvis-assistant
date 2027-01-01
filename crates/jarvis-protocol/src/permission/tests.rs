@@ -61,7 +61,7 @@ fn a_card_offers_always_only_when_every_asked_call_does() {
 }
 
 /// After text from outside, no lasting rule: it may have chosen the
-/// value (ADR-0030).
+/// value (ADR-0240).
 #[test]
 fn a_card_after_untrusted_text_never_offers_always() {
     let plan = |sources: Vec<String>| ToolPlan {
@@ -79,7 +79,7 @@ fn a_card_after_untrusted_text_never_offers_always() {
 }
 
 /// A « oui » said aloud answers a card after text from outside only for
-/// a step that stays on the computer, said in one sentence (ADR-0106).
+/// a step that stays on the computer, said in one sentence (ADR-0251).
 #[test]
 fn a_spoken_yes_after_untrusted_text_needs_a_local_step_said_in_one_sentence() {
     let card = |effect: ToolEffect,

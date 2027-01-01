@@ -1,4 +1,4 @@
-//! The speech recognition model chosen in the settings (ADR-0100): the
+//! The speech recognition model chosen in the settings (ADR-0244): the
 //! installer lists it beside the light one, and a change of the setting
 //! downloads it at once, without a restart. The voice loads it once it is
 //! installed (`VoiceLink::configure`, then the installer's

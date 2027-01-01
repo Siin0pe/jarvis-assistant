@@ -1,6 +1,6 @@
 # Vendored code
 
-Code copied into this repository instead of depended on, because the version Jarvis needs is not on crates.io and `deny.toml` refuses git dependencies, or because the published version depends on an unmaintained crate (ADR-0042). These folders stay out of the workspace (`exclude` in the root `Cargo.toml`): workspace members use them as path dependencies, and the workspace's lints and the file-length check do not apply to them. The code stays as upstream wrote it, apart from the changes listed below, each also marked « Jarvis: » in the code.
+Code copied into this repository instead of depended on, because the version Jarvis needs is not on crates.io and `deny.toml` refuses git dependencies, or because the published version depends on an unmaintained crate (ADR-0244). These folders stay out of the workspace (`exclude` in the root `Cargo.toml`): workspace members use them as path dependencies, and the workspace's lints and the file-length check do not apply to them. The code stays as upstream wrote it, apart from the changes listed below, each also marked « Jarvis: » in the code.
 
 To update a folder: copy the new upstream commit over it, apply the changes below again, update the commit here and in its `Cargo.toml`, and check `cargo deny check` and the MSRV.
 
@@ -19,7 +19,7 @@ To update a folder: copy the new upstream commit over it, apply the changes belo
   - `ptts/Cargo.toml` writes out the fork's workspace fields.
   - It keeps only the features `hf` and `audio`. The `#[cfg]`s of the features left out (`hub`, `cuda`, `metal`, `vulkan`) are declared as known cfgs that no build turns on.
   - It drops `tracing-subscriber`, which only the command used.
-- **Version**: `0.4.0-rc.3`, the fork's, a pre-release allowed by `check-prereleases.mjs` (ADR-0042).
+- **Version**: `0.4.0-rc.3`, the fork's, a pre-release allowed by `check-prereleases.mjs` (ADR-0244).
 
 ## `pocket-tts/`: Kyutai's Rust port, as a library
 
@@ -43,7 +43,7 @@ To update a folder: copy the new upstream commit over it, apply the changes belo
 
 ## Crates of crates.io without `paste`: `pulp/`, `xn-gemm/`, `tokenizers/`
 
-`paste` is unmaintained ([RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436)). On 2026-12-06 no published stable version of these crates had left it: `pulp` uses it from 0.22.1 to 0.22.3, the latest; `xn-gemm` 0.20.2 is its latest; only the release candidates of `tokenizers` 1.0 drop it. The project patches them itself (ADR-0042). Each crate is copied from its crates.io package at the version `Cargo.lock` had, and takes [`pastey`](https://github.com/as1100k/pastey) 0.2.3 (MIT OR Apache-2.0), the maintained fork of `paste` with the same macro, in place of `paste`. They keep their names and versions and replace the crates.io ones through `[patch.crates-io]` in the root `Cargo.toml`. `cargo tree -i paste` is empty.
+`paste` is unmaintained ([RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436)). On 2026-12-06 no published stable version of these crates had left it: `pulp` uses it from 0.22.1 to 0.22.3, the latest; `xn-gemm` 0.20.2 is its latest; only the release candidates of `tokenizers` 1.0 drop it. The project patches them itself (ADR-0244). Each crate is copied from its crates.io package at the version `Cargo.lock` had, and takes [`pastey`](https://github.com/as1100k/pastey) 0.2.3 (MIT OR Apache-2.0), the maintained fork of `paste` with the same macro, in place of `paste`. They keep their names and versions and replace the crates.io ones through `[patch.crates-io]` in the root `Cargo.toml`. `cargo tree -i paste` is empty.
 
 | Folder | Crate and version | Upstream commit (`.cargo_vcs_info.json`) | License |
 |---|---|---|---|
@@ -73,7 +73,7 @@ To update a folder: copy the new upstream commit over it, apply the changes belo
 
 ## `dua-trash/`: the recycle bin, on `jiff` 1
 
-`files.delete` sends a filled folder to the recycle bin through it ([ADR-0130](../docs/decisions/ADR-0130-filled-folder-deletion.md)). On Linux, the published 0.1.0, the only version, asks for `jiff` 0.2 beside the workspace's `jiff` 1: `deny.toml` refuses a crate locked twice ([ADR-0164](../docs/decisions/ADR-0164-dependency-checks.md)).
+`files.delete` sends a filled folder to the recycle bin through it ([ADR-0239](../docs/decisions/ADR-0239-permissions.md)). On Linux, the published 0.1.0, the only version, asks for `jiff` 0.2 beside the workspace's `jiff` 1: `deny.toml` refuses a crate locked twice ([ADR-0250](../docs/decisions/ADR-0250-development-and-ci.md)).
 
 - **Source**: the crates.io package `dua-trash` 0.1.0, upstream [Byron/dua-cli](https://github.com/Byron/dua-cli), folder `crates/dua-trash`, at commit `32614f4e77aa7827ddf3692082604b3321296d13` (`.cargo_vcs_info.json`).
 - **License**: MIT (`LICENSE`, copied from the repository's root: the package holds none).

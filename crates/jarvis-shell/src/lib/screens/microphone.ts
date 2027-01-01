@@ -1,4 +1,4 @@
-// The microphone and wake-word step's view logic (ADR-0072): which
+// The microphone and wake-word step's view logic: which
 // microphone the list shows chosen, how long the step waits for one
 // « Jarvis », whether a `listen.woke` is the one it counts, and the level it
 // draws. Pure: the step only renders these.
@@ -19,7 +19,7 @@ export const WAKE_WAIT_MS = 8_000;
 /**
  * The microphone the list shows chosen: the one the settings name, or, while
  * they follow the system (`null`), the device the system says is its default
- * (ADR-0072: the default is preselected). The system-default entry stays in
+ * (ADR-0247: the default is preselected). The system-default entry stays in
  * the list, to follow whichever microphone the system uses later.
  */
 export function chosenMicrophone(devices: readonly AudioDevice[] | null, chosen: string | null): string {
@@ -31,7 +31,7 @@ export function chosenMicrophone(devices: readonly AudioDevice[] | null, chosen:
  * Whether `woke` is a wake word the step has not counted yet. A wake that was
  * already there when the step opened is the step's starting point, not proof
  * that its microphone heard anything; a shortcut is not the microphone either
- * (ADR-0072: the step checks the wake word).
+ * (ADR-0247: the step checks the wake word).
  */
 export function isNewWakeWord(woke: Since<WakeSource> | null, seen: Since<WakeSource> | null): boolean {
   return woke !== null && woke !== seen && woke.value === "wake_word";
@@ -39,7 +39,7 @@ export function isNewWakeWord(woke: Since<WakeSource> | null, seen: Since<WakeSo
 
 /**
  * Whether Jarvis can hear his name yet: he finds it in the recognizer's
- * transcript (ADR-0080), so every listening model `models.state` lists (the
+ * transcript (ADR-0245), so every listening model `models.state` lists (the
  * speech detector, the recognizer) must be installed; the voice opens its
  * listening once they are. Before the first `models.state`, the
  * step waits as it always did.

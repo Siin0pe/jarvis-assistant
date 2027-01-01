@@ -1,4 +1,4 @@
-//! Cards for Google Sheets changes (ADR-0146): one sentence per tool
+//! Cards for Google Sheets changes (ADR-0238): one sentence per tool
 //! (`append_values`, `update_values`, `update_formulas`,
 //! `batch_clear_values`), naming the spreadsheet from the title Google gave,
 //! the range, and every cell written, one row of the table per line. A call

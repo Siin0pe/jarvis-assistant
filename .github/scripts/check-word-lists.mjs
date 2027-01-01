@@ -2,7 +2,7 @@
 // model decides what a sentence means (docs/rules/code.md, « No new word list
 // reads a sentence »).
 //
-// Such words live in the language modules (ADR-0175, point 8): `fr.rs`, `en.rs`
+// Such words live in the language modules (ADR-0248): `fr.rs`, `en.rs`
 // or a folder of that name, under `crates/jarvis-core`, `jarvis-voice`,
 // `jarvis-protocol` and `plugins/`. `NAMED` adds the modules that hold some
 // outside a language. There every string literal that reads as words is an
@@ -13,7 +13,7 @@
 //
 // `EXCEPTIONS` gives the number of entries each file held when the check came:
 // one more fails with each entry's file and line, one fewer makes the exception
-// stale (ADR-0041). The numbers can only go down.
+// stale (ADR-0250). The numbers can only go down.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";

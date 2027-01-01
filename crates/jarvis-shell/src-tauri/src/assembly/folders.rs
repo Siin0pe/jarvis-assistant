@@ -1,5 +1,5 @@
 //! The models folder service and the move gate it shares with the
-//! installer, the profiles and the orchestrator (ADR-0128).
+//! installer, the profiles and the orchestrator (ADR-0243).
 
 use std::path::PathBuf;
 use std::sync::Arc;

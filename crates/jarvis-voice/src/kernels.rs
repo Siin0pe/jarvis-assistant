@@ -1,4 +1,4 @@
-//! Which precision the voice's quantized kernels may use (ADR-0042).
+//! Which precision the voice's quantized kernels may use (ADR-0244).
 //!
 //! `xn` compiles its int8 kernels in for an AVX build, and those kernels use
 //! AVX2 and FMA instructions (`_mm256_maddubs_epi16`, `_mm256_fmadd_ps`). A
@@ -8,7 +8,7 @@
 //! instruction it has no right to.
 //!
 //! One x86 build ships, the default one, so the voice speaks in f32 there
-//! (ADR-0143). The rule is kept pure so a test injects the features instead of
+//! (ADR-0244). The rule is kept pure so a test injects the features instead of
 //! reading the machine.
 
 /// The x86-64 instruction sets that decide whether `xn`'s int8 kernels are
@@ -47,7 +47,7 @@ impl CpuFeatures {
 /// Whether `xn`'s int8 kernels are used for the weights on x86-64: the build
 /// compiles them in (`build_has_avx2`, the value of
 /// `cfg!(target_feature = "avx2")`) and the processor runs them (AVX2 and
-/// FMA). Otherwise the f32 path is the faster one (ADR-0042).
+/// FMA). Otherwise the f32 path is the faster one (ADR-0244).
 #[must_use]
 pub const fn int8_kernels_usable(build_has_avx2: bool, cpu: CpuFeatures) -> bool {
     build_has_avx2 && cpu.avx2 && cpu.fma

@@ -8,11 +8,11 @@ Where the chain departs from §6.1, and the record of each choice:
 
 | Stage | Spec §6.1 | Chosen | Record |
 |---|---|---|---|
-| Speech detection | Silero VAD v5 | Silero VAD v6.3 | [ADR-0033](../decisions/ADR-0033-silero-vad-v6.md); bench in [vad-bench.md](vad-bench.md) |
-| Wake word | openWakeWord, trained for « Jarvis » | the name in Nemotron's transcript, read by the call rule | [ADR-0080](../decisions/ADR-0080-wake-by-transcript.md); measure in [wake-by-transcript.md](wake-by-transcript.md) |
-| Speech recognition | sherpa-onnx | Nemotron 3.5 ASR Streaming 1.12 s int8, 3 threads, 800 ms end silence | [ADR-0034](../decisions/ADR-0034-voice-models.md); bench in [stt-bench.md](stt-bench.md) |
-| Speech synthesis | Piper | Kyutai's Pocket TTS, voices estelle (French) and azelma (English) | [ADR-0042](../decisions/ADR-0042-pocket-tts-voices.md); measures in [voice-pocket.md](voice-pocket.md) |
-| Thread priority | — | every voice thread above the other applications | [ADR-0034](../decisions/ADR-0034-voice-models.md); what each system allows is in [s2-voice-chain.md](s2-voice-chain.md#the-voice-threads-priority) |
+| Speech detection | Silero VAD v5 | Silero VAD v6.3 | [ADR-0244](../decisions/ADR-0244-voice.md); bench in [vad-bench.md](vad-bench.md) |
+| Wake word | openWakeWord, trained for « Jarvis » | the name in Nemotron's transcript, read by the call rule | [ADR-0245](../decisions/ADR-0245-listening.md); measure in [wake-by-transcript.md](wake-by-transcript.md) |
+| Speech recognition | sherpa-onnx | Nemotron 3.5 ASR Streaming 1.12 s int8, 3 threads, 800 ms end silence | [ADR-0244](../decisions/ADR-0244-voice.md); bench in [stt-bench.md](stt-bench.md) |
+| Speech synthesis | Piper | Kyutai's Pocket TTS, voices estelle (French) and azelma (English) | [ADR-0244](../decisions/ADR-0244-voice.md); measures in [voice-pocket.md](voice-pocket.md) |
+| Thread priority | — | every voice thread above the other applications | [ADR-0244](../decisions/ADR-0244-voice.md); what each system allows is in [s2-voice-chain.md](s2-voice-chain.md#the-voice-threads-priority) |
 
 ## sherpa-onnx
 
@@ -20,9 +20,9 @@ Source: [`sherpa-onnx` on docs.rs](https://docs.rs/sherpa-onnx) (v2.0.3, officia
 
 - Confirmed: Speech recognition: streaming transducers (Nemotron, Zipformer), plus offline SenseVoice, Parakeet, Canary, Whisper, Paraformer and others. Measured by JAR-85: only Nemotron 1.12 s is accurate in French and English and keeps up with real time on the reference machine (WER 17.4 % FR, 3.1 % EN; RTF 0.71 at rest, 0.82 under load with the voice above it).
 - Confirmed: VAD: Silero (`silero_vad_remove_silence.rs`), v6.3 chosen.
-- Confirmed: TTS: Piper examples exist in Rust (`vits_tts_lexicon.rs`, `vits_tts_phonemize.rs`). Caution: since sherpa-onnx 2.0 a Piper voice needs a GPL phonemizer, refused: the voices measured without one are in [ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md).
+- Confirmed: TTS: Piper examples exist in Rust (`vits_tts_lexicon.rs`, `vits_tts_phonemize.rs`). Caution: since sherpa-onnx 2.0 a Piper voice needs a GPL phonemizer, refused: the voices measured without one are in [ADR-0244](../decisions/ADR-0244-voice.md).
 - Confirmed: Keyword spotting (`KeywordSpotter`, `keyword_spotter.rs`), the wake word of the bench's chain prototype (`jarvis-bench chain`).
-- Confirmed: Links statically by default and downloads prebuilt libraries at build time, unchecked, unless `SHERPA_ONNX_LIB_DIR` is set. Decided by [ADR-0025](../decisions/ADR-0025-sherpa-onnx-static-libraries.md) (JAR-81): static, and CI builds from an archive checked by SHA-256.
+- Confirmed: Links statically by default and downloads prebuilt libraries at build time, unchecked, unless `SHERPA_ONNX_LIB_DIR` is set. Decided by [ADR-0250](../decisions/ADR-0250-development-and-ci.md) (JAR-81): static, and CI builds from an archive checked by SHA-256.
 - Caution: French recognition quality: the spec asks a WER under 12 %. Nemotron makes 17.4 % on a corpus of mostly real meetings, 2.9 % on synthetic French; spoken commands are measured on a real recording by JAR-76.
 - Caution: A reset of an online stream keeps the audio not yet decoded (`online-stream.cc`, 2.0.3); the replay after an end of utterance gives the fresh encoder left context ([stt-bench.md](stt-bench.md#replay-after-an-end-of-utterance)).
 
@@ -34,8 +34,8 @@ Source: [`sherpa-onnx` on docs.rs](https://docs.rs/sherpa-onnx) (v2.0.3, officia
 
 ## Wake word
 
-- Confirmed: The name read in Nemotron's transcript of the speech Silero finds, by the call rule ([ADR-0080](../decisions/ADR-0080-wake-by-transcript.md)); measured on synthetic speech in [wake-by-transcript.md](wake-by-transcript.md). Acceptance (§6.1): under 1 false wake per hour of ambient speech, under 5 % missed wakes, to measure on a microphone.
-- Caution: openWakeWord runs its models through ONNX Runtime, which from Rust means the `ort` crate, published as release candidates only (2.0.0-rc.15), which ADR-0008 forbids; its pre-trained `hey_jarvis` model is CC-BY-NC-SA-4.0. A classifier trained for one word on synthetic data recalls few held-out voices.
+- Confirmed: The name read in Nemotron's transcript of the speech Silero finds, by the call rule ([ADR-0245](../decisions/ADR-0245-listening.md)); measured on synthetic speech in [wake-by-transcript.md](wake-by-transcript.md). Acceptance (§6.1): under 1 false wake per hour of ambient speech, under 5 % missed wakes, to measure on a microphone.
+- Caution: openWakeWord runs its models through ONNX Runtime, which from Rust means the `ort` crate, published as release candidates only (2.0.0-rc.15), which ADR-0250 forbids; its pre-trained `hey_jarvis` model is CC-BY-NC-SA-4.0. A classifier trained for one word on synthetic data recalls few held-out voices.
 
 ## Still to measure
 

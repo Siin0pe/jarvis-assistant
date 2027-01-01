@@ -1,5 +1,5 @@
 //! The names of Gmail's tools, read by the catalogue of Google's servers and
-//! by a call's words, its reason to ask and its card (ADR-0122).
+//! by a call's words, its reason to ask and its card (ADR-0239).
 
 /// Reads a draft.
 pub(crate) const GET_DRAFT: &str = "get_draft";

@@ -1,5 +1,5 @@
 //! The names of Google Agenda's tools that both the catalogue of Google's
-//! servers and the words of a call read (ADR-0122).
+//! servers and the words of a call read (ADR-0239).
 
 /// Reads one event.
 pub(crate) const GET_EVENT: &str = "get_event";

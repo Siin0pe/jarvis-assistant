@@ -1,4 +1,4 @@
-//! The microphone's mode (`voice.mute`, `pushToTalk`, ADR-0124): cut, opened again in
+//! The microphone's mode (`voice.mute`, `pushToTalk`, ADR-0245): cut, opened again in
 //! the mode it had, and push to talk, a setting. What the voice is told, what
 //! the clients are, and what a closed microphone does to the listening.
 

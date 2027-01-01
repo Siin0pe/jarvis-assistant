@@ -7,7 +7,7 @@
   // files, which the request carries as paths (`attachments.ts`); a paste
   // anywhere in the window lands here, its text in the field, its image in a
   // file the user saves (`clipboard.ts`). « Arrêter » silences the answer,
-  // then pauses listening and keeps the conversation (ADR-0127); with no
+  // then pauses listening and keeps the conversation (ADR-0245); with no
   // answer to cut, the same button is named for the pause. While
   // the model cannot answer, the field and its buttons are disabled: the
   // core would refuse the request. The minimal view has no « Écrire » nor

@@ -1,4 +1,4 @@
-//! The services Jarvis knows of (ADR-0187, ADR-0207): the official registry
+//! The services Jarvis knows of (ADR-0238, ADR-0236): the official registry
 //! services whose domain Jarvis checks.
 
 use jarvis_protocol::KnownServices;
@@ -6,7 +6,7 @@ use jarvis_protocol::KnownServices;
 mod official;
 
 /// The catalogue servers and official registry services Jarvis knows
-/// (ADR-0187). The catalogue has no server today; a connection the user adds
+/// (ADR-0238). The catalogue has no server today; a connection the user adds
 /// stays a server outside the catalogue.
 #[must_use]
 pub fn known_services() -> KnownServices {

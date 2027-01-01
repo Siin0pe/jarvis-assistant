@@ -1,4 +1,4 @@
-//! The sentence Jarvis says before a step (ADR-0010, ADR-0079): « Je vais
+//! The sentence Jarvis says before a step (ADR-0239): « Je vais
 //! supprimer a.txt, je le fais ? ». A file or a folder by its name; a setting
 //! by its name and its new value in words; and a question at the end when a
 //! card waits for the answer, a full stop when the step runs. Past
@@ -16,7 +16,7 @@ use crate::settings_tool::{self, wording};
 /// which a transcript is a flow of speech (`FLOW_CHARS`,
 /// `docs/rules/numbers.md`). Past it, Jarvis says the name of each step
 /// (« Remplacer le texte sélectionné, je le fais ? »), and the detail stays
-/// on the card (ADR-0106).
+/// on the card (ADR-0251).
 pub(super) const ANNOUNCEMENT_CHARS: usize = FLOW_CHARS;
 
 /// « Je vais … » from the steps as they are said (`said`, one per call of
@@ -25,7 +25,7 @@ pub(super) const ANNOUNCEMENT_CHARS: usize = FLOW_CHARS;
 /// tool's label, a step as it is said for a tool that declares none, or that
 /// acts online, names the people it reaches or deletes a folder with its
 /// content: who gets the action and which folder goes are said, or a « oui »
-/// would accept them unheard (ADR-0130).
+/// would accept them unheard (ADR-0239).
 pub(super) fn announcement(
     facts: &PlanFacts<'_>,
     calls: &[PlannedCall],
@@ -102,9 +102,9 @@ pub(super) fn announcement(
 }
 
 /// What to add after each of `calls`: that the recycle bin may not keep a
-/// folder deleted with its content (ADR-0130), once after folders that follow
+/// folder deleted with its content (ADR-0239), once after folders that follow
 /// each other and never after another step, else nothing. In the same
-/// sentence: a second one would send the card to the screen (ADR-0106).
+/// sentence: a second one would send the card to the screen (ADR-0251).
 fn bin_warnings(lang: Lang, calls: &[PlannedCall]) -> Vec<String> {
     let filled = |planned: &PlannedCall| content::is_named(&planned.call);
     let next = calls.iter().skip(1).map(Some).chain([None]);
@@ -272,7 +272,7 @@ mod tests {
         let mut mail = asked(planned(&owner, "send_message", &said));
         mail.call.label = Some(ToolLabel::en_fr("Send an email", "Envoyer un mail"));
         assert_eq!(spoken(Lang::Fr, &[mail]), format!("{said}, je le fais ?"));
-        // The mail plugin's, too (ADR-0162).
+        // The mail plugin's, too (ADR-0237).
         let mut plugins = asked(planned("jarvis.mail", "mail.send", &said));
         plugins.call.label = Some(ToolLabel::en_fr("Send a mail", "Envoyer un mail"));
         assert_eq!(

@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use jarvis_protocol::Lang;
 use jarvis_protocol::i18n::Catalogue;
 
-/// The `texts` folders of the repository's components (ADR-0175), the HUD's
+/// The `texts` folders of the repository's components (ADR-0248), the HUD's
 /// one per domain under `src/lib/texts/`.
 fn folders() -> Vec<PathBuf> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

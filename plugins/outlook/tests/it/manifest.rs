@@ -1,6 +1,6 @@
 //! The manifest is what the core and the permission gate read: the two
 //! accounts and the eight tools with the effects, cards, receipts and ids
-//! the Outlook connection carried before (ADR-0189, JAR-877).
+//! the Outlook connection carried before (ADR-0238, JAR-877).
 
 #![expect(
     clippy::expect_used,

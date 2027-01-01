@@ -1,6 +1,6 @@
 //! Whether the user can see the HUD. A window is seen while its
 //! page says so (`hud.visibility`) and the shell finds it on screen: neither
-//! hidden nor minimized, which a page may not know (ADR-0049).
+//! hidden nor minimized, which a page may not know (ADR-0247).
 //! The HUD is visible while one window is seen. The core's telemetry ticks
 //! and sound levels (§ 6.7) follow it ([`tell_core`]).
 

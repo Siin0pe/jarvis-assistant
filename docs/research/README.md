@@ -1,6 +1,6 @@
 # Research
 
-Research notes: open leads, and the measures and sources the decisions cite. They are not commitments. A settled choice is an ADR in [decisions/](../decisions/), and these notes do not repeat it; the built system is described in [architecture.md](../architecture.md).
+Research notes: open leads, and the measures and sources the decisions cite. They are not commitments. A settled choice is in [decisions/](../decisions/) or a rule, and these notes do not repeat it; the built system is described in [architecture.md](../architecture.md).
 
 Each lead was checked against primary sources (official docs, repository READMEs, crate pages) on the date its note gives. Crates move fast: re-check a lead when its ticket starts.
 
@@ -22,7 +22,7 @@ Each lead was checked against primary sources (official docs, repository READMEs
 | [s2-voice-chain.md](s2-voice-chain.md) | JAR-42, JAR-88: summary of the S2 spike, the chain measured, the gap with ENF-01, the English voice options |
 | [voice-chain-synthetic.md](voice-chain-synthetic.md) | JAR-139: the whole voice chain on the real models through a file microphone, synthetic speech: wake rate, WER, delays, « stop », false wakes; estimates to replace with JAR-117, JAR-118 and JAR-91 |
 | [english-voice.md](english-voice.md) | JAR-123: English voices without a GPL phonemizer, their lexicons and licenses, Kokoro measured |
-| [voice-pocket.md](voice-pocket.md) | JAR-123: Kyutai's Pocket TTS for French and English ([ADR-0042](../decisions/ADR-0042-pocket-tts-voices.md)): its licenses, why not through sherpa-onnx, measured on the reference machine |
+| [voice-pocket.md](voice-pocket.md) | JAR-123: Kyutai's Pocket TTS for French and English ([ADR-0244](../decisions/ADR-0244-voice.md)): its licenses, why not through sherpa-onnx, measured on the reference machine |
 | [stt-models.md](stt-models.md) | JAR-419: the recognition models to choose from, French and English on two threads: Nemotron's exports, Canary 180M Flash and Parakeet TDT 0.6B v3 as a second pass |
 | [wake-by-transcript.md](wake-by-transcript.md) | JAR-91: the wake on « Jarvis » read in Nemotron's transcript, `blank_penalty`, the synthetic measure |
 | [plugins.md](plugins.md) | JAR-23 to JAR-34 |

@@ -1,6 +1,6 @@
 //! The models the application installs itself, behind the core's
 //! [`ModelStore`] port: those of the manifest with an `app` part, in the
-//! models folder (`<data>/models/` or the chosen one, ADR-0128).
+//! models folder (`<data>/models/` or the chosen one, ADR-0243).
 
 use std::io::ErrorKind;
 use std::path::PathBuf;
@@ -89,7 +89,7 @@ fn failure(error: &ModelsError) -> ModelFailure {
 }
 
 /// The store's refusal when the models folder is not there: no folder is
-/// created on a disk that may be absent (ADR-0128).
+/// created on a disk that may be absent (ADR-0243).
 fn missing_folder(dest: &std::path::Path) -> ModelStoreError {
     ModelStoreError {
         failure: ModelFailure::Folder,

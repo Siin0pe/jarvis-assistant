@@ -74,7 +74,7 @@ pub(super) fn turn_span() -> FilterFn<fn(&Metadata<'_>) -> bool> {
 /// receives at `info` (`?notification`, a plugin notice's text included),
 /// its peer's error messages at `warn` and each request and response at
 /// `debug`: a plugin's output, which may hold user content, never reaches
-/// the logs (ADR-0013, ADR-0046). Its `error` lines name its own failures
+/// the logs (ADR-0242, ADR-0237). Its `error` lines name its own failures
 /// (a closed sink, a join error).
 pub(super) fn quiet_mcp() -> FilterFn<fn(&Metadata<'_>) -> bool> {
     fn allowed(metadata: &Metadata<'_>) -> bool {

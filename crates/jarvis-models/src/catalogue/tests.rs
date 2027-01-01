@@ -246,8 +246,8 @@ fn a_tier_missing_from_the_manifest_is_left_out() {
 
 #[test]
 fn the_journey_proposes_from_the_catalogues_own_card_sizes() {
-    // One rung per model (ADR-0071), the profile of the two 24 GB ones
-    // still named `32gb` so a recorded choice keeps its model (ADR-0123).
+    // One rung per model (ADR-0243), the profile of the two 24 GB ones
+    // still named `32gb` so a recorded choice keeps its model (ADR-0243).
     // The onboarding's rule reads these, never a list of its own; the
     // core's `tiers()` test repeats them.
     let sizes: Vec<_> = tiers(&Manifest::bundled().unwrap())
@@ -282,7 +282,7 @@ fn a_split_model_is_loaded_from_its_first_part() {
 fn the_model_step_lists_each_rung_with_what_the_research_note_says() {
     // The names, the download bytes (model and vision projector), the
     // video memory at 32k with vision and what it does best come from
-    // the catalogue's research note (ADR-0071); the sizes from `models.lock`.
+    // the catalogue's research note (ADR-0243); the sizes from `models.lock`.
     let manifest = Manifest::bundled().unwrap();
     let models = models(&manifest, None);
 

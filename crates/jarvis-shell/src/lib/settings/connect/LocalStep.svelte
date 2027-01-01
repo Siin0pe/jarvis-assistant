@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A server installed on the computer (ADR-0181): its program, one argument
+  // A server installed on the computer (ADR-0238): its program, one argument
   // per line, and its variables apart, where keys belong. The shell confirms
   // the exact command in its own dialog before anything is recorded.
   import { tick } from "svelte";

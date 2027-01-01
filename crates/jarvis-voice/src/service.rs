@@ -15,7 +15,7 @@
 //!
 //! The speaker's output goes through an [`EchoTap`](crate::EchoTap), whose reference the
 //! listening thread's [`EchoCanceller`](crate::EchoCanceller) removes from
-//! the microphone (ADR-0036). The speaker's `tts.started` and `tts.ended`
+//! the microphone (ADR-0244). The speaker's `tts.started` and `tts.ended`
 //! and each sentence given to it also reach the listening thread, so a lone
 //! « oui » or « non » is his echo only while his voice plays.
 //!
@@ -124,7 +124,7 @@ impl VoiceServiceClient {
     pub fn new(parts: Arc<dyn VoiceParts>) -> Self {
         #[expect(
             clippy::disallowed_methods,
-            reason = "VoiceLink::take_events is unbounded on purpose (ADR-0029): the voice sends a few events per sentence and must never wait"
+            reason = "VoiceLink::take_events is unbounded on purpose (ADR-0241): the voice sends a few events per sentence and must never wait"
         )]
         let (events, receiver) = mpsc::unbounded_channel();
         Self {
@@ -334,7 +334,7 @@ impl VoiceServiceClient {
 
 #[async_trait]
 impl VoiceLink for VoiceServiceClient {
-    /// Refuses a language without a voice at once (ADR-0035): the core
+    /// Refuses a language without a voice at once (ADR-0244): the core
     /// then shows the rest of the turn, with one warning, instead of the
     /// synthesis thread failing on every sentence. The voice gets the
     /// sentence with its numbers, dates, times, units and Roman numerals in

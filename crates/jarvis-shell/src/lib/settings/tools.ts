@@ -1,7 +1,7 @@
 // A plugin's tools in « Fonctions »: what each does (read, change, delete)
 // and its permission (« Toujours », « Demander », « Jamais »), any of the
 // three for any tool. A tool's permission is its rule in
-// `permission.settings` (ADR-0084); without one the tool keeps its default,
+// `permission.settings` (ADR-0239); without one the tool keeps its default,
 // « Demander » when its effect asks, else « Toujours », as the core's gate
 // does. Pure: the page sends what these return with
 // `permission.update`, and the core checks it.

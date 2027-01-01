@@ -6,13 +6,13 @@
   // again, its accesses, its tools with their permission and its own
   // settings. Everything shown of a plugin comes from its manifest and its
   // state. A tool's permission is a rule of `permission.settings`, sent
-  // whole with `permission.update` on the core's revision (ADR-0084): only
+  // whole with `permission.update` on the core's revision (ADR-0239): only
   // the user changes it, here. The core turns on
   // what a plugin needs with it, and off what needs a plugin
-  // turned off (ADR-0095, ADR-0160): the page says the first, and sends
+  // turned off (ADR-0237): the page says the first, and sends
   // `plugin.disable` straight away while the core publishes a notice when
   // dependent plugins were stopped too. The connections of `connection.list` follow the plugins
-  // (ADR-0102), each with its state from the store; « Ajouter une
+  // (ADR-0238), each with its state from the store; « Ajouter une
   // connexion » opens the window that adds one, whose « Essayer » leaves for
   // the conversation.
   import { onDestroy, untrack } from "svelte";

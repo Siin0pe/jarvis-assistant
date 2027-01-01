@@ -18,7 +18,7 @@
 //!
 //! The command is parsed by Tauri into the protocol's [`Command`]: a message
 //! that does not parse never reaches a service, and the HUD's call fails
-//! with Tauri's error. Unknown fields are refused (ADR-0007), except on the
+//! with Tauri's error. Unknown fields are refused (ADR-0240), except on the
 //! commands that carry no data (`status`, `listen.stop`…), where serde
 //! ignores them: such a command has no argument to smuggle anything in.
 

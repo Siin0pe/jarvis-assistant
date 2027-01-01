@@ -1,5 +1,5 @@
 //! macOS: the webview learns by itself that its window is hidden, so
-//! nothing tells the page (ADR-0049).
+//! nothing tells the page (ADR-0247).
 
 use tauri::{PhysicalPosition, Position, Runtime, WebviewWindow};
 

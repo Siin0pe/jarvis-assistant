@@ -1,5 +1,5 @@
 //! The rules on the texts of a translated action's arguments, which its card
-//! shows (ADR-0148).
+//! shows (ADR-0238).
 
 pub(super) fn not_blank(argument: &str, value: &str) -> Result<(), String> {
     if value.trim().is_empty() {

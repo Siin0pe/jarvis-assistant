@@ -1,4 +1,4 @@
-//! Google's MCP servers, signed in to by the core (ADR-0121): each service's
+//! Google's MCP servers, signed in to by the core (ADR-0238): each service's
 //! account, its endpoint, the tools the model gets, its title lookup, its
 //! cards and its place under the clock.
 

@@ -1,4 +1,4 @@
-// What the window says of a server a search found (ADR-0140).
+// What the window says of a server a search found (ADR-0238).
 
 import type { CatalogueEntry } from "../../protocol/CatalogueEntry";
 import type { FoundServer } from "../../protocol/FoundServer";

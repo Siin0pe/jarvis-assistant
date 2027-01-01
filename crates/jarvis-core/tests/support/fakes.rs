@@ -297,7 +297,7 @@ pub(crate) struct FakeGate {
     pub(crate) plugins_off: Mutex<Vec<String>>,
     /// The slow tools, each saying « {lang:?}: {tool} » as it starts.
     pub(crate) slow: Vec<String>,
-    /// The tools whose `/id` must come from a tool result (ADR-0112).
+    /// The tools whose `/id` must come from a tool result (ADR-0239).
     pub(crate) ids: Vec<String>,
     /// The tools that change nothing.
     pub(crate) reads: Vec<String>,

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // A tool's permission in « Fonctions »: read from the rules and the tool's
-// default, and written as one rule on the whole tool (ADR-0084).
+// default, and written as one rule on the whole tool (ADR-0239).
 import { setLanguage } from "../language.svelte";
 import { describe, expect, it } from "vitest";
 import type { PermissionRule } from "../protocol/PermissionRule";

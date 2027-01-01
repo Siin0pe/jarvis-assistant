@@ -1,5 +1,5 @@
 //! The words a browser fallback link shows, from the plugin's catalogues
-//! (`texts/<lang>.ftl`, ADR-0175).
+//! (`texts/<lang>.ftl`, ADR-0248).
 
 use std::sync::LazyLock;
 

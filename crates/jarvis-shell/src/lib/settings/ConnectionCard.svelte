@@ -1,9 +1,9 @@
 <script lang="ts">
-  // One connection's page in « Fonctions » (ADR-0102), laid out as a
+  // One connection's page in « Fonctions » (ADR-0238), laid out as a
   // function's page: its name, publisher, address and state; what can
   // be done from that state (se connecter, réessayer, se reconnecter, se
   // déconnecter, retirer, the last after a question); then, connected, its
-  // tools with their permission, as a plugin's are set (ADR-0084).
+  // tools with their permission, as a plugin's are set (ADR-0239).
   import type { ConnectionInfo } from "../protocol/ConnectionInfo";
   import type { PermissionSettings } from "../protocol/PermissionSettings";
   import type { ToolPolicy } from "../protocol/ToolPolicy";

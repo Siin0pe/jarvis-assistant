@@ -13,7 +13,7 @@ use rmcp::service::{NotificationContext, RoleClient};
 use tokio::sync::mpsc::error::TrySendError;
 
 /// Hands each notice of one plugin to the core, never waiting: a notice past
-/// the queue's capacity is dropped and logged (ADR-0029).
+/// the queue's capacity is dropped and logged (ADR-0241).
 pub(crate) struct Notices {
     plugin_id: PluginId,
     sender: NoticeSender,

@@ -27,7 +27,7 @@ test("build metadata is not a pre-release", () => {
   assert.equal(isPrerelease("1.0.0-alpha+build"), true);
 });
 
-test("allows the exception of ADR-0042 only", () => {
+test("allows the exception of ADR-0244 only", () => {
   assert.deepEqual(refusedPrereleases(PACKAGES), []);
 });
 

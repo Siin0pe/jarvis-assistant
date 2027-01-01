@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The receipts under an answer (ADR-0132): one per action that changed
+// The receipts under an answer (ADR-0239): one per action that changed
 // something, a tick only on what was done, none for an answer without action.
 import { describe, expect, it } from "vitest";
 import AnswerPanel from "./fullscreen/answer/AnswerPanel.svelte";

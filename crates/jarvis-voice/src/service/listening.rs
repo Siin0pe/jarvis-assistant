@@ -16,7 +16,7 @@
 //! over him cuts him in every state (EF-05).
 //!
 //! The recognizer loads first thing on the thread, which raises
-//! it above other programs as it does (ADR-0035).
+//! it above other programs as it does (ADR-0244).
 
 mod cut;
 mod gate;

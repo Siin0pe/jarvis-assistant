@@ -25,9 +25,9 @@ pub trait VoiceParts: Send + Sync {
     fn speech(&self, voices: &BTreeMap<Lang, String>) -> Result<SpeechParts, VoiceStartError>;
 
     /// The listening chain: the microphones, the speech detector and the
-    /// recognizer, which also hears Jarvis's name at rest (ADR-0080). The
+    /// recognizer, which also hears Jarvis's name at rest (ADR-0245). The
     /// recognizer reads `recognition`, the model chosen in the settings,
-    /// once it is installed, and the light model until then (ADR-0100).
+    /// once it is installed, and the light model until then (ADR-0244).
     ///
     /// # Errors
     ///
@@ -78,7 +78,7 @@ pub struct ListeningParts {
     /// The speech detection model.
     pub vad: Box<dyn Vad>,
     /// Loads the speech recognizer, on the listening thread: its
-    /// transcripts give `voice.wake` (Jarvis called by his name, ADR-0080),
+    /// transcripts give `voice.wake` (Jarvis called by his name, ADR-0245),
     /// `voice.final` and the barge-in. `None` leaves an utterance only
     /// detected (`voice.speech_start`), never answered: only the shortcut
     /// wakes Jarvis.
@@ -100,7 +100,7 @@ impl std::fmt::Debug for ListeningParts {
 /// Loads the speech recognizer. Called once, first thing on the listening
 /// thread: [`StreamingTransducer::load`](crate::StreamingTransducer::load)
 /// raises the thread that calls it, so ONNX Runtime's threads inherit the
-/// voice's priority (ADR-0034, ADR-0035).
+/// voice's priority (ADR-0244).
 pub type LoadRecognizer = Box<dyn FnOnce() -> Result<Box<dyn SttEngine>, SttError> + Send>;
 
 /// Why a part of the voice chain did not start.

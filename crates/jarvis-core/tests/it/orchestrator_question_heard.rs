@@ -1,5 +1,5 @@
-//! Whether the user heard a card's question to its end (ADR-0106), and what
-//! cuts it or comes before it (ADR-0157).
+//! Whether the user heard a card's question to its end (ADR-0251), and what
+//! cuts it or comes before it (ADR-0251).
 
 use crate::support::asked;
 use crate::support::orchestrator as support;
@@ -15,7 +15,7 @@ use time::after;
 
 #[tokio::test(start_paused = true)]
 async fn only_a_question_said_whole_counts_as_heard() {
-    // After text from outside, the card asks for it (ADR-0106).
+    // After text from outside, the card asks for it (ADR-0251).
     let s = Asked::start(true).await;
     s.sounds(500).await;
     s.is_silent().await;
@@ -30,7 +30,7 @@ async fn only_a_question_said_whole_counts_as_heard() {
     s.accepted();
     assert_eq!(*s.cards.heard.lock(), []);
 
-    // The voice stops itself before the core reads the cut (ADR-0043): its
+    // The voice stops itself before the core reads the cut (ADR-0245): its
     // end follows at once, and is not the question's.
     let s = Asked::start(true).await;
     s.sounds(500).await;
@@ -437,7 +437,7 @@ async fn another_speech_ends_beside_a_question_without_an_end() {
 }
 
 /// A turn interrupted while its question waits: its task may only now hand
-/// the question over, which the voice keeps silent (ADR-0165), and the end of
+/// the question over, which the voice keeps silent (ADR-0241), and the end of
 /// the turn's words is heard as one.
 #[tokio::test(start_paused = true)]
 async fn an_interrupted_turn_asks_nothing_more() {

@@ -110,7 +110,7 @@ fn malformed_command_is_refused() {
 
 #[test]
 fn unknown_command_fields_are_refused() {
-    // ADR-0007 §6: what the webview sends is checked strictly.
+    // ADR-0240: what the webview sends is checked strictly.
     let typo = json!({ "type": "turn.interrupt", "turnId": "t1", "force": true });
     assert!(serde_json::from_value::<Command>(typo).is_err());
     let ok = json!({ "type": "turn.interrupt", "turnId": "t1" });
@@ -119,7 +119,7 @@ fn unknown_command_fields_are_refused() {
 
 #[test]
 fn turn_submit_carries_only_typed_text() {
-    // ADR-0007 §6: the HUD or the CLI never passes a request off as a
+    // ADR-0239: the HUD or the CLI never passes a request off as a
     // spoken notice (read back to the model as Jarvis's own words), a
     // plugin's action or a transcript; the core builds those itself.
     let sources = [

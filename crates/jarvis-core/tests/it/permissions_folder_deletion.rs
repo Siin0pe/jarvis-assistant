@@ -1,4 +1,4 @@
-//! Deleting a folder that is not empty (ADR-0130), through the agent loop and
+//! Deleting a folder that is not empty (ADR-0239), through the agent loop and
 //! the real gate: off, the result names the switch and nothing runs; on,
 //! a card asks each time, and « oui » answers it.
 
@@ -135,7 +135,7 @@ async fn once_the_user_turns_it_on_the_same_request_is_asked() {
     assert_eq!(ran(&s.tools), ["/real/a/full"]);
 }
 
-/// The bin's warning stays in the question's one sentence (ADR-0106).
+/// The bin's warning stays in the question's one sentence (ADR-0251).
 #[tokio::test]
 async fn after_text_from_outside_a_spoken_yes_still_answers() {
     let mut s = setup(

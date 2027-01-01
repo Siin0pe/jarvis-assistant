@@ -19,7 +19,7 @@ jarvis-protocol.workspace = true
 # swapped by a voice change (JAR-99).
 arc-swap.workspace = true
 sherpa-onnx.workspace = true
-# Kyutai's Pocket TTS, vendored (ADR-0042), the voice of French and English
+# Kyutai's Pocket TTS, vendored (ADR-0244), the voice of French and English
 # (JAR-128), on xn's tensors at the version its `ptts` takes; its errors are
 # `anyhow`'s.
 pocket-tts.workspace = true
@@ -47,11 +47,11 @@ rubato = "5.1"
 # rate (JAR-85) and the echo filter (JAR-104).
 num2words = "1.2"
 # Echo cancellation: a pure Rust port of WebRTC's audio processing, AEC3
-# only (JAR-103, ADR-0036). BSD-3-Clause, MSRV 1.91, SIMD chosen at run time.
+# only (JAR-103, ADR-0244). BSD-3-Clause, MSRV 1.91, SIMD chosen at run time.
 sonora = "0.3"
 
 # Raising the voice threads above other programs, one system each
-# (ADR-0035): the nice value on Linux, asked of rtkit over D-Bus without the
+# (ADR-0244): the nice value on Linux, asked of rtkit over D-Bus without the
 # right to set it (already linked by the Secret Service store), the QoS class
 # on macOS, the thread priority and the process's quality of service on
 # Windows.

@@ -33,7 +33,7 @@ impl TurnLog {
     ///
     /// Returns `true` when this call won the race to close the turn, or
     /// `false` when another caller (interruption, normal end or panic guard)
-    /// already closed it (ADR-0165).
+    /// already closed it (ADR-0241).
     pub(super) async fn end(
         &self,
         status: TurnStatus,

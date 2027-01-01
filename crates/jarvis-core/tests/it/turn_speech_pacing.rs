@@ -1,6 +1,6 @@
 //! End-to-end tests of turn speech pacing with the scripted model (JAR-450,
-//! ADR-0118):
-//! - a short turn with several tools speaks all the model writes (ADR-0228);
+//! ADR-0241):
+//! - a short turn with several tools speaks all the model writes (ADR-0236);
 //! - a long multi-tool turn with no slow tool speaks only the final answer;
 //! - a wait announcement whose step finishes before playback starts is dropped;
 //! - an action that needs confirmation is always spoken aloud before the card.

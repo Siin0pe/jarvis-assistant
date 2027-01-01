@@ -1,6 +1,6 @@
 # S1 tools bench
 
-The bench that measured the language models (ADR-0087): every tool the app
+The bench that measured the language models: every tool the app
 offers, asked for in realistic French requests, against a running
 llama-server.
 
@@ -56,7 +56,7 @@ llama-server.
 - `deferred-bench.mjs <base-url> <connection.json> <scenarios.json> [runs]
   [prompt-file]`: a connection's tools sent whole (`MODE=whole`) or behind
   `tools.load` and its index (`MODE=deferred`, the default), as the agent
-  loop builds them (ADR-0111). `connection.json` is the server's
+  loop builds them (ADR-0236). `connection.json` is the server's
   `tools/list` result; `linear-scenarios.json` holds requests aimed at
   Linear's tools. A connection request passes when the model calls its tool,
   at once or after loading it; it prints the score, the first token, the time
@@ -81,7 +81,7 @@ llama-server.
   `budget.mjs` (the per-request thinking budget), `tpl.mjs` (the chat
   template llama-server renders).
 - `prompt-*.txt`: the prompts compared; `results/`: the raw outputs of each
-  run, whose figures are in ADR-0087.
+  run, whose figures are in ADR-0236.
 - `prompt.txt`: the system prompt measured. The core's prompt is in
   `crates/jarvis-core/src/agent/prompt.rs`: keep the two in step.
 - `this-request.mjs`: the current request, after what the core tells of it, the
@@ -96,7 +96,7 @@ llama-server.
   | in a message of the assistant before the request | 391 of 428 (91 %) |
 
   The core sends it at the head of the user's message, before their words, so
-  that the model never reads it as its own (ADR-0221). That place is not
+  that the model never reads it as its own (ADR-0240). That place is not
   measured.
 
 Start llama-server with the app's arguments, for example:

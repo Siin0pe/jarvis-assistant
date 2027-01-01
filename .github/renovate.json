@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Automatic dependency updates for Cargo, npm and GitHub Actions (ADR-0019).",
+  "description": "Automatic dependency updates for Cargo, npm and GitHub Actions.",
   "extends": [
     "config:recommended",
     "helpers:pinGitHubActionDigests",
@@ -18,14 +18,14 @@
       "rangeStrategy": "bump"
     },
     {
-      "description": "The Tauri crates and npm packages move together, in a pull request of their own (ADR-0011). Its own groupSlug: group:allNonMajor sets one for every package, which would put Tauri in the weekly group's branch.",
+      "description": "The Tauri crates and npm packages move together, in a pull request of their own. Its own groupSlug: group:allNonMajor sets one for every package, which would put Tauri in the weekly group's branch.",
       "matchManagers": ["cargo", "npm"],
       "matchPackageNames": ["tauri", "tauri-build", "tauri-plugin-*", "@tauri-apps/**"],
       "groupName": "tauri",
       "groupSlug": "tauri"
     },
     {
-      "description": "TypeScript 6 until svelte-check supports a stable TypeScript 7 (ADR-0008).",
+      "description": "TypeScript 6 until svelte-check supports a stable TypeScript 7.",
       "matchManagers": ["npm"],
       "matchPackageNames": ["typescript"],
       "allowedVersions": "<7"

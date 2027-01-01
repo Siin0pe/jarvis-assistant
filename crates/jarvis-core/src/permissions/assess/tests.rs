@@ -67,7 +67,7 @@ fn settings(rules: &[PermissionRule]) -> Rules {
     Rules::new(rules).unwrap()
 }
 
-/// A rule on the whole `tool`: its permission (ADR-0084).
+/// A rule on the whole `tool`: its permission (ADR-0239).
 fn whole(tool: &str, effect: Decision) -> PermissionRule {
     PermissionRule {
         tool: tool.to_owned(),
@@ -410,7 +410,7 @@ fn a_path_in_the_models_folder_is_refused_even_when_absent() {
 #[test]
 fn a_read_that_may_walk_a_parent_of_the_data_or_a_forbidden_folder_is_refused() {
     // Not `shallow`: the gate cannot know the tool stays at one level, so
-    // it fails closed, as for a change (ADR-0054).
+    // it fails closed, as for a change (ADR-0240).
     let off = settings(&[]);
     for (path, why) in [
         ("/data", "holds Jarvis's data folder"),

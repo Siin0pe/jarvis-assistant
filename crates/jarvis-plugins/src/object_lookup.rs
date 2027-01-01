@@ -1,5 +1,5 @@
 //! Reads the human-readable name of the object a registered server's tool call
-//! acts on, before the permission gate shows its card (ADR-0145).
+//! acts on, before the permission gate shows its card (ADR-0238).
 
 use jarvis_protocol::{
     CallCard, CallRefusal, Lang, MCP_META_TURN_ID, ObjectKind, ToolCall, TurnId,

@@ -1,4 +1,4 @@
-//! An account of the catalogue linked for a request (ADR-0134): the call
+//! An account of the catalogue linked for a request (ADR-0238): the call
 //! ends once the sign-in did, reuses the connection recorded, and says why
 //! an account is not linked.
 

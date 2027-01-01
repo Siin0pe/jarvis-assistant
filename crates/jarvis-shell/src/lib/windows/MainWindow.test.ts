@@ -128,7 +128,7 @@ describe("MainWindow outside the demo", () => {
     expect(reduce).not.toHaveBeenCalled();
   });
 
-  // The journey (ADR-0072) opens and closes as the core's onboarding state
+  // The journey opens and closes as the core's onboarding state
   // says; `models.state` alone opens nothing.
   it("opens the journey when the core says it is open", () => {
     const store = new HudStore({ now: () => 0 });

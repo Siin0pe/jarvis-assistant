@@ -1,5 +1,5 @@
 //! Background watcher for connected sources that declare a line under the
-//! clock without the model (ADR-0151, ADR-0210).
+//! clock without the model (ADR-0237).
 //!
 //! A source is read only when it is visible and [`PlanGate::unasked`]
 //! accepts its request (a whole-tool « Toujours » rule, with no card opened).
@@ -29,7 +29,7 @@ use crate::clock::Clock;
 use crate::events::EventBus;
 
 /// How often a permitted connected source is read again when nothing else
-/// triggers a refresh: 5 minutes (ADR-0086 precedent, ADR-0151, proposed).
+/// triggers a refresh: 5 minutes (ADR-0238 precedent, ADR-0237, proposed).
 pub const REFRESH_EVERY: Duration = Duration::from_mins(5);
 
 /// The hidden sources, read when the settings change and after any bus lag

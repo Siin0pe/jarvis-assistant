@@ -37,7 +37,7 @@ impl<'a> CallReader<'a> {
     /// Turns one of the model's calls into a protocol call, or says what is
     /// wrong with it: an unknown tool, or arguments that are not a JSON
     /// object. The arguments stay a JSON value here: each tool parses them
-    /// into its own struct (ADR-0007).
+    /// into its own struct (ADR-0239).
     pub(crate) fn read(&mut self, requested: &RequestedToolCall) -> Result<ToolCall, String> {
         let Some(plugin_id) = self.owners.get(&requested.name) else {
             return Err(format!("unknown tool {:?}", requested.name));

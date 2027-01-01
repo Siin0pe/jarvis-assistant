@@ -2,7 +2,7 @@
 
 Instructions for agents; humans start with [README.md](README.md).
 
-Jarvis is a local, voice-driven desktop assistant: Windows (reference) and Linux in CI, macOS portable ([ADR-0069](docs/decisions/ADR-0069-macos-out-of-ci.md)). It has a Rust core, an agent loop with a local llama-server, an offline voice chain, a Tauri 2 + Svelte 5 HUD and MCP server plugins.
+Jarvis is a local, voice-driven desktop assistant: Windows (reference) and Linux in CI, macOS portable ([ADR-0234](docs/decisions/ADR-0234-systems.md)). A Rust core, a local llama-server, offline voice, a Tauri 2 + Svelte 5 HUD and MCP plugins.
 
 ## Before you write code
 
@@ -35,8 +35,9 @@ npm run tauri dev                       # run the app
 
 ## Checklist for every change
 
-Five invariants no tool holds, each detailed in the file it names:
+Six invariants, each detailed in the file it names:
 
+- **The model decides**: no word list, no service or plugin name in the core ([ADR-0236](docs/decisions/ADR-0236-the-model-decides.md)).
 - **Untrusted input**: model, webview, file or plugin input is parsed into typed structs with `deny_unknown_fields`; security checks fail closed ([security.md](docs/rules/security.md)).
 - **Ports and adapters**: `jarvis-core` depends on `jarvis-protocol` only; a core need is a protocol trait, implemented by an adapter and wired in `Jarvis::assemble` ([code.md](docs/rules/code.md)).
 - **No secret or user content in a log** ([security.md](docs/rules/security.md)).
@@ -62,8 +63,6 @@ Each rule lives once in its zone or theme file; open them **before coding**. A `
 | Storage, processes, bench | [storage](crates/jarvis-storage/AGENTS.md), [process](crates/jarvis-process/AGENTS.md), [bench](crates/jarvis-bench/AGENTS.md) |
 | Plugins, plugin host | [plugins](plugins/AGENTS.md), [host](crates/jarvis-plugins/AGENTS.md) |
 
-The design of each part is in [docs/architecture.md](docs/architecture.md), an index of one file per part.
-
 ## How rules are kept
 
 A rule says what to do, why and which code, type, check or test holds it, in the present tense; no incident, ticket or date. It keeps its title. A lesson becomes a type, lint or check first, then a rule in the zone or theme file of its family ([agent-work.md](docs/rules/agent-work.md)), then a pattern in [docs/code-examples.md](docs/code-examples.md). An example path starts with `foo` or `x` (`foo.rs`, `x/windows.rs`); a run-time file is not written in backticks.
@@ -72,4 +71,4 @@ A rule says what to do, why and which code, type, check or test holds it, in the
 
 ## Git workflow
 
-Trunk-based ([ADR-0009](docs/decisions/ADR-0009-trunk-based-development.md)): branch from up-to-date `main` as `feat/jar-N`, `fix/jar-N`, `docs/…` or `chore/…`; one ticket, one pull request to `main`, squash merge. Commits are short [Conventional Commits](https://www.conventionalcommits.org/) with footer `Refs: JAR-N` or `Fixes: JAR-N`, no AI co-author or "generated with" line. Update what you built in `docs/architecture/` ("planned" → "built"). Never commit secrets (`.env`, keys, tokens).
+Trunk-based ([ADR-0250](docs/decisions/ADR-0250-development-and-ci.md)): branch from up-to-date `main` as `feat/jar-N`, `fix/jar-N`, `docs/…` or `chore/…`; one ticket, one pull request to `main`, squash merge. Commits are short [Conventional Commits](https://www.conventionalcommits.org/) with footer `Refs: JAR-N` or `Fixes: JAR-N`, no AI co-author or "generated with" line. Update what you built in `docs/architecture/` ("planned" → "built"). Never commit secrets (`.env`, keys, tokens).

@@ -109,7 +109,7 @@ fn ids(in_use: &InUse) -> BTreeMap<Lang, String> {
 
 impl Voices {
     /// Loads and warms up the voice of each language, Pocket TTS's models
-    /// through Kyutai's code (ADR-0042), from `choices`
+    /// through Kyutai's code (ADR-0244), from `choices`
     /// (`CoreSettings.voices`); a language without a choice, or whose
     /// choice the catalog does not list, gets its first voice in the
     /// catalog. Each language loads on

@@ -1,4 +1,4 @@
-//! The second pass of the medium and heavy recognition models (ADR-0100),
+//! The second pass of the medium and heavy recognition models (ADR-0244),
 //! run by sherpa-onnx's offline recognizer: once Nemotron's stream has ended
 //! a request, the whole of its audio is transcribed again. Canary 180M Flash
 //! is told the user's language; Parakeet TDT 0.6B v3 finds it itself. Both

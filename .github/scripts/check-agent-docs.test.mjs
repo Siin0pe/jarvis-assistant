@@ -203,9 +203,9 @@ test("a rule title in a code block or in another file is not a rule", () => {
 });
 
 test("a relative link must point at a file that exists", () => {
-  const exists = (file) => ["docs/rules/tests.md", "docs/decisions/ADR-0001.md"].includes(file);
+  const exists = (file) => ["docs/rules/tests.md", "docs/decisions/ADR-0234.md"].includes(file);
   assert.deepEqual(brokenLinks("AGENTS.md", "[a](docs/rules/tests.md#x) [b](https://x.y/z) [c](#top) [d](jarvis_protocol::Turn)", exists), []);
-  assert.deepEqual(brokenLinks("crates/a/AGENTS.md", "[a](../../docs/decisions/ADR-0001.md)", exists), []);
+  assert.deepEqual(brokenLinks("crates/a/AGENTS.md", "[a](../../docs/decisions/ADR-0234.md)", exists), []);
   const found = brokenLinks("crates/a/AGENTS.md", "ok\n[a](docs/rules/tests.md)", exists);
   assert.equal(found.length, 1);
   assert.match(found[0], /crates\/a\/AGENTS\.md:2: link to docs\/rules\/tests\.md points at nothing/);
@@ -304,11 +304,11 @@ test("Commands block fails on missing section, missing code block, or absent scr
 });
 
 test("two decisions never share a number", () => {
-  const one = "docs/decisions/ADR-0184-one.md";
-  const other = "docs/decisions/ADR-0184-other.md";
-  const alone = ["docs/decisions/ADR-0185-alone.md", "docs/decisions/README.md", "docs/ADR-0184-elsewhere.md"];
+  const one = "docs/decisions/ADR-0234-one.md";
+  const other = "docs/decisions/ADR-0234-other.md";
+  const alone = ["docs/decisions/ADR-0235-alone.md", "docs/decisions/README.md", "docs/ADR-0234-elsewhere.md"];
   assert.deepEqual(decisionProblems([one, ...alone]), []);
   const found = decisionProblems([one, other, ...alone]);
   assert.equal(found.length, 1);
-  assert.match(found[0], /^ADR-0184 .*ADR-0184-one\.md, .*ADR-0184-other\.md/);
+  assert.match(found[0], /^ADR-0234 .*ADR-0234-one\.md, .*ADR-0234-other\.md/);
 });

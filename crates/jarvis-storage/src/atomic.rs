@@ -1,6 +1,6 @@
 //! A file replaced whole so that a crash never leaves it empty or cut: the
 //! leaf every file of the data folder is written through, and the one file
-//! the shell writes for the user (a pasted image, ADR-0126).
+//! the shell writes for the user (a pasted image, ADR-0240).
 
 use std::io::{self, Write};
 use std::path::Path;

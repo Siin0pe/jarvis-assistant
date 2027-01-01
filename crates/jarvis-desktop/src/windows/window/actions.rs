@@ -1,5 +1,5 @@
 //! Windows: placing, minimizing, maximizing, restoring, moving across screens
-//! and asking a window to close (ADR-0149).
+//! and asking a window to close (ADR-0235).
 
 use std::time::{Duration, Instant};
 
@@ -11,7 +11,7 @@ use crate::error::DesktopError;
 use crate::window::{Arrangement, CloseOutcome, Window};
 
 /// How long to wait for a window to leave the taskbar after `WM_CLOSE`,
-/// proposed: same wait as a capture's first frame (ADR-0147, ADR-0149).
+/// proposed: same wait as a capture's first frame (ADR-0235).
 const CLOSE_WAIT: Duration = Duration::from_secs(2);
 
 /// Which half of its screen's working area a window snaps to.
@@ -199,7 +199,7 @@ fn monitors(what: &'static str) -> Result<Vec<(usize, Area)>, DesktopError> {
 /// Posts `WM_CLOSE` to `handle`, without waiting for the window's thread.
 #[expect(
     unsafe_code,
-    reason = "winsafe marks HWND::PostMessage unsafe, and no maintained safe crate posts WM_CLOSE without another Windows binding (ADR-0149)"
+    reason = "winsafe marks HWND::PostMessage unsafe, and no maintained safe crate posts WM_CLOSE without another Windows binding (ADR-0235)"
 )]
 fn post_close(handle: &HWND) -> SysResult<()> {
     // SAFETY: `msg::WmClose {}` carries no pointer (`wParam = 0`,

@@ -1,4 +1,4 @@
-//! Calendar home-line integration tests (JAR-633, ADR-0151, ADR-0210): every
+//! Calendar home-line integration tests (JAR-633, ADR-0237): every
 //! permission case, every ticket scenario, concurrency races, refresh
 //! triggers and no event title in logs.
 

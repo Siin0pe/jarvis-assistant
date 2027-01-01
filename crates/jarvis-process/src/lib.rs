@@ -1,5 +1,5 @@
-//! Child processes that die with Jarvis: `llama-server` (ADR-0013) and the
-//! plugins' MCP servers (ADR-0004).
+//! Child processes that die with Jarvis: `llama-server` (ADR-0242) and the
+//! plugins' MCP servers (ADR-0237).
 //!
 //! [`Child::spawn`] starts a program with `process-wrap`. Dropping the
 //! [`Child`], or [`Child::kill`], kills it and every process it started. When

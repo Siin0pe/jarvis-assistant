@@ -1,4 +1,4 @@
-//! How a channel is named and told to a clock that watches it (ADR-0194).
+//! How a channel is named and told to a clock that watches it (ADR-0250).
 
 /// A channel registered with a clock that steps its workers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

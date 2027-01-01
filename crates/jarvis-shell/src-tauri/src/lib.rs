@@ -137,7 +137,7 @@ fn system_voice(data: &DataDir) -> SystemVoice {
 }
 
 /// The build's plugins: their folders in the resources, their servers'
-/// programs beside the executable (ADR-0060).
+/// programs beside the executable (ADR-0237).
 fn system_plugins(resources: Option<PathBuf>) -> anyhow::Result<PluginSources> {
     Ok(PluginSources {
         manifests: builtin_plugins::manifests_folder(
@@ -307,7 +307,7 @@ pub fn run() -> anyhow::Result<i32> {
 }
 
 /// Relaunches Jarvis once it has stopped, when the last command asked for a
-/// restart that applies at the next start (ADR-0129, ADR-0128).
+/// restart that applies at the next start (ADR-0243).
 fn relaunch_after_stop(env: &tauri::Env) {
     if restart::requested() {
         tauri::process::restart(env);
@@ -354,7 +354,7 @@ fn prepare_windows(context: &mut tauri::Context, jarvis: &Jarvis) -> hud_windows
 /// Gives the updater the application, which exists only once Tauri is built.
 /// With the update key a release injects
 /// the plugin is registered; without it there is none and `update.state` says
-/// `unavailable` (ADR-0066).
+/// `unavailable` (ADR-0249).
 fn bind_updater(updater: &TauriUpdater, app: &tauri::AppHandle) {
     if let Err(err) = updater.bind(app) {
         tracing::warn!(error = %err, "the updater could not start");

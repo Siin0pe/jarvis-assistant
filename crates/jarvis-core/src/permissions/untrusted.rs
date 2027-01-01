@@ -1,4 +1,4 @@
-//! A step that follows text from outside (ADR-0030): the model may have been
+//! A step that follows text from outside (ADR-0240): the model may have been
 //! steered by that text. `memory.remember` (for a preference),
 //! `plugins.enable`, `connections.add` and `connections.link` then ask a card,
 //! never run direct, and the answer counts once: the plan already names the
@@ -8,7 +8,7 @@
 //! outside it is refused without a card, so a page or mail can neither create
 //! nor change a procedure; otherwise it asks a card every time with its task
 //! and steps, with no « toujours », whatever the tool's permission (exception
-//! to ADR-0084; « Jamais » was already refused in `assess`).
+//! to ADR-0239; « Jamais » was already refused in `assess`).
 
 use jarvis_protocol::{
     AlwaysOffer, Decision, Lang, PermissionReason, PlannedCall, ToolAsk, ToolCall, ToolCallId,
@@ -108,7 +108,7 @@ pub(super) fn ask_for_procedures(calls: &mut [PlannedCall], said: &mut [String],
 
 /// Makes each change of `calls` acting on an identifier read only in an
 /// earlier request (`earlier_ids`) wait for a card, with no « toujours »,
-/// whatever the tool's permission (ADR-0184; « Jamais » was already refused in
+/// whatever the tool's permission (ADR-0239; « Jamais » was already refused in
 /// `assess`).
 pub(super) fn ask_for_earlier_ids(calls: &mut [PlannedCall], earlier_ids: &[ToolCallId]) {
     if earlier_ids.is_empty() {

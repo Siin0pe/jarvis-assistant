@@ -6,7 +6,7 @@
   //
   // A right click on the orb, the Menu key or Shift+F10 opens its menu:
   // an HTML menu in this window, for the tray icon's actions and Jarvis's
-  // voice, cut or restored (ADR-0051). Every item asks the core through `send`, or ends Jarvis as
+  // voice, cut or restored. Every item asks the core through `send`, or ends Jarvis as
   // the tray's « Quitter » does (`windows/quit.ts`); the menu decides
   // nothing (`reduced/orb_menu.ts`). The focus comes back to the orb when
   // the menu closes.

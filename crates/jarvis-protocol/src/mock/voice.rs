@@ -20,7 +20,7 @@ pub struct MockVoiceLink {
     spoken: Mutex<Vec<(TurnId, String, Lang)>>,
     /// When true, `speak_while` holds cancellable sentences in `pending`
     /// instead of playing them at once, so tests can simulate a busy voice
-    /// queue and verify stale announcements are dropped (ADR-0118).
+    /// queue and verify stale announcements are dropped (ADR-0241).
     defer_cancellable: Mutex<bool>,
     pending: Mutex<Vec<(TurnId, String, Lang, CancellationToken)>>,
     refused: Mutex<Option<u32>>,
@@ -44,7 +44,7 @@ impl Default for MockVoiceLink {
     fn default() -> Self {
         #[expect(
             clippy::disallowed_methods,
-            reason = "mirrors VoiceLink::take_events, unbounded on purpose (ADR-0029)"
+            reason = "mirrors VoiceLink::take_events, unbounded on purpose (ADR-0241)"
         )]
         let (sender, receiver) = mpsc::unbounded_channel();
         Self {

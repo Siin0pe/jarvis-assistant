@@ -8,7 +8,7 @@
 //! origin, which reaches the HUD only through `postMessage`.
 //!
 //! A page has no network, so a plugin's catalogues (`texts/<lang>.ftl`,
-//! ADR-0175) are served to it as the module `texts.js` of its page folder.
+//! ADR-0248) are served to it as the module `texts.js` of its page folder.
 //! They are untrusted: read bounded and checked before they are served.
 
 use std::collections::BTreeMap;

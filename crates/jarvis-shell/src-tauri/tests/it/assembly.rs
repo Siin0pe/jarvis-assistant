@@ -47,7 +47,7 @@ fn start_error(setup: &Setup) -> String {
 async fn a_first_start_records_the_profile_the_catalogue_seeded() {
     // No `[[profiles]]` in the file: the catalogue seeds `8gb` active
     // without writing it. The journey sends `profile.select` for that
-    // profile even when the user changed nothing (ADR-0072 point 2), and
+    // profile even when the user changed nothing, and
     // the choice must reach `config.toml`.
     let setup = setup();
     fs::write(setup.data.config_file(), "").unwrap();
@@ -70,7 +70,7 @@ async fn a_first_start_records_the_profile_the_catalogue_seeded() {
 
 #[tokio::test]
 async fn the_status_tells_an_open_journey_before_the_start() {
-    // What a start with the computer opens is decided on it (ADR-0113).
+    // What a start with the computer opens is decided on it (ADR-0247).
     for (setup, open) in [(setup_at("welcome"), true), (setup(), false)] {
         let journey = assemble(&setup).unwrap().status().onboarding.unwrap();
         assert_eq!(journey.open, open);
@@ -305,7 +305,7 @@ fn a_missing_llama_server_is_named() {
 
 #[test]
 fn a_config_without_a_profile_gets_the_catalogue_with_the_default_size_active() {
-    // A first start (ADR-0071): the model of the 8 GB profile is
+    // A first start (ADR-0243): the model of the 8 GB profile is
     // not installed yet, which does not stop the assembly.
     let setup = setup();
     fs::write(setup.data.config_file(), "").unwrap();
@@ -315,7 +315,7 @@ fn a_config_without_a_profile_gets_the_catalogue_with_the_default_size_active() 
 
 #[tokio::test]
 async fn a_retired_profile_is_listed_only_for_the_user_who_recorded_it() {
-    // `12gb` and `16gb-qwen4` left the offer (ADR-0123): a first start
+    // `12gb` and `16gb-qwen4` left the offer (ADR-0243): a first start
     // lists neither, a file that records one still lists it, active, in the
     // settings' profiles and in the journey's models.
     for (config, retired, listed) in [
@@ -346,7 +346,7 @@ async fn a_retired_profile_is_listed_only_for_the_user_who_recorded_it() {
 
 #[tokio::test]
 async fn a_default_profile_of_the_catalogue_is_not_taken_for_a_choice() {
-    // A first start (ADR-0072 point 2): the catalogue's 8 GB profile is
+    // A first start: the catalogue's 8 GB profile is
     // active, but `activeProfile` is not in the file, so the journey does
     // not leave its model step, and nothing writes the default.
     let setup = setup();

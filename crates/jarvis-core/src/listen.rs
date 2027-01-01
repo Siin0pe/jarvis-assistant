@@ -62,7 +62,7 @@ use transition::{Request, Rest, next};
 /// utterance is logged with its marks, never its words (`journal`). Without an
 /// exchange for [`ListenTimeouts::auto_pause`], Jarvis goes back to rest
 /// (EF-28); for [`ListenTimeouts::session_end`], the conversation closes as
-/// `listen.stop` closes it, and the next wake opens a new one (ADR-0083);
+/// `listen.stop` closes it, and the next wake opens a new one (ADR-0245);
 /// neither while a turn runs or Jarvis speaks. Only a pause asked for (the
 /// short intent request's `pause`, `listen.pause`, `conversation.suspend`)
 /// leads to `Paused`, which keeps the
@@ -183,7 +183,7 @@ impl ListenController {
     /// [`ListenTimeouts::idle`] for the first word, even when already
     /// active. Returns the new state.
     ///
-    /// The wake word is read from the utterance's transcript (ADR-0080):
+    /// The wake word is read from the utterance's transcript (ADR-0245):
     /// `voice.wake` comes once that utterance ended, and the request it
     /// carried (« Jarvis, quelle heure est-il ? ») comes right after as
     /// `voice.final`, inside the window just opened. A request is the whole

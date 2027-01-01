@@ -1,4 +1,4 @@
-//! Jarvis's name at rest and in a conversation (ADR-0080): what wakes him,
+//! Jarvis's name at rest and in a conversation (ADR-0245): what wakes him,
 //! what opens nothing.
 
 use std::sync::atomic::Ordering;
@@ -9,7 +9,7 @@ use jarvis_protocol::{Lang, TurnId};
 use super::{Rig, SPOKEN_MS, rig, rig_of, speech_ms, texts};
 use crate::stt::{ScriptedStt, ScriptedUtterance};
 
-/// A rig at rest whose name is listened for (ADR-0080).
+/// A rig at rest whose name is listened for (ADR-0245).
 fn at_rest(text: &str) -> Rig {
     let mut rig = rig(text, Lang::Fr);
     rig.names = true;

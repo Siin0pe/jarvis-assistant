@@ -1,6 +1,6 @@
 //! The gate with the real resolver, on the parents of the guarded folders
-//! (ADR-0054): deleting or moving one takes the folder along. The
-//! installation folder is refused like the data folder (ADR-0077).
+//! (ADR-0240): deleting or moving one takes the folder along. The
+//! installation folder is refused like the data folder (ADR-0240).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -226,7 +226,7 @@ async fn deleting_a_parent_of_the_data_or_a_forbidden_folder_is_refused() {
 #[tokio::test]
 async fn a_plugin_manifest_of_the_installation_is_refused_however_it_is_spelled() {
     // Whoever writes a manifest chooses what runs without a card at the next
-    // start (ADR-0060): refused like the data folder, never asked.
+    // start (ADR-0237): refused like the data folder, never asked.
     let machine = machine();
     // One spelling list: on Unix it makes a link, once.
     for programs in machine.spellings("programs") {

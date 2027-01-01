@@ -58,7 +58,7 @@ let found = skills::from_docs(std::mem::take(&mut plugin.skills)).map_err(|reaso
 })?;
 ```
 
-Fine as defaults: an optional field of a wire format (`id` missing from an OpenAI tool-call piece), and a plain `lock()`: shared data sits behind `parking_lot`'s `Mutex` and `RwLock`, which have no poisoning, so there is no `PoisonError` to handle (ADR-0018).
+Fine as defaults: an optional field of a wire format (`id` missing from an OpenAI tool-call piece), and a plain `lock()`: shared data sits behind `parking_lot`'s `Mutex` and `RwLock`, which have no poisoning, so there is no `PoisonError` to handle.
 
 A library error type uses `thiserror`, with a lowercase message and no trailing punctuation (C-GOOD-ERR):
 
@@ -99,7 +99,7 @@ Only with `#[expect]` and a reason, as an attribute, never a comment and never `
 
 ## A type that crosses the HUD boundary
 
-Defined once in `jarvis-protocol`; `cargo test --workspace --all-features` writes its TypeScript to `crates/jarvis-shell/src/lib/protocol/`. Commit the generated files with the Rust change ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)).
+Defined once in `jarvis-protocol`; `cargo test --workspace --all-features` writes its TypeScript to `crates/jarvis-shell/src/lib/protocol/`. Commit the generated files with the Rust change ([ADR-0247](decisions/ADR-0247-hud.md)).
 
 ```rust
 /// Events published by the core to the HUD, the CLI and the plugins.
@@ -132,7 +132,7 @@ pub struct EventEnvelope {
 
 ## Untrusted input
 
-*Sketch.* Arguments from the model or the webview are parsed into a strict type before anything runs ([ADR-0007](decisions/ADR-0007-permission-gate-and-tool-inputs.md)):
+*Sketch.* Arguments from the model or the webview are parsed into a strict type before anything runs ([ADR-0240](decisions/ADR-0240-untrusted-data.md)):
 
 ```rust
 #[derive(Debug, Deserialize)]
@@ -212,7 +212,7 @@ fn from_sql(ms: i64) -> rusqlite::Result<u64> {
 
 ## Database migrations
 
-From `crates/jarvis-storage/src/database.rs` ([ADR-0012](decisions/ADR-0012-local-storage.md)):
+From `crates/jarvis-storage/src/database.rs` ([ADR-0246](decisions/ADR-0246-local-data.md)):
 
 ```rust
 // One ordered list, built once in a `LazyLock` because `M::up_with_hook` is
@@ -238,7 +238,7 @@ fn migrations_are_valid() {
 
 ## OS-specific code
 
-Behind a trait describing what the caller needs, with one submodule per system; Windows and Linux are checked by CI, macOS is kept portable without CI ([ADR-0014](decisions/ADR-0014-windows-linux-macos.md), [ADR-0069](decisions/ADR-0069-macos-out-of-ci.md)):
+Behind a trait describing what the caller needs, with one submodule per system; Windows and Linux are checked by CI, macOS is kept portable without CI ([ADR-0234](decisions/ADR-0234-systems.md)):
 
 ```rust
 // crates/jarvis-process/src/system.rs
@@ -286,7 +286,7 @@ When a library already describes the capability, pick its implementation behind 
 
 ## Ports and adapters
 
-A trait the core depends on uses the contract's types, in `jarvis-protocol`; the implementation lives in its own crate and the application wires them ([ADR-0015](decisions/ADR-0015-agent-loop-ports-and-guards.md)):
+A trait the core depends on uses the contract's types, in `jarvis-protocol`; the implementation lives in its own crate and the application wires them ([ADR-0235](decisions/ADR-0235-core-and-adapters.md)):
 
 ```rust
 // Wrong: the port uses the HTTP client's types and the adapter lives in the core,
@@ -491,7 +491,7 @@ proptest! {
     }
 }
 ```
-- `cargo-fuzz` is not used: it needs a nightly compiler ([ADR-0008](decisions/ADR-0008-dependency-version-policy.md) allows stable releases only) and, on Windows, MSVC's AddressSanitizer ([rust-fuzz book](https://rust-fuzz.github.io/book/cargo-fuzz/setup.html)). Adopting it takes a new ADR.
+- `cargo-fuzz` is not used: it needs a nightly compiler ([ADR-0250](decisions/ADR-0250-development-and-ci.md) allows stable releases only) and, on Windows, MSVC's AddressSanitizer ([rust-fuzz book](https://rust-fuzz.github.io/book/cargo-fuzz/setup.html)). Adopting it takes an ADR change.
 - A crate's root doc has an example that runs as a doctest:
 
 ```rust
@@ -521,7 +521,7 @@ proptest! {
 
 ## HUD (Svelte 5)
 
-Display only: state comes from core events, actions go back as commands ([ADR-0005](decisions/ADR-0005-hud-svelte-vite.md)). Each window builds one `HudStore` and connects it to a `TauriSource` (`src/lib/bridge/feed.ts`): the shell sends a snapshot of the core, then the bus's events, over a Tauri `Channel` the HUD opens with the `subscribe` command, and the HUD acknowledges each message once applied (`feed_ack`), so the shell never sends faster than the HUD reads ([ADR-0045](decisions/ADR-0045-hud-event-feed.md)). From `src/App.svelte`:
+Display only: state comes from core events, actions go back as commands ([ADR-0247](decisions/ADR-0247-hud.md)). Each window builds one `HudStore` and connects it to a `TauriSource` (`src/lib/bridge/feed.ts`): the shell sends a snapshot of the core, then the bus's events, over a Tauri `Channel` the HUD opens with the `subscribe` command, and the HUD acknowledges each message once applied (`feed_ack`), so the shell never sends faster than the HUD reads ([ADR-0247](decisions/ADR-0247-hud.md)). From `src/App.svelte`:
 
 ```svelte
 <script lang="ts">

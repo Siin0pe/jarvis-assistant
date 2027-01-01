@@ -61,7 +61,7 @@ impl fmt::Debug for Program {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Pipes {
     /// No input, and the output goes nowhere: never read, never logged
-    /// (`llama-server`, ADR-0013).
+    /// (`llama-server`, ADR-0242).
     Drained,
     /// Both are pipes the caller takes, with [`crate::Child::take_stdin`] and
     /// [`crate::Child::take_stdout`] (an MCP server on stdio).

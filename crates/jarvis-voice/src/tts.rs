@@ -6,7 +6,7 @@
 //! through [`AudioOutput`], so tests run with fakes: CI machines have no
 //! sound device; [`SystemOutput`] is the loudspeaker. The engine is [`Voices`]:
 //! the voice of each language from the [`VoiceCatalog`] that
-//! `models.lock` lists, run by Kyutai's Pocket TTS (ADR-0042, ADR-0035), and
+//! `models.lock` lists, run by Kyutai's Pocket TTS (ADR-0244), and
 //! warmed up as it loads.
 
 mod engine;

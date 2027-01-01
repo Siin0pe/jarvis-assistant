@@ -1,4 +1,4 @@
-//! The login Keychain (ADR-0014).
+//! The login Keychain (ADR-0234).
 
 use std::sync::Arc;
 

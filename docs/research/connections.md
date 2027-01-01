@@ -1,6 +1,6 @@
 # The catalogue of connections: Google Agenda, Gmail, Outlook (JAR-394)
 
-Checked on 2026-12-14 against the publishers' pages and the servers' code. Research behind [ADR-0104](../decisions/ADR-0104-connection-catalogue.md); the built catalogue is described in [architecture/plugins.md](../architecture/plugins.md).
+Checked on 2026-12-14 against the publishers' pages and the servers' code. Research behind [ADR-0238](../decisions/ADR-0238-connections.md); the built catalogue is described in [architecture/plugins.md](../architecture/plugins.md).
 
 ## Google's MCP servers
 
@@ -13,7 +13,7 @@ Checked on 2026-12-14 against the publishers' pages and the servers' code. Resea
 | Only on `/mcp/v1` | `delete_event` | `send_message`, `reply`, `forward`, `apply_sensitive_message_label`, `apply_sensitive_thread_label` | `share_file` |
 | APIs to enable | `calendar-json.googleapis.com`, `calendarmcp.googleapis.com` | `gmail.googleapis.com`, `gmailmcp.googleapis.com` | `drive.googleapis.com`, `drivemcp.googleapis.com` |
 
-- Confirmed: generally available since 2026-11-24 ([Workspace Updates](https://workspaceupdates.googleblog.com/2026/11/mcp-servers-cli-standardized-usage-tiers-now-available.html)). The tools and the two endpoints are on [mcp-server-tools](https://developers.google.com/workspace/guides/mcp-server-tools). `/mcp/v1self` is the « fallback self-mode toolset endpoint for MCP hosts and clients that don't support form elicitation », which « omits tools that always require interactive approval under default policy ». Gmail on that endpoint can write a draft but never send it. The catalogue uses `/mcp/v1` since [ADR-0122](../decisions/ADR-0122-mail-sent-after-a-card.md).
+- Confirmed: generally available since 2026-11-24 ([Workspace Updates](https://workspaceupdates.googleblog.com/2026/11/mcp-servers-cli-standardized-usage-tiers-now-available.html)). The tools and the two endpoints are on [mcp-server-tools](https://developers.google.com/workspace/guides/mcp-server-tools). `/mcp/v1self` is the « fallback self-mode toolset endpoint for MCP hosts and clients that don't support form elicitation », which « omits tools that always require interactive approval under default policy ». Gmail on that endpoint can write a draft but never send it. The catalogue uses `/mcp/v1` since [ADR-0239](../decisions/ADR-0239-permissions.md).
 - Confirmed on 2026-12-22 against both servers: `server/discover` answers and lists 2026-07-28, the version whose `input_required` carries the approval ([mcp-elicitation](https://developers.google.com/workspace/guides/mcp-elicitation)). Its choices are `ALLOW_ONCE`, `DENY_ONCE` and lasting ones; a mail to one's own address, a draft and reads on a personal account ask none.
 - Confirmed: Google publishes RFC 9728 protected resource metadata at `/.well-known/oauth-protected-resource/mcp/v1`, naming `https://accounts.google.com/`.
 - Confirmed: no Dynamic Client Registration. « Google's OAuth 2.0 server doesn't expose an RFC 7591 Dynamic Client Registration endpoint » ([configure-mcp-servers](https://developers.google.com/workspace/guides/configure-mcp-servers)). Google's authorization server metadata has no `registration_endpoint` and no `client_id_metadata_document_supported`. The token endpoint takes `client_secret_post` or `client_secret_basic`. A client therefore signs in with a client id and secret created in a Google Cloud project.
@@ -22,7 +22,7 @@ Checked on 2026-12-14 against the publishers' pages and the servers' code. Resea
 
 ## Google Sheets
 
-Read on 2026-12-25 from `tools/list` on `https://sheetsmcp.googleapis.com/mcp/v1` ([ADR-0146](../decisions/ADR-0146-google-sheets-rights-and-simple-tools.md)).
+Read on 2026-12-25 from `tools/list` on `https://sheetsmcp.googleapis.com/mcp/v1` ([ADR-0238](../decisions/ADR-0238-connections.md)).
 
 - Offered: `get_spreadsheet`, `get_values` (read); `append_values`, `update_values`, `update_formulas`, `batch_clear_values` (change). Left out: `update_spreadsheet`, `insert_dimension`, `copy_sheet_to_another_spreadsheet`.
 - APIs to enable: `sheets.googleapis.com`, `sheetsmcp.googleapis.com`.
@@ -30,7 +30,7 @@ Read on 2026-12-25 from `tools/list` on `https://sheetsmcp.googleapis.com/mcp/v1
 
 ## Google Docs
 
-Read on 2026-12-24 from `tools/list` on `https://docsmcp.googleapis.com/mcp/v1` ([ADR-0148](../decisions/ADR-0148-google-docs-and-translated-actions.md)).
+Read on 2026-12-24 from `tools/list` on `https://docsmcp.googleapis.com/mcp/v1` ([ADR-0238](../decisions/ADR-0238-connections.md)).
 
 - Offered: `read_doc` (read, without `commentsIncluded`); `append_to_doc` and `replace_in_doc` (translated actions backed by `update_doc`). Left out: `update_doc` directly.
 - APIs to enable: `docs.googleapis.com`, `docsmcp.googleapis.com`.
@@ -38,7 +38,7 @@ Read on 2026-12-24 from `tools/list` on `https://docsmcp.googleapis.com/mcp/v1` 
 
 ## Google Slides
 
-Read on 2026-12-24 from `tools/list` on `https://slidesmcp.googleapis.com/mcp/v1`, and on 2026-12-25 from the tool reference ([read_presentation](https://developers.google.com/workspace/slides/api/reference/mcp/tools_list/read_presentation), [read_slide_page](https://developers.google.com/workspace/slides/api/reference/mcp/tools_list/read_slide_page)) ([ADR-0148](../decisions/ADR-0148-google-docs-and-translated-actions.md)).
+Read on 2026-12-24 from `tools/list` on `https://slidesmcp.googleapis.com/mcp/v1`, and on 2026-12-25 from the tool reference ([read_presentation](https://developers.google.com/workspace/slides/api/reference/mcp/tools_list/read_presentation), [read_slide_page](https://developers.google.com/workspace/slides/api/reference/mcp/tools_list/read_slide_page)) ([ADR-0238](../decisions/ADR-0238-connections.md)).
 
 - Offered: `read_presentation` and `read_slide_page` (read, without `commentsIncluded`; `read_slide_page` also without `fields`); `replace_in_slides` and `add_slide` (translated actions backed by `update_presentation`). Left out: `update_presentation` directly, and `read_slide_page_thumbnail`, which answers an image's address.
 - APIs to enable: `slides.googleapis.com`, `slidesmcp.googleapis.com`.
@@ -52,7 +52,7 @@ Read on 2026-12-24 from `tools/list` on `https://slidesmcp.googleapis.com/mcp/v1
 | `gmail.send` | Sensitive |
 | `gmail.labels` | Non-sensitive |
 | Agenda scopes (`calendar.events`, `calendar.events.readonly`, `calendar.calendarlist.readonly`, `calendar.events.freebusy`) | Not labelled on [Calendar's page](https://developers.google.com/workspace/calendar/api/auth). The [sensitive scope page](https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification) gives « reading events stored in Google Calendar » as a sensitive example; none is listed as restricted. |
-| `drive.readonly`, `drive` ([Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)) | Restricted (`drive` is not asked by Jarvis, [ADR-0145](../decisions/ADR-0145-google-drive-and-object-lookup.md)) |
+| `drive.readonly`, `drive` ([Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)) | Restricted (`drive` is not asked by Jarvis, [ADR-0238](../decisions/ADR-0238-connections.md)) |
 | `drive.file` ([Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)) | Non-sensitive: only creates new files and modifies files created or opened with the app |
 | `spreadsheets` ([Sheets scopes](https://developers.google.com/workspace/sheets/api/scopes)) | Sensitive |
 | `documents` ([Docs scopes](https://developers.google.com/workspace/docs/api/auth)) | Sensitive |
@@ -74,7 +74,7 @@ Read on 2026-12-24 from `tools/list` on `https://slidesmcp.googleapis.com/mcp/v1
 
 ## Creating the Google project and its client
 
-Jarvis's maintainers do this once for the official builds ([ADR-0121](../decisions/ADR-0121-google-client-of-jarvis.md)), with an account of the project: its contact address is shown to every user who signs in. They publish the app as External instead of step 3, then keep the client's id and secret in the repository's secrets `JARVIS_GOOGLE_CLIENT_ID` and `JARVIS_GOOGLE_CLIENT_SECRET`. A developer who builds Jarvis from its sources follows the steps below for their own account, and sets the two variables before building. Agents never create the project nor its keys.
+Jarvis's maintainers do this once for the official builds ([ADR-0238](../decisions/ADR-0238-connections.md)), with an account of the project: its contact address is shown to every user who signs in. They publish the app as External instead of step 3, then keep the client's id and secret in the repository's secrets `JARVIS_GOOGLE_CLIENT_ID` and `JARVIS_GOOGLE_CLIENT_SECRET`. A developer who builds Jarvis from its sources follows the steps below for their own account, and sets the two variables before building. Agents never create the project nor its keys.
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), create a project (IAM & Admin, Create a Project).
 2. Enable the Google Calendar API and the Calendar MCP API for Agenda, the Gmail API and the Gmail MCP API for Gmail, the Google Drive API and the Drive MCP API for Drive, the Google Sheets API and the Sheets MCP API for Sheets, the Google Docs API and the Docs MCP API for Docs, and the Google Slides API and the Slides MCP API for Slides (APIs & Services, Library). Personal mode enables them itself.

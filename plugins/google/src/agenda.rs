@@ -1,5 +1,5 @@
 //! Reads the nearest upcoming event from Google Agenda's `list_events` tool
-//! without the model and builds its line under the clock (ADR-0210). Only
+//! without the model and builds its line under the clock (ADR-0237). Only
 //! timed events that have not started yet, within the next 7 days, titled,
 //! neither cancelled nor declined by the user are kept; titles are cleaned
 //! for display and never logged.

@@ -1,5 +1,5 @@
 //! Outlook Calendar's tools as the model gets them, and the Graph requests
-//! they make (ADR-0189). None deletes an event.
+//! they make (ADR-0238). None deletes an event.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -231,7 +231,7 @@ pub(crate) struct Done {
     /// What the model reads.
     pub(crate) text: String,
     /// The events listed or read, by the id given for each, so that the card
-    /// of a change names its event (ADR-0112).
+    /// of a change names its event (ADR-0239).
     pub(crate) names: Option<BTreeMap<String, String>>,
 }
 
@@ -683,7 +683,7 @@ fn name_of(event: &Value, start: &Value) -> Option<String> {
 }
 
 /// A card's name of an event. Who invites writes the subject: it is cleaned as
-/// any name a server gives (ADR-0112).
+/// any name a server gives (ADR-0239).
 fn card_name(subject: &str, start: Option<&str>) -> Option<String> {
     let subject = jarvis_protocol::connection::cleaned(subject)?;
     Some(match start {

@@ -1,4 +1,4 @@
-//! What a turn that chains tools says (ADR-0228): all the model writes, before
+//! What a turn that chains tools says (ADR-0236): all the model writes, before
 //! and between its calls, then the answer.
 
 use crate::support::fakes;

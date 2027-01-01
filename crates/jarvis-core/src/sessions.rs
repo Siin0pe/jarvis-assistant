@@ -3,7 +3,7 @@
 //! through the [`SessionStore`] port and reads the history back.
 //!
 //! The core holds no SQL: `jarvis-storage` implements the port, the
-//! application wires it (ADR-0012, ADR-0039).
+//! application wires it (ADR-0246).
 
 use std::collections::VecDeque;
 use std::sync::Arc;

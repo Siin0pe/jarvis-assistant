@@ -377,7 +377,7 @@ mod tests {
     /// under the settings' lock with the change itself. Installed after the
     /// lock was released, they could overwrite those of a change applied
     /// meanwhile, and a longer automatic pause would stay in force than the
-    /// one shown (ADR-0055).
+    /// one shown (ADR-0239).
     #[tokio::test(start_paused = true)]
     async fn a_settings_change_installs_the_listening_timeouts_in_force() {
         let orchestrator = orchestrator();

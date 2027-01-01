@@ -1,5 +1,5 @@
 // Tests of check-crate-graph.mjs: what the graph between workspace crates is,
-// what it refuses and when an entry is stale (ADR-0041).
+// what it refuses and when an entry is stale (ADR-0250).
 
 import assert from "node:assert/strict";
 import test from "node:test";

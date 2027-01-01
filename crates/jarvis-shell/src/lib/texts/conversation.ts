@@ -11,16 +11,16 @@ export const conversation = {
     get no() { return msg("conversation-approval-no"); },
     /** On a card that adds a connection a search found, in place of « Lancer ». */
     get addConnection() { return msg("conversation-approval-addConnection"); },
-    /** On a card that adds another server than the service's (ADR-0178). */
+    /** On a card that adds another server than the service's (ADR-0238). */
     get addConnectionAnyway() { return msg("conversation-approval-addConnectionAnyway"); },
     get notNow() { return msg("conversation-approval-notNow"); },
-    /** « Toujours », for the whole tool, as in « Fonctions » (ADR-0084). */
+    /** « Toujours », for the whole tool, as in « Fonctions » (ADR-0239). */
     get alwaysTool() { return msg("conversation-approval-alwaysTool"); },
     /** Before the folder a call acts in. */
     get folder() { return msg("conversation-approval-folder"); },
-    /** ADR-0030's warning; the sources follow. */
+    /** ADR-0240's warning; the sources follow. */
     untrusted: (sources: string) => msg("conversation-approval-untrusted", { sources }),
-    /** ADR-0184's note: a step acts on an identifier read in an earlier request. */
+    /** ADR-0239's note: a step acts on an identifier read in an earlier request. */
     get earlierId() { return msg("conversation-approval-earlierId"); },
     get voiceBoth() { return msg("conversation-approval-voiceBoth"); },
     get voiceNo() { return msg("conversation-approval-voiceNo"); },

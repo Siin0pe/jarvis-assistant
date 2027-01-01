@@ -1,4 +1,4 @@
-//! Google Slides through the same gate and title lookup as Drive (ADR-0148).
+//! Google Slides through the same gate and title lookup as Drive (ADR-0238).
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;

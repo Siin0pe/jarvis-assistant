@@ -1,6 +1,6 @@
 # Driving the music
 
-Checked on 2026-12-25 for JAR-534. The choice is [ADR-0158](../decisions/ADR-0158-music-through-the-systems-media-controls.md).
+Checked on 2026-12-25 for JAR-534. The choice is [ADR-0235](../decisions/ADR-0235-core-and-adapters.md).
 
 | | Media controls of the system | Spotify's Web API |
 |---|---|---|

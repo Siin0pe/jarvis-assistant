@@ -302,7 +302,7 @@ fn a_turn_already_heard_then_cut_sends_no_tts_silent() {
 
 /// `stop_turn` keeps a turn silent even before its very first sentence
 /// reaches the speaker, while the next turn speaks uncut and no `tts.silent`
-/// fires when the stopped turn finishes draining (ADR-0165).
+/// fires when the stopped turn finishes draining (ADR-0241).
 #[test]
 fn stop_turn_drops_a_late_first_sentence_without_cutting_the_next_turn() {
     let (speaker, log, woken) = speaker();

@@ -1,4 +1,4 @@
-// A tag names the update channel of its release (ADR-0066). `vX.Y.Z-beta.N`
+// A tag names the update channel of its release (ADR-0249). `vX.Y.Z-beta.N`
 // publishes on the beta channel, as a prerelease, with `latest-beta.json`;
 // `vX.Y.Z` publishes on the live channel, with `latest.json`. The caller
 // writes the values as the workflow's step outputs.

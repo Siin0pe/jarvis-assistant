@@ -44,7 +44,7 @@ pub(super) fn shown(
         .iter()
         .find(|path| Some(*path) != pointer)
         .and_then(|path| text(path));
-    // A protected folder (ADR-0028) or a sensitive setting runs this time
+    // A protected folder (ADR-0240) or a sensitive setting runs this time
     // only, whatever the tool: the gate adds no rule for it
     // (`PermissionGate::verdicts`).
     let always = if !needs_validation || once {

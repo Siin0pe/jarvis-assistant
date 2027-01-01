@@ -1,6 +1,6 @@
 //! The reminders' words in each of Jarvis's languages: their moments, and the
 //! texts of the notices they ring, from the plugin's catalogues
-//! (`texts/<lang>.ftl`, ADR-0175).
+//! (`texts/<lang>.ftl`, ADR-0248).
 
 use std::sync::LazyLock;
 

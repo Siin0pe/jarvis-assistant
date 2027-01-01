@@ -1,4 +1,4 @@
-//! The machine step of the first-launch journey (ADR-0072): what
+//! The machine step of the first-launch journey: what
 //! the core finds of the graphics card, whether its driver can run the CUDA
 //! build, and the catalogue tier it proposes. A fake NVML answers for the
 //! representative cards: none, 6 GB, 16 GB (an RTX 5080), 32 GB, and a
@@ -83,7 +83,7 @@ impl CpuProbe for FakeSystem {
 }
 
 /// The catalogue's tiers, as `jarvis-models` reads them from `models.lock`:
-/// the size of the card each is for (ADR-0071), its own test holding these
+/// the size of the card each is for (ADR-0243), its own test holding these
 /// numbers.
 fn tiers() -> Vec<CatalogueTier> {
     [

@@ -1,7 +1,7 @@
 //! The `ModelsRelocation` adapter over a real folder: a verified copy that
 //! leaves the source intact, reused identical files, conflicts, space and
 //! permission checks, symbolic links, cancellation and the next start's
-//! cleanup (ADR-0128).
+//! cleanup (ADR-0243).
 
 #![expect(
     clippy::unwrap_used,

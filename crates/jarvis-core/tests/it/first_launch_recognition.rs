@@ -1,5 +1,5 @@
 //! A first launch preselects the recognition model recommended for the
-//! processor (ADR-0114): the journey says when, the orchestrator puts it in
+//! processor (ADR-0243): the journey says when, the orchestrator puts it in
 //! the settings as `settings.update` would.
 
 use crate::support::fakes;

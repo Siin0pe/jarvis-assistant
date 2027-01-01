@@ -1,4 +1,4 @@
-//! The push-to-talk key over what else happens (ADR-0124): a request said
+//! The push-to-talk key over what else happens (ADR-0245): a request said
 //! over an answer, an answer that ends while the key is held, a hold longer
 //! than any window, and a tap that says nothing.
 

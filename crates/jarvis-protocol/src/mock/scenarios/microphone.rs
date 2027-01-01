@@ -6,7 +6,7 @@ use crate::settings::CoreSettings;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 
 /// The microphone at rest, cut at 1 s, opened again at 2.5 s, then in push
-/// to talk at 4 s, the setting changed with it (ADR-0124).
+/// to talk at 4 s, the setting changed with it (ADR-0245).
 #[must_use]
 pub fn microphone_modes() -> Vec<EventEnvelope> {
     Script::new(None)

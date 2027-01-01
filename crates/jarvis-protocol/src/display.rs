@@ -1,6 +1,6 @@
 //! Where and how large Jarvis's main window is: the settings « Affichage »
 //! (`CoreSettings::display`) and the screens they choose from
-//! (`display.screens`, ADR-0136).
+//! (`display.screens`, ADR-0247).
 
 use std::num::NonZeroU32;
 

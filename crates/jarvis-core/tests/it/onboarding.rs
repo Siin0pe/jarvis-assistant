@@ -1,5 +1,5 @@
-//! The first-launch journey at the level of its commands
-//! (ADR-0072): a first launch, a launch after a close in the middle, a
+//! The first-launch journey at the level of its commands:
+//! a first launch, a launch after a close in the middle, a
 //! journey that is over and never comes back, a relaunch, a store that
 //! fails, and the end that wakes Jarvis. With a fake host and the
 //! protocol's in-memory settings store.

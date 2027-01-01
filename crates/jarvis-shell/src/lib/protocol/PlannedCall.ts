@@ -11,7 +11,7 @@ import type { ToolEffect } from "./ToolEffect";
 export type PlannedCall = { 
 /**
  * The call, with its path arguments already canonicalized by the gate:
- * these exact arguments are sent to the tool (ADR-0007 §5).
+ * these exact arguments are sent to the tool (ADR-0239).
  */
 call: ToolCall, 
 /**
@@ -54,12 +54,12 @@ value: string | null,
 folder: string | null, 
 /**
  * What « always allow » would keep for this call, so the card offers
- * it only when the core would (ADR-0010, ADR-0028).
+ * it only when the core would (ADR-0239, ADR-0240).
  */
 always: AlwaysOffer, 
 /**
  * The connection found by a search of this turn, when the call adds
  * it: its service, address, origin and whether it is official, from
- * the search and never from the model's arguments (ADR-0178).
+ * the search and never from the model's arguments (ADR-0238).
  */
 connection: ConnectionCard | null, };

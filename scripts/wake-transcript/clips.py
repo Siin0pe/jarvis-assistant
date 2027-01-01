@@ -1,4 +1,4 @@
-"""Synthetic clips for the wake by the name in the transcript (JAR-91, ADR-0080).
+"""Synthetic clips for the wake by the name in the transcript (JAR-91, ADR-0245).
 
 `corpus.tsv` lists the sentences, tab-separated: language, what is expected
 (`call`, `mention` or `none`) and the text. The speech comes from the voices

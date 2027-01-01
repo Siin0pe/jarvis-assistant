@@ -1,4 +1,4 @@
-# The permission cards of Google's changes (ADR-0145, ADR-0146, ADR-0148).
+# The permission cards of Google's changes (ADR-0238).
 replacement =
     Replace: { $find }
     With: { $replace }

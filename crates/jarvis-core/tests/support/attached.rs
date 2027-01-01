@@ -1,5 +1,5 @@
 //! A request with files, for the tests of what the core does with them
-//! (ADR-0126).
+//! (ADR-0240).
 
 use std::sync::Arc;
 

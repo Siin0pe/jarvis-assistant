@@ -136,7 +136,7 @@ const SERVERS: [ServerSpec; 6] = [
             fr: "Cherche dans mes e-mails",
         }),
     },
-    // The same page (ADR-0145): search_files, list_recent_files,
+    // The same page (ADR-0238): search_files, list_recent_files,
     // get_file_metadata, read_file_content; create_file, copy_file,
     // update_file, share_file, trash_file.
     ServerSpec {
@@ -175,7 +175,7 @@ const SERVERS: [ServerSpec; 6] = [
         sign_in: CatalogueSignIn::ClientOfJarvis,
         suggestion: None,
     },
-    // The same page (ADR-0146): get_spreadsheet, get_values;
+    // The same page (ADR-0238): get_spreadsheet, get_values;
     // append_values, update_values, update_formulas, batch_clear_values.
     ServerSpec {
         id: "google_sheets",
@@ -213,7 +213,7 @@ const SERVERS: [ServerSpec; 6] = [
         sign_in: CatalogueSignIn::ClientOfJarvis,
         suggestion: None,
     },
-    // The same page (ADR-0148): read_doc; append_to_doc, replace_in_doc
+    // The same page (ADR-0238): read_doc; append_to_doc, replace_in_doc
     // (translated to update_doc right before sending).
     ServerSpec {
         id: "google_docs",
@@ -249,7 +249,7 @@ const SERVERS: [ServerSpec; 6] = [
         sign_in: CatalogueSignIn::ClientOfJarvis,
         suggestion: None,
     },
-    // The same page (ADR-0148): read_presentation, read_slide_page;
+    // The same page (ADR-0238): read_presentation, read_slide_page;
     // replace_in_slides, add_slide (translated to update_presentation).
     ServerSpec {
         id: "google_slides",

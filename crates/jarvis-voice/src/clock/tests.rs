@@ -1,4 +1,4 @@
-//! The stepped clock and the system clock's wake (ADR-0068).
+//! The stepped clock and the system clock's wake.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -158,7 +158,7 @@ fn a_clock_behind_its_port_registers_a_worker() {
 }
 
 /// A worker blocked on an empty channel lets a step pass; one with a message
-/// to take holds it until it has moved (ADR-0194).
+/// to take holds it until it has moved (ADR-0250).
 #[test]
 fn a_step_waits_for_a_blocked_worker_only_while_a_message_waits_for_it() {
     let clock = Arc::new(SteppedClock::with_hang_timeout(Duration::from_millis(100)));
@@ -188,7 +188,7 @@ fn a_step_waits_for_a_blocked_worker_only_while_a_message_waits_for_it() {
 }
 
 /// A worker in a send holds a step only once the channel has room for it: a
-/// withdrawn offer makes none, a taken message does (ADR-0194).
+/// withdrawn offer makes none, a taken message does (ADR-0250).
 #[test]
 fn a_step_waits_for_a_sending_worker_only_once_there_is_room() {
     let clock = Arc::new(SteppedClock::with_hang_timeout(Duration::from_millis(100)));

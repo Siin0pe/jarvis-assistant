@@ -27,7 +27,7 @@ pub(super) const ORIGIN: &str = "Note from Jarvis, not written by the user.";
 /// [`RECALL_K`](crate::memory::RECALL_K)) and the turn's extra context, in a
 /// block marked as Jarvis's note. A message of its own here, so the checks on
 /// what the user said never read it as theirs; the model server is sent it at
-/// the head of the user's message (ADR-0221).
+/// the head of the user's message (ADR-0240).
 ///
 /// # Errors
 ///

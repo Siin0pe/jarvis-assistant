@@ -13,7 +13,7 @@ pub enum JarvisFolder {
     Data,
     /// The logs, in the data folder.
     Logs,
-    /// The models folder, `<data>/models/` or the chosen one (ADR-0128).
+    /// The models folder, `<data>/models/` or the chosen one (ADR-0243).
     Models,
 }
 

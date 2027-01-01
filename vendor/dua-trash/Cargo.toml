@@ -37,7 +37,7 @@ version = "3.27.0"
 [target.'cfg(target_os = "linux")'.dependencies.dirs]
 version = "6"
 
-# Jarvis: jiff 1, the workspace's, so that it is not locked twice (ADR-0164).
+# Jarvis: jiff 1, the workspace's, so that it is not locked twice (ADR-0250).
 [target.'cfg(target_os = "linux")'.dependencies.jiff]
 version = "1"
 

@@ -3,7 +3,7 @@
   // under it (amber when it changes or deletes), and its permission on the
   // right. A choice is sent at once; the buttons show what the core holds,
   // the held one in the theme's accent. The three choices are offered for
-  // every tool (ADR-0084).
+  // every tool (ADR-0239).
   import type { PermissionSettings } from "../protocol/PermissionSettings";
   import type { ToolPolicy } from "../protocol/ToolPolicy";
   import { texts } from "../texts";

@@ -3,6 +3,6 @@
 /**
  * How finely the model reads a screen capture (« Lecture de l'écran »):
  * fast, or precise enough for small figures. Times measured on the 8 GB
- * profile with the projector on the processor (ADR-0088).
+ * profile with the projector on the processor (ADR-0242).
  */
 export type ScreenReading = "fast" | "precise";

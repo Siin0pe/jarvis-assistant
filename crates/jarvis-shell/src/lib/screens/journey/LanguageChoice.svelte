@@ -2,7 +2,7 @@
   // The language offered on the journey's first screens, before the user goes
   // further: a `settings.update` of `language`, sent at the core's revision
   // and applied as soon as the core publishes it, so the HUD switches its
-  // own texts without a restart (ADR-0175).
+  // own texts without a restart (ADR-0248).
   import type { Send } from "../../bridge/send";
   import type { CoreSettings } from "../../protocol/CoreSettings";
   import type { Lang } from "../../protocol/Lang";

@@ -1,5 +1,5 @@
 //! The manifest is what the permission gate reads: a mistake here opens a
-//! guarded folder (ADR-0028, ADR-0054).
+//! guarded folder (ADR-0240).
 
 use jarvis_protocol::{PluginManifest, ToolAsk};
 
@@ -23,7 +23,7 @@ fn every_path_is_declared_and_only_one_level_tools_are_read_only() {
         [
             ("files.list", true, vec!["/path"]),
             // It goes down into folders: read, but judged on what it may
-            // walk as a change (ADR-0054, ADR-0063).
+            // walk as a change (ADR-0240).
             ("files.search", true, vec!["/path"]),
             ("files.read", true, vec!["/path"]),
             ("files.write", false, vec!["/path"]),
@@ -37,7 +37,7 @@ fn every_path_is_declared_and_only_one_level_tools_are_read_only() {
         ]
     );
     // Only the listing stays at one folder's level; the gate judges any other
-    // read as one that may walk the tree (ADR-0054).
+    // read as one that may walk the tree (ADR-0240).
     for tool in &engine.tools {
         assert_eq!(tool.shallow, tool.name == "files.list", "{}", tool.name);
     }
@@ -55,7 +55,7 @@ fn every_path_is_declared_and_only_one_level_tools_are_read_only() {
             ToolAsk::Never
         };
         assert_eq!(tool.effect.ask, ask, "{}", tool.name);
-        // The gate says whether a folder's content goes too (ADR-0130).
+        // The gate says whether a folder's content goes too (ADR-0239).
         let by = (tool.name == "files.delete").then_some("/withContent");
         assert_eq!(tool.content_by.as_deref(), by, "{}", tool.name);
         assert!(tool.untrusted_output, "{}", tool.name);

@@ -9,9 +9,9 @@ use crate::error::FilesError;
 use crate::path::{LIST_MAX, Opened, READ_MAX_BYTES, absolute, found};
 use crate::picture::{Picture, picture};
 
-/// Search results at most, proposed (ADR-0063).
+/// Search results at most, proposed.
 pub const SEARCH_MAX_RESULTS: usize = 100;
-/// Entries one search visits at most, proposed (ADR-0063).
+/// Entries one search visits at most, proposed.
 pub const SEARCH_MAX_VISITED: usize = 100_000;
 
 /// The entries of one folder, never deeper: a folder ends with `/`.
@@ -101,7 +101,7 @@ pub enum Content {
 }
 
 /// The UTF-8 text file at `path`, whole, or the image there: the core knows
-/// what the model can take, and reads a long text in parts (ADR-0179). What is
+/// what the model can take, and reads a long text in parts (ADR-0236). What is
 /// valid text is text, whatever its first letters: « BMW » starts as a BMP
 /// image does.
 ///

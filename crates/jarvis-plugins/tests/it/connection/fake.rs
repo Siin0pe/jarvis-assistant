@@ -26,7 +26,7 @@ pub(crate) const CLIENT_SECRET: &str = "secret-9";
 /// Both, as HTTP Basic authentication carries them.
 const CLIENT_BASIC: &str = "Basic Y2xpZW50LTk6c2VjcmV0LTk=";
 
-/// How the fake answers `get_file_metadata` (ADR-0145).
+/// How the fake answers `get_file_metadata` (ADR-0238).
 #[derive(Debug, Default, Clone)]
 pub(crate) enum MetadataReply {
     /// Answers text with no `structuredContent`.

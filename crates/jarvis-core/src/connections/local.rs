@@ -1,4 +1,4 @@
-//! A local MCP server the user adds as a program (ADR-0181):
+//! A local MCP server the user adds as a program (ADR-0238):
 //! `connection.add_local` confirms the exact command in the shell's native
 //! dialog, records the variable names in `config.toml` and their values in
 //! the vault, the vault first, all under the host's `changes` lock.

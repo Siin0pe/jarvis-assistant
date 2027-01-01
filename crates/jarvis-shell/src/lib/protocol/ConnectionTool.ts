@@ -18,12 +18,12 @@ description: string,
 /**
  * What the tool does, in neutral terms: the permission gate's effect
  * for its calls, and the tool's default permission in « Fonctions »
- * (ADR-0084).
+ * (ADR-0239).
  */
 effect: ToolEffect, 
 /**
  * The request the full screen offers at rest for this tool, from the
- * catalogue's entry of its server (ADR-0167); none for a server outside
+ * catalogue's entry of its server (ADR-0247); none for a server outside
  * the catalogue.
  */
 suggestion?: Localized, };

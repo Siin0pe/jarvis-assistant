@@ -1,6 +1,6 @@
 //! The system's microphones through cpal: WASAPI on Windows, ALSA on Linux,
 //! Core Audio on macOS. cpal picks the system's host, so no code here names
-//! a system (ADR-0014).
+//! a system (ADR-0234).
 
 use std::str::FromStr as _;
 

@@ -2,6 +2,6 @@
 
 /**
  * How the permission gate resolves a missing folder segment in a tool's
- * path argument before canonicalization (ADR-0092).
+ * path argument before canonicalization (ADR-0235).
  */
 export type PathLookup = "exact" | "spokenFolders";

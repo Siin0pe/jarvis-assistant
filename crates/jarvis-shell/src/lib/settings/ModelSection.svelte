@@ -45,7 +45,7 @@
   // reach the store once the core publishes them.
   const active = $derived(hud.profile ?? (listed.kind === "ready" ? listed.active : null));
   // The catalogue the core sends with the journey's state, kept after it:
-  // a profile of it shows as the model step shows it (ADR-0087).
+  // a profile of it shows as the model step shows it.
   const catalogue = $derived(hud.onboarding?.models ?? []);
   const reducedMotion = $derived(hud.settings?.reducedMotion ?? false);
   const still = $derived(stillMotion(reducedMotion));

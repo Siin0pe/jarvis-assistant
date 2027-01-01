@@ -1,5 +1,5 @@
 //! A card's question behind the turn's words, through the whole service on
-//! its fakes: the voice counts as speaking until both are over (ADR-0157).
+//! its fakes: the voice counts as speaking until both are over (ADR-0251).
 
 use std::sync::Arc;
 use std::time::Duration;

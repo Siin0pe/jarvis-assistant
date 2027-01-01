@@ -264,7 +264,7 @@ pub enum Event {
         /// Its new state.
         state: PluginState,
     },
-    /// A connection to an MCP server online changed state (ADR-0102).
+    /// A connection to an MCP server online changed state (ADR-0238).
     #[serde(rename = "connection.state")]
     ConnectionState {
         /// The connection.
@@ -340,7 +340,7 @@ pub enum Event {
         state: UpdateState,
     },
     /// The first-launch journey moved: published at each change and when a
-    /// HUD connects (ADR-0072).
+    /// HUD connects.
     #[serde(rename = "onboarding.state")]
     OnboardingState {
         /// Where the journey stands.

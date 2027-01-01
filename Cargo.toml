@@ -34,7 +34,7 @@ members = [
     "crates/jarvis-bench",
     "crates/jarvis-shell/src-tauri",
 ]
-# Vendored code (ADR-0042) is a path dependency, not a member: it is kept as
+# Vendored code (ADR-0244) is a path dependency, not a member: it is kept as
 # upstream wrote it, outside the workspace's lints. `.claude` holds nested git
 # worktrees whose own vendored crates would otherwise walk up to this manifest
 # during `cargo fmt --all`.
@@ -68,10 +68,10 @@ jarvis-storage = { path = "crates/jarvis-storage" }
 jarvis-voice = { path = "crates/jarvis-voice" }
 jarvis-bench = { path = "crates/jarvis-bench" }
 
-# Vendored (ADR-0042): Kyutai's Pocket TTS on the xn-ptts fork, see vendor/README.md.
+# Vendored (ADR-0244): Kyutai's Pocket TTS on the xn-ptts fork, see vendor/README.md.
 pocket-tts = { path = "vendor/pocket-tts" }
 
-# Credential stores of the keyring ecosystem, one per system (ADR-0014).
+# Credential stores of the keyring ecosystem, one per system (ADR-0234).
 apple-native-keyring-store = { version = "1.0", features = ["keychain"] }
 dbus-secret-service-keyring-store = { version = "1.1", features = ["crypto-rust"] }
 
@@ -96,7 +96,7 @@ ts-rs = { version = "12", features = ["serde-json-impl", "no-serde-warnings"] }
 # Build-time check of the protocol's serde attributes (crates/jarvis-protocol/build.rs).
 syn = { version = "2", features = ["full"] }
 
-# Localization catalogues in the Fluent format (ADR-0175).
+# Localization catalogues in the Fluent format (ADR-0248).
 fluent-bundle = "0.16"
 # Locale identifiers for Fluent bundles; parsing a language code needs no macro.
 unic-langid = "0.9"
@@ -149,7 +149,7 @@ caseless = "0.2"
 # NFC, to match a `deny` rule whatever way an accent is written (macOS,
 # JAR-122). Already compiled for `caseless`.
 unicode-normalization = "0.1"
-# The invisible characters a confirmation card refuses (ADR-0146); already in
+# The invisible characters a confirmation card refuses (ADR-0238); already in
 # the tree through `url`.
 icu_properties = "2.4"
 # Dates and times written in the user's language from CLDR, for what a plugin
@@ -174,19 +174,19 @@ url = "2"
 encoding_rs = "0.8"
 # Session and turn ids: UUID v7, time-ordered (JAR-2 design).
 uuid = { version = "1", features = ["v7"] }
-# The plugins' MCP servers and their client (ADR-0004, JAR-7): the official
+# The plugins' MCP servers and their client (ADR-0237, JAR-7): the official
 # Rust SDK. No feature here: each crate lists the ones it uses, and `chrono`,
 # a default one, stays out (RUSTSEC-2026-0543, rmcp's README).
 rmcp = { version = "3.12", default-features = false }
-# Outlook's sign-in (ADR-0189): no HTTP client of its own, its defaults bring
+# Outlook's sign-in (ADR-0238): no HTTP client of its own, its defaults bring
 # an older `reqwest`.
 oauth2 = { version = "5.0", default-features = false }
-# The browser that shows a connection's sign-in page (ADR-0102): the
+# The browser that shows a connection's sign-in page (ADR-0238): the
 # system's default handler for an URL. Already compiled for
 # `tauri-plugin-opener`.
 open = "5"
 # Child processes in a kill-on-close job object, without a console window
-# (JAR-58, ADR-0013); on Unix in their own process group, and on Linux
+# (JAR-58, ADR-0242); on Unix in their own process group, and on Linux
 # killed when Jarvis dies (JAR-49). Only what is used. Through `jarvis-process`.
 process-wrap = { version = "11", default-features = false, features = [
     "tokio1",
@@ -222,14 +222,14 @@ png = "0.18"
 base64 = "0.22"
 
 # Voice (JAR-81): speech detection, recognition and synthesis on ONNX
-# Runtime. Linked statically (ADR-0024); CI gives the verified libraries in
+# Runtime. Linked statically (ADR-0250); CI gives the verified libraries in
 # `SHERPA_ONNX_LIB_DIR` (.github/scripts/sherpa-onnx.mjs).
 sherpa-onnx = { version = "2.0.3", default-features = false, features = ["static"] }
 
 # The mail plugin: IMAP over implicit TLS. `imap-proto` parses the server's
 # responses (nom only, MIT or Apache-2.0): every IMAP client crate
 # (`async-imap`, `imap`, `imap-types`) needs `chrono`, which stays out
-# (ADR-0162). TLS through `tokio-native-tls`, the system's TLS (`SChannel` on
+# (ADR-0237). TLS through `tokio-native-tls`, the system's TLS (`SChannel` on
 # Windows, OpenSSL on Linux) and its trust store, as `jarvis.websearch`'s
 # `reqwest` uses `native-tls`; `mail-parser` decodes MIME (0.11: 1.0 needs
 # Rust 1.98).
@@ -377,10 +377,10 @@ opt-level = 3
 
 # Crates of crates.io rebuilt from their published source without `paste`,
 # unmaintained (RUSTSEC-2024-0436), which they now take from `pastey`, its
-# maintained fork: same names and versions, an update, not a mask (ADR-0042,
+# maintained fork: same names and versions, an update, not a mask (ADR-0244,
 # the maintainers' agreement of 2026-12-06). `rolling-file` likewise takes `jiff`
 # in place of `chrono`, unmaintained (RUSTSEC-2026-0543), and `dua-trash` takes
-# `jiff` 1 in place of 0.2, which would be locked twice (ADR-0164). Origin and
+# `jiff` 1 in place of 0.2, which would be locked twice (ADR-0250). Origin and
 # changes: vendor/README.md.
 [patch.crates-io]
 dua-trash = { path = "vendor/dua-trash" }

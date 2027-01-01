@@ -1,10 +1,10 @@
 //! An identifier the model passes must come from a tool: a call that names
 //! a reminder to cancel by an id no tool result of the turn holds is not
-//! run, so an id the model made up never reaches the plugin (ADR-0112).
+//! run, so an id the model made up never reaches the plugin (ADR-0239).
 //! An id replayed from an earlier turn of an online account serves lookups
-//! only (ADR-0180); one replayed from a built-in plugin's `{id: name}` map
+//! only (ADR-0239); one replayed from a built-in plugin's `{id: name}` map
 //! also allows a change, which then forces a confirmation card naming the
-//! object (ADR-0184). The names of the objects those ids stand for come from
+//! object (ADR-0239). The names of the objects those ids stand for come from
 //! the plugins' typed `_meta["jarvis/names"]`, never from the text of a
 //! result.
 
@@ -18,7 +18,7 @@ use super::earlier_ids::{self, ReplayedNames};
 use super::ports::PlanGate;
 
 /// The names plugins gave their objects, by plugin and id
-/// (`_meta["jarvis/names"]`, ADR-0112, ADR-0184). Within the current turn, two
+/// (`_meta["jarvis/names"]`, ADR-0239). Within the current turn, two
 /// names that differ leave the object unnamed; for earlier turns, only the
 /// latest replayed name is kept and the current turn always takes precedence.
 #[derive(Debug, Default)]
@@ -61,7 +61,7 @@ impl Names {
 }
 
 /// A call whose identifiers passed the guard, with whether a modification
-/// relies on an identifier read only in an earlier request (ADR-0184).
+/// relies on an identifier read only in an earlier request (ADR-0239).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct CheckedCall {
     pub(super) call: ToolCall,
@@ -83,9 +83,9 @@ pub(super) fn checked(
 
 /// `call` when every argument at `pointers` appeared in a tool result of
 /// `messages`, else why not; an online account's earlier id serves only a call
-/// that `looks_up` (ADR-0180), while a built-in plugin's replayed `{id: name}`
+/// that `looks_up` (ADR-0239), while a built-in plugin's replayed `{id: name}`
 /// key also allows a change, marked `from_earlier` so the gate forces a card
-/// (ADR-0184). An id also read in the current turn is not marked earlier. An
+/// (ADR-0239). An id also read in the current turn is not marked earlier. An
 /// argument left out is the tool's to refuse.
 fn by_pointers(
     call: ToolCall,
@@ -151,7 +151,7 @@ fn name_by_pointers<'n>(call: &ToolCall, pointers: &[String], names: &'n Names) 
 }
 
 /// Whether `message` is a current-turn tool result that holds `id` as a whole
-/// word (neither an ADR-0180 online replay nor an ADR-0184 plugin replay).
+/// word (neither an ADR-0239 online replay nor an ADR-0239 plugin replay).
 fn holds_current(message: &ChatMessage, id: &str) -> bool {
     match message {
         ChatMessage::Tool { text, .. } => {
@@ -165,9 +165,9 @@ fn holds_current(message: &ChatMessage, id: &str) -> bool {
 
 /// Whether `message` is a replayed earlier-turn tool result holding `id`:
 /// - built-in plugin `{id: name}` replay: exact JSON key match only (never
-///   matching free-text names or online account calls, ADR-0184);
+///   matching free-text names or online account calls, ADR-0239);
 /// - online account id replay: whole-word match, only when `looks_up`
-///   (ADR-0180).
+///   (ADR-0239).
 fn holds_earlier(message: &ChatMessage, id: &str, looks_up: bool, online: bool) -> bool {
     match message {
         ChatMessage::Tool { text, .. } => {

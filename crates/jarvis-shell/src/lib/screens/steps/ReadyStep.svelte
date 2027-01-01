@@ -1,11 +1,11 @@
 <script lang="ts">
-  // The journey's last step (ADR-0072): the user's own shortcuts, as
+  // The journey's last step: the user's own shortcuts, as
   // the core reports them (`shortcuts.state`, never a key written here), the
-  // start with the computer (the settings' switch, ADR-0050), a sentence to
+  // start with the computer (the settings' switch), a sentence to
   // try, and — when the microphone step was passed without a
   // « Jarvis » — the word that the wake word was not tried. The step ends
   // nothing of its own: the frame's « Terminer » ends the journey through
-  // `onboarding.finish`, and the core then opens the HUD (ADR-0072 point 6).
+  // `onboarding.finish`, and the core then opens the HUD.
   import type { Send } from "../../bridge/send";
   import { keyLabels } from "../../keys";
   import { currentKeySystem } from "../../platform";
@@ -26,7 +26,7 @@
     shortcuts?: ShortcutStatus[] | null;
     /** Sends the start with the computer's commands. */
     send: Send;
-    /** The microphone step was passed without one « Jarvis » (ADR-0072 point 2). */
+    /** The microphone step was passed without one « Jarvis ». */
     wakeSkipped?: boolean;
   } = $props();
 

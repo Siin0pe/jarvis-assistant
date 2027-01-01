@@ -67,7 +67,7 @@ impl PathResolver for SystemPaths {
 }
 
 /// The protected folders of this system when `permissions.toml` does not
-/// exist yet (spec §6.6, ADR-0028): a path in one is asked every time. The
+/// exist yet (spec §6.6, ADR-0240): a path in one is asked every time. The
 /// data folder is not one of them: the gate refuses it in any case.
 pub(crate) fn default_protected_folders() -> Vec<String> {
     system::protected_folders(dirs::home_dir().as_deref())
@@ -76,7 +76,7 @@ pub(crate) fn default_protected_folders() -> Vec<String> {
         .collect()
 }
 
-// One module per system (ADR-0014): the protected folders of each.
+// One module per system (ADR-0234): the protected folders of each.
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]

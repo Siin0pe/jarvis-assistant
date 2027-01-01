@@ -107,7 +107,7 @@ fn the_journey_ends_from_its_last_step_with_the_models_ready() {
 }
 
 /// The catalogue's tiers with the size of the card each is for, as
-/// `jarvis-models` reads them from `models.lock` (ADR-0071, ADR-0123); its
+/// `jarvis-models` reads them from `models.lock` (ADR-0243); its
 /// own test holds these numbers. The retired profiles are not in it.
 fn tiers() -> Vec<CatalogueTier> {
     [
@@ -376,7 +376,7 @@ fn a_large_model_fits_with_ram_offload_when_gpu_and_ram_suffice() {
 #[test]
 fn of_two_tiers_for_one_card_size_the_first_of_the_catalogue_is_proposed() {
     // A 24 GB card (24,564 MiB, as a driver reports it) gets Qwen4, listed
-    // first, never Muse-Glimmer beside it (ADR-0117).
+    // first, never Muse-Glimmer beside it (ADR-0242).
     assert_eq!(proposed(Some(24_564)).as_deref(), Some("32gb"));
 }
 

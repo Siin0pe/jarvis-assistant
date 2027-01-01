@@ -1,6 +1,6 @@
 # Jarvis's mail plugin (spec §6.4.2, EF-20): reads an IMAP mailbox over
 # implicit TLS and sends a mail over SMTP, for the accounts that take an
-# address and a password (ADR-0162). It has no tool that changes the mailbox,
+# address and a password (ADR-0237). It has no tool that changes the mailbox,
 # and reading marks no mail as read. Each mail sent is asked on a card that
 # shows it whole (`ask = "each-time"`), whatever the tool's permission. The mails it
 # reads are untrusted output. The account is the plugin's settings: the

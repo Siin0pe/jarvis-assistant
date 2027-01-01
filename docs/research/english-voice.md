@@ -1,8 +1,8 @@
 # An English voice without a GPL phonemizer (JAR-123)
 
-> **Superseded**: Jarvis speaks English with Kyutai's Pocket TTS ([ADR-0042](../decisions/ADR-0042-pocket-tts-voices.md), [voice-pocket.md](voice-pocket.md)). Kokoro, below, was rejected after listening.
+> **Superseded**: Jarvis speaks English with Kyutai's Pocket TTS ([ADR-0244](../decisions/ADR-0244-voice.md), [voice-pocket.md](voice-pocket.md)). Kokoro, below, was rejected after listening.
 
-Follows JAR-86 ([ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md)), which left English open; Supertonic 3 was then set aside after listening. Constraints: neither espeak-ng nor `piper-phonemize` (GPL-3.0), no non-commercial license, nothing `deny.toml` refuses; Pocket TTS through sherpa-onnx is too slow (JAR-86). Numbers measured on the i5-3470 are estimates for larger machines, not thresholds.
+Follows JAR-86, which left English open; Supertonic 3 was then set aside after listening. Constraints: neither espeak-ng nor `piper-phonemize` (GPL-3.0), no non-commercial license, nothing `deny.toml` refuses; Pocket TTS through sherpa-onnx is too slow (JAR-86). Numbers measured on the i5-3470 are estimates for larger machines, not thresholds.
 
 ## What sherpa-onnx 2.0.3 can read without espeak-ng
 

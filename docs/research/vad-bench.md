@@ -1,6 +1,6 @@
 # Speech detection bench: Silero VAD v5, Silero VAD v6, TEN VAD
 
-JAR-84, question 6 of JAR-42, measured on 2026-12-06. Decision: [ADR-0033](../decisions/ADR-0033-silero-vad-v6.md), Silero VAD v6.3.
+JAR-84, question 6 of JAR-42, measured on 2026-12-06. Decision: [ADR-0244](../decisions/ADR-0244-voice.md), Silero VAD v6.3.
 
 ## Setup
 

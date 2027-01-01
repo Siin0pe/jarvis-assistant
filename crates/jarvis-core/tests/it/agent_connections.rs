@@ -1,6 +1,6 @@
 //! A found MCP server, offered on a card, added, and the request taken up
 //! once connected; a search refused after text from outside; `stop` ending
-//! the wait (ADR-0178).
+//! the wait (ADR-0238).
 
 use crate::support::fakes;
 

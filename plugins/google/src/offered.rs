@@ -1,5 +1,5 @@
 //! Which tools of a registered server the model gets, and how they are
-//! described (ADR-0122, ADR-0148): a tool that sends says everything it sends
+//! described (ADR-0239, ADR-0238): a tool that sends says everything it sends
 //! in its arguments, so the card shows the user all of it. A compound write
 //! tool whose requests no card could show is replaced by narrow translated
 //! actions that the session turns into the server's call right before sending.
@@ -18,7 +18,7 @@ pub(crate) struct Offered {
     /// Tools given in other words, without some of their arguments.
     pub(crate) reworded: &'static [Reworded],
     /// Narrow actions shown to the model and the card in place of a compound
-    /// server tool (ADR-0148).
+    /// server tool (ADR-0238).
     pub(crate) translated: &'static [Translated],
 }
 
@@ -58,7 +58,7 @@ pub(crate) struct Reworded {
 }
 
 /// A simple action offered to the model and confirmed on a card, translated
-/// into one call to a compound server tool right before sending (ADR-0148).
+/// into one call to a compound server tool right before sending (ADR-0238).
 #[derive(Clone, Copy)]
 pub(crate) struct Translated {
     /// Its name, unique across every service.
@@ -82,7 +82,7 @@ impl fmt::Debug for Translated {
     }
 }
 
-/// The target server call produced by translating an action (ADR-0148).
+/// The target server call produced by translating an action (ADR-0238).
 pub(crate) struct TranslatedCall {
     pub(crate) tool: &'static str,
     pub(crate) arguments: Map<String, Value>,

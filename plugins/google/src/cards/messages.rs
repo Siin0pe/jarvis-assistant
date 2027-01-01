@@ -1,6 +1,6 @@
 //! The messages of Google's cards, read from the crate's catalogues
-//! (ADR-0175): one function per message, its arguments the message's
-//! variables. The turn's language is the caller's (ADR-0082).
+//! (ADR-0248): one function per message, its arguments the message's
+//! variables. The turn's language is the caller's (ADR-0248).
 
 use jarvis_protocol::{Lang, MessageArgs};
 

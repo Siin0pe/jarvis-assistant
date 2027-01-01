@@ -43,7 +43,7 @@ impl ThreadPriority for SystemPriority {
     }
 }
 
-/// The priority the voice threads ask for (ADR-0035).
+/// The priority the voice threads ask for (ADR-0244).
 const VOICE: WinAPIThreadPriority = WinAPIThreadPriority::AboveNormal;
 
 /// The size Windows expects for [`PROCESS_POWER_THROTTLING_STATE`]: three
@@ -86,7 +86,7 @@ fn thread_priority() -> io::Result<i32> {
 /// Asking again keeps it.
 #[expect(
     unsafe_code,
-    reason = "SetProcessInformation has no safe wrapper in a maintained crate; one call on the process's own pseudo handle (ADR-0035)"
+    reason = "SetProcessInformation has no safe wrapper in a maintained crate; one call on the process's own pseudo handle (ADR-0244)"
 )]
 fn keep_full_speed() -> io::Result<()> {
     let state = PROCESS_POWER_THROTTLING_STATE {
@@ -133,7 +133,7 @@ mod tests {
     /// The process's power throttling, as Windows reads it back.
     #[expect(
         unsafe_code,
-        reason = "GetProcessInformation has no safe wrapper in a maintained crate; one call on the process's own pseudo handle (ADR-0035)"
+        reason = "GetProcessInformation has no safe wrapper in a maintained crate; one call on the process's own pseudo handle (ADR-0244)"
     )]
     fn power_throttling() -> io::Result<PROCESS_POWER_THROTTLING_STATE> {
         let mut state = PROCESS_POWER_THROTTLING_STATE {

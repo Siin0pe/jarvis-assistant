@@ -1,6 +1,6 @@
 //! What Jarvis says in one go under several ids: a card's question is spoken
 //! under an id of its own, behind the words of the turn that asks it
-//! (ADR-0157). For what the user says over him, and for his echo, they are
+//! (ADR-0251). For what the user says over him, and for his echo, they are
 //! one speech, the turn's.
 
 use jarvis_protocol::TurnId;

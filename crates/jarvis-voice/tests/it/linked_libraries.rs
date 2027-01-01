@@ -1,7 +1,7 @@
 //! The native libraries linked into the crate are the release Cargo expects.
 //!
 //! `sherpa-onnx-sys`'s build script links whatever `SHERPA_ONNX_LIB_DIR`
-//! holds, without checking its version (ADR-0025): a folder left from an older
+//! holds, without checking its version: a folder left from an older
 //! release must fail here, not later in a model the old code reads differently.
 
 /// The version of `sherpa-onnx-sys` that `Cargo.lock` holds.

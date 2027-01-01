@@ -1,4 +1,4 @@
-// The programs installed on the computer the window knows (ADR-0181): choosing
+// The programs installed on the computer the window knows (ADR-0238): choosing
 // one fills the form of a local program, its command as written here and no
 // package version pinned. Only the window reads this list, never the model.
 
@@ -18,7 +18,7 @@ export type ProgramId = KnownProgram["id"];
 
 /**
  * The programs whose name holds `query`; all of them when it is empty. Another
- * word (« web », a publisher) stays a name to search for (ADR-0103).
+ * word (« web », a publisher) stays a name to search for (ADR-0238).
  */
 export function matchingPrograms(query: string): KnownProgram[] {
   const wanted = query.trim().toLowerCase();

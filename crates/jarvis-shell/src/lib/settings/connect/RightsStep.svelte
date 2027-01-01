@@ -1,7 +1,7 @@
 <script lang="ts">
   // The second step: what Jarvis will read and do, before anything is
   // recorded. A server given by its address says its sign-in service and,
-  // when it gives them, the rights it asks (ADR-0103); its name can change.
+  // when it gives them, the rights it asks (ADR-0238); its name can change.
   // One a search found keeps the service's name, and how far to trust it.
   import { texts } from "../../texts";
   import Button from "../../ui/Button.svelte";

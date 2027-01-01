@@ -67,7 +67,7 @@ const listed = (paths) => JSON.stringify(paths.map((path) => ({ path, type: path
 const attached = (request, ...paths) => `${request}\n\n[Jarvis: the user attached these files: ${listed(paths)}]`;
 // An earlier turn as the app gives it.
 // The tool that ran is given again without its result (`past_turn.rs`), except
-// built-in plugins' trusted `{id: name}` pairs (ADR-0184).
+// built-in plugins' trusted `{id: name}` pairs (ADR-0239).
 const EARLIER_NAMED = "Done. Ids and names from earlier (list again for current details): ";
 const said = (request, answer, tool, args = {}, names = null) => [
   { role: "user", content: request },

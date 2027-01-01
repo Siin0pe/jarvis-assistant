@@ -1,4 +1,4 @@
-//! The lines under the clock (JAR-824, ADR-0210): each running plugin that
+//! The lines under the clock (JAR-824, ADR-0237): each running plugin that
 //! declares one pushes it, each permitted connected source is read in the
 //! background, and the lines of the sources that hold one are published
 //! (`home.changed`) in the order of the settings. The core names no source:

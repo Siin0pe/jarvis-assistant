@@ -1,4 +1,4 @@
-//! The answer is what the model wrote (ADR-0228): on screen, in the history,
+//! The answer is what the model wrote (ADR-0236): on screen, in the history,
 //! by voice and in what the model reads back, a tool's name and an id
 //! included.
 

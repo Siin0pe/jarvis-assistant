@@ -83,7 +83,7 @@ describe("the journey's steps", () => {
     expect(mayFinish(journey("welcome"), ready)).toBe(false);
     expect(mayFinish(journey("voice"), ready)).toBe(false);
     // A relaunch ends from any step, whatever the download says: its models
-    // are installed (ADR-0072 point 6).
+    // are installed.
     for (const step of ["folder", "welcome", "model", "download"] as const) {
       expect(mayFinish({ ...journey(step), relaunched: true }, running), step).toBe(true);
       expect(mayFinish({ ...journey(step), relaunched: true }, null), step).toBe(true);

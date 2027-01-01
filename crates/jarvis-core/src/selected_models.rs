@@ -1,9 +1,9 @@
 //! A model store that lists the language models the selection wants only
-//! (ADR-0071): the catalogue holds one model per GPU
+//! (ADR-0243): the catalogue holds one model per GPU
 //! memory size, tens of gigabytes each, and the first start installs the
 //! one the active profile names, once the journey lets it. Of the speech
 //! recognition models, it lists the light one and the one chosen in the
-//! settings (ADR-0100).
+//! settings (ADR-0244).
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -24,7 +24,7 @@ pub trait LanguageSelection: Send + Sync {
 
     /// Whether the listening and voice models may be listed and downloaded
     /// now. `true` by default; the first-launch journey keeps them waiting
-    /// until its folder step is left (ADR-0129).
+    /// until its folder step is left (ADR-0243).
     fn downloads_allowed(&self) -> bool {
         true
     }

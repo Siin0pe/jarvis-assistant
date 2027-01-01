@@ -3,7 +3,7 @@
 
 /// The argument of the start entry: Jarvis starts with its main window
 /// hidden, reduced to the orb. Entries already written pass it, so its name
-/// stays (ADR-0113).
+/// stays (ADR-0247).
 pub(crate) const HIDDEN_ARG: &str = "--hidden";
 
 /// The system's entry that starts Jarvis with the computer. Both calls are

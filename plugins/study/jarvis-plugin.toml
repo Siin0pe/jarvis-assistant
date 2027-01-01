@@ -8,12 +8,12 @@
 # quiz keeps its questions and score in memory only and writes nothing: none
 # of its tools has a confirmation reason, so none asks a card by default.
 # `study.read_course` opens a PDF (`opens`); the model picks the tool for an
-# attached file (ADR-0222).
+# attached file (ADR-0236).
 # The revision cards are its own record, `cards.json` in its folder: decks of
 # questions and answers reviewed on the Leitner system, through its tools and
 # its window (`window/`), which lists the decks and the cards due today,
 # reviews them and adds a card. Its readers are read-only, so the window
-# reads them unseen (ADR-0093).
+# reads them unseen (ADR-0237).
 [plugin]
 id = "jarvis.study"
 name = { en = "Study", fr = "Révisions" }
@@ -25,7 +25,7 @@ icon = "icon.svg"
 defaultEnabled = false
 permissions = ["files"]
 # The course open in Word is found, and the sheet written changed, with
-# Bureautique's tools: turning Révisions on turns it on (ADR-0095).
+# Bureautique's tools: turning Révisions on turns it on (ADR-0237).
 requires = ["jarvis.office"]
 
 [front.window]

@@ -1,5 +1,5 @@
 //! The tools' arguments from the model, parsed into types with
-//! `deny_unknown_fields` before anything is changed (ADR-0007).
+//! `deny_unknown_fields` before anything is changed (ADR-0240).
 
 use serde::Deserialize;
 

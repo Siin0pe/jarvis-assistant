@@ -1,4 +1,4 @@
-//! What Jarvis needs from a system (ADR-0014), a trait per need: each
+//! What Jarvis needs from a system (ADR-0234), a trait per need: each
 //! system's folder implements all of them, or the build fails there.
 
 use std::io;
@@ -84,7 +84,7 @@ pub(crate) trait WindowManager {
     /// The system has no way to raise them here yet.
     fn raise(&self, window: &Window) -> Result<RaiseOutcome, DesktopError>;
 
-    /// Puts `window` into `arrangement` (ADR-0149).
+    /// Puts `window` into `arrangement` (ADR-0235).
     ///
     /// # Errors
     ///
@@ -93,7 +93,7 @@ pub(crate) trait WindowManager {
     /// system refuses.
     fn place(&self, window: &Window, arrangement: Arrangement) -> Result<(), DesktopError>;
 
-    /// Asks `window` to close, without killing its application (ADR-0149).
+    /// Asks `window` to close, without killing its application (ADR-0235).
     ///
     /// # Errors
     ///

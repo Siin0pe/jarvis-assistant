@@ -1,4 +1,4 @@
-# Jarvis's Outlook plugin (ADR-0189): reads, writes and sends the user's
+# Jarvis's Outlook plugin (ADR-0238): reads, writes and sends the user's
 # Outlook e-mails and manages their Outlook calendar over Microsoft Graph.
 # The accounts, personal or work, are linked once in Connexions; the core keeps the long token
 # and lends a short token at each call in `_meta["jarvis/accounts"]`. Off by

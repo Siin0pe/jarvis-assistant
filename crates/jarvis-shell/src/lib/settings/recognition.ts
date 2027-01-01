@@ -15,7 +15,7 @@ export const RECOGNITION_MODELS: readonly RecognitionModel[] = ["light", "medium
  * The choices of the row, each named as the user reads it. The model chosen
  * says it downloads while a listening model is not installed, and drops its
  * size once they all are; another model keeps the size it would download.
- * The model the journey recommends for the processor says so (ADR-0114).
+ * The model the journey recommends for the processor says so (ADR-0243).
  */
 export function recognitionOptions(
   chosen: RecognitionModel | null,

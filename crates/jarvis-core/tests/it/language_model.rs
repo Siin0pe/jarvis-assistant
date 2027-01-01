@@ -1,4 +1,4 @@
-//! The language model installed at first start (ADR-0071): when it
+//! The language model installed at first start (ADR-0243): when it
 //! goes from downloading to ready, the profile that names it starts the
 //! model server again; one that was already installed, another profile's
 //! model, a voice or a half-installed pair of model and projector start
@@ -277,7 +277,7 @@ impl jarvis_core::LanguageSelection for Switch {
 }
 
 /// A selection that lets nothing download, as before the journey's folder
-/// step is left (ADR-0129).
+/// step is left (ADR-0243).
 struct Closed;
 
 impl jarvis_core::LanguageSelection for Closed {

@@ -1,8 +1,8 @@
-//! The rules of the first-launch journey ([ADR-0072]): every one
+//! The rules of the first-launch journey ([ADR-0247]): every one
 //! is a function of this file, so changing a rule is changing one function
 //! and its test, never the service around them.
 //!
-//! [ADR-0072]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0072-onboarding-journey.md
+//! [ADR-0247]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0247-hud.md
 
 use jarvis_protocol::{
     Bytes, CATALOGUE_CONTEXT, CatalogueModel, CatalogueTier, ContextSize, Gib, GraphicsCard,
@@ -93,7 +93,7 @@ pub fn may_leave(step: OnboardingStep, facts: Facts) -> Result<(), &'static str>
         // Welcome and the machine inform; no result blocks the journey. The
         // room on the models' disk is checked apart (`check_room`), as it
         // reads the disk. The voice step accepts what is preselected. The
-        // microphone step may be passed (ADR-0072).
+        // microphone step may be passed.
         OnboardingStep::Folder
         | OnboardingStep::Welcome
         | OnboardingStep::Machine
@@ -109,11 +109,11 @@ pub fn may_leave(step: OnboardingStep, facts: Facts) -> Result<(), &'static str>
 }
 
 /// Whether a driver's version is older than the CUDA build's minimum
-/// ([ADR-0070]). Only the major version counts (`580.65.06` is the
+/// ([ADR-0242]). Only the major version counts (`580.65.06` is the
 /// R580 branch). A version Jarvis cannot read is not accused: the user is
 /// shown what the driver gave.
 ///
-/// [ADR-0070]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0070-llama-server-cuda-sidecar.md
+/// [ADR-0242]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0242-model-engine.md
 #[must_use]
 pub fn driver_too_old(version: &str) -> bool {
     version
@@ -131,7 +131,7 @@ fn smallest_tier(tiers: &[CatalogueTier]) -> Option<&CatalogueTier> {
 /// The tier the catalogue proposes for a card of `vram_mib` of video memory:
 /// the largest whose card size the memory reaches, so the room the catalogue
 /// left for the desktop stays; of two tiers for one card size, the first of
-/// the catalogue (ADR-0087). The smallest tier when none
+/// the catalogue. The smallest tier when none
 /// fits or when the memory is unknown (no card, or a driver that did not
 /// give it), so the journey goes on; [`below_smallest_tier`] says the card
 /// is too small.
@@ -182,7 +182,7 @@ pub fn below_smallest_tier(vram_mib: Option<Mib>, tiers: &[CatalogueTier]) -> bo
 }
 
 /// The video memory llama-server's `--fit` leaves free on the card, in MiB
-/// (its default `--fit-target`, ADR-0088).
+/// (its default `--fit-target`, ADR-0242).
 pub const FIT_FREE_MIB: Mib = Mib::new(1_024);
 
 /// The largest GGUF file the user brings before Jarvis warns that it will run
@@ -223,11 +223,11 @@ pub fn context_size(
 
 /// Minimum graphics card memory, in GiB, for a model larger than the card to
 /// offload excess weights to system RAM while keeping GPU compute and the
-/// vision projector on the card (ADR-0117, proposed).
+/// vision projector on the card (ADR-0242, proposed).
 pub const MIN_HYBRID_GPU_GIB: Gib = Gib::new(8);
 
 /// System RAM kept free for the OS, voice chain and desktop when judging
-/// whether excess model weights fit in RAM, in MiB (8 GiB; ADR-0117, proposed).
+/// whether excess model weights fit in RAM, in MiB (8 GiB; ADR-0242, proposed).
 pub const RAM_OS_RESERVE_MIB: Mib = Mib::new(8 * 1_024);
 
 /// The model fits the machine the core found: the catalogue's tier
@@ -235,7 +235,7 @@ pub const RAM_OS_RESERVE_MIB: Mib = Mib::new(8 * 1_024);
 /// core proposes, or the card holds the GPU floor ([`MIN_HYBRID_GPU_GIB`])
 /// and card memory plus system RAM beyond [`RAM_OS_RESERVE_MIB`] reach the
 /// model's estimated footprint so llama-server can offload excess weights to
-/// RAM automatically (ADR-0117). The proposed one always fits: on a card
+/// RAM automatically (ADR-0242). The proposed one always fits: on a card
 /// below the smallest tier, or on no card at all, it runs partly on the
 /// processor (the machine step says so). `true` before the card was read, so
 /// a step shown before detection accuses no model.
@@ -264,7 +264,7 @@ pub fn fits(model: &CatalogueModel, machine: Option<&MachineState>) -> bool {
             >= model.vram_mib.get()
 }
 
-/// The recognition model recommended for `processor` (ADR-0114): the
+/// The recognition model recommended for `processor` (ADR-0243): the
 /// medium one, whose second pass reads each request again, on a processor
 /// that runs AVX2; the light one otherwise, and when the processor was not
 /// read. The i5-3470 reference machine has no AVX2, and the medium model's

@@ -1,7 +1,7 @@
 //! A missing folder segment heard the same as a directory on disk
 //! (`jarvis-spoken`) under `PathLookup::SpokenFolders`. The gate checks and
 //! the tool gets the result, never the text, so this widens nothing
-//! (ADR-0007, ADR-0092).
+//! (ADR-0239, ADR-0235).
 
 use std::ffi::OsString;
 use std::fs;

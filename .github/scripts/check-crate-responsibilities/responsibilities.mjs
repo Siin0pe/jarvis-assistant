@@ -23,34 +23,34 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-storage",
     crate: "rusqlite_migration",
     module: "jarvis_storage::database",
-    reason: "ADR-0012: the released migrations run from `database.rs`, never edited",
+    reason: "ADR-0246: the released migrations run from `database.rs`, never edited",
   },
   {
     pkg: "jarvis-storage",
     crate: "keyring_core",
     module: "jarvis_storage::secrets",
-    reason: "ADR-0014 and spec §6.6: secrets in the system credential store, never on disk or in a log",
+    reason: "ADR-0234 and spec §6.6: secrets in the system credential store, never on disk or in a log",
   },
   {
     pkg: "jarvis-storage",
     crate: "windows_native_keyring_store",
     module: "jarvis_storage::secrets",
     platforms: ["windows"],
-    reason: "ADR-0014: the Windows Credential Manager store",
+    reason: "ADR-0234: the Windows Credential Manager store",
   },
   {
     pkg: "jarvis-storage",
     crate: "dbus_secret_service_keyring_store",
     module: "jarvis_storage::secrets",
     platforms: ["linux"],
-    reason: "ADR-0014: the Secret Service store over the session bus",
+    reason: "ADR-0234: the Secret Service store over the session bus",
   },
   {
     pkg: "jarvis-storage",
     crate: "apple_native_keyring_store",
     module: "jarvis_storage::secrets",
     platforms: ["macos"],
-    reason: "ADR-0014: the login Keychain store",
+    reason: "ADR-0234: the login Keychain store",
   },
   {
     pkg: "jarvis-storage",
@@ -74,19 +74,19 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-storage",
     crate: "toml_edit",
     module: "jarvis_storage::config_store",
-    reason: "ADR-0026: `config.toml` edited key by key, the user's comments kept",
+    reason: "ADR-0246: `config.toml` edited key by key, the user's comments kept",
   },
   {
     pkg: "jarvis-storage",
     crate: "toml_edit",
     module: "jarvis_storage::config::edit",
-    reason: "ADR-0026: the one place a value is set in a parsed `config.toml`",
+    reason: "ADR-0246: the one place a value is set in a parsed `config.toml`",
   },
   {
     pkg: "jarvis-storage",
     crate: "toml_edit",
     module: "jarvis_storage::permissions",
-    reason: "ADR-0056: `permissions.toml` edited in place, its rules kept",
+    reason: "ADR-0239: `permissions.toml` edited in place, its rules kept",
   },
 
   // The model server: the only module that speaks HTTP to llama-server.
@@ -94,19 +94,19 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-model",
     crate: "reqwest",
     module: "jarvis_model::chat",
-    reason: "ADR-0015: the chat adapter is the agent loop's HTTP edge to llama-server",
+    reason: "ADR-0236: the chat adapter is the agent loop's HTTP edge to llama-server",
   },
   {
     pkg: "jarvis-model",
     crate: "reqwest",
     module: "jarvis_model::health",
-    reason: "ADR-0013: `/health` probed through HTTP",
+    reason: "ADR-0242: `/health` probed through HTTP",
   },
   {
     pkg: "jarvis-model",
     crate: "reqwest",
     module: "jarvis_model::manager",
-    reason: "ADR-0013: the supervisor's health client",
+    reason: "ADR-0242: the supervisor's health client",
   },
 
   // Verified model downloads: the HTTP client, and the free disk it reads.
@@ -114,13 +114,13 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-models",
     crate: "reqwest",
     module: "jarvis_models::download",
-    reason: "ADR-0047: each file downloaded and resumed over HTTP",
+    reason: "ADR-0243: each file downloaded and resumed over HTTP",
   },
   {
     pkg: "jarvis-models",
     crate: "reqwest",
     module: "jarvis_models::install",
-    reason: "ADR-0047: the installer reads a model's size through its HTTP HEAD",
+    reason: "ADR-0243: the installer reads a model's size through its HTTP HEAD",
   },
   {
     pkg: "jarvis-models",
@@ -135,19 +135,19 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-voice",
     crate: "cpal",
     module: "jarvis_voice::capture::system",
-    reason: "ADR-0038: the microphone through the system's audio backend",
+    reason: "ADR-0244: the microphone through the system's audio backend",
   },
   {
     pkg: "jarvis-voice",
     crate: "cpal",
     module: "jarvis_voice::tts::output",
-    reason: "ADR-0032: the loudspeaker through the system's audio backend",
+    reason: "ADR-0244: the loudspeaker through the system's audio backend",
   },
   {
     pkg: "jarvis-voice",
     crate: "sonora",
     module: "jarvis_voice::aec::canceller",
-    reason: "ADR-0036: WebRTC's AEC3 through its Rust port",
+    reason: "ADR-0244: WebRTC's AEC3 through its Rust port",
   },
   {
     pkg: "jarvis-voice",
@@ -159,82 +159,82 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-voice",
     crate: "rubato",
     module: "jarvis_voice::tts::output::resample",
-    reason: "ADR-0032: a sentence resampled to the device's rate",
+    reason: "ADR-0244: a sentence resampled to the device's rate",
   },
   {
     pkg: "jarvis-voice",
     crate: "sherpa_onnx",
     module: "jarvis_voice::silero",
-    reason: "ADR-0033: Silero VAD v6.3 through sherpa-onnx",
+    reason: "ADR-0244: Silero VAD v6.3 through sherpa-onnx",
   },
   {
     pkg: "jarvis-voice",
     crate: "sherpa_onnx",
     module: "jarvis_voice::stt::transducer",
-    reason: "ADR-0034: the streaming transducer recognition through sherpa-onnx",
+    reason: "ADR-0244: the streaming transducer recognition through sherpa-onnx",
   },
   {
     pkg: "jarvis-voice",
     crate: "sherpa_onnx",
     module: "jarvis_voice::stt::second_pass",
-    reason: "ADR-0100: the offline second pass (Canary, Parakeet) through sherpa-onnx",
+    reason: "ADR-0244: the offline second pass (Canary, Parakeet) through sherpa-onnx",
   },
   {
     pkg: "jarvis-voice",
     crate: "pocket_tts",
     module: "jarvis_voice::tts::engine::pocket",
-    reason: "ADR-0042: Kyutai's Pocket TTS through the vendored model code",
+    reason: "ADR-0244: Kyutai's Pocket TTS through the vendored model code",
   },
   {
     pkg: "jarvis-voice",
     crate: "xn",
     module: "jarvis_voice::tts::engine::pocket",
-    reason: "ADR-0042: Pocket's kernels and its int8/f32 choice",
+    reason: "ADR-0244: Pocket's kernels and its int8/f32 choice",
   },
   {
     pkg: "jarvis-voice",
     crate: "rustix",
     module: "jarvis_voice::priority::system",
     platforms: ["linux"],
-    reason: "ADR-0035: the voice threads' nice value and `RLIMIT_NICE` on Linux",
+    reason: "ADR-0244: the voice threads' nice value and `RLIMIT_NICE` on Linux",
   },
   {
     pkg: "jarvis-voice",
     crate: "thread_priority",
     module: "jarvis_voice::priority::system",
     platforms: ["windows"],
-    reason: "ADR-0035: the voice threads' priority on Windows, without unsafe of our own",
+    reason: "ADR-0244: the voice threads' priority on Windows, without unsafe of our own",
   },
   {
     pkg: "jarvis-voice",
     crate: "dbus",
     module: "jarvis_voice::priority::system",
     platforms: ["linux"],
-    reason: "ADR-0035: rtkit asked for the voice's priority over D-Bus",
+    reason: "ADR-0244: rtkit asked for the voice's priority over D-Bus",
   },
 
   // The process adapter: `process-wrap` gives a child that dies with Jarvis,
-  // with its whole tree (ADR-0017, ADR-0020).
+  // with its whole tree (ADR-0235, ADR-0242).
   {
     pkg: "jarvis-process",
     crate: "process_wrap",
     module: "jarvis_process",
-    reason: "ADR-0017: the job object, process group and thread-death wrapper",
+    reason: "ADR-0235: the job object, process group and thread-death wrapper",
   },
 
-  // Connections (ADR-0102): the MCP servers online and their sign-in, the
+  // Connections (ADR-0238): the MCP servers online and their sign-in, the
   // only modules of the MCP client that reach the network or the browser.
   {
     pkg: "jarvis-plugins",
     crate: "reqwest",
     module: "jarvis_plugins::connection",
-    reason: "ADR-0102: a connection's server reached over Streamable HTTP, rmcp's transport on reqwest",
+    reason: "ADR-0238: a connection's server reached over Streamable HTTP, rmcp's transport on reqwest",
   },
   {
     pkg: "jarvis-plugins",
     crate: "open",
     module: "jarvis_plugins::connection::browser",
-    reason: "ADR-0102: the sign-in page opened in the default browser (RFC 8252 §4.1)",
+    reason: "ADR-0238: the sign-in page opened in the default browser (RFC 8252 §4.1)",
   },
 
   // Web search: the only module of the plugin that reaches the network.
@@ -250,14 +250,14 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-weather",
     crate: "reqwest",
     module: "jarvis_weather::client",
-    reason: "ADR-0185: Open-Meteo asked over HTTPS for the city the user typed",
+    reason: "ADR-0237: Open-Meteo asked over HTTPS for the city the user typed",
   },
   // Outlook: the only module of the plugin that reaches Microsoft Graph.
   {
     pkg: "jarvis-outlook",
     crate: "reqwest",
     module: "jarvis_outlook::graph",
-    reason: "ADR-0189: Microsoft Graph reached over HTTPS for the user's linked Outlook account",
+    reason: "ADR-0238: Microsoft Graph reached over HTTPS for the user's linked Outlook account",
   },
   // Google: the only module of the plugin that reaches Google's MCP servers.
   {
@@ -274,7 +274,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-mail",
     crate: "reqwest",
     module: "jarvis_mail::discovery",
-    reason: "ADR-0162: Thunderbird's autoconfig database asked over HTTPS when no server is typed",
+    reason: "ADR-0237: Thunderbird's autoconfig database asked over HTTPS when no server is typed",
   },
   {
     pkg: "jarvis-mail",
@@ -306,7 +306,7 @@ export const RESPONSIBILITIES = [
     crate: "tauri",
     module: "jarvis_shell_lib",
     exact: true,
-    reason: "ADR-0005: the root builds the Tauri application",
+    reason: "ADR-0247: the root builds the Tauri application",
   },
   {
     pkg: "jarvis-shell",
@@ -318,31 +318,31 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-shell",
     crate: "tauri",
     module: "jarvis_shell_lib::connection_consent",
-    reason: "ADR-0181: native confirmation dialog before recording a local MCP program",
+    reason: "ADR-0238: native confirmation dialog before recording a local MCP program",
   },
   {
     pkg: "jarvis-shell",
     crate: "tauri_plugin_dialog",
     module: "jarvis_shell_lib::connection_consent",
-    reason: "ADR-0181: native confirmation dialog before recording a local MCP program",
+    reason: "ADR-0238: native confirmation dialog before recording a local MCP program",
   },
   {
     pkg: "jarvis-shell",
     crate: "tauri",
     module: "jarvis_shell_lib::hud_windows",
-    reason: "ADR-0044 and ADR-0049: the HUD's two windows",
+    reason: "ADR-0247: the HUD's two windows",
   },
   {
     pkg: "jarvis-shell",
     crate: "tauri",
     module: "jarvis_shell_lib::pasted_image",
-    reason: "ADR-0126: the command that saves a pasted image where the user says",
+    reason: "ADR-0240: the command that saves a pasted image where the user says",
   },
   {
     pkg: "jarvis-shell",
     crate: "tauri_plugin_dialog",
     module: "jarvis_shell_lib::pasted_image",
-    reason: "ADR-0126: the save dialog, opened from Rust and never by the page",
+    reason: "ADR-0240: the save dialog, opened from Rust and never by the page",
   },
   {
     pkg: "jarvis-shell",
@@ -354,13 +354,13 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-shell",
     crate: "tauri",
     module: "jarvis_shell_lib::tray",
-    reason: "ADR-0048: the notification-area icon and its menu",
+    reason: "ADR-0247: the notification-area icon and its menu",
   },
   {
     pkg: "jarvis-shell",
     crate: "tauri",
     module: "jarvis_shell_lib::updates",
-    reason: "ADR-0066: the updater adapter",
+    reason: "ADR-0249: the updater adapter",
   },
   {
     pkg: "jarvis-shell",
@@ -372,13 +372,13 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-shell",
     crate: "tauri_plugin_updater",
     module: "jarvis_shell_lib::updates",
-    reason: "ADR-0066: one updater per release channel",
+    reason: "ADR-0249: one updater per release channel",
   },
   {
     pkg: "jarvis-shell",
     crate: "auto_launch",
     module: "jarvis_shell_lib::autostart::system",
-    reason: "ADR-0050: start with the computer, the current user's entry only",
+    reason: "ADR-0247: start with the computer, the current user's entry only",
   },
   {
     pkg: "jarvis-shell",
@@ -390,7 +390,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-files",
     crate: "dua_trash",
     module: "jarvis_files::bin",
-    reason: "the system's recycle bin, where a folder deleted with its content goes (ADR-0130)",
+    reason: "the system's recycle bin, where a folder deleted with its content goes (ADR-0239)",
   },
   {
     pkg: "jarvis-files",
@@ -410,7 +410,7 @@ export const RESPONSIBILITIES = [
     crate: "wmi",
     module: "jarvis_shell_lib::gpu::wmi",
     platforms: ["windows"],
-    reason: "Windows' counters of the card Vulkan computes on (ADR-0125)",
+    reason: "Windows' counters of the card Vulkan computes on (ADR-0242)",
   },
   {
     pkg: "jarvis-shell",
@@ -437,7 +437,7 @@ export const RESPONSIBILITIES = [
     crate: "windows_core",
     module: "jarvis_office::com",
     platforms: ["windows"],
-    reason: "ADR-0065: COM and IDispatch to the open Office application, through `windows`' re-exported types",
+    reason: "ADR-0240: COM and IDispatch to the open Office application, through `windows`' re-exported types",
   },
   {
     pkg: "jarvis-writing",
@@ -479,7 +479,7 @@ export const RESPONSIBILITIES = [
     crate: "winsafe",
     module: "jarvis_desktop::windows::window",
     platforms: ["windows"],
-    reason: "the open windows, listed and brought to the front without unsafe code of the crate's own (ADR-0147)",
+    reason: "the open windows, listed and brought to the front without unsafe code of the crate's own (ADR-0235)",
   },
   {
     pkg: "jarvis-system",
@@ -497,7 +497,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-music",
     crate: "nowplaying",
     module: "jarvis_music::players::system",
-    reason: "ADR-0158: the players the system lists, through its media controls",
+    reason: "ADR-0235: the players the system lists, through its media controls",
   },
   {
     pkg: "jarvis-screen",
@@ -526,13 +526,13 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-bench",
     crate: "pocket_tts",
     module: "jarvis_bench",
-    reason: "ADR-0042: the Kyutai Pocket engine measured by `--engine kyutai-pocket`",
+    reason: "ADR-0244: the Kyutai Pocket engine measured by `--engine kyutai-pocket`",
   },
   {
     pkg: "jarvis-bench",
     crate: "xn",
     module: "jarvis_bench",
-    reason: "ADR-0042: Pocket's kernels and threads, as the voice runs them",
+    reason: "ADR-0244: Pocket's kernels and threads, as the voice runs them",
   },
   {
     pkg: "jarvis-bench",

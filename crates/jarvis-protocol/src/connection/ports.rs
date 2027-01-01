@@ -54,7 +54,7 @@ pub enum ConnectionSecret {
     /// The OAuth tokens, as the connector keeps them.
     OAuth,
     /// One piece of a sign-in too long for the store to hold in one value
-    /// (ADR-0189), the pieces told apart by the writing they belong to.
+    /// (ADR-0238), the pieces told apart by the writing they belong to.
     OAuthPart {
         /// Which of the two writings, 0 or 1.
         generation: u8,

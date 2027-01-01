@@ -36,6 +36,6 @@ announcement: string,
  * model read earlier in this turn, in the order first read, each by its
  * label in the turn's language (« Lire le texte sélectionné »), by its
  * name for a tool no manifest labels. Not empty: the step may come from
- * that text rather than from the user, and the card says so (ADR-0030).
+ * that text rather than from the user, and the card says so (ADR-0240).
  */
 untrustedSources: Array<string>, };

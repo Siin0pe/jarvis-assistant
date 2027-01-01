@@ -1,4 +1,4 @@
-// ADR-0164: no dependency of `[dependencies]` that no source names, read by
+// ADR-0250: no dependency of `[dependencies]` that no source names, read by
 // cargo-machete 0.10.1. Its `ignored` lists are refused, not read: the tool
 // drops an analysis with no unused dependency before it prints it
 // (https://github.com/bnjbvr/cargo-machete/blob/v0.10.1/src/main.rs), so an
@@ -36,7 +36,7 @@ export function macheteFailure({ status, stderr }) {
 function main() {
   const tables = macheteTables(cargoMetadata({ locked: true, noDeps: true }));
   if (tables.length > 0) {
-    throw new Error(`no cargo-machete exception is allowed (ADR-0164), remove the table of:\n- ${tables.join("\n- ")}`);
+    throw new Error(`no cargo-machete exception is allowed (ADR-0250), remove the table of:\n- ${tables.join("\n- ")}`);
   }
   const run = spawnSync("cargo", MACHETE_ARGUMENTS, { encoding: "utf8", stdio: ["ignore", "inherit", "pipe"] });
   if (run.error) throw run.error;

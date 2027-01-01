@@ -1,5 +1,5 @@
 //! The graphics cards llama-server can compute on, as `--list-devices`
-//! prints them, and which one a launch takes (ADR-0125). Text in, values
+//! prints them, and which one a launch takes (ADR-0242). Text in, values
 //! out: the program is run by [`Launcher::list_devices`](crate::Launcher).
 
 use std::cmp::Reverse;

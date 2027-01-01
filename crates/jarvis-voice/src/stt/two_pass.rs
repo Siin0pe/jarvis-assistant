@@ -1,4 +1,4 @@
-//! The stream and its second pass as one engine (ADR-0100): Nemotron's
+//! The stream and its second pass as one engine (ADR-0244): Nemotron's
 //! stream does everything a [`SttEngine`] does, and the second pass's model
 //! answers [`SttEngine::retranscribe`].
 

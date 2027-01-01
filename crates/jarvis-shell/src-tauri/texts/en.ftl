@@ -1,4 +1,4 @@
-# Fluent catalogue (ADR-0175): the shell's tray menu and tooltip, its notices
+# Fluent catalogue (ADR-0248): the shell's tray menu and tooltip, its notices
 # and the start failure window.
 
 ## Tray

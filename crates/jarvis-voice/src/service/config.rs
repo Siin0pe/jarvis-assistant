@@ -31,15 +31,15 @@ const RECOGNIZER_CHUNK: Duration = Duration::from_millis(1_120);
 /// The ring holds three chunks the recognizer decodes late under load.
 const _: () = assert!(CAPTURE_BUFFER.as_millis() >= 3 * RECOGNIZER_CHUNK.as_millis());
 
-/// Audio kept before a detected start (ADR-0033).
+/// Audio kept before a detected start.
 pub(super) const PRE_SPEECH: Duration = Duration::from_millis(1_200);
 
 /// How long the echo canceller runs after the last sample Jarvis played:
-/// 1.1 s, proposed in ADR-0036 (AEC3's delay reach and a living room's
+/// 1.1 s, proposed in ADR-0244 (AEC3's delay reach and a living room's
 /// reverberation, `docs/rules/numbers.md`'s table).
 pub(super) const ECHO_TAIL: Duration = Duration::from_millis(1_100);
 
-/// Silero VAD's settings (ADR-0033, from the speech detection bench): the detector's,
+/// Silero VAD's settings (from the speech detection bench): the detector's,
 /// and the delays the end of an utterance accounts for.
 pub(super) fn vad_settings() -> SileroVadSettings {
     SileroVadSettings {

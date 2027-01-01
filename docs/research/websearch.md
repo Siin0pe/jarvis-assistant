@@ -1,7 +1,7 @@
 # Web search for `jarvis.websearch` (JAR-24)
 
 Measured on 2026-12-08. Research for the plugin, not a decision record: the
-plugin follows ADR-0004 (a built-in MCP server) and ADR-0030 (its output is
+plugin follows ADR-0237 (a built-in MCP server) and ADR-0240 (its output is
 untrusted). The machine was the shared Linux development container (a
 datacenter address, four cores shared by other workers), so latency and block
 rates are **estimates for a user's home machine**, never pass/fail numbers.
@@ -88,7 +88,7 @@ endpoint included, for more than 7 minutes. The headers are not what it
 refuses: the same requests, spaced, were answered. A model that searches
 several times in one turn makes such a burst. The plugin therefore spaces
 its requests to `DuckDuckGo` (2 s at least) and sends each search once
-([ADR-0202](../decisions/ADR-0202-one-search-try-and-api-answers-as-they-come.md)).
+([ADR-0238](../decisions/ADR-0238-connections.md)).
 
 ## Other engines: terms that allow a program
 
@@ -96,7 +96,7 @@ Asked on 2026-12-14 for an engine a program may query with no key:
 
 | Engine | What its terms or docs say | Measured (home, while blocked by `DuckDuckGo`) | Verdict |
 |---|---|---|---|
-| Wikipedia (`MediaWiki` Action API, `list=search`) | The Wikimedia API access policy admits unauthenticated clients; a `User-Agent` with a contact URL or address gets 200 requests a minute, at most 3 at once; on a `429` without `Retry-After`, wait | 200, 2.3 KB of JSON, results in French | the only one allowed with no key; encyclopedic results, not the whole Web; not used (ADR-0202) |
+| Wikipedia (`MediaWiki` Action API, `list=search`) | The Wikimedia API access policy admits unauthenticated clients; a `User-Agent` with a contact URL or address gets 200 requests a minute, at most 3 at once; on a `429` without `Retry-After`, wait | 200, 2.3 KB of JSON, results in French | the only one allowed with no key; encyclopedic results, not the whole Web; not used (ADR-0238) |
 | Mojeek | Its terms forbid scraping without consent; automated use is for its API users, with a key and paid credits | 200 with a CAPTCHA page | refused by its terms |
 | Marginalia (`api2.marginalia-search.com`) | The shared `public` key is for trying an integration, often rate-limited; keys are free for non-commercial use under CC-BY-NC-SA 4.0, by e-mail | 504 on the deprecated API | not for a shipped client without its own key |
 | Brave Search | Points programs to its Search API, with a key | 429 | refused |
@@ -105,7 +105,7 @@ Asked on 2026-12-14 for an engine a program may query with no key:
 
 Wikipedia gives an article, not a page of the Web: for a news query it gives
 the encyclopedic pages nearest the words. No fallback is asked
-([ADR-0202](../decisions/ADR-0202-one-search-try-and-api-answers-as-they-come.md));
+([ADR-0238](../decisions/ADR-0238-connections.md));
 a refused search offers the browser, where `DuckDuckGo`'s block does not
 apply.
 
@@ -138,7 +138,7 @@ crates.io on 2026-12-08:
 - A browser link (`https://duckduckgo.com/?q=…`) as an MCP `resource_link`
   whenever `DuckDuckGo` gave nothing; the text says the cause in one
   sentence. No second try and no other engine
-  ([ADR-0202](../decisions/ADR-0202-one-search-try-and-api-answers-as-they-come.md)).
+  ([ADR-0238](../decisions/ADR-0238-connections.md)).
 - A search request bounded by 8 s and a whole search by 27 s, inside the
   30 s a tool gets (spec §6.2); a page read has the 30 s as its timeout; a page is
   read up to 2 MiB and its text kept up to 96 KiB (proposed; see below); a

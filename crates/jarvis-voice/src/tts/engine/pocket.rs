@@ -1,4 +1,4 @@
-//! Kyutai's Pocket TTS as the voice loader (ADR-0042), through
+//! Kyutai's Pocket TTS as the voice loader (ADR-0244), through
 //! Kyutai's model code vendored in `vendor/pocket-tts`.
 //!
 //! A voice's folder is what `models.lock` installs: `model.safetensors`,
@@ -8,9 +8,9 @@
 //! (80 ms at 24 kHz), each frame a part the speaker plays at once.
 //!
 //! Precision: int8 only where the build and the processor have AVX2 and
-//! FMA, f32 otherwise (ADR-0042). xn chooses its int8 kernels when it is
+//! FMA, f32 otherwise (ADR-0244). xn chooses its int8 kernels when it is
 //! compiled, so a build without AVX2 has slow ones on any processor, and the
-//! x86 build that ships speaks in f32 (ADR-0143).
+//! x86 build that ships speaks in f32 (ADR-0244).
 //!
 //! Threads: xn's own, one per processor. Its `set_num_threads` sets the
 //! process's environment (`RAYON_NUM_THREADS`), which is not sound once
@@ -56,7 +56,7 @@ pub(crate) enum Precision {
 
 impl Precision {
     /// int8 where the build and the processor run xn's kernels (x86-64:
-    /// AVX2 and FMA; aarch64: NEON, always there), f32 otherwise (ADR-0042).
+    /// AVX2 and FMA; aarch64: NEON, always there), f32 otherwise (ADR-0244).
     pub(crate) fn for_this_machine() -> Self {
         if int8_kernels_here() {
             Self::Int8

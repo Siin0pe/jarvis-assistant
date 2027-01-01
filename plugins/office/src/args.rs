@@ -1,5 +1,5 @@
 //! The tools' arguments from the model, parsed into types with
-//! `deny_unknown_fields` before anything touches an application (ADR-0007).
+//! `deny_unknown_fields` before anything touches an application (ADR-0240).
 
 use jarvis_protocol::connection::{is_invisible, reorders_text};
 use serde::de::DeserializeOwned;

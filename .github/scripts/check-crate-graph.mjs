@@ -1,7 +1,7 @@
 // Fails when a workspace crate depends on another it may not, and when an
 // entry of `ALLOWED` or `ALLOWED_DEV` names a dependency that is gone: an
 // exception that no longer applies is removed, as `#[expect]` reports a lint
-// that no longer fires (ADR-0041).
+// that no longer fires (ADR-0250).
 //
 // It makes the « Ports and adapters » rule of AGENTS.md a check: `jarvis-core`
 // depends on `jarvis-protocol` only, an adapter never depends on the core, and
@@ -81,7 +81,7 @@ export function staleEntries(edges, packages, allowed = ALLOWED, allowedDev = AL
     );
     if (!used) {
       found.push(
-        `${list}: ${entry.from} no longer depends on ${entry.to}: remove the entry (ADR-0041)`,
+        `${list}: ${entry.from} no longer depends on ${entry.to}: remove the entry (ADR-0250)`,
       );
     }
   };

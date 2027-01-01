@@ -3,7 +3,7 @@
 // component lacks a language declared in `Lang`, or when a catalogue is
 // malformed. The catalogue layout is one `texts/<lang>.ftl` folder per
 // component, and the languages come from the protocol's generated
-// `Lang` fixture (`protocol/fixtures/languages.json`, ADR-0175).
+// `Lang` fixture (`protocol/fixtures/languages.json`, ADR-0248).
 // It also fails when a Rust file that holds a per-language entry (a `fr` rule
 // module or a `Lang::Fr` arm) is missing from the guide to add a language.
 

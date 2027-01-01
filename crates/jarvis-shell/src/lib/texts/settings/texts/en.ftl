@@ -1,4 +1,4 @@
-# The HUD's texts (ADR-0175): the settings.
+# The HUD's texts (ADR-0248): the settings.
 settings-settings-functions = Functions
 settings-settings-general = General
 settings-settings-display = Display

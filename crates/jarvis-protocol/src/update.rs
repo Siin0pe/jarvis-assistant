@@ -152,7 +152,7 @@ pub enum DownloadOutcome {
     Stopped,
 }
 
-/// The update mechanism of the build, behind the core (ADR-0066):
+/// The update mechanism of the build, behind the core (ADR-0249):
 /// implemented by the shell around `tauri-plugin-updater`, faked in tests.
 /// It holds what [`check`](Self::check) found until it is installed.
 #[async_trait]
