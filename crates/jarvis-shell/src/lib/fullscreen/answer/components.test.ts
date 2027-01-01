@@ -559,6 +559,21 @@ describe("the entry", () => {
     expect(hidden()).toBe(false);
   });
 
+  it("keeps the minimal view's line while the focus moves from the field to its button", () => {
+    const { root, field, primary } = entry({ minimal: true });
+    const hidden = () => find(root, ".composer").classList.contains("hidden");
+    field().focus();
+    flushSync();
+    expect(hidden()).toBe(false);
+    // The line must still show before the button takes the focus.
+    field().dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: primary() }));
+    flushSync();
+    expect(hidden()).toBe(false);
+    field().dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    flushSync();
+    expect(hidden()).toBe(true);
+  });
+
   describe("held in push to talk", () => {
     const PRESSED: Command = { type: "voice.ptt", pressed: true };
     const RELEASED: Command = { type: "voice.ptt", pressed: false };

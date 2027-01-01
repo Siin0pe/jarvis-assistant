@@ -23,7 +23,7 @@ function around(width: number, height: number, with_: Partial<Around> = {}): Aro
     cornerHeight: 0,
     noticesHeight: 0,
     cardHeight: 0,
-    raised: false,
+    raised: 0,
     ...with_,
   };
 }
@@ -94,6 +94,15 @@ describe("nothing covers anything", () => {
       if (at.sources.shown) expect(left).toBeGreaterThanOrEqual(at.side + at.sources.width);
       // The request and the answer stay between the same neighbours.
       if (open.card) expect(at.talk.left + at.talk.width).toBeLessThanOrEqual(width - at.side - at.card.width);
+    }
+  });
+
+  it("ends the answer above what shows over the entry", () => {
+    for (const [width, height] of SIZES) {
+      const { talk } = places(around(width, height));
+      // One line of the entry already has its place under the answer.
+      expect(places(around(width, height, { raised: 20 })).talk.bottom).toBe(talk.bottom);
+      expect(places(around(width, height, { raised: 200 })).talk.bottom).toBeGreaterThan(talk.bottom + 150);
     }
   });
 

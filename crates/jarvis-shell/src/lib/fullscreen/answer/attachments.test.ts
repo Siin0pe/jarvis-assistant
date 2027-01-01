@@ -214,3 +214,29 @@ describe("a paste", () => {
     expect(system.invoke).not.toHaveBeenCalled();
   });
 });
+
+describe("the entry while a dialog is open", () => {
+  it("does not offer to send", async () => {
+    const { root, sent } = mountComposer("Compare");
+    let close: (paths: string[]) => void = () => {};
+    system.open.mockReturnValueOnce(new Promise<string[]>((resolve) => (close = resolve)));
+    button(root, "Joindre des fichiers").click();
+    flushSync();
+    expect(button(root, "Envoyer").getAttribute("aria-disabled")).toBe("true");
+    close([]);
+    await idle(root);
+    expect(button(root, "Envoyer").hasAttribute("aria-disabled")).toBe(false);
+    expect(sent).toEqual([]);
+  });
+
+  it("is one line again once several are emptied by hand", async () => {
+    const { root } = mountComposer();
+    paste(document.body, "A\nB");
+    await vi.waitFor(() => expect(root.querySelector("textarea")).not.toBeNull());
+    const area = find<HTMLTextAreaElement>(root, "textarea");
+    area.value = "";
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    expect(root.querySelector("textarea")).toBeNull();
+  });
+});

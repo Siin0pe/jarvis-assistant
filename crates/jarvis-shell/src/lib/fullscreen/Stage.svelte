@@ -103,7 +103,7 @@
         cornerHeight: 0,
         noticesHeight: 0,
         cardHeight: 0,
-        raised: false,
+        raised: 0,
       }),
   );
   const showActivity = $derived(

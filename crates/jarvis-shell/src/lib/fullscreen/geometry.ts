@@ -24,13 +24,13 @@ export interface Around {
   window: WindowState;
   /** Whether the turn has steps to list. */
   activity: boolean;
-  /** Whether files or a refusal show over the entry. */
-  raised: boolean;
   /** The measured heights, 0 when not drawn: the two top corners, the messages and the card. */
   startHeight: number;
   cornerHeight: number;
   noticesHeight: number;
   cardHeight: number;
+  /** The measured height of the entry with what shows over it, 0 when not drawn. */
+  raised: number;
 }
 
 /** A column beside the core. */
@@ -184,7 +184,7 @@ export function places(around: Around): Places {
     info: Math.min(INFO.width * u, Math.max(INFO.min, width - x - INFO.clear * radius - edge.x - infoInset - gap)),
     infoInset,
     core: { x, top: coreTop, scale },
-    talk: { left: x - talkWidth / 2, top: talkTop, width: talkWidth, bottom: foot + (around.raised ? hit : 0) },
+    talk: { left: x - talkWidth / 2, top: talkTop, width: talkWidth, bottom: foot + Math.max(0, around.raised - hit) },
     sources,
     activity,
     links: {

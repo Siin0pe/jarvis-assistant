@@ -61,8 +61,8 @@
     attached?: readonly string[];
     /** Whether the minimal view is on. */
     minimal?: boolean;
-    /** Whether something shows over the line, which the answer leaves room for. */
-    onraised?: (raised: boolean) => void;
+    /** The height of the line and what shows over it, which the answer leaves room for. */
+    onraised?: (height: number) => void;
   } = $props();
 
   let draft = $state(untrack(() => initialDraft ?? ""));
@@ -74,6 +74,8 @@
   /** The text has several lines: the field shows them. */
   let multiline = $state(false);
   let focused = $state(false);
+  let lineHeight = $state(0);
+  let trayHeight = $state(0);
   let field: HTMLInputElement | HTMLTextAreaElement | undefined = $state();
 
   /** Whether there is an answer to cut. */
@@ -82,6 +84,7 @@
   const empty = $derived(draft.trim() === "" && files.length === 0);
   const action = $derived(primaryAction({ answering, waiting: !empty, listening, ready, mode, voice }));
   const shown = $derived(!minimal || !empty || answering || focused || error !== null);
+  const tray = $derived(files.length > 0 || error !== null);
   const id = $props.id();
 
   const placeholder = $derived.by(() => {
@@ -94,8 +97,6 @@
   /** What the field has on one line and on several. */
   const entry = $derived({
     onkeydown: onfieldkey,
-    onfocus: () => (focused = true),
-    onblur: () => (focused = false),
     placeholder,
     readonly: !ready,
     "data-entry": true,
@@ -110,7 +111,8 @@
   });
 
   $effect(() => {
-    onraised?.(files.length > 0 || error !== null);
+    // The measure of a tray that is gone stays: only one that shows counts.
+    onraised?.(lineHeight + (tray ? trayHeight : 0));
   });
 
   function clear(): void {
@@ -122,6 +124,18 @@
     multiline = false;
     // The field of one line replaces the other under the focus.
     if (held) void tick().then(() => field?.focus());
+  }
+
+  /** The focus left the line: moving between its field and its buttons keeps it. */
+  function onfocusout(event: FocusEvent & { currentTarget: HTMLElement }): void {
+    if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) focused = false;
+  }
+
+  /** A field of several lines emptied by hand is one line again. */
+  function oninput(): void {
+    if (!multiline || draft !== "") return;
+    multiline = false;
+    void tick().then(() => field?.focus());
   }
 
   function onwindowpaste(event: ClipboardEvent): void {
@@ -263,7 +277,15 @@
 
 <svelte:window onkeydown={(event) => void onwindowkey(event)} onpaste={onwindowpaste} />
 
-<div class="composer text-body" class:hidden={!shown} class:multiline>
+<div
+  class="composer text-body"
+  class:hidden={!shown}
+  class:multiline
+  bind:offsetHeight={lineHeight}
+  onfocusin={() => (focused = true)}
+  {onfocusout}
+  {oninput}
+>
   <IconButton
     label={texts.entry.attach}
     icon="plus"
@@ -277,9 +299,13 @@
   {:else}
     <TextField label={texts.entry.label} variant="line" bind:ref={field} bind:value={draft} {...entry} />
   {/if}
-  <ActionButton {action} {hold} busy={sending} onpress={press} describedBy={error !== null ? `${id}-error` : undefined} />
-  {#if files.length > 0 || error !== null}
-    <div class="tray">
+  <ActionButton
+    {action}
+    {hold}
+    busy={sending || (choosing && action.kind === "send")}
+    onpress={press} describedBy={error !== null ? `${id}-error` : undefined} />
+  {#if tray}
+    <div class="tray" bind:offsetHeight={trayHeight}>
       {#if error !== null}
         <Message id="{id}-error" tone="error" class="composer-error" role="alert">{error()}</Message>
       {/if}
@@ -339,7 +365,7 @@
     max-width: min(var(--width-prose), 100vw - 2 * var(--edge-x));
     max-height: var(--size-entry-height);
     overflow-y: auto;
-    margin-bottom: var(--space-12);
+    padding-bottom: var(--space-12);
   }
 
   :global(.composer-error) {

@@ -83,7 +83,10 @@
   }
 
   function onkeyup(event: KeyboardEvent): void {
-    if (presses(event)) release();
+    if (!presses(event)) return;
+    // No click follows a key held to talk: its role is forgotten here.
+    if (pressed === "hold") pressed = null;
+    release();
   }
 
   function onclick(event: MouseEvent): void {

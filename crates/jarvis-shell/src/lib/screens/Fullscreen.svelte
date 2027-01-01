@@ -292,8 +292,8 @@
   );
   const card = $derived(send !== undefined && (turn?.permission ?? null) !== null);
   let noticesOpen = $state(false);
-  /** Files or a refusal show over the entry. */
-  let raised = $state(false);
+  /** The height of the entry with what shows over it. */
+  let raised = $state(0);
   let startHeight = $state(0);
   let cornerHeight = $state(0);
   let noticesHeight = $state(0);
@@ -555,7 +555,7 @@
     {/if}
     <div class="toggles">
       {#if voiceMode !== null && hud?.settings}
-        <!-- Hidden, not unmounted: its held button releases Space's hold when it goes. -->
+        <!-- Hidden, not unmounted: what it says of a refused press stays. -->
         <div hidden={!micShown}>
           <Microphone mode={voiceMode} voice={hud.voice} send={send ?? coreSend} />
         </div>

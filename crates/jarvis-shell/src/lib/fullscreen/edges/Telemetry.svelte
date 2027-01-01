@@ -41,7 +41,7 @@
     <div class={name} tabindex={hardware === null ? undefined : 0}>
       <dt>{texts.telemetry[name]}</dt>
       <dd class="figure">{shown[name]}</dd>
-      <dd><Sparkline path={curves[name]} /></dd>
+      <dd class="meter"><Sparkline path={curves[name]} /></dd>
       {#if hardware !== null}<Tooltip side="above-start" as="dd" read>{hardware}</Tooltip>{/if}
     </div>
   {/each}
@@ -73,7 +73,7 @@
   }
 
   /* The curve gives way first where the line is short. */
-  dd:last-of-type:not(.figure) {
+  .meter {
     flex: 0 1 var(--size-meter);
   }
 
