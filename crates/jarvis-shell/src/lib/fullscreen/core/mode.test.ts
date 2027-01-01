@@ -34,10 +34,13 @@ describe("coreCenter", () => {
     const cases: [string, number, string, string | null][] = [
       ["rest", Infinity, "Au repos", "Dis « Jarvis » pour commencer"],
       ["paused", Infinity, "En pause", "Dis « Jarvis » pour reprendre"],
-      ["listening", 1_000, "Je t'écoute", "Parle"],
+      ["listening", 1_000, "Je t'écoute", "Parle, je suis là"],
       ["thinking", Infinity, "Je réfléchis", null],
-      ["speaking", Infinity, "Je parle", "Dis « stop » pour m'arrêter"],
-      ["permission_ask", 1_000, "J'attends ta réponse", "Dis « oui » ou « non »"],
+      ["speaking", Infinity, "Je te réponds", "Dis « stop » pour m'arrêter"],
+      ["permission_ask", 1_000, "Jarvis attend ta réponse", "Dis « oui » ou « non »"],
+      ["permission_untrusted", 4_000, "Jarvis attend ta réponse", "Dis « non », ou réponds sur la carte"],
+      ["model_down", 2_500, "Modèle en panne", "Choisis un autre modèle"],
+      ["model_starting", 2_000, "Je m'éveille", "Le modèle démarre"],
     ];
     for (const [fixture, atMs, title, caption] of cases) {
       const state = await stateAt(fixture, atMs);
@@ -47,7 +50,7 @@ describe("coreCenter", () => {
 
   it("never asks for the voice while the microphone is closed", async () => {
     const cut = await stateAt("microphone_modes", 1_500);
-    expect(coreCenter(cut, coreMode(cut))).toEqual({ title: "Micro coupé", caption: "Rétablis-le pour me parler" });
+    expect(coreCenter(cut, coreMode(cut))).toEqual({ title: "Micro coupé", caption: "Tu peux encore écrire" });
     const open = await stateAt("microphone_modes", 3_000);
     expect(coreCenter(open, coreMode(open)).caption).toBe("Dis « Jarvis » pour commencer");
     const held = await stateAt("microphone_modes");
@@ -60,9 +63,44 @@ describe("coreCenter", () => {
     const state = await stateAt("permission_ask", 1_000);
     state.voiceMode = "muted";
     expect(coreCenter(state, coreMode(state))).toEqual({
-      title: "J'attends ta réponse",
-      caption: "Micro coupé : réponds sur la carte",
+      title: "Jarvis attend ta réponse",
+      caption: "Réponds sur la carte",
     });
+  });
+
+  it("says what stops Jarvis from hearing before it invites to speak", async () => {
+    const state = await stateAt("rest");
+    state.voice = { state: "no_device" };
+    expect(coreCenter(state, coreMode(state))).toEqual({
+      title: "Aucun micro",
+      caption: "Branche un micro, ou écris ta demande",
+    });
+    state.voice = { state: "failed", reason: "gave up" };
+    expect(coreCenter(state, coreMode(state))).toEqual({ title: "Voix indisponible", caption: "Écris ta demande" });
+  });
+
+  it("gives the percentage of a download under way", async () => {
+    const state = await stateAt("model_starting", 2_000);
+    state.model = { state: "downloading", file: "model.gguf", doneBytes: 42, totalBytes: 100 };
+    expect(coreCenter(state, coreMode(state)).caption).toBe("Téléchargement du modèle : 42 %");
+    state.model = { state: "stopped" };
+    state.models = {
+      phase: "running",
+      items: [
+        { modelId: "llm", part: "language", lang: null, status: { state: "downloading" }, doneBytes: 7, totalBytes: 10 },
+      ],
+      doneBytes: 7,
+      totalBytes: 10,
+      remainingMs: null,
+      error: null,
+    };
+    expect(coreCenter(state, coreMode(state)).caption).toBe("Téléchargement du modèle : 70 %");
+  });
+
+  it("points to the steps shown beside the core while Jarvis thinks", async () => {
+    const state = await stateAt("thinking");
+    expect(coreCenter(state, "thinking", true).caption).toBe("Regarde à droite ce que je fais");
+    expect(coreCenter(state, "thinking").caption).toBeNull();
   });
 
   it("names the step the core runs while Jarvis thinks", async () => {
@@ -91,9 +129,13 @@ describe("coreCenter", () => {
 
   it("names no step of the running turn while Jarvis says another turn's words", async () => {
     const state = await stateAt("tool_turn", 1_500);
+    // Speaking, not working: tools that run read as « Je réfléchis », as on the orb.
+    const turn = state.turn!;
+    turn.working = false;
+    turn.activity = "text";
     state.speaking = { value: true, sinceMs: 0 };
     state.speechTurn = "repeat-1";
-    expect(coreCenter(state, coreMode(state))).toEqual({ title: "Je parle", caption: "Dis « stop » pour m'arrêter" });
+    expect(coreCenter(state, coreMode(state))).toEqual({ title: "Je te réponds", caption: "Dis « stop » pour m'arrêter" });
   });
 
   it("names no step the core gave no summary, only a tool id", async () => {

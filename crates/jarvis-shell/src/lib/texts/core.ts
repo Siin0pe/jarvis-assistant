@@ -17,7 +17,9 @@ export const coreTexts = {
   },
   thinking: {
     get title() { return msg("core-thinking-title"); },
-    caption: null
+    caption: null,
+    /** While the steps show beside the core. */
+    get activity() { return msg("core-thinking-activity"); }
   },
   speaking: {
     get title() { return msg("core-speaking-title"); },
@@ -25,11 +27,21 @@ export const coreTexts = {
   },
   waiting: {
     get title() { return msg("core-waiting-title"); },
-    get caption() { return msg("core-waiting-caption"); }
+    get caption() { return msg("core-waiting-caption"); },
+    /** A card that takes no spoken « oui ». */
+    get noOnly() { return msg("core-waiting-no-only"); },
+    /** No spoken answer is heard. */
+    get onCard() { return msg("core-waiting-on-card"); }
   },
   waking: {
     get title() { return msg("core-waking-title"); },
-    caption: null
+    get caption() { return msg("core-waking-caption"); },
+    downloading: (percent: number) => msg("core-waking-downloading", { percent: String(percent) }),
+    get downloadingUnknown() { return msg("core-waking-downloading-unknown"); }
+  },
+  down: {
+    get title() { return msg("core-down-title"); },
+    get caption() { return msg("core-down-caption"); }
   },
   /** The core's name for assistive technologies. */
   get label() { return msg("core-label"); },
@@ -49,14 +61,6 @@ export const closedTexts = {
       get title() { return msg("core-muted-paused-title"); },
       get caption() { return msg("core-muted-paused-caption"); }
     },
-    speaking: {
-      get title() { return msg("core-muted-speaking-title"); },
-      caption: null
-    },
-    waiting: {
-      get title() { return msg("core-muted-waiting-title"); },
-      get caption() { return msg("core-muted-waiting-caption"); }
-    },
   },
   ptt: {
     rest: {
@@ -75,6 +79,18 @@ export const closedTexts = {
       get title() { return msg("core-ptt-waiting-title"); },
       get caption() { return msg("core-ptt-waiting-caption"); }
     },
+  },
+} as const;
+
+/** What the core says at rest when Jarvis cannot hear the user at all. */
+export const deafTexts = {
+  noDevice: {
+    get title() { return msg("core-no-device-title"); },
+    get caption() { return msg("core-no-device-caption"); }
+  },
+  failed: {
+    get title() { return msg("core-voice-failed-title"); },
+    get caption() { return msg("core-voice-failed-caption"); }
   },
 } as const;
 

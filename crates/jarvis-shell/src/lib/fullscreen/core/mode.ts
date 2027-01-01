@@ -1,66 +1,91 @@
-// What the central core shows, read from the store's state: one of the
-// states of the orb and the text at its centre, both read from
-// what the core said (ADR-0247).
+// What the central core shows, read from the store's state: the orb's state
+// (`orbState`, so both draw one colour) and the text at its centre, both read
+// from what the core said (ADR-0247).
 import type { HudState, TurnView } from "../../stores/hud";
-import { closedTexts, coreTexts, locale } from "../../texts";
+import { closedTexts, coreTexts, deafTexts, locale } from "../../texts";
 import type { LocalizedText } from "../../localized";
 import type { Lang } from "../../protocol/Lang";
-import type { VoiceMode } from "../../protocol/VoiceMode";
 import { stepState } from "../panels/activity";
 import { toolLabel } from "../../tool-label";
-import { waking } from "../../orb/state";
+import { deafness, orbState, type OrbState } from "../../orb/state";
 
-/** The core's states, as the orb's. */
-export type CoreMode = "rest" | "paused" | "listening" | "thinking" | "speaking" | "waiting" | "waking";
+/** The core's states, the orb's. */
+export type CoreMode = OrbState;
 
 /** The text at the core's centre: the state in words, and what goes on. */
 export interface CoreCenter {
   title: string;
-  /** None when the title is enough (« Je réfléchis »). */
+  /** None when the title is enough. */
   caption: string | null;
   /** The language of a caption that names a step; else the HUD's, the page's (WCAG 3.1.2). */
   captionLang?: Lang;
 }
 
-/**
- * The core's state: a card waiting for the user first, then Jarvis's voice,
- * then a turn under way, then Jarvis waking up (`waking`), then the
- * listening state.
- */
-export function coreMode(state: HudState): CoreMode {
-  const turn = state.turn;
-  if (turn?.status === "waiting_permission") return "waiting";
-  if (state.speaking.value) return "speaking";
-  if (turn?.status === "running") return "thinking";
-  if (waking(state)) return "waking";
-  if (state.listen?.value === "paused") return "paused";
-  if (state.listen?.value === "active") return "listening";
-  return "rest";
-}
+export const coreMode: (state: HudState) => CoreMode = orbState;
 
 /**
  * The state in words. While Jarvis thinks for a turn, or speaks
  * that turn's words, the caption names the step the core runs, as the
- * Activity panel names it (`tool.call`); else the state's own caption.
+ * Activity panel names it (`tool.call`); else, while Jarvis thinks with that
+ * panel beside the core (`activityShown`), it points to it.
  */
-export function coreCenter(state: HudState, mode: CoreMode): CoreCenter {
-  const phrase = phraseOf(state.voiceMode, mode);
+export function coreCenter(state: HudState, mode: CoreMode, activityShown = false): CoreCenter {
+  const phrase = phraseOf(state, mode);
   const turn = state.turn;
   const ofTheTurn =
     turn !== null && (mode === "thinking" || (mode === "speaking" && state.speechTurn === turn.id));
   const step = ofTheTurn ? runningStep(turn, state.settings?.language) : null;
-  if (step === null) return { title: phrase.title, caption: phrase.caption };
-  return { title: phrase.title, caption: step.text, captionLang: step.lang };
+  if (step !== null) return { title: phrase.title, caption: step.text, captionLang: step.lang };
+  const caption = mode === "thinking" && activityShown ? coreTexts.thinking.activity : phrase.caption;
+  return { title: phrase.title, caption };
+}
+
+/** What the core says of `mode`, true to what Jarvis can hear and do. */
+function phraseOf(state: HudState, mode: CoreMode): CoreCenter {
+  const deaf = deafness(state);
+  const microphone = state.voiceMode ?? "listen";
+  switch (mode) {
+    case "waiting": {
+      const title = coreTexts.waiting.title;
+      if (deaf !== null || microphone === "muted") return { title, caption: coreTexts.waiting.onCard };
+      // The core says whether a spoken « oui » is taken (ADR-0251).
+      if (state.turn?.permission?.spokenYes === false) return { title, caption: coreTexts.waiting.noOnly };
+      return microphone === "ptt" ? closedTexts.ptt.waiting : coreTexts.waiting;
+    }
+    case "speaking":
+      if (deaf !== null || microphone === "muted") return { title: coreTexts.speaking.title, caption: null };
+      return microphone === "ptt" ? closedTexts.ptt.speaking : coreTexts.speaking;
+    case "waking":
+      return { title: coreTexts.waking.title, caption: loadingCaption(state) };
+    case "paused":
+    case "rest": {
+      if (deaf !== null) return deafTexts[deaf];
+      if (microphone === "listen") return coreTexts[mode];
+      return closedTexts[microphone][mode];
+    }
+    default:
+      return coreTexts[mode];
+  }
 }
 
 /**
- * What the core says of `mode`: the voice cannot answer while the
- * microphone is cut, and needs the key in push to talk.
+ * The model starts, or downloads: its percentage from `model.health`, else
+ * from the running installation of a language model (`models.state`).
  */
-function phraseOf(microphone: VoiceMode | null, mode: CoreMode): CoreCenter {
-  if (microphone === null || microphone === "listen") return coreTexts[mode];
-  const closed: Partial<Record<CoreMode, CoreCenter>> = closedTexts[microphone];
-  return closed[mode] ?? coreTexts[mode];
+function loadingCaption(state: HudState): string {
+  const health = state.model;
+  if (health?.state === "downloading") {
+    return health.totalBytes ? coreTexts.waking.downloading(percent(health.doneBytes, health.totalBytes)) : coreTexts.waking.downloadingUnknown;
+  }
+  const install = state.models;
+  const fetching =
+    install?.phase === "running" && install.items.some((item) => item.part === "language" && item.status.state !== "ready");
+  if (fetching && install.totalBytes > 0) return coreTexts.waking.downloading(percent(install.doneBytes, install.totalBytes));
+  return coreTexts.waking.caption;
+}
+
+function percent(done: number, total: number): number {
+  return Math.min(100, Math.floor((done * 100) / total));
 }
 
 /**

@@ -146,6 +146,21 @@ textarea {
   line-height: var(--leading-title);
 }
 
+/* The core's words, scaled with it: never shown under their floor. */
+.text-core-word {
+  --size: max(var(--size-core-word), calc(var(--text-heading) / var(--core-scale)));
+  font-size: var(--size);
+  font-weight: var(--weight-light);
+  line-height: var(--leading-title);
+}
+
+.text-core-hint {
+  --size: max(var(--size-core-hint), calc(var(--text-small) / var(--core-scale)));
+  font-size: var(--size);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-list);
+}
+
 .text-eyebrow {
   font-family: var(--font-condensed);
   font-size: var(--text-body);

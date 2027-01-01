@@ -13,4 +13,5 @@ export const ORB_STREAMS: Record<OrbState, { name: string; atMs: number }> = {
   speaking: { name: "speaking", atMs: 1_500 },
   waiting: { name: "permission_ask", atMs: 1_000 },
   waking: { name: "model_starting", atMs: 0 },
+  down: { name: "model_down", atMs: 2_500 },
 };

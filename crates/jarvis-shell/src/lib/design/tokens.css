@@ -249,7 +249,11 @@
   --size-core: 560px;
   --size-core-inset: 150px;
   --size-core-center: 260px;
-  --size-core-words: 210px;
+  /* The word and the sentence at the core's centre, before the core's scale,
+     which `Stage.svelte` sets on the core's place. */
+  --size-core-word: 21px;
+  --size-core-hint: 13px;
+  --core-scale: 1;
   --size-meter: calc(44 * var(--p));
   --size-meter-height: calc(12 * var(--p));
   --size-load-figure: 4.5ch;

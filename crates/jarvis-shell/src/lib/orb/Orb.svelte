@@ -5,7 +5,7 @@
   import { untrack } from "svelte";
   import type { HudStore } from "../stores/hud.svelte";
   import { stillMotion } from "../still";
-  import { texts } from "../texts";
+  import { deafTexts, texts } from "../texts";
   import { runFrames } from "../fullscreen/core/frames";
   import {
     advance,
@@ -19,7 +19,7 @@
     type Spin,
   } from "./motion";
   import OrbDrawing from "../ui/drawing/OrbDrawing.svelte";
-  import { orbState } from "./state";
+  import { deafness, orbState } from "./state";
   import { rippleLeftMs, wakeRipple, wokeAt } from "../wake";
 
   let {
@@ -38,6 +38,9 @@
   const shown = $derived(orbState(store.state));
   const label = $derived.by(() => {
     const mode = store.state.voiceMode;
+    // Paused for want of a voice, not by the user: the core's own words.
+    const deaf = deafness(store.state);
+    if (deaf !== null && (shown === "rest" || shown === "paused")) return deafTexts[deaf].title;
     return shown === "rest" && (mode === "muted" || mode === "ptt") ? texts.orb.closed[mode] : texts.orb.states[shown];
   });
   // The system's preference or the core's setting, whichever asks (ENF-07).
@@ -114,7 +117,7 @@
 </script>
 
 <span class="orb" style:width="{size}px" style:height="{size}px">
-  <OrbDrawing {size} {shown} color={LOOK[shown].color} {frame} {ripple} />
+  <OrbDrawing {size} {shown} color={LOOK[shown].color} bar={LOOK[shown].bar} {frame} {ripple} />
   <span class="label" role="status" aria-live="polite">{ringing ? texts.orb.woke : label}</span>
 </span>
 

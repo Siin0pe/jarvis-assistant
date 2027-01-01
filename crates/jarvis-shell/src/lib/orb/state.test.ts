@@ -43,7 +43,7 @@ describe("each state of the orb, from the core's events", () => {
     expect(orbState(after(idle))).toBe("rest");
   });
 
-  it("waking while the model loads after the journey, never during it nor once it failed", () => {
+  it("waking while the model loads after the journey, down once it failed, neither during it", () => {
     const journey = (open: boolean): Event => ({
       type: "onboarding.state",
       state: {
@@ -65,9 +65,27 @@ describe("each state of the orb, from the core's events", () => {
     expect(orbState(after(journey(false), health("starting"), health("ready")))).toBe("rest");
     expect(
       orbState(after(journey(false), { type: "model.health", health: { state: "down", reason: "gave up" } })),
+    ).toBe("down");
+    expect(
+      orbState(after(journey(true), { type: "model.health", health: { state: "down", reason: "gave up" } })),
     ).toBe("rest");
     // At rest, before the journey's state came, as on a start with the journey over.
     expect(orbState(after(health("starting"), idle))).toBe("waking");
+  });
+
+  it("a failed model passes before rest and listening, a card before it", () => {
+    const down: Event = { type: "model.health", health: { state: "down", reason: "gave up" } };
+    expect(orbState(after(idle, down))).toBe("down");
+    expect(orbState(after(active, down))).toBe("down");
+    expect(orbState(after(active, started, down, card))).toBe("waiting");
+  });
+
+  it("paused, never rest, when no voice can hear the user", () => {
+    const noDevice: Event = { type: "voice.health", health: { state: "no_device" } };
+    const failed: Event = { type: "voice.health", health: { state: "failed", reason: "gave up" } };
+    expect(orbState(after(idle, noDevice))).toBe("paused");
+    expect(orbState(after(idle, failed))).toBe("paused");
+    expect(orbState(after(idle, noDevice, started))).toBe("thinking");
   });
 
   it("paused at PAUSED", () => {

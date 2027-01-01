@@ -8,12 +8,15 @@
     size,
     shown,
     color,
+    bar = color,
     frame,
     ripple,
   }: {
     size: number;
     shown: OrbState;
     color: string;
+    /** The spectrum's and heart's colour, when not the state's own. */
+    bar?: string;
     frame: OrbFrame;
     /** A wake's ring on its way out; `null` when none is. */
     ripple: { spread: number; opacity: number } | null;
@@ -73,13 +76,13 @@
       y1={r.a.y}
       x2={r.a.x + r.dx * frame.reach * frame.rays[i]}
       y2={r.a.y + r.dy * frame.reach * frame.rays[i]}
-      stroke="currentColor"
+      stroke={bar}
       stroke-opacity={frame.spectrum * frame.pulse[i % PULSE_GROUP]}
       stroke-width="1.5"
       stroke-linecap="round"
     />
   {/each}
-  <circle cx="40" cy="40" r="10" fill="currentColor" fill-opacity={frame.core} />
+  <circle cx="40" cy="40" r="10" fill={bar} fill-opacity={frame.core} />
   {#if ripple !== null}
     <circle
       cx="40"

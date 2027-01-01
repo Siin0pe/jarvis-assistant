@@ -129,6 +129,7 @@ export const chrome = {
       get speaking() { return msg("chrome-orb-states-speaking"); },
       get waiting() { return msg("chrome-orb-states-waiting"); },
       get waking() { return msg("chrome-orb-states-waking"); },
+      get down() { return msg("chrome-orb-states-down"); },
     } satisfies Record<OrbState, string>,
     /** At rest, while the microphone does not listen by itself. */
     closed: {
@@ -144,6 +145,7 @@ export const chrome = {
       get speaking() { return msg("chrome-orb-captions-speaking"); },
       get waiting() { return msg("chrome-orb-captions-waiting"); },
       get waking() { return msg("chrome-orb-captions-waking"); },
+      get down() { return msg("chrome-orb-captions-down"); },
     } satisfies Record<OrbState, string>,
     /** The mockup frame's title. */
     get statesTitle() { return msg("chrome-orb-statesTitle"); },

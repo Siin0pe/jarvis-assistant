@@ -14,10 +14,17 @@
   import { SIZE, paint, type Palette } from "./paint";
   import { rippleLeftMs, sameRipple, wakeRipple, wokeAt, type Ripple } from "../../wake";
 
-  let { store }: { store: HudStore } = $props();
+  let {
+    store,
+    activityShown = false,
+  }: {
+    store: HudStore;
+    /** The Activity panel shows beside the core. */
+    activityShown?: boolean;
+  } = $props();
 
   const mode = $derived(coreMode(store.state));
-  const center = $derived(coreCenter(store.state, mode));
+  const center = $derived(coreCenter(store.state, mode, activityShown));
   // The system's preference or the core's setting, whichever asks (ENF-07).
   const still = $derived(stillMotion(store.state.settings?.reducedMotion));
 
@@ -98,8 +105,8 @@
     <p class="text">
       <!-- The state is read out; the step under way is not, the Activity
            panel lists it already. -->
-      <span class="title text-subtitle leading-title" aria-live="polite">{center.title}</span>
-      {#if center.caption !== null}<span class="caption text-body" lang={center.captionLang}>{center.caption}</span>{/if}
+      <span class="title text-core-word" aria-live="polite">{center.title}</span>
+      {#if center.caption !== null}<span class="caption text-core-hint" lang={center.captionLang}>{center.caption}</span>{/if}
     </p>
   </div>
 </section>
@@ -130,6 +137,9 @@
   .mode-waiting {
     --core-color: var(--color-warning);
   }
+  .mode-down {
+    --core-color: var(--color-danger);
+  }
   .center {
     position: absolute;
     left: var(--size-core-inset);
@@ -145,7 +155,6 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--space-12);
   }
   .mode-speaking .center {
     will-change: transform;
@@ -160,15 +169,17 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--space-4);
-    max-width: var(--size-core-words);
+    gap: calc(var(--space-4) / var(--core-scale));
+    width: 100%;
     text-align: center;
   }
   .title {
+    max-width: 80%;
     color: var(--color-text);
   }
-  .mode-waiting .title {
-    color: var(--color-warning);
+  .mode-waiting .title,
+  .mode-down .title {
+    color: var(--core-color);
   }
   /* A step's label is the core's, of any length: two lines at most. */
   .caption {
@@ -177,6 +188,7 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
+    max-width: 92%;
     color: var(--color-text-muted);
   }
 </style>
