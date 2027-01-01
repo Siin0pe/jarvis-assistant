@@ -21,6 +21,7 @@
   import type { PluginInfo } from "../protocol/PluginInfo";
   import Fullscreen from "../screens/Fullscreen.svelte";
   import { HudStore } from "../stores/hud.svelte";
+  import { showHomeLines } from "./home-lines";
   import { loadFixture } from "./fixtures";
   import { demoSend } from "./outcomes";
   import { parseDemoParams } from "./params";
@@ -100,6 +101,8 @@
     }
     opening = false;
   })();
+  $effect(() => showHomeLines(store));
+
   onDestroy(() => stop());
 
   // The bar on the side this demo shows, as the core's settings would say.

@@ -304,7 +304,7 @@ describe("the approval card", () => {
 
   it("says a spoken answer works only while the voice listens", async () => {
     const listening = render(Approval, { store: (await replayed("permission_command", 3_000)).store, send: sender().send });
-    expect(listening.textContent).toContain("Tu peux aussi dire « oui » ou « non ».");
+    expect(listening.textContent).toContain("Tu peux aussi répondre « oui » ou « non » à voix haute.");
     const deaf = render(Approval, { store: (await replayed("permission_ask", 1_000)).store, send: sender().send });
     expect(find(deaf, "[role=dialog]")).toBeTruthy();
     expect(deaf.textContent).not.toContain("à voix haute");

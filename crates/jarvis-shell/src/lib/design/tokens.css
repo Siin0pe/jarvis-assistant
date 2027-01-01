@@ -1,14 +1,12 @@
 /*
  * Design tokens of the HUD: every value the mockups use, written once.
  *
- * Values come from the mockups' `.dc.html` sources (docs/design/README.md);
- * text sizes and spacing are rounded to a shorter scale. Components use these
- * variables, never a literal.
+ * Values come from the validated mockup (docs/design/README.md). Components use
+ * these variables, never a literal.
  *
- * Colors come in two themes: the dark one of the mockups (default), and a light
- * one proposed for the « Thème clair » setting (the mockups have none). Every
- * text color of both themes keeps a contrast of at least 4.5:1 (ENF-07) on every
- * surface, the full screen's glow included; `contrast.test.mjs` checks it.
+ * Colors come in two themes, dark (default) and light. Every text color of both
+ * keeps a contrast of at least 4.5:1 (ENF-07) on every surface, the full
+ * screen's glow included; `contrast.test.mjs` checks it.
  */
 
 :root,

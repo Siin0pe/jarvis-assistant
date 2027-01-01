@@ -6,14 +6,17 @@
   // on the full screen. The demo's `send` accepts `notice.dismiss` as the
   // core does; the stream's own `notice.closed` closes the notices. Dev only.
   import { onDestroy, tick } from "svelte";
+  import type { Send } from "../bridge/send";
   import { HudStore } from "../stores/hud.svelte";
   import MainWindow from "../windows/MainWindow.svelte";
   import OrbWindow from "../windows/OrbWindow.svelte";
   import type { WindowSwitch } from "../windows/switch";
   import { loadFixture } from "./fixtures";
+  import { showHomeLines } from "./home-lines";
   import { demoSend } from "./outcomes";
   import { parseDemoParams } from "./params";
   import { ReplayClock, ReplaySource } from "./replay";
+  import { listedWith, study } from "./window-plugins";
 
   /** Each page: its stream and the window it is shown in. */
   const pages: Record<string, { fixture: string; fullscreen: boolean; menu?: boolean }> = {
@@ -24,6 +27,9 @@
     notices_fullscreen: { fixture: "notice_stack", fullscreen: true },
   };
 
+  // The mockup's five functions: the scripted list has no revision cards.
+  const listing: Send = async (command) =>
+    command.type === "plugin.list" ? listedWith(await demoSend(command), study()) : demoSend(command);
   const params = parseDemoParams(location.search);
   const page = params === null ? undefined : pages[params.name];
   const windows: WindowSwitch = { reduce: async () => {}, restore: async () => {}, reduced: async () => false };
@@ -52,13 +58,15 @@
     document.documentElement.dataset.demo = "error";
   });
 
+  $effect(() => showHomeLines(store));
+
   onDestroy(() => stop());
 </script>
 
 {#if store !== null && page !== undefined}
   {#if page.fullscreen}
     <div class="main">
-      <MainWindow {windows} {store} send={demoSend} />
+      <MainWindow {windows} {store} send={listing} />
     </div>
   {:else}
     <div class="desktop">

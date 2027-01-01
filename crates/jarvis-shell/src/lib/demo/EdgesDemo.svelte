@@ -26,6 +26,7 @@
   import type { Notice } from "../protocol/Notice";
   import Fullscreen from "../screens/Fullscreen.svelte";
   import { HudStore } from "../stores/hud.svelte";
+  import { showHomeLines } from "./home-lines";
   import { loadFixture } from "./fixtures";
   import { demoSend, refuseAll } from "./outcomes";
   import { parseDemoParams } from "./params";
@@ -169,6 +170,8 @@
       replay.store.state.notices = [HOME_NOTICE];
     }
   });
+
+  $effect(() => showHomeLines(replay?.store));
 
   onDestroy(() => stop());
 </script>

@@ -14,6 +14,7 @@
   import type { HudStore } from "../stores/hud.svelte";
   import { announced } from "./announce";
   import { replayFixture } from "./fixtureReplay";
+  import { showHomeLines } from "./home-lines";
   import { parseDemoParams } from "./params";
 
   /** The demo's typing speed, and the pause before Enter. */
@@ -64,6 +65,8 @@
       attached: filesOf(sent.event.input),
     };
   }
+
+  $effect(() => showHomeLines(store));
 
   onDestroy(() => {
     destroyed = true;
