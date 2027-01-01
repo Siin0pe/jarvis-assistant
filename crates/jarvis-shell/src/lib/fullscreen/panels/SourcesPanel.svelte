@@ -25,7 +25,7 @@
 </script>
 
 <Panel title={texts.title}>
-  <ol class="text-caption">
+  <ol class="text-caption leading-list">
     {#each listed.rows as source (`${source.site}\u0000${source.title}`)}
       {@const motion = lineMotion(source.shownAtMs, nowMs, still)}
       <li
@@ -41,7 +41,7 @@
     {/each}
   </ol>
   {#if listed.more > 0}
-    <p class="more text-caption">{texts.more(listed.more)}</p>
+    <p class="more text-caption leading-list">{texts.more(listed.more)}</p>
   {/if}
 </Panel>
 
@@ -50,7 +50,6 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    line-height: var(--leading-list);
   }
   /* The 8 px between pages lies inside the part that grows. */
   li + li > .inner::before {
@@ -73,7 +72,6 @@
   }
   .more {
     margin: var(--space-8) 0 0;
-    line-height: var(--leading-list);
   }
   .site,
   .more {

@@ -35,9 +35,9 @@
 
 <Panel title={texts.title}>
   {#if earlier > 0}
-    <p class="earlier text-caption">{texts.earlier(earlier)}</p>
+    <p class="earlier text-caption leading-list">{texts.earlier(earlier)}</p>
   {/if}
-  <ol class="rows text-caption">
+  <ol class="rows text-caption leading-list">
     {#each rows as row (row.id)}
       <!-- A line coming in: its height grows from none with its opacity, its text rises 14 px. -->
       {@const motion = lineMotion(row.shownAtMs, nowMs, still)}
@@ -63,7 +63,6 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    line-height: var(--leading-list);
   }
   /* The space above a line lies inside the part that grows, so a line
      coming in pushes the next ones down smoothly. */
@@ -97,7 +96,6 @@
   }
   .earlier {
     margin: calc(-1 * var(--space-8)) 0 var(--space-8);
-    line-height: var(--leading-list);
     color: var(--color-text-muted);
   }
   .running,
