@@ -62,6 +62,7 @@ export const STEPS = [
   { name: "crate graph", cmd: ["node", ".github/scripts/check-crate-graph.mjs"] },
   { name: "file length", cmd: ["node", ".github/scripts/check-file-length.mjs"] },
   { name: "agent files", cmd: ["node", ".github/scripts/check-agent-docs.mjs"] },
+  { name: "decision records", cmd: ["node", ".github/scripts/check-adr.mjs"] },
   { name: "Tauri versions", cmd: ["node", ".github/scripts/check-tauri-versions.mjs"] },
   { name: "app version", cmd: ["node", ".github/scripts/check-release-version.mjs"] },
   { name: "pre-releases", cmd: ["node", ".github/scripts/check-prereleases.mjs"] },

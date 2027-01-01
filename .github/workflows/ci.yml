@@ -404,6 +404,11 @@ jobs:
         # included) so AGENTS.md, CLAUDE.md and docs/rules/ are always checked.
         run: node .github/scripts/check-agent-docs.mjs
 
+      - name: Check the decision records
+        # ADR-0250: runs unconditionally, a documentation-only pull request is
+        # the one that changes them.
+        run: node .github/scripts/check-adr.mjs
+
       - name: Check Tauri versions
         if: steps.changes.outputs.code == 'true'
         run: node .github/scripts/check-tauri-versions.mjs

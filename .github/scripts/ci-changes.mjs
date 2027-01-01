@@ -44,7 +44,8 @@ const GIT_DIFF_ARGUMENTS = [
 /**
  * Exact repository-relative paths that cannot change a build, test or
  * dependency. Agent files (`AGENTS.md`, `CLAUDE.md`, `docs/rules/`) are
- * checked unconditionally by `Supply chain` (`check-agent-docs.mjs`, ADR-0250).
+ * checked unconditionally by `Supply chain` (`check-agent-docs.mjs`, ADR-0250),
+ * and the decision records by `check-adr.mjs`.
  */
 const DOCS_ONLY_PATHS = new Set([
   "README.md",

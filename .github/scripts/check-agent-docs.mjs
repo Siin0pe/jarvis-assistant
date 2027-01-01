@@ -292,18 +292,6 @@ export function duplicateProblems(files) {
     .map(([key, where]) => `rule « ${key.startsWith("line:") ? `${key.slice(5, 70)}…` : key} » is written ${where.length} times (${where.join(", ")}): keep one`);
 }
 
-/** The decision numbers that two files of `paths` share: a citation « ADR-0239 » then names neither. */
-export function decisionProblems(paths) {
-  const places = new Map();
-  for (const path of paths) {
-    const number = /^docs\/decisions\/(ADR-\d+)-[^/]*\.md$/.exec(path)?.[1];
-    if (number !== undefined) places.set(number, [...(places.get(number) ?? []), path]);
-  }
-  return [...places]
-    .filter(([, where]) => where.length > 1)
-    .map(([number, where]) => `${number} is the number of ${where.length} decisions (${where.join(", ")}): renumber the ones merged last`);
-}
-
 /** The relative links of `text` that point at a file missing from `exists`. */
 export function brokenLinks(path, text, exists) {
   const found = [];
@@ -610,7 +598,6 @@ function main() {
     ...chainProblems(files),
     ...pairingProblems(files),
     ...duplicateProblems(files),
-    ...decisionProblems(all),
     ...commandProblems(files.get("AGENTS.md"), { exists, npmPackages, allFiles: all }),
   ];
   for (const [path, text] of files) {
@@ -635,7 +622,7 @@ function main() {
   console.log(
     `${rules} rule files, the root at or below ${ROOT_MAX_BYTES} bytes, every rule file under its byte ceiling, ` +
       `every bullet under ${MAX_BULLET_CHARS} characters, every AGENTS.md chain under ${CHAIN_MAX_BYTES} bytes, ` +
-      `paired, every cited path exists, no rule twice, no decision number twice`,
+      `paired, every cited path exists, no rule twice`,
   );
 }
 
