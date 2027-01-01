@@ -58,6 +58,10 @@ function dropSubmits(): void {
   );
 }
 
+function formStatus(): string {
+  return document.getElementById("form-status")!.textContent ?? "";
+}
+
 function items(): string[] {
   return [...document.querySelectorAll("#list .text")].map((node) => node.textContent ?? "");
 }
@@ -222,7 +226,22 @@ describe("the reminders' window", () => {
     (document.getElementById("what") as HTMLInputElement).value = "Payer le loyer";
     document.getElementById("add-button")!.click();
     expect(hud.posted).toHaveLength(1);
-    expect(status()).toBe("Écris le rappel et choisis quand.");
+    expect(formStatus()).toBe("Écris le rappel et choisis quand.");
+  });
+
+  it("says beside the form that a reminder could not be added", async () => {
+    const hud = port();
+    start(document, hud.port);
+    hud.hear({ type: "hello", api: 1, lang: "fr", theme: {} });
+    hud.hear(answer(1, LIST));
+    await settle();
+    (document.getElementById("what") as HTMLInputElement).value = "Payer le loyer";
+    (document.getElementById("when") as HTMLInputElement).value = "2026-12-20T09:00";
+    document.getElementById("add-button")!.click();
+    hud.hear(answer(2, "", "refused"));
+    await settle();
+    expect(formStatus()).toBe("Jarvis n'a pas pu faire ce changement.");
+    expect(status()).toBe("");
   });
 
   it("says a change failed, still after the list is read again, and lets the next one run", async () => {

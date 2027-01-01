@@ -21,6 +21,7 @@ export function start(doc, port, now = () => new Date()) {
   const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (doc.getElementById(id));
   const list = $("list");
   const status = $("status");
+  const formStatus = $("form-status");
   const add = $("add-button");
   const what = /** @type {HTMLInputElement} */ ($("what"));
   const when = /** @type {HTMLInputElement} */ ($("when"));
@@ -79,14 +80,15 @@ export function start(doc, port, now = () => new Date()) {
    * @param {string} tool
    * @param {Record<string, unknown>} args
    * @param {string} label
+   * @param {(text: string) => void} [say] where a change not made is said
    */
-  async function change(tool, args, label) {
+  async function change(tool, args, label, say = fail) {
     if (busy()) return;
     setBusy(true);
-    problem = "";
-    status.textContent = "";
+    if (problem !== "") fail("");
+    formStatus.textContent = "";
     const { outcome } = await jarvis.call(tool, args, label).done;
-    if (outcome === "failed" || outcome === "refused") fail(w.refused);
+    if (outcome === "failed" || outcome === "refused") say(w.refused);
     setBusy(false);
   }
 
@@ -159,11 +161,14 @@ export function start(doc, port, now = () => new Date()) {
   function create() {
     const text = what.value.trim();
     if (text === "" || when.value === "") {
-      status.textContent = w.missing;
+      formStatus.textContent = w.missing;
       return;
     }
     if (busy()) return;
-    void change("reminders.create", { text, at: when.value }, w.create(text));
+    // The form is under the list: what it could not do is said beside it.
+    void change("reminders.create", { text, at: when.value }, w.create(text), (refused) => {
+      formStatus.textContent = refused;
+    });
     what.value = "";
     when.value = "";
   }
