@@ -61,16 +61,14 @@ pub fn search(path: &str, query: &str, cancel: &CancellationToken) -> Result<Str
     let mut hits = Vec::new();
     let mut unread = 0_usize;
     let mut stopped = false;
-    let mut folders = VecDeque::new();
-    // A link is not followed, the folder itself included.
-    if !fs::symlink_metadata(folder)
-        .map_err(FilesError::io(folder))?
-        .is_symlink()
-    {
-        folders.push_back(folder.to_path_buf());
-    }
+    let mut folders = VecDeque::from([folder.to_path_buf()]);
     let mut visited = 0_usize;
     'walk: while let Some(current) = folders.pop_front() {
+        // Read again: what was a folder when it was listed may be a link by
+        // now, and `read_dir` would follow it.
+        if fs::symlink_metadata(&current).is_ok_and(|now| now.is_symlink()) {
+            continue;
+        }
         let Ok(entries) = fs::read_dir(&current) else {
             unread += 1;
             continue;
@@ -93,8 +91,10 @@ pub fn search(path: &str, query: &str, cancel: &CancellationToken) -> Result<Str
                 hits.push(entry.path().to_string_lossy().into_owned());
             }
             // The type of the entry itself: a link or a junction is no folder.
-            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
-                folders.push_back(entry.path());
+            match entry.file_type() {
+                Ok(kind) if kind.is_dir() => folders.push_back(entry.path()),
+                Ok(_) => {}
+                Err(_) => unread += 1,
             }
         }
     }
@@ -220,6 +220,18 @@ mod tests {
         let found = search(&root, "report", &CancellationToken::new()).expect("searched");
         let order: Vec<bool> = found.lines().map(|line| line.ends_with("near")).collect();
         assert_eq!(order, [true, true, false, false], "{found}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_search_never_follows_a_link_to_a_folder() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let outside = tempfile::tempdir().expect("another folder");
+        fs::write(outside.path().join("report"), "").expect("written");
+        std::os::unix::fs::symlink(outside.path(), dir.path().join("away")).expect("linked");
+        let root = dir.path().to_string_lossy();
+        let found = search(&root, "report", &CancellationToken::new()).expect("searched");
+        assert_eq!(found, "Nothing found.");
     }
 
     #[test]
