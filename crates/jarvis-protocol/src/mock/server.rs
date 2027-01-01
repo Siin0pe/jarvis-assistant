@@ -117,7 +117,12 @@ impl ModelServer for MockModelServer {
         self.endpoint.lock().clone()
     }
 
-    fn restart_silent(&self, _silent: &ModelEndpoint) {}
+    fn restart_silent(&self, silent: &ModelEndpoint) {
+        let mut endpoint = self.endpoint.lock();
+        if endpoint.take_if(|served| served == silent).is_some() {
+            self.set_health(ModelHealth::Starting);
+        }
+    }
 
     fn launch_with(&self, settings: LaunchSettings) {
         *self.launch.lock() = settings;

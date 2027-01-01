@@ -235,6 +235,18 @@ async fn model_server_publishes_changes_and_endpoint() {
     assert_eq!(server.endpoint().await, None);
 }
 
+#[tokio::test]
+async fn a_silent_model_server_loses_its_endpoint() {
+    let server = MockModelServer::default();
+    server.start(&profile()).await.unwrap();
+    let endpoint = server.endpoint().await.unwrap();
+
+    server.restart_silent(&endpoint);
+
+    assert_eq!(server.endpoint().await, None);
+    assert_eq!(server.health().await, ModelHealth::Starting);
+}
+
 #[test]
 fn model_endpoint_debug_hides_the_key() {
     let endpoint = jarvis_protocol::ModelEndpoint {
