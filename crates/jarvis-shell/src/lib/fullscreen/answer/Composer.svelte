@@ -109,7 +109,9 @@
     if (initialDraft !== undefined) field?.focus();
   });
 
-  $effect(() => onraised?.(files.length > 0 || error !== null));
+  $effect(() => {
+    onraised?.(files.length > 0 || error !== null);
+  });
 
   function clear(): void {
     const held = document.activeElement === field;
@@ -261,7 +263,7 @@
 
 <svelte:window onkeydown={(event) => void onwindowkey(event)} onpaste={onwindowpaste} />
 
-<div class="composer" class:hidden={!shown} class:multiline>
+<div class="composer text-body" class:hidden={!shown} class:multiline>
   <IconButton
     label={texts.entry.attach}
     icon="plus"

@@ -33,8 +33,8 @@ export default {
   name: "bar",
   states: [
     { name: "rest", mockup: "rest", demo: full("rest", 2000), pairs: BASE },
-    { name: "typing", mockup: "typing", demo: { demo: "fullscreen", query: { fixture: "typed_stop" }, t: 1800 }, pairs: BASE },
-    { name: "files", mockup: "files", demo: { demo: "fullscreen", query: { fixture: "attached_files" }, t: 2700 }, pairs: [...BASE, CHIP] },
+    { name: "typing", mockup: "typing", demo: { demo: "fullscreen", query: { fixture: "typed_stop", sound: "on" }, t: 1800 }, pairs: BASE },
+    { name: "files", mockup: "files", demo: { demo: "fullscreen", query: { fixture: "attached_files", sound: "on" }, t: 2700 }, pairs: [...BASE, CHIP] },
     { name: "thinking", mockup: "thinking", demo: full("thinking", 2000), pairs: BASE },
     { name: "speaking", mockup: "speaking", demo: full("speaking", 2000), pairs: BASE },
     { name: "listening", mockup: "listening", demo: full("listening", 2000), pairs: BASE },

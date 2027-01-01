@@ -4,7 +4,7 @@
   // A fixture whose first request is typed late enough also plays the
   // typing, by the demo clock: a character every 80 ms, ending 200 ms
   // before the fixture's `turn.started` (`typed_stop`). `&minimal=1` shows
-  // the minimal view. Commands go nowhere: the replay plays the core's
+  // the minimal view, `&sound=on` a voice that is not cut. Commands go nowhere: the replay plays the core's
   // answer. Dev only.
   import { onDestroy } from "svelte";
   import { filesOf } from "../fullscreen/answer/request";
@@ -39,6 +39,7 @@
     stop = replay.stop;
     if (params.atMs !== null) ({ draft, attached } = typed(replay.events, params.atMs) ?? {});
     if (new URLSearchParams(location.search).has("minimal")) showMinimal(replay.store);
+    if (new URLSearchParams(location.search).get("sound") === "on") replay.store.state.voiceOutput = true;
     store = replay.store;
   })().catch((e: unknown) => {
     failure = e instanceof Error ? e.message : String(e);
