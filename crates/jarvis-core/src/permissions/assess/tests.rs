@@ -110,6 +110,7 @@ fn assess_in_lang(
         installation: &[FolderKey::new(Path::new("/apps/jarvis"))],
         forbidden: &[FolderKey::new(Path::new("/real/secret/vault"))],
         protected: &protected,
+        startup: &[],
         filled_deletion: true,
     };
     // The tests write what a manifest says; the gate judges it parsed.

@@ -413,9 +413,9 @@ export const RESPONSIBILITIES = [
     reason: "Windows' counters of the card Vulkan computes on (ADR-0242)",
   },
   {
-    pkg: "jarvis-shell",
+    pkg: "jarvis-desktop",
     crate: "known_folders",
-    module: "jarvis_shell_lib::system_paths",
+    module: "jarvis_desktop::windows::guarded",
     platforms: ["windows"],
     reason: "the Windows Known Folders API, never an environment variable",
   },

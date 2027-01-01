@@ -2,7 +2,7 @@
 //! system's folder implements all of them, or the build fails there.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::apps::App;
 use crate::battery::Battery;
@@ -64,6 +64,17 @@ pub(crate) trait FolderOpener {
     fn open(&self, folder: &Path) -> io::Result<()> {
         open::that_detached(folder)
     }
+}
+
+/// Lists the places a program must not change without asking (ADR-0240).
+pub(crate) trait GuardedPlaces {
+    /// The folders that hold the system, its programs and the user's keys;
+    /// those in `home` are left out without one.
+    fn protected(&self, home: Option<&Path>) -> Vec<PathBuf>;
+
+    /// The files and folders the system or a shell runs by itself, for the
+    /// user whose folder is `home`.
+    fn startup(&self, home: &Path) -> Vec<PathBuf>;
 }
 
 /// Lists the windows the user has open, brings one to the front, places it, or

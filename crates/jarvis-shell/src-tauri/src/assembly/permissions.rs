@@ -11,7 +11,7 @@ use jarvis_protocol::{Catalogues, KnownServices, Lang, NoticeLevel, PermissionSe
 use jarvis_storage::{ConfigPermissions, DataDir, ValueRules, load_permissions};
 
 use crate::builtin_plugins::PluginSources;
-use crate::system_paths::{SystemPaths, default_protected_folders};
+use crate::system_paths::{SystemPaths, default_protected_folders, startup_places};
 
 /// The permission gate, on `permissions.toml` or, before it exists, the
 /// spec's defaults: each tool at its default permission, this system's
@@ -63,7 +63,10 @@ pub(super) fn permission_gate(
         settings,
         known,
     )
-    .map(|gate| gate.with_objects(Arc::clone(registry) as Arc<dyn ObjectReader>))
+    .map(|gate| {
+        gate.with_objects(Arc::clone(registry) as Arc<dyn ObjectReader>)
+            .with_startup(&startup_places())
+    })
     .with_context(|| {
         format!(
             "permissions: {} cannot be used (a folder that cannot be resolved, or a rule \
@@ -146,8 +149,49 @@ mod tests {
     use std::sync::Arc;
 
     use jarvis_plugins::StdioLauncher;
+    use jarvis_protocol::PermissionReason;
 
-    use super::{Lang, Path, PluginSources, ValueRules, installation_folders, texts};
+    use super::{
+        DataDir, EventBus, Lang, Path, PluginSources, ToolRegistry, ValueRules,
+        installation_folders, permission_gate, texts,
+    };
+    use crate::system_paths::parent_tests::Machine;
+
+    /// A `permissions.toml` written before the startup places existed, its
+    /// protected folders emptied by the user: they are guarded all the same.
+    #[tokio::test]
+    async fn an_older_permissions_file_still_guards_what_runs_at_startup() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path().to_path_buf();
+        let data = DataDir::new(&dir);
+        data.create().unwrap();
+        std::fs::write(
+            data.permissions_file(),
+            "revision = 3\nrules = []\nprotectedFolders = []\n",
+        )
+        .unwrap();
+        let bus = EventBus::new();
+        let gate = permission_gate(
+            &data,
+            &[],
+            &bus,
+            &Arc::new(ToolRegistry::new(Arc::new(StdioLauncher))),
+            &crate::i18n::catalogues().unwrap(),
+            Lang::Fr,
+            Arc::new(jarvis_plugins::known_services()),
+        )
+        .unwrap();
+        let profile = jarvis_desktop::startup_places()
+            .into_iter()
+            .find(|place| place.ends_with(".bashrc"))
+            .unwrap();
+        let machine = Machine::of(temp, dir, bus, gate);
+        let (card, _) = machine.review("files.delete", &profile).await;
+        assert_eq!(
+            card.unwrap().calls[0].reason,
+            Some(PermissionReason::ProtectedFolder)
+        );
+    }
 
     #[test]
     fn the_notice_names_the_tools_and_leaves_out_an_empty_list() {

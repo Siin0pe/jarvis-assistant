@@ -73,6 +73,7 @@ export const ALLOWED = [
   { from: "jarvis-system", to: "jarvis-protocol", reason: "the names in MCP `_meta` for the permission card (`MCP_META_NAMES`, ADR-0239)" },
   { from: "jarvis-office", to: "jarvis-protocol", reason: "refuses invisible and reordering characters on Excel cell arguments (`reorders_text`, `is_invisible`)" },
   { from: "jarvis-shell", to: "jarvis-core", reason: "the composition root assembles the core" },
+  { from: "jarvis-shell", to: "jarvis-desktop", reason: "the folders and startup files the permission gate guards on this system (ADR-0240)" },
   { from: "jarvis-shell", to: "jarvis-model", reason: "the composition root wires the model adapter" },
   { from: "jarvis-shell", to: "jarvis-models", reason: "the composition root wires the model store" },
   { from: "jarvis-shell", to: "jarvis-plugins", reason: "the composition root wires the plugin launcher" },

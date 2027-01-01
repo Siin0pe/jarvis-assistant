@@ -1,5 +1,6 @@
 //! The file system, as the permission gate needs it: canonical
-//! paths, and the protected folders of this system by default.
+//! paths, the protected folders of this system by default, and what it runs
+//! by itself.
 
 use std::io;
 use std::path::PathBuf;
@@ -70,39 +71,31 @@ impl PathResolver for SystemPaths {
 /// exist yet (spec §6.6, ADR-0240): a path in one is asked every time. The
 /// data folder is not one of them: the gate refuses it in any case.
 pub(crate) fn default_protected_folders() -> Vec<String> {
-    system::protected_folders(dirs::home_dir().as_deref())
-        .into_iter()
-        .map(|folder| folder.to_string_lossy().into_owned())
-        .collect()
+    written(jarvis_desktop::protected_folders())
 }
 
-// One module per system (ADR-0234): the protected folders of each.
-#[cfg(windows)]
-mod windows;
-#[cfg(windows)]
-use self::windows as system;
+/// The files and folders this system or a shell runs by itself (ADR-0240): a
+/// change to one is asked every time.
+pub(crate) fn startup_places() -> Vec<String> {
+    written(jarvis_desktop::startup_places())
+}
 
-#[cfg(target_os = "linux")]
-mod linux;
-#[cfg(target_os = "linux")]
-use self::linux as system;
-
-#[cfg(target_os = "macos")]
-mod macos;
-#[cfg(target_os = "macos")]
-use self::macos as system;
-
-#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
-mod other;
-#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
-use self::other as system;
+/// `places` as the permission gate takes them.
+fn written(places: Vec<PathBuf>) -> Vec<String> {
+    places
+        .into_iter()
+        .map(|place| place.to_string_lossy().into_owned())
+        .collect()
+}
 
 #[cfg(test)]
 mod case_change_tests;
 #[cfg(test)]
-mod parent_tests;
+pub(crate) mod parent_tests;
 #[cfg(test)]
 mod spoken_folder_tests;
+#[cfg(test)]
+mod startup_tests;
 
 #[cfg(test)]
 mod tests {

@@ -16,6 +16,7 @@
 use std::path::Path;
 
 use caseless::Caseless;
+use jarvis_protocol::ToolRules;
 use unicode_normalization::UnicodeNormalization;
 
 /// A canonical folder, each of its names in the form the canonical caseless
@@ -65,6 +66,9 @@ pub(in crate::permissions) struct Folders<'a> {
     pub(in crate::permissions) forbidden: &'a [FolderKey],
     /// The protected folders: a path in one is asked, every time.
     pub(in crate::permissions) protected: &'a [FolderKey],
+    /// The files and folders the system or a shell runs by itself: a change
+    /// to one is asked, every time; reading one is not ([`Self::for_tool`]).
+    pub(in crate::permissions) startup: &'a [FolderKey],
     /// Whether the user lets Jarvis delete a folder that is not empty
     /// (`PermissionSettings::folder_deletion`, ADR-0239).
     pub(in crate::permissions) filled_deletion: bool,
@@ -90,7 +94,27 @@ pub(super) enum Place {
     Elsewhere,
 }
 
-impl Folders<'_> {
+impl<'a> Folders<'a> {
+    /// These folders as a call under `policy` is judged: what runs at
+    /// startup holds no secret, so only a tool that changes something is
+    /// asked about it. A search of the documents, which hold `PowerShell`'s
+    /// profiles, shows no card.
+    pub(super) fn for_tool(self, policy: &ToolRules) -> Self {
+        Self {
+            startup: if policy.reads_only() {
+                &[]
+            } else {
+                self.startup
+            },
+            ..self
+        }
+    }
+
+    /// What is asked about, every time.
+    fn asked(&self) -> impl Iterator<Item = &'a FolderKey> {
+        self.protected.iter().chain(self.startup)
+    }
+
     /// Where `path` is, for a call that `changes` something or only reads.
     /// What is refused is checked first: the data and models folders, the
     /// installation folders, then the forbidden folders, so a protected
@@ -121,9 +145,9 @@ impl Folders<'_> {
         {
             return Place::Refused { holds: true, name };
         }
-        if self.protected.iter().any(contains) {
+        if self.asked().any(contains) {
             Place::Protected
-        } else if self.protected.iter().any(takes) {
+        } else if self.asked().any(takes) {
             Place::HoldsProtected
         } else {
             Place::Elsewhere
@@ -136,8 +160,7 @@ impl Folders<'_> {
     /// change to `path` takes along, or a walk through it could return.
     pub(super) fn held_protected(&self, path: &Path) -> Vec<&str> {
         let names = names(path);
-        self.protected
-            .iter()
+        self.asked()
             .filter(|folder| folder.is_under(&names))
             .map(|folder| folder.shown.as_str())
             .collect()
@@ -188,6 +211,7 @@ mod tests {
             installation: &keys(&["/apps/jarvis"]),
             forbidden: &keys(&["/real/secret/vault"]),
             protected: &keys(&["/real/secret", "/data"]),
+            startup: &[],
             filled_deletion: false,
         }
         .place(Path::new(path), false)
@@ -201,6 +225,7 @@ mod tests {
             installation: &keys(&["/apps/jarvis"]),
             forbidden: &keys(&["/home/me/docs/vault"]),
             protected: &keys(&["/home/me/.ssh", "/home/me/docs"]),
+            startup: &[],
             filled_deletion: false,
         }
         .place(Path::new(path), true)
@@ -224,6 +249,7 @@ mod tests {
             installation: &[],
             forbidden: &[],
             protected: &keys(&["/home/me/Caf\u{e9}"]),
+            startup: &[],
             filled_deletion: false,
         };
         assert_eq!(
@@ -301,6 +327,7 @@ mod tests {
             installation: &[],
             forbidden: &[],
             protected: &keys(&["/home/me/Caf\u{e9}/keys"]),
+            startup: &[],
             filled_deletion: false,
         };
         let parent = Path::new("/home/me/CAFE\u{301}");
@@ -341,6 +368,7 @@ mod tests {
             installation: &[],
             forbidden: &[],
             protected: &[],
+            startup: &[],
             filled_deletion: false,
         };
         assert_eq!(

@@ -17,10 +17,11 @@ use super::SystemPaths;
 use super::tests::NoStore;
 
 /// `app/data` is Jarvis's, `programs/jarvis` its installation, `work/vault`
-/// forbidden, `home/.ssh` protected.
-struct Machine {
+/// forbidden, `home/.ssh` protected; `session/.bashrc` and
+/// `documents/PowerShell`, not created, run by themselves.
+pub(crate) struct Machine {
     _temp: tempfile::TempDir,
-    dir: PathBuf,
+    pub(crate) dir: PathBuf,
     bus: EventBus,
     gate: PermissionGate,
 }
@@ -52,7 +53,7 @@ fn policy(name: &str, effect: ToolEffect, shallow: bool) -> ToolPolicy {
 }
 
 /// A gate whose tools ask nothing by default: none has a reason to confirm.
-fn machine() -> Machine {
+pub(super) fn machine() -> Machine {
     let temp = tempfile::tempdir().unwrap();
     let dir = soft_canonicalize::soft_canonicalize(temp.path()).unwrap();
     for folder in [
@@ -62,6 +63,7 @@ fn machine() -> Machine {
         "work/vault",
         "home/.ssh",
         "music",
+        "documents",
     ] {
         std::fs::create_dir_all(dir.join(folder)).unwrap();
     }
@@ -84,54 +86,69 @@ fn machine() -> Machine {
         },
         Arc::new(jarvis_plugins::known_services()),
     )
-    .unwrap();
-    gate.register(
-        &PluginId::new("jarvis.files"),
-        vec![
-            policy(
-                "files.delete",
-                ToolEffect {
-                    changes: true,
-                    reversible: true,
-                    leaves: false,
-                    ask: ToolAsk::Never,
-                },
-                false,
-            ),
-            policy(
-                "files.list",
-                ToolEffect {
-                    changes: false,
-                    reversible: true,
-                    leaves: false,
-                    ask: ToolAsk::Never,
-                },
-                true,
-            ),
-            // A read that may walk the tree below its folder.
-            policy(
-                "files.tree",
-                ToolEffect {
-                    changes: false,
-                    reversible: true,
-                    leaves: false,
-                    ask: ToolAsk::Never,
-                },
-                false,
-            ),
-        ],
-    );
-    Machine {
-        _temp: temp,
-        dir,
-        bus,
-        gate,
-    }
+    .unwrap()
+    .with_startup(&[
+        text(&dir.join("session").join(".bashrc")),
+        text(&dir.join("documents").join("PowerShell")),
+    ]);
+    Machine::of(temp, dir, bus, gate)
 }
 
 impl Machine {
+    /// A machine on `gate`, which publishes its cards on `bus`, with the
+    /// tools the tests call.
+    pub(crate) fn of(
+        temp: tempfile::TempDir,
+        dir: PathBuf,
+        bus: EventBus,
+        gate: PermissionGate,
+    ) -> Self {
+        gate.register(
+            &PluginId::new("jarvis.files"),
+            vec![
+                policy(
+                    "files.delete",
+                    ToolEffect {
+                        changes: true,
+                        reversible: true,
+                        leaves: false,
+                        ask: ToolAsk::Never,
+                    },
+                    false,
+                ),
+                policy(
+                    "files.list",
+                    ToolEffect {
+                        changes: false,
+                        reversible: true,
+                        leaves: false,
+                        ask: ToolAsk::Never,
+                    },
+                    true,
+                ),
+                // A read that may walk the tree below its folder.
+                policy(
+                    "files.tree",
+                    ToolEffect {
+                        changes: false,
+                        reversible: true,
+                        leaves: false,
+                        ask: ToolAsk::Never,
+                    },
+                    false,
+                ),
+            ],
+        );
+        Self {
+            _temp: temp,
+            dir,
+            bus,
+            gate,
+        }
+    }
+
     /// Reviews `tool` on `path`, denying a card if one is shown.
-    async fn review(&self, tool: &str, path: &Path) -> (Option<ToolPlan>, Reviewed) {
+    pub(crate) async fn review(&self, tool: &str, path: &Path) -> (Option<ToolPlan>, Reviewed) {
         let call = ToolCall {
             id: ToolCallId::new("call"),
             plugin_id: PluginId::new("jarvis.files"),

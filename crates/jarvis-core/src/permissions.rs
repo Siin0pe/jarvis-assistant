@@ -81,7 +81,10 @@ struct Inner {
     /// The installation's folders, canonical: refused like the data folder
     /// (ADR-0240).
     installation: Arc<[assess::FolderKey]>,
-    /// The same folder as the user reads it, for `permission.settings`.
+    /// What the system or a shell runs by itself, canonical when it can be
+    /// resolved, else as given: a change to it is asked (ADR-0240).
+    startup: OnceLock<Arc<[assess::FolderKey]>>,
+    /// The data folder as the user reads it, for `permission.settings`.
     data_folder: String,
     /// The current state: read without a lock (a review takes a snapshot
     /// and keeps it), replaced at once by a change.
@@ -157,6 +160,7 @@ impl PermissionGate {
                 data_dir,
                 models_dir,
                 installation,
+                startup: OnceLock::new(),
                 data_folder,
                 state: ArcSwap::from_pointee(State {
                     settings,
@@ -180,6 +184,27 @@ impl PermissionGate {
     pub fn with_objects(self, objects: Arc<dyn ObjectReader>) -> Self {
         if self.inner.objects.set(objects).is_err() {
             tracing::warn!("the permission gate already has an object reader");
+        }
+        self
+    }
+
+    /// Sets the files and folders the system or a shell runs by itself: a
+    /// change to one is asked every time, as it chooses what runs later with
+    /// no card; reading one is not. They are not settings: a
+    /// `permissions.toml` written earlier is guarded too. One that cannot be
+    /// resolved is guarded as written. Blocking, at the start.
+    #[must_use]
+    pub fn with_startup(self, places: &[String]) -> Self {
+        let keys = places
+            .iter()
+            .map(|place| {
+                let canonical = self.inner.resolver.canonicalize(place, PathLookup::Exact);
+                let canonical = canonical.as_ref().unwrap_or(place);
+                assess::FolderKey::new(Path::new(canonical))
+            })
+            .collect();
+        if self.inner.startup.set(keys).is_err() {
+            tracing::warn!("the permission gate already has its startup places");
         }
         self
     }
@@ -312,6 +337,7 @@ impl PermissionGate {
         let data_dir = Arc::clone(&self.inner.data_dir);
         let models_dir = Arc::clone(&self.inner.models_dir);
         let installation = Arc::clone(&self.inner.installation);
+        let startup = self.inner.startup.get().cloned().unwrap_or_default();
         let known = Arc::clone(&self.inner.known);
         tokio::task::spawn_blocking(move || {
             calls
@@ -337,6 +363,7 @@ impl PermissionGate {
                             installation: &installation,
                             forbidden: &state.folders.forbidden,
                             protected: &state.folders.protected,
+                            startup: &startup,
                             filled_deletion: state.settings.folder_deletion,
                         },
                         resolver.as_ref(),
