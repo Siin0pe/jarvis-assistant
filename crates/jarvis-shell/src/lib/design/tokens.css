@@ -254,8 +254,6 @@
   --size-speed-figure: 7ch;
   /* The places of the full screen's parts. */
   --size-stage-top: 140px;
-  --size-notices-top: 120px;
-  --size-answer-half: 420px;
   --size-notice-stack: 40%;
   /* The entry and its draft: a share of the window between two bounds; `rest`
      is what the row beside the field takes. */
