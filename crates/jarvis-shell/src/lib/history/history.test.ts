@@ -228,6 +228,7 @@ describe("History", () => {
     expect(find(root, "main [role=status]").textContent?.trim()).toBe("Aucune conversation pour l'instant.");
     expect(root.querySelector("input[type=search]")).toBeNull();
     expect(root.querySelector("[data-history-list]")).toBeNull();
+    expect(document.activeElement).toBe(find(root, "main h1"));
     expect(root.querySelector("article")).toBeNull();
   });
 

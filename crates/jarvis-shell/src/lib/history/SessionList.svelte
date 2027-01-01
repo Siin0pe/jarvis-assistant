@@ -2,7 +2,7 @@
   // The history's left column (mockup `Historique`): the search, then the
   // conversations by day with their time; the next page loads when the end
   // of the list comes into view.
-  import { focusOnMount } from "../nav/focus";
+  import { focusOnMountOutsideDialog } from "../nav/focus";
   import type { SessionId } from "../protocol/SessionId";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
@@ -65,7 +65,7 @@
     spellcheck="false"
     bind:value={text}
     oninput={() => void list.search(text)}
-    {@attach focusOnMount}
+    {@attach focusOnMountOutsideDialog}
     aria-describedby="{listId}-hint"
   />
 </div>

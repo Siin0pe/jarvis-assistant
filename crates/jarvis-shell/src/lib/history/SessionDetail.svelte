@@ -8,7 +8,7 @@
   // second press. With no history at all, or none readable, the column says
   // so under the screen's name.
   import { tick } from "svelte";
-  import { focusOnMount } from "../nav/focus";
+  import { focusOnMountOutsideDialog } from "../nav/focus";
   import type { Lang } from "../protocol/Lang";
   import type { Session } from "../protocol/Session";
   import { shownText } from "../stores/answer";
@@ -96,7 +96,7 @@
 
 <div class="detail" aria-busy={reader.loading} tabindex="-1" bind:this={detail}>
   {#if blank !== null}
-    <h1 class="title text-subtitle weight-semibold leading-title" tabindex="-1" {@attach focusOnMount}>{texts.nav.history}</h1>
+    <h1 class="title text-subtitle weight-semibold leading-title" tabindex="-1" {@attach focusOnMountOutsideDialog}>{texts.nav.history}</h1>
     {#if blank === "empty"}
       <p class="note text-body top" role="status">{texts.history.empty}</p>
     {:else}

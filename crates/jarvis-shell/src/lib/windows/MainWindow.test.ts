@@ -10,6 +10,7 @@ import type { EventEnvelope } from "../protocol/EventEnvelope";
 import type { Feed } from "../protocol/Feed";
 import type { Notice } from "../protocol/Notice";
 import type { PermissionRequest } from "../protocol/PermissionRequest";
+import type { SessionSummary } from "../protocol/SessionSummary";
 import type { ShortcutStatus } from "../protocol/ShortcutStatus";
 import type { InstallPhase } from "../protocol/InstallPhase";
 import type { MachineState } from "../protocol/MachineState";
@@ -445,14 +446,17 @@ describe("Waiting layer on settings and history", () => {
     { action: "stop", keys: "Control+Shift+KeyS", state: "active" },
   ];
 
-  function waitingSender(): { send: (command: Command) => Promise<CommandOutcome>; sent: Command[] } {
+  /** One past conversation: without any, the history shows no search field. */
+  const PAST: SessionSummary = { id: "session-past", preview: "Note", turnCount: 1, createdAtMs: 0, updatedAtMs: 0 };
+
+  function waitingSender(past: SessionSummary[] = []): { send: (command: Command) => Promise<CommandOutcome>; sent: Command[] } {
     const sent: Command[] = [];
     const send = async (command: Command): Promise<CommandOutcome> => {
       sent.push(command);
       if (command.type === "shortcut.list") return { status: "shortcuts", shortcuts: SHORTCUTS };
       if (command.type === "settings.get") return { status: "settings", settings: settings() };
       if (command.type === "memory.list") return { status: "memory", items: [], total: 0, next: null };
-      if (command.type === "history.list") return { status: "sessions", sessions: [], next: null };
+      if (command.type === "history.list") return { status: "sessions", sessions: past, next: null };
       if (command.type === "plugin.list") return { status: "plugins", plugins: [] };
       return { status: "accepted" };
     };
@@ -738,7 +742,7 @@ describe("Waiting layer on settings and history", () => {
     const historyStore = new HudStore({ now: () => 0 });
     const historyRoot = render(MainWindow, {
       store: historyStore,
-      send: waitingSender().send,
+      send: waitingSender([PAST]).send,
       windows,
       screen: { name: "history" },
     });
@@ -766,7 +770,7 @@ describe("Waiting layer on settings and history", () => {
 
   it("keeps the focus in a filled text field, ignores Enter for the card, and announces the card in role=status", async () => {
     const store = new HudStore({ now: () => 0 });
-    const { send, sent } = waitingSender();
+    const { send, sent } = waitingSender([PAST]);
     const root = render(MainWindow, { store, send, windows, screen: { name: "history" } });
     await settled();
 
@@ -784,6 +788,18 @@ describe("Waiting layer on settings and history", () => {
     search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await settled();
     expect(sent.filter((c) => c.type === "permission.decide")).toEqual([]);
+  });
+
+  it("leaves the focus on the card when an empty history answers after it", async () => {
+    const store = new HudStore({ now: () => 0 });
+    const root = render(MainWindow, { store, send: waitingSender().send, windows, screen: { name: "history" } });
+
+    emit(store, 1, "turn-1", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Note", lang: "fr" } });
+    emit(store, 2, "turn-1", { type: "permission.request", request: safeRequest("plan-late-history") });
+    await settled();
+
+    expect(find(root, "main h1").textContent).toBe("Historique");
+    expect(document.activeElement).toBe(find(root, "[role=dialog]"));
   });
 
   it("keeps recording a shortcut when an approval card opens", async () => {
