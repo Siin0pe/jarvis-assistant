@@ -360,13 +360,18 @@
   /** A narrowed box holds one suggestion: a second row would reach the footer. */
   const offered = $derived(at.talk.width < READING_WIDTH * at.unit ? suggestions.slice(0, 1) : suggestions);
 
-  // A suggestion holding the focus gives it back to the title as it goes, the
-  // row or its place in a narrowed one: read before it leaves the page, so a
-  // focus elsewhere or nowhere stays there.
+  // A suggestion or a line under the clock holding the focus gives it back to
+  // the title as it goes (the row, its place in a narrowed one, or the network):
+  // read before it leaves the page, so a focus elsewhere or nowhere stays there.
   $effect.pre(() => {
-    const kept = showSuggestions ? offered : [];
-    const buttons = [...(root?.querySelectorAll(".suggestions button") ?? [])];
-    if (buttons.indexOf(document.activeElement as Element) >= kept.length) void tick().then(focusHeading);
+    void showSuggestions;
+    void offered;
+    void homeLines;
+    const held = document.activeElement;
+    if (!held?.closest(".suggestions button, .home-lines") || !root?.contains(held)) return;
+    void tick().then(() => {
+      if (!held.isConnected) focusHeading();
+    });
   });
 
   // The model's link too, as it goes.
