@@ -802,6 +802,29 @@ describe("Waiting layer on settings and history", () => {
     expect(document.activeElement).toBe(find(root, "[role=dialog]"));
   });
 
+  it("leaves the focus on the card when a retry brings the search field back", async () => {
+    const store = new HudStore({ now: () => 0 });
+    const waiting = waitingSender([PAST]);
+    let refused = false;
+    const send = async (command: Command): Promise<CommandOutcome> => {
+      if (command.type === "history.list" && !refused) {
+        refused = true;
+        return { status: "rejected", error: { code: "history_unavailable" } };
+      }
+      return await waiting.send(command);
+    };
+    const root = render(MainWindow, { store, send, windows, screen: { name: "history" } });
+    await settled();
+
+    emit(store, 1, "turn-1", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Note", lang: "fr" } });
+    emit(store, 2, "turn-1", { type: "permission.request", request: safeRequest("plan-retry-history") });
+    find<HTMLButtonElement>(root, "main .retry").click();
+    await settled();
+
+    expect(root.querySelector('input[type="search"]')).not.toBeNull();
+    expect(document.activeElement).toBe(find(root, "[role=dialog]"));
+  });
+
   it("keeps recording a shortcut when an approval card opens", async () => {
     const store = new HudStore({ now: () => 0 });
     const { send, sent } = waitingSender();
