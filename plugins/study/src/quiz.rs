@@ -94,7 +94,7 @@ impl QuizStore {
     /// finished.
     pub(crate) fn answer(&mut self, id: &str, was_correct: bool) -> Result<String, StudyError> {
         let id = checked_id(id)?;
-        let index = self.position(&id).ok_or_else(|| unknown(&id))?;
+        let index = self.position(&id).ok_or_else(|| self.unknown(&id))?;
         let quiz = &mut self.quizzes[index];
         let answered = quiz.next;
         if answered >= quiz.questions.len() {
@@ -132,7 +132,7 @@ impl QuizStore {
     /// [`StudyError::Invalid`] when no quiz has that id.
     pub(crate) fn score(&mut self, id: &str) -> Result<String, StudyError> {
         let id = checked_id(id)?;
-        let index = self.position(&id).ok_or_else(|| unknown(&id))?;
+        let index = self.position(&id).ok_or_else(|| self.unknown(&id))?;
         let quiz = &self.quizzes[index];
         let answered = quiz.next;
         let total = quiz.questions.len();
@@ -170,6 +170,24 @@ impl QuizStore {
         Ok(text)
     }
 
+    /// What a quiz id no quiz holds gives: it names the quiz in progress, the
+    /// last one used, as the history may not give its id back (a start with
+    /// long arguments is not replayed).
+    fn unknown(&self, id: &str) -> StudyError {
+        let running = self
+            .quizzes
+            .iter()
+            .rev()
+            .find(|quiz| quiz.next < quiz.questions.len());
+        StudyError::Invalid(match running {
+            Some(quiz) => format!(
+                "no quiz has the id {id:?}; the quiz in progress is {:?}",
+                quiz.id
+            ),
+            None => format!("no quiz has the id {id:?}; call study.quiz_start first"),
+        })
+    }
+
     /// The index of the quiz named `id`.
     fn position(&self, id: &str) -> Option<usize> {
         self.quizzes.iter().position(|quiz| quiz.id == id)
@@ -180,13 +198,6 @@ impl QuizStore {
         let quiz = self.quizzes.remove(index);
         self.quizzes.push(quiz);
     }
-}
-
-/// What a quiz id no quiz holds gives.
-fn unknown(id: &str) -> StudyError {
-    StudyError::Invalid(format!(
-        "no quiz has the id {id:?}; call study.quiz_start first"
-    ))
 }
 
 /// The plural of « question » for `count`.
@@ -249,6 +260,25 @@ mod tests {
                 "explanation": null,
                 "nextQuestion": null,
             })
+        );
+    }
+
+    #[test]
+    fn a_wrong_id_names_the_quiz_in_progress() {
+        let mut store = QuizStore::default();
+        store
+            .start("finished", vec![question(1)])
+            .expect("the quiz starts");
+        store
+            .start("chapter-3", vec![question(1)])
+            .expect("the quiz starts");
+        store.answer("finished", true).expect("the answer counts");
+        let error = store
+            .answer("guessed", true)
+            .expect_err("an unknown quiz is refused");
+        assert!(
+            error.to_string().contains(r#"in progress is "chapter-3""#),
+            "{error}"
         );
     }
 
