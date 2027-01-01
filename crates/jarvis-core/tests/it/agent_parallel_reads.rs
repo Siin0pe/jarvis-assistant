@@ -73,7 +73,6 @@ fn make_result(call_id: ToolCallId, outcome: ToolOutcome, text: String) -> ToolR
         content: vec![ToolContent::Text { text }],
         outcome,
         undo: None,
-        awaits: None,
         recorded: None,
         receipt: None,
         names: None,

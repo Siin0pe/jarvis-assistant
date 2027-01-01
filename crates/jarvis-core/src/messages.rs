@@ -114,8 +114,6 @@ messages! {
     setting_from(value: &str, vowel: &str) => "setting-from";
     answer_cut_too_long() => "answer-cut-too-long";
     request_too_long() => "request-too-long";
-    answer_not_counted() => "answer-not-counted";
-    question_still(question: &str) => "question-still";
     profile_stayed(next: &str, previous: &str) => "profile-stayed";
     profile_neither(next: &str, previous: &str) => "profile-neither";
     profile_not_recorded(next: &str) => "profile-not-recorded";

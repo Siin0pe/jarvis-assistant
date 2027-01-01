@@ -105,7 +105,6 @@ pub fn demo_store() -> Result<MockSessionStore, StoreError> {
                 // As the core words a change with no receipt of its own.
                 receipt: (call.decision == Some(crate::verdict::Decision::Ask))
                     .then(|| format!("Fait : {}", call.summary.as_deref().unwrap_or_default())),
-                awaits: None,
                 recorded: None,
                 names: None,
             })

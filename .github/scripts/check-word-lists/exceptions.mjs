@@ -5,8 +5,6 @@
 export const EXCEPTIONS = {
   "crates/jarvis-core/src/agent/given/people/en.rs": 4,
   "crates/jarvis-core/src/agent/given/people/fr.rs": 4,
-  "crates/jarvis-core/src/agent/pending/en.rs": 1,
-  "crates/jarvis-core/src/agent/pending/fr.rs": 4,
   "crates/jarvis-core/src/direct_command/en.rs": 4,
   "crates/jarvis-core/src/direct_command/fr.rs": 12,
   "crates/jarvis-core/src/listen/follow_up/lexicon/en.rs": 4,

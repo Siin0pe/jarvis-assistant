@@ -1,6 +1,5 @@
 //! The MCP side: the tools, their arguments from the model, their results.
 
-use jarvis_protocol::{Lang, MCP_META_LANG};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -71,19 +70,6 @@ impl ServerHandler for StudyServer {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        // ADR-0237: the language of the request, for the quiz's examples.
-        let turn_language = context
-            .meta
-            .get(MCP_META_LANG)
-            .and_then(serde_json::Value::as_str)
-            .and_then(Lang::from_code);
-        dispatch(
-            request,
-            &self.quizzes,
-            &self.cards,
-            context.ct,
-            turn_language,
-        )
-        .await
+        dispatch(request, &self.quizzes, &self.cards, context.ct).await
     }
 }

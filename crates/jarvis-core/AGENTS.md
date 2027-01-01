@@ -36,7 +36,6 @@ Rules for work on the core: orchestrator, listening, events, permissions and the
 - **Put the answer's form in code**: the prompt keeps « You speak: keep answers brief. »; `SpeechFilter` drops Markdown, `shownWord` hides marks, the splitter ends sentences, and `calls::FAILED` words failures.
 - **A tool description says when to call the tool**: Qwen3.5-9B without thinking reads « The model judges the answer » as « judge it yourself », or writes an intention or past-tense claim as text and stops. A description says when to call (« call it for every answer the user gives »).
 - **An answer is never judged by its words**: no text is cut, asked again or replaced for what it says; the receipt says what was done (ADR-0236, `tests/it/agent_answers.rs`).
-- **A plugin-awaited answer is the one case where a step waits for its tool**: `agent/pending.rs` (ADR-0237) holds the step until the tool is called; every way out keeps its test (`tests/it/agent_awaited.rs`, `tests/it/orchestrator_awaited.rs`), and the user is never held.
 - **A guard laid for connections holds for every tool that sends**: a plugin's tool gets the checks of a connection's by its card's `required` people field and its effect, or the model reaches through the plugin what the connection refuses: the whole content (`sending_card::word`), no invented address (`given::people`).
 
 ## Permissions and paths

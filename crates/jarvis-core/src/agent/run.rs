@@ -2,8 +2,8 @@
 //! it asks for, give it the results, until it answers.
 
 use jarvis_protocol::{
-    ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, RequestedToolCall, Thinking,
-    TokenUsage, ToolCall, ToolCallId, ToolContent, ToolEffect, TurnContext, TurnStatus,
+    ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, RequestedToolCall, TokenUsage,
+    ToolCall, ToolCallId, ToolEffect, TurnContext, TurnStatus,
 };
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -24,8 +24,6 @@ mod long_file;
 mod parts;
 mod plan;
 mod repeat;
-mod retry;
-mod said;
 mod seen;
 mod stop;
 mod tools;
@@ -37,8 +35,6 @@ use deferred::Deferred;
 pub(crate) use parts::Parts;
 use plan::{Within, run_plan};
 use repeat::Repeats;
-use retry::{Next, Retry};
-use said::StepText;
 use seen::Seen;
 use stop::{Stop, emit};
 use tools::{PreparedTurn, prepare, refresh_tools};
@@ -113,7 +109,7 @@ async fn turn(
     events: &mpsc::Sender<EngineEvent>,
     usage: &mut Option<TokenUsage>,
 ) -> Result<(), Stop> {
-    let (lang, thinking) = (context.turn.lang, Thinking::from_setting(context.thinking));
+    let lang = context.turn.lang;
     let PreparedTurn {
         owners,
         mut deferred,
@@ -122,7 +118,6 @@ async fn turn(
         mut history_turns,
         earlier_names,
         mut request,
-        mut retry,
         mut reading,
     } = prepare(parts, context, cancel).await?;
     let mut reader = CallReader::new(owners, &context.turn.id);
@@ -131,13 +126,9 @@ async fn turn(
     let mut repeats = Repeats::default();
     for _ in 0..MAX_STEPS {
         let size = context.profile.ctx_size;
-        let kept = make_room(&mut request, &mut history_turns, with_tools, &retry, size)?;
-        let step = retry.step();
-        let answered = answer(parts, &request, step, cancel, events).await?;
-        request.messages.truncate(kept);
-        let Answer { text, finish, said } = answered;
+        make_room(&mut request, &mut history_turns, with_tools, size)?;
+        let Answer { text, finish } = answer(parts, &request, cancel, events).await?;
         *usage = finish.usage.or(*usage);
-        request.thinking = thinking;
         // The answer was cut mid-sentence: its text stays, but its tool
         // calls may hold arguments cut with it, so none runs.
         if finish.reason == FinishReason::Length {
@@ -145,12 +136,7 @@ async fn turn(
         }
         let requested = finish.tool_calls;
         if requested.is_empty() {
-            let next = retry.after_answer(thinking, said);
-            let Some(second) = finish_no_calls(next, &retry, lang, cancel, events).await? else {
-                return Ok(());
-            };
-            request.thinking = second;
-            continue;
+            return Ok(());
         }
         let read = read_calls(parts, &mut reader, &requested, &request.messages);
         let model_ids: Vec<String> = requested.iter().map(|call| call.id.clone()).collect();
@@ -175,10 +161,8 @@ async fn turn(
             if calls.is_empty() && wrote {
                 end_line(cancel, events).await?;
             }
-            let proposed: Vec<String> = calls.iter().map(|(_, call)| call.tool.clone()).collect();
             let outcome =
                 run_plan(parts, within, calls, cancel, events, messages, &mut seen).await?;
-            retry.after_plan(&proposed, outcome.end);
             let joined = outcome.tools_joined || aside.already_linked;
             let tools = (&mut deferred, &mut reader, &mut with_tools);
             update_tools(parts, context, budget, tools, &mut request, joined, cancel).await?;
@@ -196,7 +180,7 @@ async fn turn(
         }
     }
 
-    let last = Last(request, history_turns, budget, repeats, retry);
+    let last = Last(request, history_turns, budget, repeats);
     *usage = (wrap_up(parts, last, lang, cancel, events).await?).or(*usage);
     Ok(())
 }
@@ -210,29 +194,16 @@ async fn end_line(
     emit(events, cancel, EngineEvent::TextDelta("\n".to_owned())).await
 }
 
-/// Makes the next request fit, then adds what its step alone reads: the line
-/// of a second try for an awaited tool. Returns how many messages the
-/// conversation keeps after it: kept, the line's arguments would pass for the
-/// user's words (`given.rs`).
+/// Makes the next request fit.
 fn make_room(
     request: &mut ChatRequest,
     history_turns: &mut Vec<usize>,
     with_tools: prompt::PromptBudget,
-    retry: &Retry,
     ctx_size: u32,
-) -> Result<usize, Stop> {
-    let line = retry.second_try_line().map(user_line);
-    let added = usize::from(line.is_some());
-    request.messages.extend(line);
+) -> Result<(), Stop> {
     // The turn grows with its tool results.
     prompt::bound(&mut request.messages, history_turns, with_tools);
-    prompt::fits(&request.messages, &request.tools, ctx_size).map_err(Stop::ContextFull)?;
-    Ok(request.messages.len() - added)
-}
-
-/// A line of the core's, given to the model as a message of the user's.
-fn user_line(text: String) -> ChatMessage {
-    ChatMessage::User(vec![ToolContent::Text { text }])
+    prompt::fits(&request.messages, &request.tools, ctx_size).map_err(Stop::ContextFull)
 }
 
 /// Each call the model `requested`, read, or what is wrong with it. An id it
@@ -351,42 +322,12 @@ async fn update_tools(
     Ok(())
 }
 
-/// Applies `next` after a step with no tool call: returns `Some(thinking)`
-/// when the loop asks the model again, or `None` when the turn ends.
-async fn finish_no_calls(
-    next: Next,
-    retry: &Retry,
-    lang: Lang,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-) -> Result<Option<Thinking>, Stop> {
-    match next {
-        Next::AskAgain { thinking } => Ok(Some(thinking)),
-        Next::SayReminder { after_text } => {
-            if let Some(pending) = retry.pending() {
-                let reminder = pending.reminder(lang);
-                ending::say_reminder(reminder, after_text, cancel, events).await?;
-            }
-            Ok(None)
-        }
-        Next::Finish => Ok(None),
-    }
-}
-
 /// What the turn's last request is made of: the conversation, what it was
 /// bounded by, then what the turn's steps did.
-struct Last(
-    ChatRequest,
-    Vec<usize>,
-    prompt::PromptBudget,
-    Repeats,
-    Retry,
-);
+struct Last(ChatRequest, Vec<usize>, prompt::PromptBudget, Repeats);
 
 /// After twelve steps, or a call repeated for nothing, the model says what it
-/// did and what is left, without tools; returns the tokens it used. While the
-/// awaited tool was not called, what it says stays held to what the turn's
-/// answers are held to (`Retry::last_step`).
+/// did and what is left, without tools; returns the tokens it used.
 async fn wrap_up(
     parts: &Parts,
     last: Last,
@@ -394,20 +335,14 @@ async fn wrap_up(
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<Option<TokenUsage>, Stop> {
-    let Last(mut request, mut history_turns, budget, repeats, mut retry) = last;
+    let Last(mut request, mut history_turns, budget, repeats) = last;
     request.messages.push(repeats.last_ask());
     request.tools.clear();
     // No tool is sent with this one.
     prompt::bound(&mut request.messages, &mut history_turns, budget);
-    let guard = retry.last_step();
-    let held = guard.is_some();
-    let step = guard.unwrap_or_else(StepText::open);
-    let Answer { finish, said, .. } = answer(parts, &request, step, cancel, events).await?;
+    let Answer { finish, .. } = answer(parts, &request, cancel, events).await?;
     if finish.reason == FinishReason::Length {
         ending::say_cut(lang, cancel, events).await?;
-    } else if held {
-        let next = retry.after_answer(request.thinking, said);
-        finish_no_calls(next, &retry, lang, cancel, events).await?;
     }
     Ok(finish.usage)
 }

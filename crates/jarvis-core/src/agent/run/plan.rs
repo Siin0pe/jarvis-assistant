@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use futures::future::try_join_all;
 use jarvis_protocol::{
-    CONNECTION_OWNER_PREFIX, CORE_PLUGIN, ChatMessage, Decision, EngineEvent, Lang, ToolCall,
-    ToolCallId, ToolContent, ToolOutcome, ToolResult, Turn, connection::cleaned,
+    CONNECTION_OWNER_PREFIX, CORE_PLUGIN, ChatMessage, EngineEvent, Lang, ToolCall, ToolCallId,
+    ToolContent, ToolOutcome, ToolResult, Turn, connection::cleaned,
 };
 use tokio::sync::mpsc;
 use tokio::time::Instant;
@@ -75,28 +75,8 @@ struct RunCtx<'a> {
     plugins_off: &'a HashMap<ToolCallId, String>,
 }
 
-/// What became of a plan's calls: the most that one of them reached.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) enum PlanEnd {
-    /// It held none, each waiting for its tool to load, or their server ran
-    /// nothing of them.
-    Empty,
-    /// None ran: a rule refused them all.
-    Refused,
-    /// None ran, and the user refused one at least.
-    UserRefused,
-    /// None ran: the user said « not now » to linking an account, the only
-    /// call the card asked about.
-    NotNow,
-    /// At least one ran, and none succeeded.
-    Failed,
-    /// At least one succeeded.
-    Ran,
-}
-
 /// What running one plan changes for the rest of the turn.
 pub(super) struct PlanOutcome {
-    pub(super) end: PlanEnd,
     pub(super) quiet: Option<Quiet>,
     /// Whether the plugins or the connections give new tools: the loop reads
     /// them again.
@@ -110,7 +90,6 @@ impl PlanOutcome {
     /// The outcome of a plan that holds no call.
     fn empty() -> Self {
         Self {
-            end: PlanEnd::Empty,
             quiet: None,
             tools_joined: false,
             done: Vec::new(),
@@ -150,16 +129,6 @@ enum PlanStep {
     Change(AllowedCall),
     /// One call refused by a rule, the user, or left out of the gate's answer.
     Refused(RefusedCall),
-}
-
-/// Whether the card of the plan asked for an account alone: its « non » reads
-/// « Pas maintenant » (`PermissionRequest::links`). The calls that needed no
-/// validation are refused with it.
-fn asks_an_account_alone(reviewed: &[Reviewed]) -> bool {
-    let mut asked = reviewed
-        .iter()
-        .filter(|one| one.call.decision == Some(Decision::Ask));
-    matches!((asked.next(), asked.next()), (Some(one), None) if account_tool::is_link(&one.call))
 }
 
 /// Groups the reviewed calls of a plan into sequential steps: adjacent
@@ -228,7 +197,6 @@ fn partition(
 
 /// State accumulated as a plan's steps complete, in call order.
 struct PlanState<'a> {
-    end: PlanEnd,
     quiet: Option<Quiet>,
     tools_joined: bool,
     answers: Vec<CallAnswer>,
@@ -240,7 +208,6 @@ struct PlanState<'a> {
 impl<'a> PlanState<'a> {
     fn new(seen: &'a mut Seen, reading: Option<&'a mut Reading>) -> Self {
         Self {
-            end: PlanEnd::Empty,
             quiet: None,
             tools_joined: false,
             answers: Vec::new(),
@@ -271,9 +238,7 @@ impl<'a> PlanState<'a> {
             duration += started.elapsed();
         }
         self.quiet = stronger(self.quiet, quiet_tool::quiet(&call));
-        self.end = self.end.max(PlanEnd::Failed);
         if result.outcome == ToolOutcome::Done {
-            self.end = PlanEnd::Ran;
             self.tools_joined |= plugins_tool::is_enable(&call)
                 || account_tool::is_link(&call)
                 || connections_tool::is_add(&call);
@@ -295,13 +260,9 @@ impl<'a> PlanState<'a> {
             call,
             reason,
         } = refused;
-        self.end = self.end.max(PlanEnd::Refused);
         let reason = match &reason {
             Refusal::Rule(reason) => reason.as_str(),
-            Refusal::User => {
-                self.end = self.end.max(PlanEnd::UserRefused);
-                USER_REFUSED
-            }
+            Refusal::User => USER_REFUSED,
         };
         let result = refuse(&call, reason, ctx.cancel, ctx.events).await?;
         self.record_result(ctx, model_id, &call, result, None).await
@@ -367,7 +328,6 @@ impl<'a> PlanState<'a> {
 
     fn finish(self) -> (PlanOutcome, Vec<CallAnswer>) {
         let outcome = PlanOutcome {
-            end: self.end,
             quiet: self.quiet,
             tools_joined: self.tools_joined,
             done: self.done,
@@ -575,7 +535,6 @@ async fn run_calls(
         });
         reading.expect(files.count());
     }
-    let account_card = asks_an_account_alone(&reviewed);
     // Only for the receipts: the gate has already reviewed the plan.
     named.extend(still_on);
 
@@ -630,9 +589,5 @@ async fn run_calls(
             }
         }
     }
-    let (mut outcome, answers) = state.finish();
-    if account_card && outcome.end == PlanEnd::UserRefused {
-        outcome.end = PlanEnd::NotNow;
-    }
-    Ok((outcome, answers))
+    Ok(state.finish())
 }

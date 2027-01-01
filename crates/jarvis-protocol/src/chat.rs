@@ -70,16 +70,13 @@ pub enum Sampling {
     MostLikely,
 }
 
-/// Whether the model thinks before it answers, and for how long.
+/// Whether the model thinks before it answers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Thinking {
     /// It answers at once (the default, for voice latency).
     Off,
     /// It thinks as long as it needs (the user's « mode réflexion »).
     Unlimited,
-    /// It thinks for at most this many tokens, then answers: the second try
-    /// of an answer that did not call the tool a plugin waits for.
-    Budget(u32),
 }
 
 impl Thinking {

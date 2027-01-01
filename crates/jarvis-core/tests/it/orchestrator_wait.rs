@@ -159,7 +159,6 @@ fn tool_result(id: &str) -> EngineEvent {
             content: Vec::new(),
             outcome: ToolOutcome::Done,
             undo: None,
-            awaits: None,
             recorded: None,
             receipt: None,
             names: None,

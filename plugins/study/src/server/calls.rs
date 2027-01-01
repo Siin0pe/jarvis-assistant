@@ -1,6 +1,5 @@
 //! One call, from its arguments from the model to the work it does.
 
-use jarvis_protocol::Lang;
 use parking_lot::Mutex;
 use rmcp::handler::server::tool::parse_json_object;
 use rmcp::model::{
@@ -18,10 +17,10 @@ use crate::quiz::{Question, QuizStore};
 use crate::sheet::SheetArgs;
 
 use super::answers::{
-    Written, cancelled, course_text, quiz_response, task_failed, text_response, tool_error, written,
+    Written, cancelled, course_text, task_failed, text_response, tool_error, written,
 };
 use super::record::{AddCardArgs, DecksArgs, DueArgs, Record, ReviewArgs};
-use super::tools::{QUIZ_ANSWER, StudyTool};
+use super::tools::StudyTool;
 
 /// One parsed request, so the blocking work takes only typed values.
 enum Job {
@@ -83,7 +82,6 @@ pub(super) async fn dispatch(
     quizzes: &Mutex<QuizStore>,
     cards: &Record,
     cancel: CancellationToken,
-    turn_language: Option<Lang>,
 ) -> Result<CallToolResponse, ErrorData> {
     let Some(tool) = StudyTool::from_name(request.name.as_ref()) else {
         return Err(ErrorData::invalid_params(
@@ -128,41 +126,18 @@ pub(super) async fn dispatch(
         Job::Read(args) => read(args, cancel).await,
         Job::Write(args) => write(args, cancel).await,
         Job::WriteExercises(args) => write_exercises(args, cancel).await,
-        Job::QuizStart(args) => Ok(quiz_call(quizzes, &args.quiz_id, |quizzes| {
-            quizzes.start(&args.quiz_id, args.questions)
-        })),
-        Job::QuizAnswer(args) => {
-            let Some(lang) = turn_language else {
-                return Err(ErrorData::invalid_params(
-                    "the request has no language",
-                    None,
-                ));
-            };
-            Ok(quiz_call(quizzes, &args.quiz_id, |quizzes| {
-                quizzes.answer(&args.quiz_id, args.correct, lang)
-            }))
-        }
-        Job::QuizScore(args) => Ok(quiz_call(quizzes, &args.quiz_id, |quizzes| {
-            quizzes.score(&args.quiz_id)
-        })),
+        Job::QuizStart(args) => Ok(text_response(
+            quizzes.lock().start(&args.quiz_id, args.questions),
+        )),
+        Job::QuizAnswer(args) => Ok(text_response(
+            quizzes.lock().answer(&args.quiz_id, args.correct),
+        )),
+        Job::QuizScore(args) => Ok(text_response(quizzes.lock().score(&args.quiz_id))),
         Job::Decks(args) => Ok(text_response(cards.decks(args).await)),
         Job::CardsDue(args) => Ok(text_response(cards.due(args).await)),
         Job::AddCard(args) => Ok(text_response(cards.add(args).await)),
         Job::ReviewCard(args) => Ok(text_response(cards.review(args).await)),
     }
-}
-
-/// What `call` on the quiz `id` gives, with the answer it then waits for,
-/// read under the same lock.
-fn quiz_call(
-    quizzes: &Mutex<QuizStore>,
-    id: &str,
-    call: impl FnOnce(&mut QuizStore) -> Result<String, StudyError>,
-) -> CallToolResponse {
-    let mut quizzes = quizzes.lock();
-    let result = call(&mut quizzes);
-    let awaits = quizzes.awaits(id, QUIZ_ANSWER);
-    quiz_response(result, awaits)
 }
 
 /// Reads a course on the blocking pool; a cancel stops the wait and the

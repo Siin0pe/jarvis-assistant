@@ -65,7 +65,7 @@ export const ALLOWED = [
   { from: "jarvis-notes", to: "jarvis-plugin-kit", reason: "atomic write of its notes, data folder and stdio start" },
   { from: "jarvis-reminders", to: "jarvis-plugin-kit", reason: "atomic write of its reminders, data folder and stdio start" },
   { from: "jarvis-study", to: "jarvis-plugin-kit", reason: "atomic write of its cards, data folder and stdio start" },
-  { from: "jarvis-study", to: "jarvis-protocol", reason: "the answer the quiz waits for" },
+  { from: "jarvis-study", to: "jarvis-protocol", reason: "the language of a written document (`Lang`)" },
   { from: "jarvis-weather", to: "jarvis-plugin-kit", reason: "stdio start" },
   { from: "jarvis-weather", to: "jarvis-protocol", reason: "the reading and the notice it pushes" },
   { from: "jarvis-websearch", to: "jarvis-protocol", reason: "the language the model gives a search (`Lang`, ADR-0236)" },

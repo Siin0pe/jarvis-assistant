@@ -36,11 +36,6 @@ fn request_body_with_choices(request: &ChatRequest, choices: Option<&[&str]>) ->
         "timings_per_token": true,
         "chat_template_kwargs": { "enable_thinking": request.thinking != Thinking::Off },
     });
-    // llama-server's own field (b13098): the thinking ends after this many
-    // tokens, and the answer follows.
-    if let Thinking::Budget(tokens) = request.thinking {
-        body["thinking_budget_tokens"] = Value::from(tokens);
-    }
     if request.sampling == Sampling::MostLikely {
         body["temperature"] = Value::from(0);
     }

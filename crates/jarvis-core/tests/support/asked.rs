@@ -8,9 +8,9 @@ use std::sync::Arc;
 use jarvis_core::{EventBus, Orchestrator, SessionManager};
 use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
 use jarvis_protocol::{
-    AlwaysOffer, Awaits, Command, CommandOutcome, EngineEvent, Event, EventEnvelope, Lang,
-    PermissionRequest, PlanId, PlannedCall, PluginId, Timestamp, ToolAsk, ToolCall, ToolCallId,
-    ToolEffect, ToolOutcome, ToolPlan, ToolResult, TurnId, TurnStatus, UserDecision, VoiceEvent,
+    AlwaysOffer, Command, CommandOutcome, Event, EventEnvelope, Lang, PermissionRequest, PlanId,
+    PlannedCall, PluginId, Timestamp, ToolAsk, ToolCall, ToolCallId, ToolEffect, ToolPlan, TurnId,
+    TurnStatus, UserDecision, VoiceEvent,
 };
 use serde_json::json;
 use tokio::sync::broadcast::Receiver;
@@ -74,39 +74,6 @@ pub(crate) fn plan() -> ToolPlan {
     }
 }
 
-/// What the engine sends of a turn whose quiz asked its question.
-fn quiz_question() -> Vec<EngineEvent> {
-    let call_id = ToolCallId::new("q1");
-    vec![
-        EngineEvent::ToolUse(ToolCall {
-            id: call_id.clone(),
-            plugin_id: PluginId::new("jarvis.study"),
-            tool: "study.quiz_start".into(),
-            arguments: json!({}),
-            decision: None,
-            summary: None,
-            label: None,
-        }),
-        EngineEvent::ToolResult {
-            result: ToolResult {
-                call_id,
-                content: Vec::new(),
-                outcome: ToolOutcome::Done,
-                undo: None,
-                recorded: None,
-                awaits: Some(Awaits {
-                    tool: "study.quiz_answer".into(),
-                    arguments: json!({ "quizId": "q1" }),
-                    question: Some("Qui ?".into()),
-                }),
-                receipt: None,
-                names: None,
-            },
-            duration: None,
-        },
-    ]
-}
-
 /// A spoken request whose turn waits on a card, its question handed to the
 /// voice.
 pub(crate) struct Asked {
@@ -119,34 +86,17 @@ pub(crate) struct Asked {
     pub(crate) voice: Arc<MockVoiceLink>,
     pub(crate) cards: Arc<FakeCards>,
     pub(crate) engine: Arc<DrivenEngine>,
-    sessions: Arc<SessionManager>,
     pub(crate) events: Receiver<EventEnvelope>,
     pub(crate) turn_id: TurnId,
 }
 
 impl Asked {
     pub(crate) async fn start(voice_output: bool) -> Self {
-        Self::after_turns(Vec::new(), voice_output).await
+        Self::after_requests(0, voice_output).await
     }
 
     /// The same, after `earlier` requests, the first said with « Jarvis ».
     pub(crate) async fn after_requests(earlier: usize, voice_output: bool) -> Self {
-        Self::after_turns(vec![Vec::new(); earlier], voice_output).await
-    }
-
-    /// The same, after a turn whose quiz waits for the user's answer.
-    pub(crate) async fn during_a_quiz() -> Self {
-        Self::after_turns(vec![quiz_question()], true).await
-    }
-
-    /// The same, one request later: the quiz's question was said again.
-    pub(crate) async fn later_in_a_quiz() -> Self {
-        Self::after_turns(vec![quiz_question(), Vec::new()], true).await
-    }
-
-    /// The same, after one request for each of `earlier`, the events of its
-    /// turn.
-    async fn after_turns(earlier: Vec<Vec<EngineEvent>>, voice_output: bool) -> Self {
         let bus = EventBus::new();
         let mut events = bus.subscribe();
         let voice = Arc::new(MockVoiceLink::default());
@@ -159,20 +109,17 @@ impl Asked {
             voice.clone(),
             bus.clone(),
             voice_output,
-            sessions.clone(),
+            sessions,
             cards.clone(),
             clock.clone(),
         );
         let listener = orchestrator.listen().unwrap();
         wake(&orchestrator, &mut events).await;
         let mut at_ms = 0;
-        for turn in earlier {
+        for _ in 0..earlier {
             voice.emit(said_at("Quelle heure est-il ?", at_ms));
             at_ms += APART_MS;
             after(0).await;
-            for event in turn {
-                engine.send(event);
-            }
             engine.send(done(TurnStatus::Done));
             after(0).await;
         }
@@ -195,21 +142,9 @@ impl Asked {
             voice,
             cards,
             engine,
-            sessions,
             events,
             turn_id,
         }
-    }
-
-    /// Whether a plugin still waits for the user's answer, as recorded.
-    pub(crate) async fn quiz_waits(&self) -> bool {
-        let id = self.orchestrator.session_id().unwrap();
-        let session = self.sessions.load(id).await.unwrap().unwrap();
-        session
-            .turns
-            .iter()
-            .flat_map(|turn| &turn.tool_results)
-            .any(|result| result.awaits.is_some())
     }
 
     /// The id the voice says the question under.

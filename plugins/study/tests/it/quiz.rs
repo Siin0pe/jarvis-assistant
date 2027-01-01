@@ -1,9 +1,9 @@
 //! The oral quiz through the MCP server: the plugin keeps the questions, the
 //! current one and the score, one question per turn.
 
-use crate::support::session::{run, run_in, start, text};
+use crate::support::session::{run, start, text};
 
-use jarvis_protocol::{Awaits, Lang, ToolOutcome};
+use jarvis_protocol::ToolOutcome;
 use serde_json::{Value, json};
 
 fn questions() -> Value {
@@ -29,48 +29,24 @@ async fn start_quiz(session: &dyn jarvis_protocol::McpSession) -> jarvis_protoco
     .await
 }
 
-#[tokio::test]
-async fn the_quiz_declares_the_answer_it_waits_for() {
-    let session = start().await;
-    let awaits = |question: &str| {
-        Some(Awaits {
-            tool: "study.quiz_answer".to_owned(),
-            arguments: json!({ "quizId": "histoire-1" }),
-            question: Some(question.to_owned()),
-        })
-    };
-    let first = awaits("En quelle année a eu lieu la prise de la Bastille ?");
-    let started = start_quiz(session.as_ref()).await;
-    assert_eq!(started.awaits, first);
-    let score = json!({ "quizId": "histoire-1" });
-    let read = run(session.as_ref(), "study.quiz_score", score.clone()).await;
-    assert_eq!(read.awaits, first);
-    let right = json!({ "quizId": "histoire-1", "correct": true });
-    let second = run(session.as_ref(), "study.quiz_answer", right.clone()).await;
-    assert_eq!(second.awaits, awaits("Qui a écrit Les Misérables ?"));
-    let last = run(session.as_ref(), "study.quiz_answer", right).await;
-    assert_eq!(last.awaits, None, "no question remains");
-    let read = run(session.as_ref(), "study.quiz_score", score).await;
-    assert_eq!(read.awaits, None);
-    session.stop().await;
+/// The facts a result gives, read back from its JSON.
+fn facts(result: &jarvis_protocol::ToolResult) -> Value {
+    assert_eq!(result.outcome, ToolOutcome::Done, "{result:?}");
+    serde_json::from_str(text(result)).unwrap_or_default()
 }
 
 #[tokio::test]
 async fn a_quiz_is_asked_one_question_per_turn_and_scored() {
     let session = start().await;
     let started = start_quiz(session.as_ref()).await;
-    assert_eq!(started.outcome, ToolOutcome::Done, "{started:?}");
-    let body = text(&started);
-    assert!(body.contains("2 questions"), "{body}");
-    assert!(
-        body.contains(
-            "Ask question 1 alone, in one short sentence, and nothing else: En quelle année"
-        ),
-        "{body}"
-    );
-    assert!(
-        !body.contains("1789"),
-        "the spoken question does not give the answer: {body}"
+    assert_eq!(
+        facts(&started),
+        json!({
+            "quizId": "histoire-1",
+            "total": 2,
+            "question": "En quelle année a eu lieu la prise de la Bastille ?",
+        }),
+        "the question does not give the answer"
     );
 
     let wrong = run(
@@ -79,15 +55,18 @@ async fn a_quiz_is_asked_one_question_per_turn_and_scored() {
         json!({ "quizId": "histoire-1", "correct": false }),
     )
     .await;
-    assert_eq!(wrong.outcome, ToolOutcome::Done, "{wrong:?}");
-    let body = text(&wrong);
-    assert!(
-        body.contains("« Pas tout à fait : 1789, La Révolution française commence en 1789. »"),
-        "{body}"
-    );
-    assert!(
-        body.contains("question 2 of 2 alone, in one short sentence: Qui a écrit"),
-        "{body}"
+    assert_eq!(
+        facts(&wrong),
+        json!({
+            "quizId": "histoire-1",
+            "correct": false,
+            "score": 0,
+            "asked": 1,
+            "total": 2,
+            "expectedAnswer": "1789",
+            "explanation": "La Révolution française commence en 1789.",
+            "nextQuestion": "Qui a écrit Les Misérables ?",
+        })
     );
 
     let right = run(
@@ -96,10 +75,9 @@ async fn a_quiz_is_asked_one_question_per_turn_and_scored() {
         json!({ "quizId": "histoire-1", "correct": true }),
     )
     .await;
-    assert_eq!(right.outcome, ToolOutcome::Done, "{right:?}");
-    let body = text(&right);
-    assert!(body.contains("« Juste. »"), "{body}");
-    assert!(body.contains("The quiz is over: 1 of 2 right."), "{body}");
+    let right = facts(&right);
+    assert_eq!(right["score"], 1, "{right}");
+    assert_eq!(right["nextQuestion"], Value::Null, "{right}");
 
     let score = run(
         session.as_ref(),
@@ -115,22 +93,6 @@ async fn a_quiz_is_asked_one_question_per_turn_and_scored() {
     );
     assert!(body.contains("The quiz is finished."), "{body}");
     assert!(body.contains("the expected answer is \"1789\""), "{body}");
-    session.stop().await;
-}
-
-#[tokio::test]
-async fn an_answer_to_a_request_in_english_is_said_in_english() {
-    let session = start().await;
-    let started = start_quiz(session.as_ref()).await;
-    assert_eq!(started.outcome, ToolOutcome::Done, "{started:?}");
-    let right = run_in(
-        session.as_ref(),
-        Lang::En,
-        "study.quiz_answer",
-        json!({ "quizId": "histoire-1", "correct": true }),
-    )
-    .await;
-    assert!(text(&right).contains("« Correct. »"), "{right:?}");
     session.stop().await;
 }
 

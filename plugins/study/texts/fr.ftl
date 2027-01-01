@@ -42,7 +42,3 @@ document-level-medium = Intermédiaire
 document-level-hard = Difficile
 document-source = Source :{" "}
 document-correction-suffix = -corrige
-# What the quiz asks the model to say, as an example in the user's language.
-quiz-say-right = Juste.
-quiz-say-wrong = Pas tout à fait : { $correction }
-quiz-say-score = { $score } sur { $total }.

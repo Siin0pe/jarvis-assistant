@@ -1,12 +1,11 @@
-//! One step's answer from the model: its text streamed as the step lets it
-//! out (`said.rs`), and its finish.
+//! One step's answer from the model: its text streamed as it comes, and its
+//! finish.
 
-use jarvis_protocol::{ChatError, ChatEvent, ChatFinish, ChatRequest, EngineEvent, FinishReason};
+use jarvis_protocol::{ChatError, ChatEvent, ChatFinish, ChatRequest, EngineEvent};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::parts::Parts;
-use super::said::{Ended, StepEnd, StepText};
 use super::stop::{Stop, emit, race};
 
 /// What the model answered in one step.
@@ -14,28 +13,25 @@ pub(super) struct Answer {
     /// Its whole text.
     pub(super) text: String,
     pub(super) finish: ChatFinish,
-    /// Whether any of its text was said.
-    pub(super) said: bool,
 }
 
-/// Asks the model and streams the text of the step that `step` lets out.
+/// Asks the model and streams the text of the step.
 pub(super) async fn answer(
     parts: &Parts,
     request: &ChatRequest,
-    mut step: StepText,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<Answer, Stop> {
-    let mut said = false;
+    let mut text = String::new();
     let mut stream = race(cancel, parts.model.chat(request))
         .await?
         .map_err(|err| model_failed(&err))?;
     loop {
         match race(cancel, stream.next()).await? {
             Ok(Some(ChatEvent::Text(delta))) => {
-                if let Some(out) = step.feed(&delta) {
-                    said |= !out.trim().is_empty();
-                    emit(events, cancel, EngineEvent::TextDelta(out)).await?;
+                if !delta.is_empty() {
+                    text.push_str(&delta);
+                    emit(events, cancel, EngineEvent::TextDelta(delta)).await?;
                 }
             }
             Ok(Some(ChatEvent::Speed(speed))) => {
@@ -43,22 +39,7 @@ pub(super) async fn answer(
             }
             // Thinking is not shown nor spoken.
             Ok(Some(ChatEvent::Reasoning(_))) => {}
-            Ok(Some(ChatEvent::Finished(finish))) => {
-                // A cut answer runs none of its calls: its text stays.
-                let end = if finish.reason == FinishReason::Length {
-                    StepEnd::Length
-                } else if finish.tool_calls.is_empty() {
-                    StepEnd::Answer
-                } else {
-                    StepEnd::Calls
-                };
-                let Ended { text, rest } = step.finish(end);
-                if let Some(rest) = rest {
-                    said |= !rest.trim().is_empty();
-                    emit(events, cancel, EngineEvent::TextDelta(rest)).await?;
-                }
-                return Ok(Answer { text, finish, said });
-            }
+            Ok(Some(ChatEvent::Finished(finish))) => return Ok(Answer { text, finish }),
             Ok(None) => {
                 return Err(Stop::Failed(
                     "the answer ended without finishing".to_owned(),

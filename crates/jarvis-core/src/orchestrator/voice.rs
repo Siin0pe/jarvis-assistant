@@ -300,7 +300,5 @@ impl Orchestrator {
         self.cut_voice().await;
         self.listen.pause().await;
         self.interrupt_current().await;
-        // After the turn's end: what it declared is forgotten too.
-        self.forget_awaited();
     }
 }

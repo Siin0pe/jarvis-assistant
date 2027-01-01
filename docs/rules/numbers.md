@@ -25,9 +25,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Agent loop | 12 steps max, 30 s per tool, a malformed call answered within those steps | §6.2 | confirmed |
 | Same call with the same result | 4 times in a row, then one last request without tools (`SAME_RESULT`) | [OpenHands stuck detector](https://docs.openhands.dev/sdk/guides/agent-stuck-detector), `action_observation = 4` | proposed |
 | Same call failing | 3 times in a row, then the same (`SAME_FAILURE`) | OpenHands stuck detector, `action_error = 3` | proposed |
-| Second try of an answer that did not call the tool a plugin waits for | once per turn, thinking capped at 32 tokens (`thinking_budget_tokens`) | tools bench on Qwen3.5-9B: 32 tokens as right as 64, first token ~245 ms median, [core-and-model.md](../research/core-and-model.md) | confirmed |
 | Arguments, ids or names of a past call (`MAX_ARGUMENTS`, `agent/prompt/past_turn.rs`) | 1,000 bytes of JSON (whole pairs for names) | project default, about 330 estimated tokens; unsourced | proposed |
-| The answer a plugin waits for (`ToolResult.awaits`) | arguments 1,000 bytes of JSON, question 300 characters, tool name 1–128 characters (128 bytes) at most; one second try, never two reminders in a row | as arguments above; former quiz question bound; MCP tool name guidance | proposed |
 | System prompt | ≤ 2,500 tokens | §6.2's 2,000 raised to 2,500 by the user (2026-12-14) so core tools fit (`connections.add`) | confirmed |
 | Token count of the system prompt budget test | 1 token per 3 bytes of UTF-8, no tokenizer | conservative estimate needing no tokenizer in tests | confirmed |
 | Context | 32,768 tokens, history summarized past 24,000 | §6.3 | confirmed |

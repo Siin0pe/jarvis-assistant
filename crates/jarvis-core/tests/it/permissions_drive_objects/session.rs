@@ -229,7 +229,6 @@ impl McpSession for DriveSession {
             outcome: ToolOutcome::Done,
             undo: None,
             receipt: None,
-            awaits: None,
             recorded: None,
             names: None,
         }

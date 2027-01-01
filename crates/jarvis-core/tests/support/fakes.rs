@@ -13,11 +13,10 @@ use jarvis_core::{
 use jarvis_protocol::ToolOutcome;
 pub(crate) use jarvis_protocol::mock::{MockAnswer as Answer, MockChatModel};
 use jarvis_protocol::{
-    Awaits, ChatEvent, ChatFinish, ChatMessage, Decision, Engine, EngineError, EngineEvent,
-    FinishReason, Lang, Localized, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
-    PluginNoticeMessage, ProfileOrigin, RequestedToolCall, SessionId, TokenUsage, ToolCall,
-    ToolCallId, ToolContent, ToolEffect, ToolResult, ToolSpec, Turn, TurnContext, TurnId,
-    TurnStatus, UserInput,
+    ChatEvent, ChatFinish, ChatMessage, Decision, Engine, EngineError, EngineEvent, FinishReason,
+    Lang, Localized, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId, PluginNoticeMessage,
+    ProfileOrigin, RequestedToolCall, SessionId, TokenUsage, ToolCall, ToolCallId, ToolContent,
+    ToolEffect, ToolResult, ToolSpec, Turn, TurnContext, TurnId, TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -81,8 +80,6 @@ pub(crate) enum Behavior {
     Takes(Duration, Vec<ToolContent>),
     /// Fails with this message.
     Fails(String),
-    /// Succeeds, and waits for the user's answer.
-    Asks(Awaits),
     /// Succeeds, with the date it recorded.
     Records(Localized),
     /// Never answers.
@@ -193,7 +190,6 @@ impl ToolExecutor for FakeTools {
                 outcome: ToolOutcome::Done,
                 undo: None,
                 receipt: None,
-                awaits: None,
                 recorded: None,
                 names: None,
             },
@@ -203,7 +199,6 @@ impl ToolExecutor for FakeTools {
                 outcome: ToolOutcome::Done,
                 undo: None,
                 receipt: None,
-                awaits: None,
                 recorded: None,
                 names: Some(names),
             },
@@ -215,23 +210,10 @@ impl ToolExecutor for FakeTools {
                     outcome: ToolOutcome::Done,
                     undo: None,
                     receipt: None,
-                    awaits: None,
                     recorded: None,
                     names: None,
                 }
             }
-            Behavior::Asks(awaits) => ToolResult {
-                call_id: call.id.clone(),
-                content: vec![ToolContent::Text {
-                    text: "asked".to_owned(),
-                }],
-                outcome: ToolOutcome::Done,
-                undo: None,
-                awaits: Some(awaits),
-                receipt: None,
-                recorded: None,
-                names: None,
-            },
             Behavior::Records(recorded) => ToolResult {
                 call_id: call.id.clone(),
                 content: vec![ToolContent::Text {
@@ -239,7 +221,6 @@ impl ToolExecutor for FakeTools {
                 }],
                 outcome: ToolOutcome::Done,
                 undo: None,
-                awaits: None,
                 recorded: Some(recorded),
                 receipt: None,
                 names: None,
@@ -250,7 +231,6 @@ impl ToolExecutor for FakeTools {
                 outcome: ToolOutcome::Failed,
                 undo: None,
                 receipt: None,
-                awaits: None,
                 recorded: None,
                 names: None,
             },

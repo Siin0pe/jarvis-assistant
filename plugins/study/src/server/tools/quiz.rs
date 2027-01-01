@@ -66,8 +66,8 @@ pub(super) fn quiz_answer() -> Tool {
         QUIZ_ANSWER,
         "Count the user's answer to the current quiz question: 'correct' is whether it is \
          right against the expected answer (the meaning counts, not the exact words). Call it \
-         for every answer before you say anything, then say only what it returns: a two-word \
-         verdict or a one-sentence correction, then the next question. Never add a paragraph.",
+         for every answer to a quiz question. It returns the score, the expected answer with \
+         its explanation, and the next question.",
         rmcp::object!({
             "type": "object",
             "properties": {

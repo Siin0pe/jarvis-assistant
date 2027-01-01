@@ -11,7 +11,7 @@ mod language;
 use jarvis_protocol::Lang;
 
 pub(crate) use self::format::Format;
-pub(crate) use self::language::{Labels, say};
+pub(crate) use self::language::Labels;
 
 /// A document ready to render.
 #[derive(Debug, Clone, PartialEq, Eq)]
