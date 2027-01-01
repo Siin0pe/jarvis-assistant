@@ -1,7 +1,7 @@
 //! « Appliquer » in the settings' model page, after the first-launch journey:
 //! a profile whose model is not installed is adopted, the installer follows
-//! the profile (`JourneyHost::follow_profile`, ADR-0072 point 5), downloads
-//! its model, and the server starts on it (ADR-0071). The only path from the
+//! the profile (`JourneyHost::follow_profile`), downloads
+//! its model, and the server starts on it (ADR-0243). The only path from the
 //! settings button to the download that no test covered.
 
 #![expect(

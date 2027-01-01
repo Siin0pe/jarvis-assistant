@@ -25,7 +25,7 @@
 //! A stopped turn keeps its cancelled token until its end: its later
 //! sentences are dropped too.
 //!
-//! Both threads run above other programs (ADR-0032, ADR-0035), as far as
+//! Both threads run above other programs (ADR-0244), as far as
 //! the system lets Jarvis without administrator rights.
 
 use std::collections::HashMap;
@@ -93,7 +93,7 @@ struct Queue {
     /// Unbounded: the core hands a turn's sentences here as the model
     /// streams them, and a full queue must never make its async thread wait
     /// on a synthesis that lasts as long as a sentence. It never blocks and
-    /// never drops. ADR-0029's exception covers the voice events, not this
+    /// never drops. ADR-0241's exception covers the voice events, not this
     /// queue.
     commands: Option<Sender<ToSynthesis>>,
     /// Wakes the playback thread at a stop. `None` only while dropping:
@@ -179,7 +179,7 @@ impl Speaker {
     }
 
     /// Queues one sentence spoken only while `still_relevant` is not cancelled
-    /// before playback starts (ADR-0118). Once the first sample plays, the
+    /// before playback starts (ADR-0241). Once the first sample plays, the
     /// sentence finishes unless [`stop`](Self::stop) cancels the turn.
     ///
     /// # Errors
@@ -291,7 +291,7 @@ impl Speaker {
 
     /// Stops speech as [`stop`](Self::stop) does, and marks `turn_id`
     /// silenced until its [`end_turn`](Self::end_turn), even when its very
-    /// first sentence has not reached the queue yet (ADR-0165).
+    /// first sentence has not reached the queue yet (ADR-0241).
     pub fn stop_turn(&self, turn_id: TurnId) {
         let mut queue = self.queue.lock();
         self.stop_locked(&mut queue);
@@ -376,7 +376,7 @@ struct Sentence {
     /// Its turn's token: cancelled by a stop, it drops the sentence wherever
     /// it is, and cuts it while it plays.
     stop: CancellationToken,
-    /// Optional relevance token for a wait announcement (ADR-0118): when
+    /// Optional relevance token for a wait announcement (ADR-0241): when
     /// cancelled before playback begins, the sentence is dropped without
     /// cutting speech that has already started.
     still_relevant: Option<CancellationToken>,

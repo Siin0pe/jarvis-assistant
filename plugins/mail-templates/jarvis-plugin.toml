@@ -3,8 +3,8 @@
 # the values the model gives. It sends nothing and reaches nothing outside
 # its own file: the model sends the filled mail with the send tool of the
 # user's mail (`mail.send`, or a Gmail or Outlook connection's), which asks
-# on its own card (ADR-0098, ADR-0162). The templates are the user's own words, so no output is
-# untrusted; a template removed asks first (ADR-0112). Its window
+# on its own card (ADR-0237). The templates are the user's own words, so no output is
+# untrusted; a template removed asks first (ADR-0239). Its window
 # (`window/`) lists the templates, adds one, changes
 # one and removes one, through its own tools only.
 [plugin]

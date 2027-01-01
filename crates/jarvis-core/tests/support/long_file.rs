@@ -1,5 +1,5 @@
 //! A text too long for the request, a model that reads it in parts and what it
-//! was given of it (ADR-0179).
+//! was given of it (ADR-0236).
 
 use std::sync::Arc;
 

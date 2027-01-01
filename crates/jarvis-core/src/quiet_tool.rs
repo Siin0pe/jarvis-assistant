@@ -38,7 +38,7 @@ pub(crate) enum Quiet {
 }
 
 /// The arguments of both tools: none, parsed strictly, as the model's
-/// output is untrusted (ADR-0007).
+/// output is untrusted (ADR-0239).
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct NoArgs {}

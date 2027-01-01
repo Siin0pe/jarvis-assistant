@@ -1,4 +1,4 @@
-//! The speech measure on a stepped clock (ADR-0068, ADR-0194): every time
+//! The speech measure on a stepped clock (ADR-0250): every time
 //! is exact, whatever the machine's load.
 
 use std::sync::Arc;

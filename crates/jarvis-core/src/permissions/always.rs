@@ -1,5 +1,5 @@
 //! What « toujours » adds to `permissions.toml`: the tool's permission set
-//! to « Toujours », as in the settings' plugin page (ADR-0084).
+//! to « Toujours », as in the settings' plugin page (ADR-0239).
 
 use jarvis_protocol::{Decision, PermissionRule, ToolCall};
 
@@ -8,7 +8,7 @@ use super::untrusted;
 /// The rule « always allow » adds for `call`: its whole tool allowed, the
 /// user's choice being the tool's, not one recipient's or one path's.
 /// Nothing for `memory.remember`: each preference is the user's words, and
-/// a card asked after text from outside (ADR-0030) is asked again next
+/// a card asked after text from outside (ADR-0240) is asked again next
 /// time. Nothing for `plugins.enable`, `connections.add` nor
 /// `connections.link` either: « toujours » would let the model turn any
 /// plugin on, add any server, or link an account.

@@ -1,4 +1,4 @@
-//! The catalogue (ADR-0104): the services online Jarvis knows, each with
+//! The catalogue (ADR-0238): the services online Jarvis knows, each with
 //! its address, its publisher, how its sign-in works, and what it can read
 //! and change, for `connection.catalogue`.
 
@@ -51,7 +51,7 @@ pub enum ConnectionChange {
     AnswerInvitations,
     /// Write and change drafts.
     WriteDrafts,
-    /// Send a mail, or forward one: asked each time (ADR-0122).
+    /// Send a mail, or forward one: asked each time (ADR-0239).
     SendMail,
     /// Create labels and put them on mails or take them off.
     LabelMail,
@@ -97,7 +97,7 @@ pub enum CatalogueSignIn {
     RegistersItself,
     /// The authorization server registers no client on its own: Jarvis
     /// signs in with the one its maintainers registered, and the user only
-    /// signs in to their account (ADR-0121).
+    /// signs in to their account (ADR-0238).
     ClientOfJarvis,
 }
 

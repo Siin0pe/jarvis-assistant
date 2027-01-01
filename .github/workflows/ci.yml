@@ -101,7 +101,7 @@ jobs:
 
       - name: Check the files agents read
         if: steps.changes.outputs.code == 'true'
-        # ADR-0176: a rule named in a comment and a path named in a rule exist. The Supply
+        # ADR-0250: a rule named in a comment and a path named in a rule exist. The Supply
         # chain job runs the same check on every pull request.
         run: node .github/scripts/check-agent-docs.mjs
 
@@ -400,7 +400,7 @@ jobs:
         run: node .github/scripts/check-word-lists.mjs
 
       - name: Check the files agents read
-        # ADR-0176: runs unconditionally (documentation-only pull requests
+        # ADR-0250: runs unconditionally (documentation-only pull requests
         # included) so AGENTS.md, CLAUDE.md and docs/rules/ are always checked.
         run: node .github/scripts/check-agent-docs.mjs
 
@@ -412,13 +412,13 @@ jobs:
         if: steps.changes.outputs.code == 'true'
         run: node .github/scripts/check-release-version.mjs
 
-      - name: Check pre-releases (ADR-0008, ADR-0040)
+      - name: Check pre-releases (ADR-0250)
         if: steps.changes.outputs.code == 'true'
         run: node .github/scripts/check-prereleases.mjs
 
       - name: Check that no dependency is unused
         if: steps.changes.outputs.code == 'true'
-        # ADR-0164: no `ignored` list either.
+        # ADR-0250: no `ignored` list either.
         run: node .github/scripts/check-unused-dependencies.mjs
 
       - name: Check dependency advisories
@@ -431,7 +431,7 @@ jobs:
 
       - name: Check dependency bans
         if: steps.changes.outputs.code == 'true'
-        # ADR-0164: a second series of a crate, or a `skip` that no longer
+        # ADR-0250: a second series of a crate, or a `skip` that no longer
         # applies.
         run: cargo deny --all-features check bans -D unmatched-skip -D unnecessary-skip
 
@@ -484,7 +484,7 @@ jobs:
         run: npm ci
 
       # The application links jarvis-voice, whose build script
-      # needs the sherpa-onnx libraries in CI (ADR-0025).
+      # needs the sherpa-onnx libraries in CI.
       - name: Prepare sherpa-onnx
         if: steps.changes.outputs.code == 'true'
         uses: ./.github/actions/sherpa-onnx
@@ -536,7 +536,7 @@ jobs:
           ./.github/scripts/installer-lifecycle.ps1 -Setup $installers[0].FullName
 
   # The Linux jobs are required checks on `main` like the Windows jobs
-  # (ADR-0014).
+  # (ADR-0234).
   rust-linux:
     name: Rust (Linux)
     runs-on: ubuntu-latest
@@ -606,7 +606,7 @@ jobs:
         if: steps.changes.outputs.code == 'true'
         # docs/rules/code.md, « Edges hold the outside »: this job checks the Linux
         # entries (`platforms: ["linux"]`) and their dead-entry rule; macOS is
-        # out of CI (ADR-0069).
+        # out of CI (ADR-0234).
         run: node .github/scripts/check-crate-responsibilities.mjs
 
       - name: Check the dependencies between the workspace's crates
@@ -658,7 +658,7 @@ jobs:
       # Last: the other steps' builds are not rebuilt after it.
       - name: Check each feature of the crates that declare one
         if: steps.changes.outputs.code == 'true'
-        # ADR-0164. On Linux only: no feature is for one system.
+        # ADR-0250. On Linux only: no feature is for one system.
         run: node .github/scripts/check-features.mjs
 
   tauri-build-linux:
@@ -708,7 +708,7 @@ jobs:
         run: npm ci
 
       # The application links jarvis-voice, whose build script
-      # needs the sherpa-onnx libraries in CI (ADR-0025).
+      # needs the sherpa-onnx libraries in CI.
       - name: Prepare sherpa-onnx
         if: steps.changes.outputs.code == 'true'
         uses: ./.github/actions/sherpa-onnx

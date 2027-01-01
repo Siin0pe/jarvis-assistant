@@ -1,5 +1,5 @@
 // What « Confidentialité » shows and sends of `permission.settings`: the
-// folders (ADR-0109), and what every change of the settings shares. Pure:
+// folders (ADR-0239), and what every change of the settings shares. Pure:
 // the sections only render these. Every change is the whole settings sent back by `permission.update` on the revision the
 // core gave; the core checks them and refuses what it would not apply.
 
@@ -17,7 +17,7 @@ export function withoutForbidden(settings: PermissionSettings, index: number): P
   return { ...settings, forbiddenFolders: settings.forbiddenFolders.filter((_, i) => i !== index) };
 }
 
-/** `settings` with the deletion of a folder that is not empty at `on` (ADR-0130). */
+/** `settings` with the deletion of a folder that is not empty at `on` (ADR-0239). */
 export function withFolderDeletion(settings: PermissionSettings, on: boolean): PermissionSettings {
   return { ...settings, folderDeletion: on };
 }

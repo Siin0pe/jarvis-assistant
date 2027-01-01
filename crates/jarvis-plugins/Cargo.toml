@@ -16,7 +16,7 @@ test-support = []
 jarvis-protocol.workspace = true
 jarvis-process.workspace = true
 async-trait.workspace = true
-# The connections (ADR-0102): Streamable HTTP and the MCP authorization,
+# The connections (ADR-0238): Streamable HTTP and the MCP authorization,
 # over the system's TLS as `jarvis.websearch`'s `reqwest`.
 rmcp = { workspace = true, features = [
     "client",

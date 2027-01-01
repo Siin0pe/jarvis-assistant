@@ -1,4 +1,4 @@
-//! Jarvis plugin servers (spec §6.4, ADR-0004): starts a plugin's MCP server
+//! Jarvis plugin servers (spec §6.4, ADR-0237): starts a plugin's MCP server
 //! as a child process and talks to it over its standard input and output
 //! with [`rmcp`], the official Rust MCP SDK.
 //!
@@ -7,7 +7,7 @@
 //! dies with Jarvis, with every process it starts (`jarvis-process`).
 //!
 //! [`HttpConnector`] implements the [`McpConnector`](jarvis_protocol::McpConnector)
-//! port for the connections (ADR-0102): MCP servers online, reached over
+//! port for the connections (ADR-0238): MCP servers online, reached over
 //! Streamable HTTP, signed in to with the authorization of the MCP
 //! specification, their tokens in the system credential store.
 //!

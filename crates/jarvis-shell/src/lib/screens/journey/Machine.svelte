@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The machine step (ADR-0072): the graphics card, the processor and the
+  // The machine step: the graphics card, the processor and the
   // memory, read from `OnboardingState.machine` and never guessed. Each part
   // shows its name and its figures large; a value the system did not give is
   // not drawn. A missing card, a video memory it could not read, a memory

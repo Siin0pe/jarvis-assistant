@@ -1,6 +1,6 @@
 // From what was typed to a server Jarvis can connect to: an address is read
 // (`connection.inspect`), a name is searched for (`connection.search`,
-// ADR-0140). Only the last read or search shows anything.
+// ADR-0238). Only the last read or search shows anything.
 
 import type { CatalogueEntry } from "../../protocol/CatalogueEntry";
 import type { Command } from "../../protocol/Command";

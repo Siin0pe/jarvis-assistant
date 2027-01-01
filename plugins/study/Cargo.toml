@@ -22,7 +22,7 @@ jiff.workspace = true
 # fonts every reader has, so no browser and no embedded font. Pure Rust, MIT,
 # already the tests' PDF builder. The one Rust library that renders HTML to
 # PDF without a browser, `ironpress`, needs a pre-release of `lightningcss`
-# (ADR-0008).
+# (ADR-0250).
 lopdf = { version = "0.48", default-features = false }
 # A written document opens with the system's program, without waiting for
 # it: PowerShell's `Invoke-Item` on the literal path on Windows (the path goes

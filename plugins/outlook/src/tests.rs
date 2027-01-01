@@ -1,5 +1,5 @@
 //! The plugin's tools against a fake Microsoft Graph on one loopback port
-//! (ADR-0189): the mailbox and the calendar, their account tokens, the names
+//! (ADR-0238): the mailbox and the calendar, their account tokens, the names
 //! of their objects, a sending cut short.
 
 use std::collections::BTreeMap;
@@ -218,7 +218,7 @@ async fn finds_reads_and_drafts_mails() {
     );
     assert!(!search.line.contains("orderby"), "{}", search.line);
 
-    // The id given is one a later turn keeps: letters and digits (ADR-0180).
+    // The id given is one a later turn keeps: letters and digits (ADR-0239).
     let listed: Value = serde_json::from_str(text(&found)).unwrap();
     let id = listed["emails"][0]["id"].as_str().unwrap();
     assert!(id.bytes().all(|byte| byte.is_ascii_alphanumeric()), "{id}");

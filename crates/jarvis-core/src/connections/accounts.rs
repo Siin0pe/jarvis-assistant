@@ -158,7 +158,7 @@ impl Inner {
 
 impl ConnectionHost {
     /// Records the accounts a plugin declares. Only a plugin of the team
-    /// (ADR-0138) may declare one; another plugin's accounts are ignored.
+    /// (ADR-0249) may declare one; another plugin's accounts are ignored.
     pub fn register_plugin_accounts(
         &self,
         plugin_id: &PluginId,

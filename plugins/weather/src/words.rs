@@ -1,5 +1,5 @@
 //! The plugin's words in each of Jarvis's languages, from its catalogues
-//! (`texts/<lang>.ftl`, ADR-0175).
+//! (`texts/<lang>.ftl`, ADR-0248).
 
 use std::sync::LazyLock;
 

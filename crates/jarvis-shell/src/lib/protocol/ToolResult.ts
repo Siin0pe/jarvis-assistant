@@ -25,7 +25,7 @@ content: Array<ToolContent>,
 outcome: ToolOutcome, 
 /**
  * How to undo what the tool did, when it can be undone (writes backed
- * up, ADR-0007): the HUD shows an "Annuler" button that sends
+ * up, ADR-0239): the HUD shows an "Annuler" button that sends
  * `tool.run`, and "annule" said aloud makes the model call it.
  */
 undo: Undo | null, 
@@ -34,7 +34,7 @@ undo: Undo | null,
  * language, whatever the model says of it: what was done when `outcome`
  * is `done` (« Rappel annulé »), the step that was not when it is
  * another. The core alone writes it, from the tool's declaration; absent
- * for a call that changes nothing (ADR-0132).
+ * for a call that changes nothing (ADR-0239).
  */
 receipt?: string, 
 /**
@@ -43,14 +43,14 @@ receipt?: string,
 awaits?: Awaits, 
 /**
  * The date the call recorded, as a plugin words it in each language
- * (`_meta["jarvis/recorded"]`, ADR-0230). The core adds it to the
+ * (`_meta["jarvis/recorded"]`, ADR-0236). The core adds it to the
  * receipt of a built-in plugin and empties it before publishing the
  * result.
  */
 recorded?: Localized, 
 /**
  * Names of the objects a successful result lists, by identifier
- * (`_meta["jarvis/names"]`, ADR-0112). The core keeps them for the turn
+ * (`_meta["jarvis/names"]`, ADR-0239). The core keeps them for the turn
  * and empties them before publishing the result.
  */
 names?: { [key in string]: string }, };

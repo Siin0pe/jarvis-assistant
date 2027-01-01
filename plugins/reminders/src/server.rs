@@ -345,7 +345,7 @@ fn listed(
 }
 
 /// The name of the reminder `id`, for the permission card and cross-turn
-/// replay (ADR-0112, ADR-0184).
+/// replay (ADR-0239).
 fn reminder_name(state: &Store, id: &str) -> BTreeMap<String, String> {
     state
         .reminders

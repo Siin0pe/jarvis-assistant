@@ -117,7 +117,7 @@ fn search_ignores_the_case_of_letters_beyond_ascii() {
 
 #[test]
 fn search_covers_only_the_first_request() {
-    // The documented contract of `history.list` (ADR-0012): the preview
+    // The documented contract of `history.list` (ADR-0246): the preview
     // of the first request is searched, not later requests nor answers.
     let mut db = Database::open_in_memory().unwrap();
     save(

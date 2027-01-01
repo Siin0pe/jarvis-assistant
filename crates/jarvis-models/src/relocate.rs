@@ -1,4 +1,4 @@
-//! `ModelsRelocation` over the disk (`ADR-0128`): reads the models folder,
+//! `ModelsRelocation` over the disk (`ADR-0243`): reads the models folder,
 //! checks a destination, copies and verifies every file into it, and
 //! deletes what a previous move left behind at the next start.
 

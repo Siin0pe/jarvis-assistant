@@ -1,8 +1,8 @@
 # Jarvis's notes plugin: keeps what the user asks to note on this computer,
 # and lists, searches, reads, changes and removes it. It reaches nothing
 # outside its own file and needs no right. A note is changed or removed by an
-# id a tool gave (ADR-0112), and a removal asks first, on a card that names
-# the note by the typed name its tool gave (ADR-0139). Its window (`window/`)
+# id a tool gave (ADR-0239), and a removal asks first, on a card that names
+# the note by the typed name its tool gave (ADR-0237). Its window (`window/`)
 # lists and searches the notes, adds one, changes one and removes one, through
 # its own tools only.
 [plugin]

@@ -35,7 +35,7 @@ const NOT_CONFIRMED: &str = "Nothing was done: the service wants the user's conf
 const UNPREPARED: &str = "the plugin did not prepare this action's card, so it was refused";
 
 /// How a registered server builds its line under the clock without the model
-/// (ADR-0210).
+/// (ADR-0237).
 #[derive(Clone, Copy)]
 pub struct HomeLineReader {
     pub(crate) request: fn() -> HomeLineRequest,

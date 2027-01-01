@@ -1,5 +1,5 @@
 // What the form of a local MCP server holds, and the `connection.add_local`
-// it sends (ADR-0181). A command the core cannot read gets no answer, so what
+// it sends (ADR-0238). A command the core cannot read gets no answer, so what
 // would not be read is told here first, with the bounds of `numbers.md`.
 
 import type { Command } from "../../protocol/Command";

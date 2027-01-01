@@ -1,4 +1,4 @@
-//! The recognition model chosen in the settings (ADR-0100): the installer
+//! The recognition model chosen in the settings (ADR-0244): the installer
 //! lists the light model and the chosen one's second pass only, and a
 //! change of the setting downloads the new one without a restart. With a
 //! store that installs at once.

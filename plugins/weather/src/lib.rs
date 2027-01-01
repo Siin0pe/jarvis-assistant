@@ -1,4 +1,4 @@
-//! `jarvis.weather`, Jarvis's weather plugin (JAR-542, ADR-0185, ADR-0210):
+//! `jarvis.weather`, Jarvis's weather plugin (JAR-542, ADR-0237):
 //! an MCP server with no tool, which reads the weather of the user's city
 //! from Open-Meteo and pushes its line under the clock, repeated each
 //! minute.
@@ -34,7 +34,7 @@ use client::OpenMeteo;
 use watch::{Reading, Turn, Watch};
 
 /// The pause between two turns: the core keeps a reading a full queue
-/// dropped until the next one (ADR-0151, point 4).
+/// dropped until the next one (ADR-0237).
 const TURN: Duration = Duration::from_secs(60);
 
 /// A reading this old is no longer the weather (docs/rules/numbers.md).

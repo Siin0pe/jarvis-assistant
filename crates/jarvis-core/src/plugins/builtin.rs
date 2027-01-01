@@ -14,7 +14,7 @@ pub struct BuiltinPlugin {
     pub enabled: bool,
     /// The text of its icon's file, listed with it for the HUD to show.
     pub icon_svg: Option<String>,
-    /// Whether the team publishes it (ADR-0138): only such a plugin may
+    /// Whether the team publishes it (ADR-0249): only such a plugin may
     /// declare accounts.
     pub team: bool,
 }

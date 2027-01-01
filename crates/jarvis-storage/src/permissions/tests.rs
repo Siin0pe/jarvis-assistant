@@ -151,7 +151,7 @@ fn a_file_saved_before_forbidden_folders_is_recorded_over() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("permissions.toml");
     std::fs::write(&path, "revision = 0\nrules = []\nprotectedFolders = []\n").unwrap();
-    // Written before the switch of ADR-0130: off, never an error.
+    // Written before the switch of ADR-0239: off, never an error.
     let read = load_permissions(&path).unwrap().unwrap();
     assert!(!read.settings.folder_deletion);
     ConfigPermissions::new(&path).save(&settings(1)).unwrap();

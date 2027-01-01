@@ -1,5 +1,5 @@
 //! Speech detection with Silero VAD, run by sherpa-onnx: v6.3, chosen over
-//! v5 by the speech detection bench (ADR-0033); both take the same inputs.
+//! v5 by the speech detection bench; both take the same inputs.
 //!
 //! sherpa-onnx applies the hysteresis (`silero-vad-model.cc`, v2.0.3):
 //! speech starts once frames stay above `threshold` for `min_speech`, goes
@@ -25,7 +25,7 @@ const WINDOW_SAMPLES: i32 = FRAME_SAMPLES as i32;
 
 /// Settings of the detector.
 ///
-/// No default on purpose: the values come from ADR-0033, not from here.
+/// No default on purpose: the values come from ADR-0244, not from here.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SileroVadSettings {
     /// Speech probability above which a window is speech, in `(0, 1)`.
@@ -67,7 +67,7 @@ pub enum VadError {
     },
 }
 
-/// Silero VAD speech detector (v6.3, ADR-0033; v5 reads the same way), the
+/// Silero VAD speech detector (v6.3; v5 reads the same way), the
 /// [`Vad`] Jarvis runs.
 pub struct SileroVad {
     detector: VoiceActivityDetector,

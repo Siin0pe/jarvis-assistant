@@ -1,4 +1,4 @@
-//! The gate with the real resolver, on dictated folder names (ADR-0092):
+//! The gate with the real resolver, on dictated folder names (ADR-0235):
 //! reading tools and `system.open_folder` resolve an unambiguous dictated
 //! folder in one step before the gate judges it, changing tools stay exact,
 //! ambiguous names resolve nothing, and permissions always judge and display

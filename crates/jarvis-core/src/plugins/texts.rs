@@ -13,7 +13,7 @@ pub(super) fn not_recorded(lang: Lang, name: &str) -> String {
 }
 
 /// Dependent plugins turned off together with the one the user disabled
-/// (ADR-0160).
+/// (ADR-0237).
 pub(super) fn also_disabled(lang: Lang, names: &[String]) -> String {
     messages::plugins_also_disabled(lang, &messages::joined(lang, names))
 }

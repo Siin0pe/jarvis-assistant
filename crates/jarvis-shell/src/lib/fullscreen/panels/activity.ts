@@ -3,7 +3,7 @@
 // (`tool.plan`, `tool.call`), with how they stand. Calls of one same tool
 // that follow each other share one box: the tool's name, then one line per
 // call, which grows with each call. Display only: each state is read from
-// what the core said (ADR-0005).
+// what the core said (ADR-0247).
 
 import type { Lang } from "../../protocol/Lang";
 import type { ToolCall } from "../../protocol/ToolCall";

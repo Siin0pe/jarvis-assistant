@@ -9,14 +9,14 @@ use thiserror::Error;
 use crate::voice::{Lang, RecognitionModel};
 
 /// The engines that run a voice: only ones that read text without a GPL
-/// phonemizer (ADR-0042).
+/// phonemizer (ADR-0244).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum VoiceEngine {
     /// Kyutai's Pocket TTS, which reads text through its own tokenizer:
     /// its folder holds `model.safetensors`, `tokenizer.json` and one
-    /// predefined voice state, `<voice>.safetensors` (ADR-0042). `jarvis-voice`
+    /// predefined voice state, `<voice>.safetensors` (ADR-0244). `jarvis-voice`
     /// runs it through Kyutai's own model code, vendored in `vendor/`.
     Pocket,
 }

@@ -40,7 +40,7 @@ models: Array<CatalogueModel>,
 /**
  * The active profile is written in `config.toml`: a choice of the
  * user's, never the default the first start seeded
- * (ADR-0072 point 2). The model step preselects the proposed profile
+ *. The model step preselects the proposed profile
  * until this is true, and the recorded one after.
  */
 profileChosen: boolean, 

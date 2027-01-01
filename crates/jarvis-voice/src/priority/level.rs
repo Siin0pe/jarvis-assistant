@@ -2,7 +2,7 @@
 
 /// The nice value a voice thread asks for on Linux: 10 steps above a
 /// program at the default 0, the gap the bench measured with the load
-/// niced to 10 and the voice at 0 (ADR-0032).
+/// niced to 10 and the voice at 0.
 pub const VOICE_NICE: i32 = -10;
 
 /// A thread's scheduling priority, as its system states it.

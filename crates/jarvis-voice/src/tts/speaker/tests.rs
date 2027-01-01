@@ -84,7 +84,7 @@ fn a_turn_is_forgotten_at_its_end() {
 }
 
 /// A turn silenced by `stop_turn` before any sentence reached the speaker is
-/// kept until `end_turn` and then forgotten cleanly (ADR-0165).
+/// kept until `end_turn` and then forgotten cleanly (ADR-0241).
 #[test]
 fn stop_turn_is_forgotten_at_end_turn() {
     let speaker = Speaker::start(
@@ -106,7 +106,7 @@ fn stop_turn_is_forgotten_at_end_turn() {
 
 /// A wait announcement whose token is cancelled before playback reaches it is
 /// dropped (neither played nor emitted as `tts.sentence`), while the following
-/// answer plays normally (ADR-0118).
+/// answer plays normally (ADR-0241).
 #[test]
 fn a_stale_announcement_is_dropped_before_playback_starts() {
     let synthesized = Arc::new(Mutex::new(Vec::new()));

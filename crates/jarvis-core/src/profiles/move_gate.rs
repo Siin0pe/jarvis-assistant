@@ -1,4 +1,4 @@
-//! The model profiles' side of the models folder move (ADR-0128): a
+//! The model profiles' side of the models folder move (ADR-0243): a
 //! `profile.select` during a move is refused, so no server starts on the
 //! folder that is being copied.
 
@@ -10,7 +10,7 @@ use super::{Inner, ProfileManager};
 
 impl ProfileManager {
     /// Gives the profiles the gate a models folder move holds: a
-    /// `profile.select` during a move is refused (ADR-0128). Set once, at
+    /// `profile.select` during a move is refused (ADR-0243). Set once, at
     /// assembly.
     pub fn guard_moves(&self, gate: Arc<ModelsMoveGate>) {
         if self.inner.move_gate.set(gate).is_err() {

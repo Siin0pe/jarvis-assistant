@@ -1,6 +1,6 @@
 // What the central core shows, read from the store's state: one of the
 // states of the orb and the text at its centre, both read from
-// what the core said (ADR-0005).
+// what the core said (ADR-0247).
 import type { HudState, TurnView } from "../../stores/hud";
 import { closedTexts, coreTexts, locale } from "../../texts";
 import type { LocalizedText } from "../../localized";

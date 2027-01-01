@@ -1,6 +1,6 @@
 # Echo cancellation bench: AEC3 through `sonora`
 
-JAR-103, measured on 2026-12-06. Decision: [ADR-0036](../decisions/ADR-0036-echo-cancellation-aec3.md).
+JAR-103, measured on 2026-12-06. Decision: [ADR-0244](../decisions/ADR-0244-voice.md).
 
 The reference machine (Intel i5-3470) is where Jarvis must work, not where the specification's figures are judged: every time below is an estimate for that machine, and none is a pass or a fail of a spec figure.
 
@@ -35,8 +35,8 @@ Median over the 54 scenes (min to max in brackets); Jarvis speaks over the whole
 | 500 ms, RT60 0.3 s | 0 dB | 20.6 dB (2.1 to 32.9) | -5.4 dB | 3.4 → 15.1 dB |
 | 700 ms, RT60 0.3 s | 0 dB | 18.0 dB (2.5 to 33.0) | 0.6 dB | 3.5 → 9.4 dB |
 
-- **Convergence**: the further the echo, the longer AEC3 takes to find it. With 8 s of Jarvis before the person instead of 3, the median ERLE goes from 28.1 to 31.3 dB at 80 ms, and from 9.8 to 18.4 dB at 300 ms. AEC3 keeps what it learned between answers (ADR-0036), so only Jarvis's first answers in a room pay for it.
-- **Delay**: past AEC3's reach (608 ms, ADR-0036) some scenes are not cancelled at all (minimum ERLE about 2 dB at 500 and 700 ms).
+- **Convergence**: the further the echo, the longer AEC3 takes to find it. With 8 s of Jarvis before the person instead of 3, the median ERLE goes from 28.1 to 31.3 dB at 80 ms, and from 9.8 to 18.4 dB at 300 ms. AEC3 keeps what it learned between answers (ADR-0244), so only Jarvis's first answers in a room pay for it.
+- **Delay**: past AEC3's reach (608 ms, ADR-0244) some scenes are not cancelled at all (minimum ERLE about 2 dB at 500 and 700 ms).
 - **Reverberation**: a longer room (0.6 s) halves the ERLE in dB: AEC3's linear filter is shorter than the tail.
 
 ## Cost
@@ -70,7 +70,7 @@ In Jarvis the person does not speak over a whole answer: speech detected during 
 | Stops 700 ms after the person's start | 28.5 dB | -1.0 dB (-11.4 to 0.0) | 0.0 → 26.1 dB | 26.9 % |
 | Stops 1.3 s after the person's start | 28.6 dB | -1.7 dB (-12.1 to -0.1) | 0.4 → 24.3 dB | not measured |
 
-700 ms leaves 500 ms to detect the speech, then §6.2's 200 ms to stop; 1.3 s is the longest start delay of Silero v6 measured (1.09 s, [ADR-0033](../decisions/ADR-0033-silero-vad-v6.md)) plus those 200 ms. The voice alone, through the same recognizer: 29.8 %. Once Jarvis stops, AEC3's suppressor lets the voice through: with a stop at 700 ms the canceller's output reads as well as the voice alone (26.9 %, within the run's spread), and its « voice kept » goes from -4.3 to -1.0 dB. Cancellation and barge-in together keep the person heard; a barge-in missed through the cut voice would not, which JAR-15 measures on the speech detector.
+700 ms leaves 500 ms to detect the speech, then §6.2's 200 ms to stop; 1.3 s is the longest start delay of Silero v6 measured (1.09 s) plus those 200 ms. The voice alone, through the same recognizer: 29.8 %. Once Jarvis stops, AEC3's suppressor lets the voice through: with a stop at 700 ms the canceller's output reads as well as the voice alone (26.9 %, within the run's spread), and its « voice kept » goes from -4.3 to -1.0 dB. Cancellation and barge-in together keep the person heard; a barge-in missed through the cut voice would not, which JAR-15 measures on the speech detector.
 
 ## What this does not measure
 

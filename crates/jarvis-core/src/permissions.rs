@@ -1,6 +1,6 @@
-//! [`PermissionGate`]: every tool call goes through it (spec §6.6, ADR-0007,
-//! ADR-0010, ADR-0028). It refuses a path in Jarvis's data or installation
-//! folder (ADR-0077), asks for one in a protected folder, announces the plan
+//! [`PermissionGate`]: every tool call goes through it (spec §6.6, ADR-0239,
+//! ADR-0239, ADR-0240). It refuses a path in Jarvis's data or installation
+//! folder (ADR-0240), asks for one in a protected folder, announces the plan
 //! of a step (`tool.plan`), asks « Je continue ? » on a card when a call
 //! needs the user's validation (`permission.request`), and waits for
 //! `permission.decide`. A refusal, or
@@ -73,13 +73,13 @@ struct Inner {
     objects: OnceLock<Arc<dyn ObjectReader>>,
     store: Arc<dyn PermissionStore>,
     /// The Jarvis data folder, canonical: a path in it is refused, whatever
-    /// the settings say and the user answers (ADR-0028).
+    /// the settings say and the user answers (ADR-0240).
     data_dir: Arc<assess::FolderKey>,
     /// The models folder, canonical when its disk is there, else as
-    /// configured: refused like the data folder, even absent (ADR-0128).
+    /// configured: refused like the data folder, even absent (ADR-0243).
     models_dir: Arc<assess::FolderKey>,
     /// The installation's folders, canonical: refused like the data folder
-    /// (ADR-0077).
+    /// (ADR-0240).
     installation: Arc<[assess::FolderKey]>,
     /// The same folder as the user reads it, for `permission.settings`.
     data_folder: String,
@@ -95,7 +95,7 @@ struct Inner {
     /// as they are once it holds it, so the last one written is the newest.
     saving: tokio::sync::Mutex<()>,
     /// Bumped whenever the gate's rules or tool policies change, so a
-    /// background reader drops or refreshes its data at once (ADR-0151).
+    /// background reader drops or refreshes its data at once (ADR-0237).
     changes: watch::Sender<u64>,
 }
 
@@ -111,7 +111,7 @@ impl PermissionGate {
     /// resolved, or a rule is refused (`InvalidData`: it names no tool, so it
     /// could never match): Jarvis cannot read its settings. A models folder
     /// that cannot be resolved yet is kept as written, so a missing disk does
-    /// not stop the start (ADR-0128).
+    /// not stop the start (ADR-0243).
     pub fn new(
         bus: EventBus,
         resolver: Arc<dyn PathResolver>,
@@ -175,7 +175,7 @@ impl PermissionGate {
 
     /// Sets the port to the server that answers for a call: it refuses what
     /// a card could not show, names an online object and words its card
-    /// (for example a file's title, ADR-0145).
+    /// (for example a file's title, ADR-0238).
     #[must_use]
     pub fn with_objects(self, objects: Arc<dyn ObjectReader>) -> Self {
         if self.inner.objects.set(objects).is_err() {
@@ -185,7 +185,7 @@ impl PermissionGate {
     }
 
     /// Forgets the rules of `tools`, the tools of a removed connection
-    /// (ADR-0177): another server's tool of the same name keeps its default
+    /// (ADR-0239): another server's tool of the same name keeps its default
     /// permission, and every other rule stays. Nothing is recorded when no
     /// rule named one of them.
     pub async fn forget_tools(&self, tools: &[String]) {
@@ -425,7 +425,7 @@ impl PermissionGate {
         };
         if answer.is_some_and(|answer| answer.decision == UserDecision::AlwaysAllow) {
             // A call in a protected folder runs this time only: lasting
-            // access is taken off the list in the settings (ADR-0028). A
+            // access is taken off the list in the settings (ADR-0240). A
             // sensitive setting is asked each time too.
             let allowed: Vec<&ToolCall> = calls
                 .iter()

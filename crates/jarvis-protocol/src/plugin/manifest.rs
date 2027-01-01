@@ -6,7 +6,7 @@
 //!
 //! Field names are `camelCase` in TOML and JSON alike, like every serialized
 //! type of the protocol (`defaultEnabled`, `untrustedOutput`, `confirmWhen`; the
-//! spec's example used `snake_case`, see ADR-0012). Unknown fields are
+//! spec's example used `snake_case`, see ADR-0246). Unknown fields are
 //! refused so a typo never silently drops a setting.
 
 use serde::{Deserialize, Serialize};
@@ -58,7 +58,7 @@ pub struct PluginManifest {
 pub struct PluginMeta {
     /// Identifier, `jarvis.<name>`.
     pub id: PluginId,
-    /// Name shown in the HUD, in each language (ADR-0175); the model reads
+    /// Name shown in the HUD, in each language (ADR-0248); the model reads
     /// the English one. A manifest may write one English string.
     #[serde(deserialize_with = "english_or_table")]
     pub name: Localized,
@@ -81,7 +81,7 @@ pub struct PluginMeta {
     #[serde(default)]
     pub hosts: Vec<String>,
     /// The plugins it needs, as `jarvis.office`: turning it on turns them
-    /// on, turning one of them off turns it off (ADR-0095).
+    /// on, turning one of them off turns it off (ADR-0237).
     #[serde(default)]
     pub requires: Vec<PluginId>,
     /// Its icon: the name of an SVG file of the plugin's folder, which the
@@ -138,9 +138,9 @@ pub struct EngineSurface {
     pub tools: Vec<ToolPolicy>,
 }
 
-/// What the core's `PermissionGate` knows about one tool (ADR-0007), to
+/// What the core's `PermissionGate` knows about one tool (ADR-0239), to
 /// announce it, validate it and check its paths. A tool not listed here
-/// never runs (ADR-0053): list every tool of the plugin.
+/// never runs (ADR-0237): list every tool of the plugin.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
@@ -158,7 +158,7 @@ pub struct ToolPolicy {
     /// effect that asks (`effect.ask` is not `never`).
     pub confirm_when: Option<String>,
     /// Whether the tool reads one level only, the path it is given and what
-    /// is directly in it, never what is below (ADR-0054). Only for a tool
+    /// is directly in it, never what is below (ADR-0240). Only for a tool
     /// that does not change anything (`effect.changes` is `false`).
     #[serde(default)]
     pub shallow: bool,
@@ -171,7 +171,7 @@ pub struct ToolPolicy {
     /// in each language, with arguments in braces as in `summary`: what was
     /// done, in the past, for example
     /// `{ en = "Reminder cancelled", fr = "Rappel annulé" }`. The core adds
-    /// the name of an object the call names by its id (ADR-0132). Only for a
+    /// the name of an object the call names by its id (ADR-0239). Only for a
     /// tool that changes something (`effect.changes`); without it, the
     /// receipt says the summary is done.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -187,11 +187,11 @@ pub struct ToolPolicy {
     /// The gate canonicalizes them, checks the protected folders (rule 1) and
     /// sends the canonical values to the tool. For a tool that is not
     /// `shallow`, a path that holds a guarded folder is judged too
-    /// (ADR-0054): give the paths the tool changes or walks, not their
+    /// (ADR-0240): give the paths the tool changes or walks, not their
     /// parent.
     #[serde(default)]
     pub paths: Vec<String>,
-    /// How the gate resolves a missing folder segment in `paths` (ADR-0092):
+    /// How the gate resolves a missing folder segment in `paths` (ADR-0235):
     /// `exact` or `spokenFolders`. Without it, reading tools (`changes =
     /// false`) use `spokenFolders` and changing tools stay `exact`; a tool
     /// that changes state without modifying files on disk (for example
@@ -204,7 +204,7 @@ pub struct ToolPolicy {
     /// a tool gave, for example `/id` for a reminder to cancel. The agent
     /// loop runs the model's call only when each value appeared in a tool
     /// result of the turn, so an identifier the model made up never reaches
-    /// the plugin (ADR-0112).
+    /// the plugin (ADR-0239).
     #[serde(default)]
     pub ids: Vec<String>,
     /// The argument the card shows as the exact value approved, as a JSON
@@ -212,7 +212,7 @@ pub struct ToolPolicy {
     /// it, the first of `paths`, else `confirm_when`.
     pub always_allow_by: Option<String>,
     /// The argument, as `/withContent`, where the gate writes whether the
-    /// deletion was approved for a folder with its content (ADR-0130). The
+    /// deletion was approved for a folder with its content (ADR-0239). The
     /// gate always writes it, over what the model sent: a tool that deletes
     /// takes a folder that is not empty only when it is `true`, whatever
     /// happened to the folder since the gate looked.
@@ -221,20 +221,20 @@ pub struct ToolPolicy {
     pub content_by: Option<String>,
     /// `true` when the tool's result holds text from outside, which neither
     /// Jarvis nor the user wrote: a mail, a web page, a file. A step the
-    /// model asks for after reading it is flagged on the card (ADR-0030).
+    /// model asks for after reading it is flagged on the card (ADR-0240).
     #[serde(default)]
     pub untrusted_output: bool,
     /// The extensions of the files the tool opens, lowercase and without
     /// their dot, for example `["docx"]`. A tool that lists some is one whose
     /// path argument names the file a call reads: a long one is read in parts
-    /// (ADR-0179). Only for a tool that only reads and whose one path, in
+    /// (ADR-0236). Only for a tool that only reads and whose one path, in
     /// `paths`, is an argument of its own.
     #[serde(default)]
     pub opens: Vec<String>,
     /// The sentence Jarvis says as the tool starts, in each language, when
     /// the tool takes long enough for the user to wonder, for example
     /// `{ en = "I'm looking at your screen.", fr = "Je regarde ton écran." }`.
-    /// The core says it at the call, never the model (ADR-0108). Only for
+    /// The core says it at the call, never the model (ADR-0239). Only for
     /// a tool that does not change anything (`effect.changes` is `false`):
     /// any other has its plan announced already.
     #[serde(skip_serializing_if = "Option::is_none")]

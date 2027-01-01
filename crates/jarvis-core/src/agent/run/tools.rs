@@ -41,7 +41,7 @@ pub(super) enum CoreTool {
 
 /// The tools the model is offered for `parts`, and the owner of each name.
 /// A plugin's or a connection's tool the user set to « Jamais » is left out:
-/// the gate would refuse every call of it (ADR-0084).
+/// the gate would refuse every call of it (ADR-0239).
 pub(super) fn offered_tools(
     parts: &Parts,
     mut registered: Vec<RegisteredTool>,
@@ -207,7 +207,7 @@ pub(super) async fn prepare(
 }
 
 /// The refreshed tool owners and budget after `plugins.enable` turned a
-/// plugin on (JAR-415) or `connections.link` linked an account (ADR-0134)
+/// plugin on (JAR-415) or `connections.link` linked an account (ADR-0238)
 /// mid-turn.
 pub(super) struct RefreshedTools {
     pub(super) owners: HashMap<String, PluginId>,

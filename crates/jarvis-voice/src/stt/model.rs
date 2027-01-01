@@ -20,7 +20,7 @@ pub const STT_MODEL_ID: &str = "nemotron-3.5-asr-streaming-1120ms-int8";
 /// Penalty subtracted from the blank's logit at each greedy choice of
 /// Nemotron's decoder (sherpa-onnx's `blank_penalty`, 0 by default): a name
 /// outside the model's vocabulary is then written instead of skipped
-/// (ADR-0080, `docs/research/wake-by-transcript.md`).
+/// (ADR-0245, `docs/research/wake-by-transcript.md`).
 pub const BLANK_PENALTY: f32 = 2.0;
 
 /// Hypotheses Nemotron's beam search keeps at each step when the name is
@@ -29,7 +29,7 @@ pub const BEAM_PATHS: i32 = 4;
 
 /// Score added to the log-probability of each piece of « Jarvis » the beam
 /// search writes (sherpa-onnx's `hotwords_score`, 1.5 by default in its C
-/// API), taken back when the name is left unfinished (ADR-0094).
+/// API), taken back when the name is left unfinished (ADR-0245).
 pub const NAME_BOOST_SCORE: f32 = 1.5;
 
 /// Longest audio given again after an end of utterance: what the tail keeps.
@@ -164,22 +164,22 @@ pub struct TransducerSettings {
     pub replay_without_text: Duration,
     /// Whether the decoder favours « Jarvis »: a beam search of
     /// [`BEAM_PATHS`] hypotheses with the name's pieces as hotwords
-    /// ([`NAME_BOOST_SCORE`], ADR-0094), when the model's table holds them;
+    /// ([`NAME_BOOST_SCORE`], ADR-0245), when the model's table holds them;
     /// otherwise the greedy search. The bench compares both.
     pub name_boost: bool,
 }
 
 impl TransducerSettings {
     /// The settings of [`STT_MODEL_ID`] measured by the bench
-    /// (`docs/research/stt-bench.md`) and decided by [ADR-0034], point 1:
+    /// (`docs/research/stt-bench.md`):
     ///
     /// - 2 threads: the recognizer runs on every utterance at rest
-    ///   (ADR-0080); the bench gave an RTF of 0.91 with 2 threads under a
+    ///   (ADR-0245); the bench gave an RTF of 0.91 with 2 threads under a
     ///   load of 4 cores with the voice above it, under real time;
     /// - 800 ms of silence end an utterance (the bench's; a
     ///   longer one gave the final text later for little accuracy);
     /// - utterances cut at 20 s, the speech detector's longest speech
-    ///   (ADR-0033);
+    ///  ;
     /// - 2.4 s of silence end an utterance without text (rule 1, the
     ///   bench's);
     /// - 1 s replayed after an end with text and after one without: without
@@ -187,10 +187,10 @@ impl TransducerSettings {
     ///   6.4 %);
     /// - no language of its own: the listening thread gives the engine the
     ///   user's language setting, never the model's guess;
-    /// - the name boosted (ADR-0094): a recognizer that writes « Travis »
+    /// - the name boosted (ADR-0245): a recognizer that writes « Travis »
     ///   for « Jarvis » does not wake Jarvis.
     ///
-    /// [ADR-0034]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0034-voice-models.md
+    /// [ADR-0244]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0244-voice.md
     pub const NEMOTRON: Self = Self {
         threads: 2,
         end_silence: Duration::from_millis(800),

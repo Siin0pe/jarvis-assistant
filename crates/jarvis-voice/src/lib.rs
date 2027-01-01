@@ -1,12 +1,12 @@
 //! Jarvis voice and listening.
 //!
 //! The voice chain runs its models through [sherpa-onnx], linked statically
-//! with the ONNX Runtime it ships ([ADR-0025]). The crate holds
+//! with the ONNX Runtime it ships ([ADR-0250]). The crate holds
 //! microphone capture ([`AudioCapture`], 16 kHz mono), the sound
 //! levels for the orb ([`Levels`]), speech detection (a [`SpeechDetector`]
 //! that reads a [`Vad`] in 32 ms frames and keeps the last seconds of audio,
 //! with Silero VAD as the model, v6.3, chosen by its bench
-//! ([ADR-0033]): [`SileroVad`]), the sentence queue of
+//! ([ADR-0244]): [`SileroVad`]), the sentence queue of
 //! speech synthesis ([`Speaker`]) with its voice engine
 //! ([`Voices`], the voices of `models.lock` by language), whose
 //! threads run above other programs ([`ThreadPriority`]), a streaming
@@ -20,7 +20,7 @@
 //! [`VoiceServiceClient`] wires the chain behind the core's `VoiceLink` port,
 //! on the parts [`SystemVoice`] opens; its listening thread runs
 //! the canceller, the recognizer and the lone-answer rule, and gives
-//! `voice.wake` (Jarvis's name in the transcript at rest, ADR-0080),
+//! `voice.wake` (Jarvis's name in the transcript at rest, ADR-0245),
 //! `voice.final` and the barge-in. The listening states are the core's
 //! (`ListenController`), which tells the chain each one through `VoiceLink`.
 //!
@@ -71,8 +71,8 @@
 //! ```
 //!
 //! [sherpa-onnx]: https://github.com/k2-fsa/sherpa-onnx
-//! [ADR-0025]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0025-sherpa-onnx-static-libraries.md
-//! [ADR-0033]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0033-silero-vad-v6.md
+//! [ADR-0250]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0250-development-and-ci.md
+//! [ADR-0244]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0244-voice.md
 
 mod aec;
 mod answer;

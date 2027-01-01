@@ -1,9 +1,9 @@
 //! What the core shows and says, read from its Fluent catalogues
-//! (`texts/<lang>.ftl`, ADR-0175): one function per message, its arguments
+//! (`texts/<lang>.ftl`, ADR-0248): one function per message, its arguments
 //! the message's variables.
 //!
 //! The caller chooses the language: the turn's for what answers a request,
-//! the setting's for the rest (ADR-0082). What only the model reads stays in
+//! the setting's for the rest (ADR-0248). What only the model reads stays in
 //! the code, as do the rules that understand a request or read it aloud.
 
 use std::sync::LazyLock;

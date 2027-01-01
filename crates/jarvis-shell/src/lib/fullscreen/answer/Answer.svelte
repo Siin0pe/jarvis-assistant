@@ -15,7 +15,7 @@
   // the text as it goes on: all of it received, ahead of the voice too. Once
   // the turn is over, a long answer and one with pages read say so by a link.
   // Under the words, a receipt per action done, failed or refused, as soon as
-  // the core sends it (ADR-0132): last in the box, so they stay in view.
+  // the core sends it (ADR-0239): last in the box, so they stay in view.
   import { untrack } from "svelte";
   import type { Clock } from "../../clock";
   import { language } from "../../language.svelte";

@@ -1,6 +1,6 @@
 //! Secrets in the system credential store (spec §6.6): API keys and tokens
 //! never go to disk or to the logs. The store is the Windows Credential
-//! Manager, the Linux Secret Service or the macOS Keychain (ADR-0014).
+//! Manager, the Linux Secret Service or the macOS Keychain (ADR-0234).
 
 pub(crate) mod error;
 pub use self::error::SecretError;
@@ -63,7 +63,7 @@ impl Secrets {
 
     /// Uses the credential store of the system Jarvis runs on: the Windows
     /// Credential Manager, the Linux Secret Service (gnome-keyring or the
-    /// KWallet daemon) or the macOS login Keychain (ADR-0014). The caller
+    /// KWallet daemon) or the macOS login Keychain (ADR-0234). The caller
     /// needs no `cfg`: the store is chosen at compile time.
     ///
     /// There is no file fallback. On Linux, the store connects to the

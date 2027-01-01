@@ -18,10 +18,10 @@
 //! and `docx.edit_file`, as `OOXML` in `ooxml`, on every system and
 //! with no Office. They take a `path`, declared in the manifest so that the
 //! permission gate canonicalizes it and applies the protected folders
-//! (ADR-0065), as `xlsx.read_file`, `xlsx.write_file` and
+//!, as `xlsx.read_file`, `xlsx.write_file` and
 //! `xlsx.write_formula_file` do for an Excel
-//! file (ADR-0119), `pptx.read_file` and `pptx.edit_file` for a `PowerPoint`
-//! one (ADR-0120); `docx.read` and `docx.edit` take a window name and are never
+//! file (ADR-0240), `pptx.read_file` and `pptx.edit_file` for a `PowerPoint`
+//! one (ADR-0240); `docx.read` and `docx.edit` take a window name and are never
 //! given a path to open. The HUD surface is a follow-up.
 
 // What drives an application is used by the Windows implementations alone:
@@ -128,7 +128,7 @@ mod tests {
         }
         // The tools that open a file name it by `path`, declared so that the
         // gate canonicalizes it and applies the protected folders; the others
-        // take a window name, which no gate could canonicalize (ADR-0065).
+        // take a window name, which no gate could canonicalize.
         for name in [
             "docx.read_file",
             "docx.edit_file",

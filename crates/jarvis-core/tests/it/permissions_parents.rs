@@ -1,4 +1,4 @@
-//! A change to a folder that holds a guarded one (ADR-0054):
+//! A change to a folder that holds a guarded one (ADR-0240):
 //! deleting the parent of a protected folder takes it along, so
 //! the call is asked like the protected folder itself; the parent of
 //! Jarvis's data folder is refused with no question. The unit tests of
@@ -17,7 +17,7 @@ use support::{allowing, decide, next_card, ran, setup};
 #[tokio::test]
 async fn a_write_to_the_parent_of_a_protected_folder_is_asked() {
     // The protected folder is /real/secret: deleting /real deletes it too
-    // (ADR-0054). With the tool set to « Toujours », a write judged as a
+    // (ADR-0240). With the tool set to « Toujours », a write judged as a
     // read would run with no card.
     let mut s = setup(
         vec![

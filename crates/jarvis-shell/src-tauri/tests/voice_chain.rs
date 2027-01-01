@@ -1,7 +1,7 @@
 //! The recette of the whole voice chain on files: Jarvis
 //! assembled by the shell, on the real models (echo cancellation, Silero
 //! VAD v6, Nemotron and its endpointer, « Jarvis » found in its transcript
-//! and the look for the name (ADR-0080), the orchestrator, the voice), with a fake llama-server that
+//! and the look for the name (ADR-0245), the orchestrator, the voice), with a fake llama-server that
 //! answers a fixed text. A [`Room`] plays synthetic clips into a fake
 //! microphone at a sound card's pace and renders the voice in real time,
 //! its echo sent back into the microphone.

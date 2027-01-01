@@ -48,7 +48,7 @@ pub(crate) const SLOW_PACE: Duration = Duration::from_millis(50);
 pub(crate) type Answer = fn(&str) -> Vec<String>;
 
 /// The fake launcher: the manager starts it as it would llama-server. It
-/// checks the port is free before launching (ADR-0013), so the test cannot
+/// checks the port is free before launching (ADR-0242), so the test cannot
 /// hold it meanwhile, as llama-server cannot either.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FakeLlama {

@@ -35,7 +35,7 @@ fn every_plugin_manifest_in_the_repository_parses() {
         // The activity names what this repository ships in words.
         for tool in manifest.engine.iter().flat_map(|engine| &engine.tools) {
             assert!(tool.label.is_some(), "{} has no label", tool.name);
-            // What it changes is told once done (ADR-0132).
+            // What it changes is told once done (ADR-0239).
             assert_eq!(
                 tool.receipt.is_some(),
                 tool.effect.changes,
@@ -192,7 +192,7 @@ fn a_look_at_the_screen_declares_no_sentence_to_say() {
 }
 
 /// The images and the course's PDF have a tool that opens them, and no kind
-/// has two (ADR-0126).
+/// has two (ADR-0240).
 #[test]
 fn each_kind_of_attached_file_has_one_tool_that_opens_it() {
     let mut openers = std::collections::BTreeMap::new();

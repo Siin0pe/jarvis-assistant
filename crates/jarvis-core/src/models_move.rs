@@ -1,5 +1,5 @@
 //! The gate a models folder move holds: while it moves, downloads, profile
-//! switches and a recognition change are refused (ADR-0128).
+//! switches and a recognition change are refused (ADR-0243).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 

@@ -1,13 +1,13 @@
-// The « Langue et voix » step's view logic (ADR-0072): the languages
+// The « Langue et voix » step's view logic: the languages
 // the journey offers, the voices `models.lock` lists for the chosen one, the
 // voice the core speaks it with, and the settings change each choice sends.
-// Pure: the step only renders these (ADR-0005).
+// Pure: the step only renders these (ADR-0247).
 
 import type { CoreSettings } from "../protocol/CoreSettings";
 import type { VoiceInfo } from "../protocol/VoiceInfo";
 import { voiceInUse } from "../settings/voice";
 
-/** The languages the journey offers, from the protocol's single declaration (ADR-0175). */
+/** The languages the journey offers, from the protocol's single declaration (ADR-0248). */
 export { LANGUAGES } from "../i18n";
 export { settingsForLanguage } from "../settings/language";
 

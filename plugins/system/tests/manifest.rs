@@ -1,6 +1,6 @@
 //! The manifest is what the permission gate reads: a tool that changes
-//! something declared read-only would never be asked (ADR-0084), and a
-//! folder missing from `paths` would never be checked (ADR-0028).
+//! something declared read-only would never be asked (ADR-0239), and a
+//! folder missing from `paths` would never be checked (ADR-0240).
 
 use jarvis_protocol::{PathLookup, PluginManifest, ToolAsk};
 

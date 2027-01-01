@@ -1,4 +1,4 @@
-//! What the cards of the translated actions share (ADR-0148): what they can
+//! What the cards of the translated actions share (ADR-0238): what they can
 //! show of a text, and how they say a replacement.
 
 use jarvis_protocol::Lang;

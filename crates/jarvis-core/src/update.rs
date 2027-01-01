@@ -1,4 +1,4 @@
-//! The update of Jarvis (spec §6.8, EF-17, ADR-0066): at start, then
+//! The update of Jarvis (spec §6.8, EF-17, ADR-0249): at start, then
 //! every [`CHECK_EVERY`] while `autoUpdateCheck` is on, the [`Updater`] is
 //! asked for a newer version, which downloads in the background and is
 //! verified. It is installed when Jarvis quits, or at once when the user asks

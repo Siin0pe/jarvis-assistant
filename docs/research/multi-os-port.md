@@ -1,7 +1,7 @@
 # Multi-OS port plan (JAR-39)
 
-The port to Linux and macOS is decided: [ADR-0014](../decisions/ADR-0014-windows-linux-macos.md)
-supersedes [ADR-0001](../decisions/ADR-0001-windows-only.md) and keeps its convention for
+The port to Linux and macOS is decided: [ADR-0234](../decisions/ADR-0234-systems.md)
+replaces a Windows-only choice and keeps its convention for
 OS-specific code. JAR-39 starts the port: CI on Linux and macOS and a development bundle per
 system; the Windows-specific parts below are ported by the tickets linked from the ticket. This
 note is the working plan; re-check a lead against its primary source when its ticket starts.
@@ -16,7 +16,7 @@ note is the working plan; re-check a lead against its primary source when its ti
 
 ## What is already cross-platform
 
-Verified against the crates Jarvis uses (see [ADR-0001](../decisions/ADR-0001-windows-only.md) and the
+Verified against the crates Jarvis uses (see [ADR-0234](../decisions/ADR-0234-systems.md) and the
 project specification): Tauri 2, tokio, `jarvis-protocol`, SQLite (`rusqlite` bundled), `rmcp`,
 `llama-server` (llama.cpp), sherpa-onnx, and the spec's fallbacks (OOXML editing, IMAP/SMTP,
 CalDAV/`.ics`). `jarvis-model` is platform-neutral: starting and killing a process per system
@@ -30,7 +30,7 @@ lives in `jarvis-process` (`crates/jarvis-process/src/windows.rs`, `unix.rs`,
 | CLI channel (JAR-11) | Named pipe | Unix domain socket (`std::os::unix::net`) | S | Confirmed: [std docs](https://doc.rust-lang.org/std/os/unix/net/struct.UnixListener.html) |
 | Secrets (JAR-4) | Credential Manager (`windows-native-keyring-store`) | Done by JAR-39: `Secrets::system()` picks the Secret Service (Linux) or the Keychain (macOS); nothing constructs it at startup yet | S | Confirmed: [keyring on docs.rs](https://docs.rs/keyring-lib/latest/keyring/) |
 | Data folder (JAR-4) | `%LOCALAPPDATA%\Jarvis` | Already portable: `dirs::data_local_dir()` gives the XDG folder and `~/Library/Application Support` | S | Confirmed: [XDG spec](https://specifications.freedesktop.org/basedir-spec/latest/), [Apple FNS](https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/MacOSXDirectories/MacOSXDirectories.html) |
-| Protected folders (JAR-8) | `C:\Windows`, `Program Files`… | Done by JAR-122: lists for Linux (FHS) and macOS (System Integrity Protection), [ADR-0028](../decisions/ADR-0028-protected-folders-asked.md) | S | Confirmed: [FHS 3.0](https://refspecs.linuxfoundation.org/FHS_3.0/fhs/index.html), [Apple SIP](https://support.apple.com/102149) |
+| Protected folders (JAR-8) | `C:\Windows`, `Program Files`… | Done by JAR-122: lists for Linux (FHS) and macOS (System Integrity Protection), [ADR-0240](../decisions/ADR-0240-untrusted-data.md) | S | Confirmed: [FHS 3.0](https://refspecs.linuxfoundation.org/FHS_3.0/fhs/index.html), [Apple SIP](https://support.apple.com/102149) |
 | Process kill guarantee (JAR-5) | Job object kills `llama-server` with Jarvis | Done by JAR-49, through `process-wrap`: Linux and macOS start it in its own process group, killed on drop or `kill`, and right after `llama-server` exits so nothing it started survives it (JAR-70); Linux adds `PropagateThreadDeath` (`PR_SET_PDEATHSIG`, `SIGKILL`) from a starting thread that lives as long as Jarvis, since the signal is tied to the thread; macOS has no parent-death signal | M | Confirmed: [man-pages prctl](https://man7.org/linux/man-pages/man2/prctl.2.html); caution: after a crash of Jarvis on macOS, `llama-server` keeps the VRAM until killed manually |
 | Launcher tests (JAR-5) | `cmd`, Windows only | Done by JAR-49: `sh` tests on Linux and macOS (exit code, key, `kill`, whole tree on drop); on Linux, also death with a killed Jarvis and a launching thread that ends | S | repository choice |
 | `llama-server` sidecar (JAR-35) | CUDA build | Linux CUDA/Vulkan, macOS Metal | M | Confirmed: [llama.cpp README](https://github.com/ggml-org/llama.cpp) (build per backend) |
@@ -88,4 +88,4 @@ Primary sources only: [Tauri prerequisites](https://v2.tauri.app/start/prerequis
 [prctl(2)](https://man7.org/linux/man-pages/man2/prctl.2.html),
 [llama.cpp](https://github.com/ggml-org/llama.cpp),
 [tauri-action](https://github.com/tauri-apps/tauri-action), plus the project specification (§1.3,
-ENF-08) and [ADR-0001](../decisions/ADR-0001-windows-only.md).
+ENF-08) and [ADR-0234](../decisions/ADR-0234-systems.md).

@@ -1,4 +1,4 @@
-//! The first-launch journey's key in `config.toml` (ADR-0072): one
+//! The first-launch journey's key in `config.toml`: one
 //! key, written alone, read back; a value that cannot be read stops the
 //! start and names the key.
 

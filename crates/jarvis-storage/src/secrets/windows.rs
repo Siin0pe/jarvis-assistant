@@ -1,4 +1,4 @@
-//! The Windows Credential Manager (ADR-0014).
+//! The Windows Credential Manager (ADR-0234).
 
 use std::sync::Arc;
 

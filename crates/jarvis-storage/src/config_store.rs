@@ -182,7 +182,7 @@ fn write_previous_models_folders(
 }
 
 /// Each component of `path`, folded by the Unicode canonical caseless
-/// match, as the permission gate compares paths (ADR-0028, ADR-0128).
+/// match, as the permission gate compares paths (ADR-0240, ADR-0243).
 fn names(path: &Path) -> Vec<String> {
     path.components()
         .map(|part| fold(&part.as_os_str().to_string_lossy()))

@@ -1,4 +1,4 @@
-//! Build checks for the static sherpa-onnx libraries (ADR-0025).
+//! Build checks for the static sherpa-onnx libraries.
 
 fn main() -> Result<(), String> {
     println!("cargo::rerun-if-changed=build.rs");

@@ -3,7 +3,7 @@ name: Release
 # A tag on a commit of `main` builds the Windows and Linux installers in
 # parallel, verifies them (shipped plugins and embedded voice samples), and
 # then enters the `release` environment once to sign both and publish them
-# together on one of two channels (ADR-0066). `vX.Y.Z` is the live channel: it
+# together on one of two channels (ADR-0249). `vX.Y.Z` is the live channel: it
 # prepares a draft Release that stays a draft until a maintainer reads its
 # notes, and `releases/latest/download/latest.json`, which the updater reads,
 # only sees published Releases that are not pre-release. `vX.Y.Z-beta.N` is the
@@ -150,7 +150,7 @@ jobs:
         run: npm ci
 
       # The application links jarvis-voice, whose build script needs the
-      # checked sherpa-onnx libraries (ADR-0025), and on Windows the ONNX
+      # checked sherpa-onnx libraries, and on Windows the ONNX
       # Runtime DLL its bundle carries.
       - name: Prepare sherpa-onnx
         uses: ./.github/actions/sherpa-onnx
@@ -183,19 +183,19 @@ jobs:
             writeFileSync(process.env.GITHUB_ENV, `UPDATER_CONFIG=${path}\n`, { flag: "a" });
           '
 
-      # The model server the installer ships (ADR-0070): the CUDA
+      # The model server the installer ships (ADR-0242): the CUDA
       # build of llama.cpp at a pinned tag, the NVIDIA runtime files it
-      # loads and the Vulkan backend for the other cards (ADR-0125), each
+      # loads and the Vulkan backend for the other cards (ADR-0242), each
       # archive checked by SHA-256. They become a Tauri sidecar and
       # resources of the Windows installer through the same `--config` file as
       # the updater: `tauri.conf.json` names none, so the CI builds of a pull
       # request, which have no such file, still build. The Linux AppImage ships
-      # no model server yet (ADR-0070).
+      # no model server yet (ADR-0242).
       - name: Prepare llama-server
         if: runner.os == 'Windows'
         run: node .github/scripts/llama-server.mjs "${{ runner.temp }}/llama-server" crates/jarvis-shell/src-tauri "$UPDATER_CONFIG"
 
-      # The plugins the installer ships (ADR-0077): their MCP servers
+      # The plugins the installer ships (ADR-0240): their MCP servers
       # built in release for the installer's target, then staged as sidecars,
       # and their folders (manifest, skills) as resources under `plugins/`,
       # through the same `--config` file. After the model server's step: the
@@ -203,7 +203,7 @@ jobs:
       - name: Build the shipped plugins
         env:
           # Fills the Outlook plugin's account client id at staging; without
-          # it the plugin is left out of the installer (ADR-0189).
+          # it the plugin is left out of the installer (ADR-0238).
           JARVIS_MICROSOFT_CLIENT_ID: ${{ secrets.JARVIS_MICROSOFT_CLIENT_ID }}
           JARVIS_GOOGLE_CLIENT_ID: ${{ secrets.JARVIS_GOOGLE_CLIENT_ID }}
         run: |
@@ -219,9 +219,9 @@ jobs:
       - name: Build the installer
         env:
           # Compiled into the build (`jarvis-protocol`), and the default of the
-          # `updateChannel` setting (ADR-0066).
+          # `updateChannel` setting (ADR-0249).
           JARVIS_UPDATE_CHANNEL: ${{ needs.check.outputs.channel }}
-          # Jarvis's own Google client (ADR-0121): Google forbids it in
+          # Jarvis's own Google client (ADR-0238): Google forbids it in
           # public code. Without it the build works, but links no Google
           # account.
           JARVIS_GOOGLE_CLIENT_ID: ${{ secrets.JARVIS_GOOGLE_CLIENT_ID }}
@@ -231,7 +231,7 @@ jobs:
 
       # What was built, not the configuration: the installer is listed before
       # it can reach `publish`, so a missing plugin stops the workflow before
-      # any Release exists (ADR-0077).
+      # any Release exists (ADR-0240).
       - name: Check that the installer holds the shipped plugins
         env:
           BUNDLE: ${{ matrix.bundle }}

@@ -1,11 +1,11 @@
-//! The services Jarvis knows of (ADR-0187): the catalogue's MCP servers and
+//! The services Jarvis knows of (ADR-0238): the catalogue's MCP servers and
 //! the official registry services whose domain Jarvis checks.
 //!
 //! These are plain values, never sent on the wire (no `Serialize`, no
 //! `Deserialize`, no `Default`): `jarvis-plugins` provides them, the shell
 //! shares one value between `ConnectionHost`, `ServerSearch` and
 //! `PermissionGate`, and the core reads them without holding provider data
-//! itself (ADR-0023).
+//! itself (ADR-0235).
 
 use super::address::ConnectionUrl;
 use super::catalogue::CatalogueEntry;
@@ -20,10 +20,10 @@ use crate::tool::{Localized, ToolLabel};
 pub struct KnownServer {
     /// The server as `connection.catalogue` offers it.
     pub entry: CatalogueEntry,
-    /// Its previous address (ADR-0104), which a recorded connection may hold
+    /// Its previous address (ADR-0238), which a recorded connection may hold
     /// and [`KnownServices::moved`] updates to `entry.url`.
     pub before: Option<ConnectionUrl>,
-    /// The request the full screen offers at rest for this server (ADR-0167).
+    /// The request the full screen offers at rest for this server (ADR-0247).
     pub suggestion: Option<KnownSuggestion>,
     /// The tools of the service whose words and effect Jarvis knows.
     pub tools: Vec<KnownTool>,
@@ -52,7 +52,7 @@ pub struct KnownTool {
 
 /// The rule of a catalogue service's id arguments: those ending in `Id`,
 /// except the fixed ones its declaration names, must come from a tool result
-/// (ADR-0112).
+/// (ADR-0239).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KnownIds {
     /// Whether the rule applies to this service.
@@ -73,7 +73,7 @@ pub struct KnownSuggestion {
 }
 
 /// A service whose official MCP registry entry and serving domain Jarvis
-/// knows (ADR-0140).
+/// knows (ADR-0238).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OfficialService {
     /// The names a user gives it, lowercase.
@@ -103,7 +103,7 @@ impl OfficialService {
 }
 
 /// The catalogue servers and official registry services Jarvis knows
-/// (ADR-0187).
+/// (ADR-0238).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KnownServices {
     /// The catalogue servers, in the order `connection.catalogue` offers them.

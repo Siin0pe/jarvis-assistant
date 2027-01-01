@@ -1,5 +1,5 @@
 //! Actions on open windows: placing, minimizing all, and asking one to close
-//! (ADR-0149). No answer ever repeats a window's title or application name,
+//! (ADR-0235). No answer ever repeats a window's title or application name,
 //! since titles come from untrusted web pages or e-mails.
 
 use jarvis_desktop::{Arrangement, CloseOutcome, DesktopError, Place, Window, open_windows};
@@ -244,7 +244,7 @@ mod tests {
     #[test]
     fn a_window_under_a_dialog_is_not_said_to_have_been_asked() {
         let list = || Ok(vec![window(20, "winword", ON_SCREEN)]);
-        // An error: a success would have a receipt (ADR-0132).
+        // An error: a success would have a receipt (ADR-0239).
         let blocked = close_with("w20", list, |_| Ok(CloseOutcome::Blocked)).unwrap_err();
         let answer = blocked.to_string();
         assert!(answer.starts_with("Nothing was sent"), "{answer}");

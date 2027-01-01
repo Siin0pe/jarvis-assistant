@@ -1,6 +1,6 @@
 //! The models folder for the first-launch journey: the folder in use, and a
-//! choice of another one checked and recorded before any download (ADR-0128,
-//! ADR-0129). Path derivation, symbolic link checks, overlap with the folder
+//! choice of another one checked and recorded before any download (ADR-0243,
+//! ADR-0243). Path derivation, symbolic link checks, overlap with the folder
 //! in use and guarded folders go through [`jarvis_models::check_destination`];
 //! the shell adds the first-launch requirements (existing folder, free space
 //! for the catalogue and writability).

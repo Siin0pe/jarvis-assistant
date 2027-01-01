@@ -1,6 +1,6 @@
 # Jarvis's Google plugin: Gmail, Calendar, Drive, Docs, Sheets and Slides,
 # through Google's MCP servers with the accounts linked in Connexions. The
-# core keeps the long token (ADR-0121) and lends a short token at each call
+# core keeps the long token (ADR-0238) and lends a short token at each call
 # in `_meta["jarvis/accounts"]`; the official client id is filled when the
 # plugin is staged or packaged, and its secret stays in the official build.
 # Off by default. The card of a change is prepared by the server

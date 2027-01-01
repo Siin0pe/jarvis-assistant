@@ -69,7 +69,7 @@ pub enum VoiceSetupError {
     /// `.safetensors` file of the voice besides `model.safetensors`.
     #[error("{} must hold exactly one voice state (.safetensors) besides model.safetensors", .0.display())]
     VoiceState(PathBuf),
-    /// Pocket TTS's model code refused the voice's files (ADR-0042).
+    /// Pocket TTS's model code refused the voice's files (ADR-0244).
     #[error("cannot load the voice {id:?}: {reason}")]
     Model {
         /// The voice.
@@ -211,7 +211,7 @@ mod tests {
         use jarvis_models::ManifestVoiceModels;
         use jarvis_protocol::VoiceModels as _;
 
-        // ADR-0042: Pocket TTS is each language's default voice.
+        // ADR-0244: Pocket TTS is each language's default voice.
         let specs = ManifestVoiceModels::bundled("/models").voices().unwrap();
         let catalog = VoiceCatalog::from_specs(specs);
         let chosen = catalog.choose(&BTreeMap::new()).unwrap();

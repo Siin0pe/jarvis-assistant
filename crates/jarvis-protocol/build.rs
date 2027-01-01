@@ -2,12 +2,12 @@
 //! locally as in CI, when one of these AGENTS.md rules is broken.
 //!
 //! 1. **`camelCase` on the wire.** The HUD's TypeScript is generated from
-//!    the serde attributes (ADR-0006), so a type that forgets
+//!    the serde attributes (ADR-0247), so a type that forgets
 //!    `#[serde(rename_all = "camelCase")]` would leak a `snake_case` field
 //!    into JSON and TypeScript.
 //! 2. **`deny_unknown_fields` on every type read with named fields.** Input
 //!    from the model, the webview, a plugin or a file is parsed into types
-//!    that refuse a field they do not know (ADR-0007).
+//!    that refuse a field they do not know (ADR-0239).
 //! 3. **No `#[serde(default)]` outside the plugin manifest.** A default
 //!    filled by serde lets a message that leaves a field out reset it
 //!    silently: the defaults of a file are

@@ -1,6 +1,6 @@
 // What every plugin window needs beside its own files: the page's side of the
-// function window's contract (ADR-0093, ADR-0110) and of its words, each with
-// one source under the HUD; Fluent, from npm, which reads them (ADR-0175);
+// function window's contract (ADR-0237) and of its words, each with
+// one source under the HUD; Fluent, from npm, which reads them (ADR-0248);
 // and `texts.js`, the plugin's catalogues as the module the shell serves.
 // The copies are ignored by git and written at packaging and before `dev`,
 // `check` and `test`. Run alone to refresh them:

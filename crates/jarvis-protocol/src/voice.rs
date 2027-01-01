@@ -48,7 +48,7 @@ pub enum VoiceMode {
 /// Language of a request or an answer (EF-03).
 ///
 /// `ALL` is the single list of languages the HUD reads, in the order it offers
-/// them (ADR-0175).
+/// them (ADR-0248).
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS, WireName,
 )]
@@ -63,7 +63,7 @@ pub enum Lang {
 }
 
 /// The speech recognition model the user chooses (« Modèle de
-/// reconnaissance », ADR-0100). Nemotron 3.5 ASR Streaming always follows
+/// reconnaissance », ADR-0244). Nemotron 3.5 ASR Streaming always follows
 /// the microphone: it ends each utterance, hears « Jarvis » and lets the
 /// user cut Jarvis. The medium and heavy models add a second pass: once a
 /// request has ended, an offline model transcribes its audio again, more
@@ -204,7 +204,7 @@ pub enum VoiceEvent {
         /// The language it was said in.
         lang: Lang,
         /// Start of its first speech, in milliseconds since the Unix epoch:
-        /// a « oui » begun before a card asked is not for it (ADR-0157).
+        /// a « oui » begun before a card asked is not for it (ADR-0251).
         /// `None` when it opened on Jarvis's own voice: when the user began
         /// is not known.
         speech_start_ms: Option<crate::Timestamp>,

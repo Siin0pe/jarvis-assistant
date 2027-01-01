@@ -27,7 +27,7 @@ use crate::names::NotesTool;
 
 mod tools;
 
-/// The most notes one listing gives, proposed (ADR-0139).
+/// The most notes one listing gives, proposed (ADR-0237).
 const MAX_LISTED: usize = 50;
 
 struct Inner {
@@ -248,7 +248,7 @@ impl ServerHandler for NotesServer {
 }
 
 /// A successful result, with the names of the notes it lists in `_meta`
-/// (ADR-0112).
+/// (ADR-0239).
 fn answered(text: String, names: BTreeMap<String, String>) -> CallToolResponse {
     let mut result = CallToolResult::success(vec![ContentBlock::text(text)]);
     if !names.is_empty() {

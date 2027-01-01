@@ -1,4 +1,4 @@
-//! The free space of the disk a download goes to (ADR-0071): the
+//! The free space of the disk a download goes to (ADR-0243): the
 //! installer refuses a model that cannot fit before it fetches a byte,
 //! rather than fail after gigabytes with a disk full.
 

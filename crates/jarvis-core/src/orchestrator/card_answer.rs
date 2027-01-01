@@ -1,6 +1,6 @@
 //! The card the running turn waits on, answered in words said aloud
-//! (ADR-0106, ADR-0157). Only an exact « oui » or « non » answers it; any
-//! other phrase closes it as a request (ADR-0190).
+//! (ADR-0251). Only an exact « oui » or « non » answers it; any
+//! other phrase closes it as a request (ADR-0251).
 
 use jarvis_protocol::{ToolPlan, UserDecision};
 
@@ -22,10 +22,10 @@ const NOT_SHOWN: &str = " (arguments not shown: never guess them)";
 
 /// What the model reads with a request that closes the card of `plan`:
 /// [`CARD_LEFT`], then the calls that asked. `None` for a plan that follows
-/// text from outside (ADR-0030): made again in a turn that read none of it,
+/// text from outside (ADR-0240): made again in a turn that read none of it,
 /// a step could run without the card it had. A call's arguments are left out
-/// past [`MAX_ARGUMENTS`] in all, or when they hold an « @ » (ADR-0190); an
-/// address read here would give none (ADR-0221).
+/// past [`MAX_ARGUMENTS`] in all, or when they hold an « @ » (ADR-0251); an
+/// address read here would give none (ADR-0240).
 fn card_left(plan: &ToolPlan) -> Option<String> {
     if !plan.untrusted_sources.is_empty() {
         return None;
@@ -65,7 +65,7 @@ impl Orchestrator {
     }
 
     /// What tells the user that their words did not accept the open card: to
-    /// say it again, or, when it takes no « oui » by voice (ADR-0156), to
+    /// say it again, or, when it takes no « oui » by voice (ADR-0251), to
     /// answer on screen, as saying it again would do nothing.
     pub(super) fn not_taken(&self) -> Confirmation {
         let on_screen = self

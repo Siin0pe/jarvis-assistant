@@ -1,5 +1,5 @@
 //! Kyutai's Pocket TTS through Kyutai's own model code (`vendor/pocket-tts`
-//! on the xn-ptts fork, ADR-0042), behind the queue's [`TtsEngine`]: the
+//! on the xn-ptts fork, ADR-0244), behind the queue's [`TtsEngine`]: the
 //! bench's adapter. Unlike sherpa-onnx 2.0.3, it loads Kyutai's predefined
 //! voices, which are states of the model after the voice's recording, so no
 //! recording is read again at each sentence.
@@ -33,7 +33,7 @@ pub enum Precision {
 }
 
 impl Precision {
-    /// ADR-0042: int8 only where it is faster, on a processor with AVX2 and
+    /// ADR-0244: int8 only where it is faster, on a processor with AVX2 and
     /// FMA and a build whose int8 kernels use them. xn picks those
     /// kernels when it is compiled, so a build without AVX2 has slow ones
     /// even on a processor with it. On aarch64, NEON is always there.

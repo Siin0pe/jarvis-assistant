@@ -1,5 +1,5 @@
 // What « Fonctions » shows of each connection to a service online
-// (ADR-0102): its state, why the core refused a command, its tools as the
+// (ADR-0238): its state, why the core refused a command, its tools as the
 // permission table reads them, and what its server says of its sign-in.
 // Pure: the section and the window that adds one only render these.
 
@@ -146,7 +146,7 @@ export function connectionTools(state: ConnectionState): ToolPolicy[] {
 /**
  * How many of a connection's tools the model may be given before the page
  * warns (proposed): the range of 30 to 50 tools past which a model picks its
- * tool less well, in Anthropic's tool search documentation (ADR-0111).
+ * tool less well, in Anthropic's tool search documentation (ADR-0236).
  */
 export const MANY_TOOLS = 40;
 

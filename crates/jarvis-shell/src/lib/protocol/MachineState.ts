@@ -46,6 +46,6 @@ proposedProfile: ModelProfileId | null,
 belowSmallestTier: boolean, 
 /**
  * The recognition model the journey recommends for the processor,
- * preselected on a first launch (ADR-0114).
+ * preselected on a first launch (ADR-0243).
  */
 recommendedRecognition: RecognitionModel, };

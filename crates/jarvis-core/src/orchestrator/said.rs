@@ -15,7 +15,7 @@ pub(super) struct Said {
     turn_id: Option<TurnId>,
     ends: Vec<u32>,
     /// The plans of that turn whose question was said to its end, and when
-    /// it ended: a spoken « oui » answers a card the user heard (ADR-0106).
+    /// it ended: a spoken « oui » answers a card the user heard (ADR-0251).
     heard: Vec<(PlanId, Timestamp)>,
     /// The last question of that turn Jarvis stopped asking.
     stopped: Option<Stopped>,
@@ -166,7 +166,7 @@ impl Said {
     }
 
     /// The voice is stopped at `now`: the user does not hear the question
-    /// still being said, or still to come, whole (ADR-0106). Each stop counts:
+    /// still being said, or still to come, whole (ADR-0251). Each stop counts:
     /// after one, his words may still sound, and be cut again.
     pub(super) fn question_cut(&mut self, now: Timestamp) {
         if let Some(question) = &mut self.question {

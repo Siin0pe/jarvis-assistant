@@ -79,7 +79,7 @@ pub trait SttEngine {
     fn cancel_short(&mut self);
 
     /// Transcribes `audio`, a whole utterance that has ended, again with a
-    /// second, more accurate model, in `lang` (ADR-0100). `None` when the
+    /// second, more accurate model, in `lang` (ADR-0244). `None` when the
     /// engine has no second pass, or the second pass heard no word: the
     /// stream's text stands.
     fn retranscribe(&mut self, _audio: &[f32], _lang: Lang) -> Option<String> {

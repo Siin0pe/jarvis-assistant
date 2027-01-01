@@ -1,6 +1,6 @@
 //! The real parts of the voice chain: the voices and the speech detector
 //! of `models.lock`, installed under the models folder (`<data>/models/` or
-//! the chosen one, ADR-0128), the system's
+//! the chosen one, ADR-0243), the system's
 //! loudspeaker and microphones, or other devices (a file, for the end-to-end
 //! test of the whole chain on a machine without sound).
 
@@ -108,12 +108,12 @@ impl VoiceParts for SystemVoice {
         Ok(ListeningParts {
             audio: Arc::clone(&self.audio),
             vad: Box::new(SileroVad::open(&model, &vad_settings())?),
-            // Nemotron (ADR-0034), loaded on the listening thread, which it
-            // raises (ADR-0035); it also hears Jarvis's name at rest
-            // (ADR-0080). A model not
+            // Nemotron (ADR-0244), loaded on the listening thread, which it
+            // raises (ADR-0244); it also hears Jarvis's name at rest
+            // (ADR-0245). A model not
             // installed leaves the requests typed and only the shortcut
             // wakes Jarvis, with a warning. The medium and heavy models add
-            // their second pass (ADR-0100).
+            // their second pass (ADR-0244).
             recognizer: Some(Box::new(move || {
                 let stream = StreamingTransducer::load(&models_dir, &SystemPriority)?;
                 Ok(match SecondPass::load(&second_dir, recognition)? {

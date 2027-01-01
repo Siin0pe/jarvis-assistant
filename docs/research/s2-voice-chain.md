@@ -1,14 +1,14 @@
 # Spike S2: the voice chain on the reference machine (JAR-42)
 
-Summary report of the S2 spike, written by JAR-88 from the benches of JAR-84 (speech detection), JAR-85 (speech recognition) and JAR-86 (speech synthesis). No new measure was taken for this page: every number comes from [vad-bench.md](vad-bench.md), [stt-bench.md](stt-bench.md), [ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md) and [ADR-0033](../decisions/ADR-0033-silero-vad-v6.md), measured on 5 and 6 December 2026. The decisions it led to are listed in [The chain measured](#the-chain-measured).
+Summary report of the S2 spike, written by JAR-88 from the benches of JAR-84 (speech detection), JAR-85 (speech recognition) and JAR-86 (speech synthesis). No new measure was taken for this page: every number comes from [vad-bench.md](vad-bench.md), [stt-bench.md](stt-bench.md), measured on 5 and 6 December 2026. The decisions it led to are listed in [The chain measured](#the-chain-measured).
 
-The wake is decided by [ADR-0080](../decisions/ADR-0080-wake-by-transcript.md): the name read in Nemotron's transcript. The end-to-end first word is not answered here: see [Left out](#left-out). The CPU at rest of the chain and the voice stop were measured afterwards: [JAR-87](#the-chain-at-rest-and-the-voice-stop-jar-87-measured-6-december-2026).
+The wake is decided by [ADR-0245](../decisions/ADR-0245-listening.md): the name read in Nemotron's transcript. The end-to-end first word is not answered here: see [Left out](#left-out). The CPU at rest of the chain and the voice stop were measured afterwards: [JAR-87](#the-chain-at-rest-and-the-voice-stop-jar-87-measured-6-december-2026).
 
 ## The chain measured
 
-The models this spike measured are decided: speech detection by [ADR-0033](../decisions/ADR-0033-silero-vad-v6.md), speech recognition and the voice threads' priority by [ADR-0034](../decisions/ADR-0034-voice-models.md), the voices by [ADR-0042](../decisions/ADR-0042-pocket-tts-voices.md) (which replaces the French voice measured here, Coqui VITS CSS10). The wake, the name read in Nemotron's transcript, by [ADR-0080](../decisions/ADR-0080-wake-by-transcript.md).
+The models this spike measured are decided: speech detection by [ADR-0244](../decisions/ADR-0244-voice.md), speech recognition and the voice threads' priority by [ADR-0244](../decisions/ADR-0244-voice.md), the voices by [ADR-0244](../decisions/ADR-0244-voice.md) (which replaces the French voice measured here, Coqui VITS CSS10). The wake, the name read in Nemotron's transcript, by [ADR-0245](../decisions/ADR-0245-listening.md).
 
-Every stage measured runs through sherpa-onnx 2.0.3, linked statically ([ADR-0025](../decisions/ADR-0025-sherpa-onnx-static-libraries.md)).
+Every stage measured runs through sherpa-onnx 2.0.3, linked statically.
 
 ## Machine, versions and method
 
@@ -55,7 +55,7 @@ At equal priority under load no model measured keeps up with real time; with the
 | Pocket TTS int8, English | 768 ms, real-time factor 1.21 | 1,661 ms | | 21.5 % |
 | Piper (reference, needs a GPL phonemizer) | 429 ms | 857 ms | | |
 
-Pocket TTS, the first candidate, is slower than real time on this machine and is rejected (ADR-0032).
+Pocket TTS, the first candidate, is slower than real time on this machine and is rejected.
 
 ### The voice threads' priority
 
@@ -67,7 +67,7 @@ The priority of the voice threads above the other applications is what makes the
 | Synthesis, first sound median (Coqui, French) | 377 ms | 145 ms |
 | Detection, p99 per frame (Silero v6) | 3.27 ms | 0.90 ms |
 
-The bench's gap, nice 0 against nice 10, is a CFS weight ratio of about 9 to 1 (1,024 to 110); a Linux thread raised to nice -1 gets about 1.25 to 1, and Windows' `THREAD_PRIORITY_ABOVE_NORMAL` is one level of strict priority, which preempts normal threads. With 3 recognition threads instead of 2, at equal priority, Nemotron did no better (RTF 1.99 against 1.92, with a replay of 2.5 s after silence): the 4 load processes take the cores whatever the count. JAR-96 and JAR-99 raise the priority, per system behind a trait (ADR-0014).
+The bench's gap, nice 0 against nice 10, is a CFS weight ratio of about 9 to 1 (1,024 to 110); a Linux thread raised to nice -1 gets about 1.25 to 1, and Windows' `THREAD_PRIORITY_ABOVE_NORMAL` is one level of strict priority, which preempts normal threads. With 3 recognition threads instead of 2, at equal priority, Nemotron did no better (RTF 1.99 against 1.92, with a replay of 2.5 s after silence): the 4 load processes take the cores whatever the count. JAR-96 and JAR-99 raise the priority, per system behind a trait (ADR-0234).
 
 What each system allows an ordinary user (not measured here, from the systems' documentation):
 
@@ -91,7 +91,7 @@ llama-server runs on the CPU too on a machine without GPU, and generates the ans
 
 ## The gap with ENF-01
 
-ENF-01 asks that the first word be heard less than 1.5 s after the end of speech (median), 3 s at the 90th percentile; the announcement « Je vais… » counts as a first word (ADR-0010).
+ENF-01 asks that the first word be heard less than 1.5 s after the end of speech (median), 3 s at the 90th percentile; the announcement « Je vais… » counts as a first word (ADR-0239).
 
 The voice chain alone, without the language model, already takes more than 1.5 s at the median:
 
@@ -120,7 +120,7 @@ Even with leads 1 to 3 together, the chain leaves about 0 to 0.2 s for the langu
 
 ## The English voice
 
-No English voice measured by this spike is fast, intelligible and free of a GPL phonemizer on this machine. The options it left open (ADR-0032):
+No English voice measured by this spike is fast, intelligible and free of a GPL phonemizer on this machine. The options it left open:
 
 | Option | First sound, rest / voice above | WER | License | Cost |
 |---|---|---|---|---|
@@ -130,7 +130,7 @@ No English voice measured by this spike is fast, intelligible and free of a GPL 
 
 Supertonic at 2 or 4 steps is faster but loses half or a sixth of the words (WER 52 % and 11 to 17 %).
 
-Supertonic 3 was then set aside after listening. JAR-123 measured another voice, Kokoro-7M-Distill with Misaki's lexicon (Apache-2.0, WER 0.5 %, first sound close to the French voice's): [english-voice.md](english-voice.md). Jarvis speaks English with Kyutai's Pocket TTS ([ADR-0042](../decisions/ADR-0042-pocket-tts-voices.md)).
+Supertonic 3 was then set aside after listening. JAR-123 measured another voice, Kokoro-7M-Distill with Misaki's lexicon (Apache-2.0, WER 0.5 %, first sound close to the French voice's): [english-voice.md](english-voice.md). Jarvis speaks English with Kyutai's Pocket TTS ([ADR-0244](../decisions/ADR-0244-voice.md)).
 
 ## Left out
 
@@ -140,16 +140,16 @@ Supertonic 3 was then set aside after listening. JAR-123 measured another voice,
 
 ## The chain at rest and the voice stop (JAR-87, measured 6 December 2026)
 
-Measured by JAR-87 on the reference machine, after this report was first written: questions 4 and 5 of JAR-42, on a prototype that links capture, speech detection, the wake word and playback (`jarvis-bench chain`). Jarvis must work on the i5-3470 but is judged on larger machines ([ADR-0042](../decisions/ADR-0042-pocket-tts-voices.md)): the numbers below are **estimates on the reference machine**, never a verdict on ENF-02 or §6.1.
+Measured by JAR-87 on the reference machine, after this report was first written: questions 4 and 5 of JAR-42, on a prototype that links capture, speech detection, the wake word and playback (`jarvis-bench chain`). Jarvis must work on the i5-3470 but is judged on larger machines ([ADR-0244](../decisions/ADR-0244-voice.md)): the numbers below are **estimates on the reference machine**, never a verdict on ENF-02 or §6.1.
 
 ### Method
 
 - **No sound device on the machine.** The microphone is a 16 kHz recording brought to 48 kHz and played in a loop by a thread that delivers 10 ms of audio every 10 ms (WASAPI's default shared-mode period), through `jarvis-voice`'s `AudioBackend` port: `AudioCapture` runs as Jarvis runs it (lock-free ring, mono mix, rubato resampling to 16 kHz). The loudspeaker is a paced device: `Speaker` plays into a 20 ms buffer (two periods) that a thread renders 10 ms at a time, and the delay of a stop runs from the call to `Speaker::stop` to the end of the last non-zero sample rendered. The buffer is not flushed on a stop, so what it holds still plays, as on a device that is not flushed; the device's own latency after it is not modelled.
-- **Speech detection**: Silero VAD v6.3 through `SileroVad` and `SpeechDetector`, with [ADR-0033](../decisions/ADR-0033-silero-vad-v6.md)'s settings (threshold 0.5, `min_speech` 250 ms, `min_silence` 500 ms, `max_speech` 20 s, 1 thread, `pre_speech` 1.2 s).
-- **Wake word**: sherpa-onnx 2.0.3's `KeywordSpotter` with the `kws-zipformer-gigaspeech-3.3m` model (int8, 1 thread, sherpa-onnx's default thresholds), listening for « HEY JARVIS » written as `▁HE Y ▁JA R VI S`: a segmentation built by hand from the model's tokens, as no SentencePiece tool was at hand, so how well it hears the word is not measured here (JAR-91 does). openWakeWord's « hey jarvis » needs `ort`, only published as release candidates that ADR-0008 refuses; it was not measured, not even as a local reference (no ONNX Runtime for Python on the machine). The spotter was checked on its own test file: « LIGHT UP » heard once per loop.
+- **Speech detection**: Silero VAD v6.3 through `SileroVad` and `SpeechDetector`, with [ADR-0244](../decisions/ADR-0244-voice.md)'s settings (threshold 0.5, `min_speech` 250 ms, `min_silence` 500 ms, `max_speech` 20 s, 1 thread, `pre_speech` 1.2 s).
+- **Wake word**: sherpa-onnx 2.0.3's `KeywordSpotter` with the `kws-zipformer-gigaspeech-3.3m` model (int8, 1 thread, sherpa-onnx's default thresholds), listening for « HEY JARVIS » written as `▁HE Y ▁JA R VI S`: a segmentation built by hand from the model's tokens, as no SentencePiece tool was at hand, so how well it hears the word is not measured here (JAR-91 does). openWakeWord's « hey jarvis » needs `ort`, only published as release candidates that ADR-0250 refuses; it was not measured, not even as a local reference (no ONNX Runtime for Python on the machine). The spotter was checked on its own test file: « LIGHT UP » heard once per loop.
 - **Loop**: one thread reads the capture every 32 ms (one detector frame), gives every sample to the detector and to the wake word, and times each stage. A variant gives the wake word only the audio of detected speech, the 1.2 s kept before its start included (`--gate speech`).
 - **CPU**: the bench process, read by `sysinfo` every second once the models are loaded, in % of one logical core (the machine has 4); its own sampler and the microphone thread included.
-- **Voice**: Coqui VITS CSS10 (French, 2 threads, [ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md)), the 10 French answers of `corpus/tts`, each stopped once between 0.3 and 3 s after its first sound, 100 stops per load.
+- **Voice**: Coqui VITS CSS10 (French, 2 threads), the 10 French answers of `corpus/tts`, each stopped once between 0.3 and 3 s after its first sound, 100 stops per load.
 - **Loads**: at rest; `stress-ng --cpu 4` (equal priority); `nice -n 10 stress-ng --cpu 4` (voice above). One measure at a time under the bench lock, no compilation running (checked with `pgrep -x rustc`, `cargo` and `cargo-nextest` before each measure and every 15 s during it). « At rest » is the shared machine: other workers' processes kept it at 42 to 57 % CPU on average, outside the bench; a file search ran during the first minute of the 10 min measure.
 - Reports: `jarvis-bench chain idle` and `chain stop`, JSON and Markdown, in `/root/.local/share/jarvis-bench/reports/jar-87` (first series) and `jar-87-v2` (after the review) on the reference machine.
 
@@ -189,8 +189,8 @@ What it estimates: the queue and its stop leave the device's buffers as the main
 
 ### Proposed for the next records
 
-ADR-0034 is accepted; these are proposals for the tickets that wire the chain, not changes to it:
+ADR-0244 is accepted; these are proposals for the tickets that wire the chain, not changes to it:
 
-1. **Wake (JAR-91)**: listen behind the speech detector (`--gate speech`), which costs only the detector's CPU when nobody speaks; [ADR-0080](../decisions/ADR-0080-wake-by-transcript.md) reads the name in Nemotron's transcript of the detected speech.
+1. **Wake (JAR-91)**: listen behind the speech detector (`--gate speech`), which costs only the detector's CPU when nobody speaks; [ADR-0245](../decisions/ADR-0245-listening.md) reads the name in Nemotron's transcript of the detected speech.
 2. **Audio output (JAR-99's follow-up, the real device)**: keep the buffer between `AudioOutput::play` and the device small, about two periods (20 ms here), or flush it on a stop: the stop's delay is mostly that buffer.
 3. **ENF-02**: say whether « CPU < 3 % » is of one core or of the machine, and on which machine: the chain is 6.8 % of one i5-3470 core and 1.7 % of the machine.

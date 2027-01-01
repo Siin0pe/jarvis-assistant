@@ -168,7 +168,7 @@ fn to_tool(spec: ToolSpec) -> Tool {
 }
 
 /// A successful result, with the names of the objects it lists in `_meta`
-/// (ADR-0112).
+/// (ADR-0239).
 fn answered(done: Done) -> CallToolResponse {
     let mut result = CallToolResult::success(vec![ContentBlock::text(done.text)]);
     if let Some(names) = done.names.filter(|names| !names.is_empty()) {

@@ -14,7 +14,7 @@ use crate::bin::{self, Recycled};
 use crate::error::FilesError;
 use crate::path::{TEXT_MAX_BYTES, absolute, found, free_for, name, text};
 
-// One module per system (ADR-0014): the rights a new file gets.
+// One module per system (ADR-0234): the rights a new file gets.
 #[cfg(unix)]
 mod unix;
 #[cfg(unix)]
@@ -43,7 +43,7 @@ const LONG_BYTES: usize = 2_000;
 /// A file that is not small UTF-8 text is left alone: its change could not
 /// be shown, nor undone. So is a long one that would lose more than half of
 /// its text: a model given a part of a file, or a few sentences of it, writes
-/// that part back as the whole (ADR-0179).
+/// that part back as the whole (ADR-0236).
 ///
 /// # Errors
 ///
@@ -154,7 +154,7 @@ pub fn move_to(from: &str, to: &str) -> Result<String, FilesError> {
 
 /// Deletes one file or one empty folder for good. A folder that holds
 /// something goes to the recycle bin with its content, and only
-/// `with_content`: the gate says so when the user approved it (ADR-0130),
+/// `with_content`: the gate says so when the user approved it (ADR-0239),
 /// and a folder filled since is left as it is.
 ///
 /// # Errors

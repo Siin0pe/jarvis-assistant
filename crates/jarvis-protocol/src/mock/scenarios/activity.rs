@@ -19,7 +19,7 @@ use crate::turn::{LatencyStats, TurnStatus};
 use super::script::{tool_call, tool_result};
 use super::states::spoken_request;
 
-/// Read-only steps run without a plan (ADR-0010); the command is announced,
+/// Read-only steps run without a plan (ADR-0239); the command is announced,
 /// asked on a card, allowed once, then run.
 #[must_use]
 pub fn activity_turn() -> Vec<EventEnvelope> {
@@ -169,7 +169,7 @@ fn card(call: ToolCall) -> ToolPlan {
             needs_validation: true,
             value: None,
             folder: None,
-            // A system command is never allowed for good (ADR-0028).
+            // A system command is never allowed for good (ADR-0240).
             always: AlwaysOffer::Never,
             connection: None,
         }],

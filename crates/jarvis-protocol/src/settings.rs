@@ -66,7 +66,7 @@ pub struct CoreSettings {
     pub language: Lang,
     /// Silence after a wake by the shortcut or on screen before listening
     /// goes back to rest (§6.1), 8 000 by default. A wake by « Jarvis »
-    /// comes with its request (ADR-0197).
+    /// comes with its request (ADR-0245).
     pub idle_timeout_ms: crate::Millis,
     /// Silence before an active conversation pauses by itself (EF-28),
     /// 60 000 by default.
@@ -75,11 +75,11 @@ pub struct CoreSettings {
     /// it keeps listening without the wake word, 20 000 by default.
     pub follow_up_ms: crate::Millis,
     /// Saying « Jarvis » wakes Jarvis, `true` by default: his
-    /// name is looked for in the transcript at rest (ADR-0080). When off,
+    /// name is looked for in the transcript at rest (ADR-0245). When off,
     /// only the shortcut and the HUD wake him, and nothing is transcribed
     /// at rest.
     pub wake_word: bool,
-    /// Push to talk (ADR-0124), `false` by default: when on, Jarvis hears
+    /// Push to talk (ADR-0245), `false` by default: when on, Jarvis hears
     /// only while the key or the button is held, neither his name nor a
     /// follow-up.
     pub push_to_talk: bool,
@@ -87,7 +87,7 @@ pub struct CoreSettings {
     #[serde(deserialize_with = "crate::required::option")]
     pub input_device: Option<String>,
     /// Voice by language: the id of a voice model of `models.lock`
-    /// (ADR-0035). A missing one uses the language's first voice there; a
+    /// (ADR-0244). A missing one uses the language's first voice there; a
     /// language with no voice is not spoken.
     pub voices: BTreeMap<Lang, String>,
     /// Jarvis speaks its answers (`voice.output`, EF-14); when off they are
@@ -99,7 +99,7 @@ pub struct CoreSettings {
     /// does not suit, such as a headset or a device that cancels echo
     /// itself. Read by the listening thread, which runs the canceller.
     pub echo_cancellation: bool,
-    /// The speech recognition model, light by default (ADR-0100). A model
+    /// The speech recognition model, light by default (ADR-0244). A model
     /// not installed yet is downloaded, and the light one transcribes until
     /// it is ready; the change applies without a restart.
     pub recognition_model: RecognitionModel,

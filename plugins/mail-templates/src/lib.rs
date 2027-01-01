@@ -6,7 +6,7 @@
 //!
 //! It sends nothing: the filled mail goes out through the send tool of the
 //! user's mail connection (Gmail, Outlook), asked on that tool's card
-//! (ADR-0098). Its record is `mail-templates.json` under
+//!. Its record is `mail-templates.json` under
 //! `<data folder>/plugin-data/jarvis.mail_templates/`.
 //!
 //! ```

@@ -1,5 +1,5 @@
 //! A clean restart requested by a change that applies at the next start, such
-//! as the models folder chosen on a first launch (ADR-0129): the exit is
+//! as the models folder chosen on a first launch (ADR-0243): the exit is
 //! requested now, and the process is relaunched after `run_return`, once the
 //! core has stopped and the last log lines are written.
 

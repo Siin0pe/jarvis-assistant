@@ -46,7 +46,7 @@ pub(super) enum Command {
     /// `VoiceLink::end_turn`.
     TurnEnded(TurnId),
     /// A recognizer to load: its model was installed after the start, or
-    /// another recognition model was chosen (ADR-0100). A thread without a
+    /// another recognition model was chosen (ADR-0244). A thread without a
     /// recognizer, or with another model's, loads it.
     Recognizer(Recognizer),
 }

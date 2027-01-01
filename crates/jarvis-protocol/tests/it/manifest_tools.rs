@@ -1,5 +1,5 @@
 //! What a tool of `jarvis-plugin.toml` declares: its neutral effect, the old
-//! keys refused, and the checks that depend on the effect (ADR-0116).
+//! keys refused, and the checks that depend on the effect (ADR-0239).
 #![expect(clippy::expect_used, reason = "test support outside #[test] functions")]
 
 use jarvis_protocol::{ManifestError, PluginManifest, ToolAsk, ToolEffect};

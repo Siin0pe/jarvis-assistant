@@ -1,4 +1,4 @@
-//! What a connection's tool says of itself to the user (ADR-0132), read from
+//! What a connection's tool says of itself to the user (ADR-0239), read from
 //! the description of the catalogue's service (`KnownServices`). Of any other
 //! server Jarvis knows nothing: each of its tools has a receipt, whatever its
 //! name says, since one too many is better than a change that shows nothing.

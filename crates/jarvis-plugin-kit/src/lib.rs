@@ -46,7 +46,7 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
 
 /// The folder of a plugin's own data, `plugin-data/<plugin>/` under
 /// `JARVIS_DATA_DIR` when set, else under the local data folder of `Jarvis`
-/// (ADR-0012).
+/// (ADR-0246).
 ///
 /// # Errors
 ///

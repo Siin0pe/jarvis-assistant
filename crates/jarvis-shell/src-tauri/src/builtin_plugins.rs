@@ -1,5 +1,5 @@
 //! The build's plugins, ready for the core's `PluginHost`
-//! (ADR-0060): their manifests and skills read by `jarvis-storage`, each MCP
+//! (ADR-0237): their manifests and skills read by `jarvis-storage`, each MCP
 //! server's program found beside Jarvis, and the user's choice applied.
 //!
 //! A server is a program of the build: the manifest names it, never a path,
@@ -19,7 +19,7 @@ use soft_canonicalize::soft_canonicalize;
 use crate::plugin_windows::PluginWindows;
 
 /// Environment variable naming the plugins' folder, for a development build
-/// only: a release reads the folder shipped with it (ADR-0060).
+/// only: a release reads the folder shipped with it (ADR-0237).
 pub(crate) const PLUGINS_DIR_ENV: &str = "JARVIS_PLUGINS_DIR";
 
 /// Where Jarvis's plugins are, and how their servers start.

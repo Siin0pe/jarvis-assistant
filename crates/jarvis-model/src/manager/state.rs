@@ -47,7 +47,7 @@ impl Inner {
             *self.serving.lock() = None;
         }
         // A `down` reason may end with llama-server's last error line, which
-        // never goes to a log (ADR-0013): its cause was logged without it
+        // never goes to a log (ADR-0242): its cause was logged without it
         // where it happened. A `degraded` reason comes from the health check
         // and holds no output of llama-server.
         if let ModelHealth::Degraded { reason } = &health {

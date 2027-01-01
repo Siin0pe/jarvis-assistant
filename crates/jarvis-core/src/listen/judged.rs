@@ -35,9 +35,9 @@ impl ListenController {
     /// conversation that still listens. In a window, as any transcript.
     /// Outside one, the judge found it said to Jarvis while he was busy, so
     /// no window is needed, within the same bound of requests without
-    /// « Jarvis » (ADR-0097); a flow of speech is heard only if it cut his
+    /// « Jarvis » (ADR-0245); a flow of speech is heard only if it cut his
     /// voice. Not once the turn's card was answered: it carries out what was
-    /// approved, and a remark to someone else must not replace it (ADR-0157).
+    /// approved, and a remark to someone else must not replace it (ADR-0251).
     pub(crate) async fn hears_judged(&self, sentence: Sentence) -> bool {
         let _order = self.order.lock().await;
         let state = self.state();

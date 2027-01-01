@@ -1,6 +1,6 @@
 //! While a plugin waits for the user's answer, what the model says of it is
 //! not taken without the call to the awaited tool, and the user is never held
-//! there (JAR-478, ADR-0155).
+//! there (JAR-478, ADR-0237).
 
 use crate::support::fakes;
 

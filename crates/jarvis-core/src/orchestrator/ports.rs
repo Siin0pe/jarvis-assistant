@@ -26,7 +26,7 @@ pub trait BetweenAnswers: Send + Sync {
 }
 
 /// What an [`Orchestrator`](crate::Orchestrator) drives, given by the
-/// application (`Jarvis::assemble`, ADR-0022).
+/// application (`Jarvis::assemble`, ADR-0235).
 pub struct OrchestratorPorts {
     /// Runs the turns: the agent loop.
     pub engine: Arc<dyn Engine>,
@@ -121,7 +121,7 @@ pub trait Profiles: Send + Sync {
     }
 }
 
-/// The validation cards (ADR-0010), owned by the
+/// The validation cards (ADR-0239), owned by the
 /// [`PermissionGate`](crate::PermissionGate): a spoken « oui » or « non »
 /// answers the card the running turn waits on.
 pub trait Cards: Send + Sync {
@@ -137,7 +137,7 @@ pub trait Cards: Send + Sync {
     /// The cards waiting for an answer, as announced (`status`).
     fn pending(&self) -> Vec<PermissionRequest>;
     /// Drops any open card belonging to `turn_id` when the core closes that
-    /// turn, so a late « oui » or click can never accept it (ADR-0165).
+    /// turn, so a late « oui » or click can never accept it (ADR-0241).
     fn close_turn(&self, turn_id: &TurnId);
 }
 
@@ -149,9 +149,9 @@ pub enum SpokenAnswer {
     /// The turn waits on no card.
     NoCard,
     /// A « oui » the card does not take by voice: the voice cannot say its
-    /// announcement whole (ADR-0156), it adds a connection (ADR-0105), or it
-    /// names untrusted sources (ADR-0030) and its step sends something out of
-    /// the computer, is not said in one sentence, or is not heard (ADR-0106).
+    /// announcement whole (ADR-0251), it adds a connection (ADR-0238), or it
+    /// names untrusted sources (ADR-0240) and its step sends something out of
+    /// the computer, is not said in one sentence, or is not heard (ADR-0251).
     /// It is answered on screen; the card stays open. A « non » is always
     /// taken.
     OnScreenOnly,

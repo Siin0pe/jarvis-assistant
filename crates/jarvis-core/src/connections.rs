@@ -1,15 +1,15 @@
-//! [`ConnectionHost`]: the connections to MCP servers, online (ADR-0102) or
-//! local programs over stdio (ADR-0181), beside the plugins. The user adds
+//! [`ConnectionHost`]: the connections to MCP servers, online (ADR-0238) or
+//! local programs over stdio (ADR-0238), beside the plugins. The user adds
 //! one by its address or, after confirming the exact command in a native
 //! dialog, by its program; connects it (signing in in the browser when its
 //! server asks), disconnects it or removes it; its state is published as
 //! `connection.state` and listed by `connection.list`. The servers Jarvis
-//! knows are offered by `connection.catalogue` (ADR-0104).
+//! knows are offered by `connection.catalogue` (ADR-0238).
 //!
 //! A connected server's tools go into the engine through the
 //! [`ServerHost`] port, under the connection's owner id, and are reviewed
 //! by the same permission gate as a plugin's: their output is untrusted
-//! (ADR-0030). The server is reached through the [`McpConnector`] port,
+//! (ADR-0240). The server is reached through the [`McpConnector`] port,
 //! its records kept through the [`ConnectionStore`] port: the core opens
 //! no socket and reads no file.
 
@@ -59,7 +59,7 @@ impl ConnectionHost {
     /// A host for the `recorded` connections, none connected yet:
     /// [`start`](Self::start) does. Their servers are reached through
     /// `connector`, their tools given to `servers`, and the catalogue comes
-    /// from `known` (ADR-0187).
+    /// from `known` (ADR-0238).
     pub fn new(
         connector: Arc<dyn McpConnector>,
         servers: Arc<dyn ServerHost>,
@@ -92,7 +92,7 @@ impl ConnectionHost {
     }
 
     /// Gives the host the permission gate whose rules a removed connection
-    /// forgets (ADR-0177).
+    /// forgets (ADR-0239).
     #[must_use]
     pub fn with_permissions(self, permissions: PermissionGate) -> Self {
         if self.inner.permissions.set(permissions).is_err() {
@@ -320,7 +320,7 @@ impl ConnectionHost {
             permissions.forget_tools(&tools).await;
         }
         // The record is removed first, then its secrets by name; a failure
-        // to erase one is logged and keeps the removal (ADR-0181).
+        // to erase one is logged and keeps the removal (ADR-0238).
         if connection.is_local() {
             clear_env_secrets(&self.inner, &connection).await;
         } else {

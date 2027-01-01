@@ -1,4 +1,4 @@
-//! Choosing the models folder on the first launch (ADR-0129): the state
+//! Choosing the models folder on the first launch (ADR-0243): the state
 //! carries the folder, its disk's free space and the space needed, and
 //! `onboarding.models_folder` records a checked choice before any download.
 

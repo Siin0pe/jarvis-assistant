@@ -1,4 +1,4 @@
-// The language of every HUD text (ADR-0175): the one the settings name. It is
+// The language of every HUD text (ADR-0248): the one the settings name. It is
 // a rune, so what reads a text or a formatter redraws when it changes.
 
 import { hudCatalogues, type MessageArgs } from "./i18n";

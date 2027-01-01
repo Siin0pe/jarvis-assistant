@@ -1,6 +1,6 @@
 //! The tools of the catalogue's services: their words for the user in each
 //! language, and the effect they declare (`ToolEffect`).
-//! (ADR-0132, ADR-0122). A lookup has no words; an unknown tool of a known
+//! (ADR-0239). A lookup has no words; an unknown tool of a known
 //! service keeps the generic receipt.
 
 use super::names::{agenda, docs, gmail, sheets, slides};

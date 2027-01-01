@@ -1,5 +1,5 @@
 //! Real [`HttpConnector`] + `RmcpSession::object` against the fake MCP server
-//! over Streamable HTTP (ADR-0145): reads `structuredContent.title`, fails
+//! over Streamable HTTP (ADR-0238): reads `structuredContent.title`, fails
 //! closed on errors, missing fields or cancellation, and skips non-lookup
 //! tools.
 

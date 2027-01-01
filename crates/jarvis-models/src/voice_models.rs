@@ -10,7 +10,7 @@ use jarvis_protocol::{RecognitionModel, VoiceModelSpec, VoiceModels, VoiceModels
 
 use crate::{Manifest, ModelsError, installed};
 
-/// The speech detection model (ADR-0033) and its file.
+/// The speech detection model and its file.
 const VAD_MODEL: &str = "silero-vad-v6";
 const VAD_FILE: &str = "silero_vad.onnx";
 

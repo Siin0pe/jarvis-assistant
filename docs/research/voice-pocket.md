@@ -1,6 +1,6 @@
 # Pocket TTS for Jarvis's voices (JAR-123)
 
-The voices measured here are Kyutai's Pocket TTS as Kyutai publishes it: model `french` with the predefined voice `estelle`, model `english` with `azelma` (the voice whose pitch is closest to estelle's, 219 Hz against 229 Hz), in int8 (`quantize=True`) and fp32. The choice of these voices, and the measures that led to it, are [ADR-0042](../decisions/ADR-0042-pocket-tts-voices.md).
+The voices measured here are Kyutai's Pocket TTS as Kyutai publishes it: model `french` with the predefined voice `estelle`, model `english` with `azelma` (the voice whose pitch is closest to estelle's, 219 Hz against 229 Hz), in int8 (`quantize=True`) and fp32. The choice of these voices, and the measures that led to it, are [ADR-0244](../decisions/ADR-0244-voice.md).
 
 This note reads the sources, looks for a way to run the model from Rust without Python, and measures it on the reference machine.
 
@@ -62,7 +62,7 @@ None of this exists upstream today.
 - Released binaries target x86-64-v3 (AVX2). Kyutai's [PR #430](https://github.com/kyutai-labs/pocket-tts/pull/430) adds `-v2` builds for older CPUs: « `--quantize` is slower there (xn picks its int8 kernels at compile time), the default f32 mode is not ».
 - Limits for Jarvis:
   - The crate is a program (`publish = false`), not a library.
-  - The model depends on a git fork, which `deny.toml` refuses (`allow-git = []`). Jarvis vendors both instead (ADR-0042).
+  - The model depends on a git fork, which `deny.toml` refuses (`allow-git = []`). Jarvis vendors both instead (ADR-0244).
   - The SentencePiece tokenizer of community models needs CMake and a C++ compiler; the `tokenizers` one of Kyutai's models does not.
 - **On the reference machine:**
   - Built with `target-cpu=native` (Ivy Bridge: AVX without AVX2), `--quantize` dies of `Illegal instruction` at the first request.
@@ -99,7 +99,7 @@ Other Rust crates (`pocket-tts` 0.6.2 on candle, `unistorm10/pocket-tts-rs`) spe
 
 ¹ The first Rust fp32 build (`target-cpu=native`), on the same French answers. The others are the `x86-64-v2` build. The two fp32 builds measure the same speed (1.09 and 1.11).
 
-For comparison, from ADR-0032 (JAR-86, at rest): Coqui VITS CSS10, French, 102/536 ms, real-time factor 0.13, WER 7.0 %. sherpa-onnx's English Pocket, int8, 768/3,332 ms, real-time factor 1.21, WER 21.5 %.
+For comparison, from ADR-0244 (JAR-86, at rest): Coqui VITS CSS10, French, 102/536 ms, real-time factor 0.13, WER 7.0 %. sherpa-onnx's English Pocket, int8, 768/3,332 ms, real-time factor 1.21, WER 21.5 %.
 
 - **French speaks right.** Its WER, 7.5 to 8.8 %, is that of Coqui VITS (7.0 %), with the same kind of errors:
   - numbers written in digits (« 9h30 », « 17h »);
@@ -111,7 +111,7 @@ For comparison, from ADR-0032 (JAR-86, at rest): Coqui VITS CSS10, French, 102/5
 - **French is near real time, not under it.**
   - At ambient load: fp32 has a real-time factor of 1.11. The first sound is quick (316 ms median), but a long sentence then has gaps: the speaker waits for frames.
   - Under load, with the voice above it: fp32 holds 407/613 ms and a factor of 1.25.
-  - A modern CPU measured a real-time factor of about 0.27, four times the margin (ADR-0042; the i5 is the floor Jarvis must run on, not a judge of latency).
+  - A modern CPU measured a real-time factor of about 0.27, four times the margin (ADR-0244; the i5 is the floor Jarvis must run on, not a judge of latency).
 - **The Rust port beats the official Python package** at the same load: 1.11 against 1.23, with a quicker first sound.
 - **English runs faster than French** in fp32 (0.87 against 1.11), with a model of the same size: under real time at ambient load.
 
@@ -119,7 +119,7 @@ Artifacts (not in the repository): `<data>/reports/jar-123-pocket/` (`campaign.l
 
 ## Through Jarvis's sentence queue
 
-The port's model code and the `ptts` crate are vendored in `vendor/` (ADR-0042) and behind `jarvis-bench tts --engine kyutai-pocket`. That command runs them through the voice's `Speaker` and `TtsEngine` port, as `jarvis-voice` will. A first run on the reference machine (5 answers, French estelle and English azelma, f32 chosen automatically for lack of AVX2, 4 threads) loads both voices in 6.2 s and peaks at 1,286 MiB for the two models.
+The port's model code and the `ptts` crate are vendored in `vendor/` (ADR-0244) and behind `jarvis-bench tts --engine kyutai-pocket`. That command runs them through the voice's `Speaker` and `TtsEngine` port, as `jarvis-voice` will. A first run on the reference machine (5 answers, French estelle and English azelma, f32 chosen automatically for lack of AVX2, 4 threads) loads both voices in 6.2 s and peaks at 1,286 MiB for the two models.
 
 Its timings are not a measure: other builds held the machine at a load average of 16 to 22, so the real-time factor was 2.2 and the first sound about 3 s. The engine's figures are to be measured again on a quiet machine, with the engine of `jarvis-voice`.
 
@@ -127,4 +127,4 @@ Through the queue, a sentence is spoken once it is wholly generated: the `TtsEng
 
 ## What follows
 
-The engine in `jarvis-voice`, int8 only where the processor has AVX2, and the vendored crates that replace `paste` are decided by [ADR-0042](../decisions/ADR-0042-pocket-tts-voices.md).
+The engine in `jarvis-voice`, int8 only where the processor has AVX2, and the vendored crates that replace `paste` are decided by [ADR-0244](../decisions/ADR-0244-voice.md).

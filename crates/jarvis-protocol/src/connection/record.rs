@@ -24,7 +24,7 @@ use crate::tool::Localized;
 )]
 #[ts(export)]
 pub enum Connection {
-    /// An MCP server online, reached by its address (ADR-0102).
+    /// An MCP server online, reached by its address (ADR-0238).
     Online {
         /// Its id, drawn by the core.
         id: ConnectionId,
@@ -35,7 +35,7 @@ pub enum Connection {
         /// Who publishes the server (« Example »), when known.
         publisher: Option<ConnectionText>,
     },
-    /// A local MCP server on the computer, started over stdio (ADR-0181).
+    /// A local MCP server on the computer, started over stdio (ADR-0238).
     Local {
         /// Its id, drawn by the core.
         id: ConnectionId,
@@ -178,10 +178,10 @@ pub struct ConnectionTool {
     pub description: String,
     /// What the tool does, in neutral terms: the permission gate's effect
     /// for its calls, and the tool's default permission in « Fonctions »
-    /// (ADR-0084).
+    /// (ADR-0239).
     pub effect: ToolEffect,
     /// The request the full screen offers at rest for this tool, from the
-    /// catalogue's entry of its server (ADR-0167); none for a server outside
+    /// catalogue's entry of its server (ADR-0247); none for a server outside
     /// the catalogue.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -207,7 +207,7 @@ pub enum ConnectionFailure {
     /// server metadata, no way to register Jarvis as a client.
     AuthorizationUnsupported,
     /// The server only knows clients registered by hand, and this build of
-    /// Jarvis was made without its own (ADR-0121).
+    /// Jarvis was made without its own (ADR-0238).
     ClientMissing,
     /// The browser could not be opened on the sign-in page.
     BrowserUnavailable,
@@ -288,7 +288,7 @@ pub enum ClientRegistration {
     /// a client id.
     Dynamic,
     /// With the client Jarvis's maintainers registered once with the
-    /// server's publisher (ADR-0121).
+    /// server's publisher (ADR-0238).
     Registered,
     /// The server offers neither: Jarvis cannot sign in.
     Unsupported,

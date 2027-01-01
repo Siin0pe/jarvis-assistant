@@ -1,4 +1,4 @@
-//! Port that reads a connected server's line under the clock (ADR-0210).
+//! Port that reads a connected server's line under the clock (ADR-0237).
 //! Implemented by [`ToolRegistry`](crate::ToolRegistry); a leaf module so
 //! `home` never imports `plugins`.
 

@@ -116,7 +116,7 @@ async fn oui_and_non_answer_the_card_of_the_running_turn() {
 #[tokio::test]
 async fn oui_answers_the_card_with_the_plans_jarvis_said_aloud() {
     // A card after text from outside takes a spoken « oui » only for the
-    // step the user heard (ADR-0106): the core tells the cards which plans
+    // step the user heard (ADR-0251): the core tells the cards which plans
     // the voice said.
     let bus = EventBus::new();
     let mut events = bus.subscribe();

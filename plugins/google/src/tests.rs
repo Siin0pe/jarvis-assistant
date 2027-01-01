@@ -1,5 +1,5 @@
 //! The plugin's MCP face against fake Google servers on loopback ports
-//! (ADR-0121, ADR-0122, ADR-0145, ADR-0146, ADR-0148, ADR-0210, JAR-728):
+//! (ADR-0238, ADR-0239, ADR-0237, JAR-728):
 //! the tools each service offers, the short account tokens in `_meta`,
 //! prepared cards, object names and the home line, Google's approval form
 //! answered only when the core showed the card, and the translated actions.

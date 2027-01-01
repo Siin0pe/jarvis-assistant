@@ -1,4 +1,4 @@
-//! Channels a stepped clock can see (ADR-0194).
+//! Channels a stepped clock can see (ADR-0250).
 //!
 //! A worker blocked on a channel does not sleep on the clock. These wrappers
 //! of [`std::sync::mpsc`] tell the clock who is blocked and how many

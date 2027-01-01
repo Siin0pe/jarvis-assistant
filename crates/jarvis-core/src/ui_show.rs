@@ -67,7 +67,7 @@ fn page(page: Option<&str>) -> (&'static str, &'static str) {
 }
 
 /// The arguments of `ui.show`, parsed strictly: the model's output is
-/// untrusted (ADR-0007). The same fields as [`spec`]'s schema.
+/// untrusted (ADR-0239). The same fields as [`spec`]'s schema.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Args {

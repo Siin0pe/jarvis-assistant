@@ -1,10 +1,10 @@
-// Checks that the Tauri versions line up (ADR-0011): the `tauri` crate and
+// Checks that the Tauri versions line up: the `tauri` crate and
 // `@tauri-apps/api` / `@tauri-apps/cli` share a major.minor, and each
 // `@tauri-apps/plugin-*` package has exactly its `tauri-plugin-*` crate's
-// version. `tauri-build` is left to Cargo, as ADR-0011 says.
+// version. `tauri-build` is left to Cargo, as ADR-0250 says.
 //
 // Every version must be a stable `X.Y.Z`: a pre-release here is refused,
-// whatever ADR-0008 would say elsewhere. The Cargo side comes from
+// whatever ADR-0250 would say elsewhere. The Cargo side comes from
 // `cargo metadata --locked`, the npm side from `package-lock.json`.
 
 import { readFileSync } from "node:fs";

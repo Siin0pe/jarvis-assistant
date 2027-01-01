@@ -47,7 +47,7 @@ impl LaunchFailure {
 }
 
 /// `reason`, followed by the last error line of llama-server when there is
-/// one. Only for the `down` state, never for a log (ADR-0013).
+/// one. Only for the `down` state, never for a log (ADR-0242).
 pub(super) fn down_reason(reason: &str, last_error_line: Option<&str>) -> String {
     match last_error_line {
         Some(line) => format!("{reason} ({line})"),

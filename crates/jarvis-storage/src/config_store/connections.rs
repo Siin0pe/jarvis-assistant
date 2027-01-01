@@ -1,4 +1,4 @@
-//! The connections the user added (ADR-0102, ADR-0181): their name and
+//! The connections the user added (ADR-0238): their name and
 //! address or program under `[connections."<id>"]` of `config.toml`, their
 //! tokens and local environment values in the system credential store under
 //! `mcp:<id>/oauth` and `mcp:<id>/env/<name>`, never in the file.

@@ -1,5 +1,5 @@
 // Every text the HUD shows, read from the Fluent catalogues in the language
-// of the settings (ADR-0175, HUD rules, § 2): each member is a getter, so
+// of the settings (ADR-0248, HUD rules, § 2): each member is a getter, so
 // read it where it is shown. The words are split by domain under `texts/`.
 
 import { chrome } from "./texts/chrome";

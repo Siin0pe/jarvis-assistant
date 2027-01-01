@@ -291,7 +291,7 @@ fn inside_names(child: &Path, parent: &Path) -> bool {
 }
 
 /// Whether both paths, resolved, lead to the same folder: by their names
-/// (Unicode canonical caseless match, ADR-0028), or by what the system
+/// (Unicode canonical caseless match, ADR-0240), or by what the system
 /// says they are, since a network share or a bind mount gives a folder a
 /// second path.
 pub(super) fn same_path(a: &Path, b: &Path) -> bool {
@@ -299,7 +299,7 @@ pub(super) fn same_path(a: &Path, b: &Path) -> bool {
 }
 
 /// Whether `child`, resolved, is below `parent`: by their names (Unicode
-/// canonical caseless match, ADR-0028), or because one of the folders
+/// canonical caseless match, ADR-0240), or because one of the folders
 /// above it is `parent` by another path.
 pub(super) fn inside(child: &Path, parent: &Path) -> bool {
     inside_names(child, parent)

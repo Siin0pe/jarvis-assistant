@@ -1,4 +1,4 @@
-//! Checking a models folder destination (ADR-0128, ADR-0129): deriving the
+//! Checking a models folder destination (ADR-0243): deriving the
 //! target (`Jarvis/models`), refusing symbolic links on the path, checking
 //! overlap with the folder in use and Jarvis's guarded folders, and telling
 //! whether the destination is the current folder, the default folder or a

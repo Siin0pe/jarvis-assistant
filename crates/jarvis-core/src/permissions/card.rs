@@ -1,11 +1,11 @@
-//! The validation cards of the plans (ADR-0010): opened by the gate's
+//! The validation cards of the plans (ADR-0239): opened by the gate's
 //! review, answered by `permission.decide` or a spoken « oui » / « non »
-//! (ADR-0106), closed whichever way the wait ends. A card that adds a
-//! connection (ADR-0105) takes only « non » by voice: its « oui » is a
+//! (ADR-0251), closed whichever way the wait ends. A card that adds a
+//! connection (ADR-0238) takes only « non » by voice: its « oui » is a
 //! click on what the user reads. One that links an account Jarvis knows
-//! (ADR-0134) takes both: the user still signs in in the browser. A card
+//! (ADR-0238) takes both: the user still signs in in the browser. A card
 //! whose announcement the voice cannot say whole takes only « non » too
-//! (ADR-0156), and so does one that teaches a procedure (ADR-0183). A leaf
+//! (ADR-0251), and so does one that teaches a procedure (ADR-0246). A leaf
 //! of the gate: the open cards and the rules of their answers live here, and
 //! the gate only delegates to them.
 
@@ -116,7 +116,7 @@ impl OpenCards {
         Some(answer)
     }
 
-    /// Closes every open card belonging to `turn_id` at once (ADR-0165), so
+    /// Closes every open card belonging to `turn_id` at once (ADR-0241), so
     /// neither a spoken « oui » nor `permission.decide` can accept a card of
     /// a turn the core has already closed.
     pub(super) fn close_turn(&self, turn_id: &TurnId) {
@@ -167,7 +167,7 @@ impl OpenCards {
     /// Answers the open card of `turn_id` by voice. « Non » always; « oui »
     /// only when the card takes a spoken « oui » and, after untrusted
     /// sources, its plan is among the `heard` ones: the user answers the
-    /// step Jarvis said aloud (ADR-0106).
+    /// step Jarvis said aloud (ADR-0251).
     pub(super) fn decide_spoken(
         &self,
         turn_id: &TurnId,
@@ -198,7 +198,7 @@ impl OpenCards {
 }
 
 /// Whether one of `plan`'s calls adds a connection: its card takes its
-/// « oui » on the screen only (ADR-0105).
+/// « oui » on the screen only (ADR-0238).
 fn adds_connection(plan: &ToolPlan) -> bool {
     plan.calls
         .iter()
@@ -207,7 +207,7 @@ fn adds_connection(plan: &ToolPlan) -> bool {
 
 /// Whether one of `plan`'s calls teaches a procedure: Jarvis names the task
 /// and never says the steps, so its card takes its « oui » on the screen only
-/// (ADR-0183).
+/// (ADR-0246).
 fn teaches_procedure(plan: &ToolPlan) -> bool {
     plan.calls
         .iter()

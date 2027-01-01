@@ -1,4 +1,4 @@
-//! The neutral effect a tool declares (ADR-0116) and the other values its
+//! The neutral effect a tool declares (ADR-0239) and the other values its
 //! manifest carries: a leaf the manifest and the parsed rules both import.
 
 use serde::{Deserialize, Deserializer, Serialize};
@@ -103,7 +103,7 @@ impl<'de> Deserialize<'de> for ToolEffect {
 }
 
 /// How the permission gate resolves a missing folder segment in a tool's
-/// path argument before canonicalization (ADR-0092).
+/// path argument before canonicalization (ADR-0235).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]

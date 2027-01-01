@@ -1,4 +1,4 @@
-//! The services Jarvis knows the domain of (ADR-0140, ADR-0187): only the
+//! The services Jarvis knows the domain of (ADR-0238): only the
 //! registry entry named here, served on that domain, is « officiel ». A name
 //! that looks like a service's proves nothing: anyone can register one.
 //!

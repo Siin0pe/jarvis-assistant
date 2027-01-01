@@ -178,7 +178,7 @@ export const settings = {
       get unreachable() { return msg("settings-model-refused-unreachable"); },
     },
   },
-  /** « Dossier des modèles » (`modelsFolder.*`, ADR-0128): where the models live and moving them. */
+  /** « Dossier des modèles » (`modelsFolder.*`, ADR-0243): where the models live and moving them. */
   modelsFolder: {
     get title() { return msg("settings-modelsFolder-title"); },
     get loading() { return msg("settings-modelsFolder-loading"); },
@@ -221,7 +221,7 @@ export const settings = {
     get refused() { return msg("settings-modelsFolder-refused"); },
     get unreachable() { return msg("settings-modelsFolder-unreachable"); },
   },
-  /** « Lecture de l'écran » (`CoreSettings::screenReading`, ADR-0117): projector on the GPU. */
+  /** « Lecture de l'écran » (`CoreSettings::screenReading`, ADR-0242): projector on the GPU. */
   screenReading: {
     get title() { return msg("settings-screenReading-title"); },
     choices: {
@@ -272,7 +272,7 @@ export const settings = {
     get other() { return msg("settings-contextSize-other"); },
     get unreachable() { return msg("settings-contextSize-unreachable"); },
   },
-  /** « Carte graphique » (`CoreSettings::graphics`, ADR-0125): what the model runs on. */
+  /** « Carte graphique » (`CoreSettings::graphics`, ADR-0242): what the model runs on. */
   graphics: {
     get title() { return msg("settings-graphics-title"); },
     choices: {
@@ -400,7 +400,7 @@ export const settings = {
       get loadFailed() { return msg("settings-listening-autoPause-loadFailed"); },
     },
   },
-  /** « Modèle de reconnaissance » (`CoreSettings::recognitionModel`, ADR-0100). */
+  /** « Modèle de reconnaissance » (`CoreSettings::recognitionModel`, ADR-0244). */
   recognition: {
     get label() { return msg("settings-recognition-label"); },
     get help() { return msg("settings-recognition-help"); },
@@ -417,7 +417,7 @@ export const settings = {
     } satisfies Record<RecognitionModel, string | null>,
     /** A model not downloaded yet: « Lourd (490 Mo à télécharger) ». */
     toDownload: (name: string, size: string) => msg("settings-recognition-toDownload", { name, size }),
-    /** The model recommended for the processor (ADR-0114): « Moyen (150 Mo à télécharger) · recommandé ». */
+    /** The model recommended for the processor (ADR-0243): « Moyen (150 Mo à télécharger) · recommandé ». */
     recommended: (label: string) => msg("settings-recognition-recommended", { label }),
     /** The model chosen while it downloads: « Lourd (en cours) ». */
     inProgress: (name: string) => msg("settings-recognition-inProgress", { name }),

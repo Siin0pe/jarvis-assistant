@@ -1,8 +1,8 @@
-//! The voice threads run above other programs (ADR-0032, decision 4): under
+//! The voice threads run above other programs (decision 4): under
 //! a load at their own priority, Coqui's first sound took 2.6 times longer.
 //!
 //! Each system raises a thread its own way, as far as it lets a program
-//! without administrator rights ([ADR-0035]):
+//! without administrator rights ([ADR-0244]):
 //!
 //! - Windows: `THREAD_PRIORITY_ABOVE_NORMAL`, one step above the other
 //!   threads of its priority class, and the whole process at the high
@@ -13,7 +13,7 @@
 //!   its nice value).
 //! - macOS: the quality of service class `QOS_CLASS_USER_INTERACTIVE`.
 //!
-//! [ADR-0035]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0035-speech-engine-voices-and-priority.md
+//! [ADR-0244]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0244-voice.md
 
 mod contract;
 mod level;
@@ -28,7 +28,7 @@ mod system;
 #[path = "priority/macos.rs"]
 #[expect(
     unsafe_code,
-    reason = "the QoS calls of libpthread have no safe wrapper in a maintained crate (ADR-0035)"
+    reason = "the QoS calls of libpthread have no safe wrapper in a maintained crate (ADR-0244)"
 )]
 mod system;
 #[cfg(windows)]

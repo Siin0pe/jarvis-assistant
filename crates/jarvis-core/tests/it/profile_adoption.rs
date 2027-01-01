@@ -1,4 +1,4 @@
-//! A profile chosen before its model is installed (ADR-0072): the
+//! A profile chosen before its model is installed: the
 //! first-launch journey records the choice at once, without starting a
 //! server that has no file to load, and the default profile chosen without
 //! a change is written once. Asleep (the journey open), no choice starts a
@@ -93,7 +93,7 @@ async fn the_default_profile_chosen_without_a_change_is_written_once() {
 async fn the_seeded_catalogue_is_not_a_choice_and_the_preselected_profile_is_written() {
     // A first start seeds the catalogue with `8gb` active without writing
     // `activeProfile`; the journey sends `profile.select` for it even when
-    // the user changed nothing (ADR-0072 point 2), and it must be recorded.
+    // the user changed nothing, and it must be recorded.
     let s = setup(Some("8gb"), Arc::new(AtomicBool::new(false)));
     s.manager.forget_choice();
     assert!(!s.manager.chosen());

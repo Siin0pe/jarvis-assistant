@@ -1,5 +1,5 @@
 //! The native dialog that confirms a local MCP server's exact command before
-//! Jarvis records it (ADR-0181). The HUD never asks this question: the text
+//! Jarvis records it (ADR-0238). The HUD never asks this question: the text
 //! comes from the core through a port and the shell shows it with the
 //! system's own dialog. Without a bound application, nothing is allowed.
 

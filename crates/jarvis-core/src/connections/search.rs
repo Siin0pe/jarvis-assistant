@@ -1,4 +1,4 @@
-//! [`ConnectionSearch`]'s service (`connection.search`, ADR-0140): a
+//! [`ConnectionSearch`]'s service (`connection.search`, ADR-0238): a
 //! service's MCP server is looked for in Jarvis's catalogue, then in the
 //! public registry, which receives the service's name alone. Each server of
 //! the registry is asked in MCP before it is given; the check records no

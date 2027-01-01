@@ -1,7 +1,7 @@
 //! What a start opens. Started by the computer (`--hidden`), Jarvis opens
 //! reduced: the orb is made visible in the configuration, so its window is
 //! created shown without the focus, where a later `show` could take it from
-//! the application in use (ADR-0113). The main window is made not full
+//! the application in use (ADR-0247). The main window is made not full
 //! screen then (a system may show a window that fills the screen);
 //! [`super::bring_back`] and the HUD's switch fill the screen when it comes
 //! back.

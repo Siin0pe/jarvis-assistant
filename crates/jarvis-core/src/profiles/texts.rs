@@ -1,6 +1,6 @@
 //! The notices' text, in the answers' language. A profile is named as the
 //! settings screen names it, by its [`ProfileOrigin`]: a profile of the
-//! catalogue by its model's name (« Qwen3.5-9B »), never its id (ADR-0087);
+//! catalogue by its model's name (« Qwen3.5-9B »), never its id;
 //! a model the user brought by its file name; a manual profile by the name
 //! the user gave it in `config.toml`.
 
@@ -11,7 +11,7 @@ use crate::messages;
 use jarvis_protocol::{Lang, ModelProfile, ModelProfileId, ProfileOrigin};
 
 /// The name of a profile as the user knows it, the only name a notice says
-/// (ADR-0087). Only [`shown`] makes one, so a catalogue id (« 8gb ») cannot
+///. Only [`shown`] makes one, so a catalogue id (« 8gb ») cannot
 /// reach a notice.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct ShownName(String);

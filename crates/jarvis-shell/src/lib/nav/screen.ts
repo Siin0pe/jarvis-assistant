@@ -54,7 +54,7 @@ export function section(page: string | null): SettingsSection {
 
 /**
  * The move a `ui.show` of the core asks for on `screen`. The journey is not
- * left for it: the core ends it through `onboarding.state` (ADR-0072). The
+ * left for it: the core ends it through `onboarding.state`. The
  * full screen asked then (« Ouvrir Jarvis » in the tray) still
  * brings the main window back, on the journey.
  */

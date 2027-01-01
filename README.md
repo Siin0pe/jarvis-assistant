@@ -19,9 +19,9 @@ Some functions are Windows only, among them listing and arranging windows, scree
 ## Principles
 
 - **Local first.** No online model. What goes over the internet is a web search and the pages it reads, the download of models and updates, a search for an MCP server to link (the official registry and the servers found), and the services you link ([privacy policy](https://siin0pe.github.io/jarvis-assistant/privacy.html)).
-- **You stay in control.** Each tool is set to « Toujours » (always), « Demander » (ask) or « Jamais » (never). A tool with a reason to confirm asks on a card by default, and the model never changes a permission ([ADR-0084](docs/decisions/ADR-0084-tool-permission-set-by-the-user.md), [ADR-0052](docs/decisions/ADR-0052-settings-changed-by-the-model.md)).
-- **A small core, functions as plugins.** The core orchestrates, runs the agent loop and checks permissions; plugins are MCP servers in their own processes ([ADR-0004](docs/decisions/ADR-0004-built-in-plugins-as-mcp-servers.md)).
-- **Multi-OS by design.** Code for one system sits in its own module; CI builds and tests Windows and Linux ([ADR-0014](docs/decisions/ADR-0014-windows-linux-macos.md)).
+- **You stay in control.** Each tool is set to « Toujours » (always), « Demander » (ask) or « Jamais » (never). A tool with a reason to confirm asks on a card by default, and the model never changes a permission ([ADR-0239](docs/decisions/ADR-0239-permissions.md)).
+- **A small core, functions as plugins.** The core orchestrates, runs the agent loop and checks permissions; plugins are MCP servers in their own processes ([ADR-0237](docs/decisions/ADR-0237-plugins.md)).
+- **Multi-OS by design.** Code for one system sits in its own module; CI builds and tests Windows and Linux ([ADR-0234](docs/decisions/ADR-0234-systems.md)).
 - **Checks are never bypassed.** The compiler, clippy, the CI scripts and the dependency policy are what keeps the repository safe, for people and coding agents alike: a change that needs a check weakened is not finished, and an exception needs the maintainers' agreement and a written reason ([AGENTS.md](AGENTS.md#checks-are-never-bypassed)).
 
 ## Install
@@ -124,7 +124,7 @@ docs/                 setup, architecture, decisions, research and the HUD mocku
 | [docs/decisions/](docs/decisions/) | Architecture decision records (ADRs) |
 | [docs/research/](docs/research/) | Open leads and prototypes, not commitments |
 | [TODO.md](TODO.md) | What the repository carries for now, and when to remove it |
-| [docs/rules/](docs/rules/) | The rules by theme (concurrency, tests, security, …) and the numbers of the specification; a crate's rules are in its own `AGENTS.md` ([ADR-0176](docs/decisions/ADR-0176-agent-rule-budgets-and-paths.md)) |
+| [docs/rules/](docs/rules/) | The rules by theme (concurrency, tests, security, …) and the numbers of the specification; a crate's rules are in its own `AGENTS.md` ([ADR-0250](docs/decisions/ADR-0250-development-and-ci.md)) |
 
 ## License and credits
 

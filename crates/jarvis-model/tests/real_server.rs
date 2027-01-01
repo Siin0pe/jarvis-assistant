@@ -7,7 +7,7 @@
 //! ```
 //!
 //! nextest kills a test after 30 s, but a start may take up to 120 s
-//! (ADR-0013; the spec's 60 s cold start is a target), so
+//! (ADR-0242; the spec's 60 s cold start is a target), so
 //! `.config/nextest.toml` gives this test binary 150 s: the 120 s start plus
 //! 30 s for the rest. `cargo test` (`-- --ignored --nocapture`) has no limit.
 

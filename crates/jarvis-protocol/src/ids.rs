@@ -1,5 +1,5 @@
 //! Identifiers. Plain strings on the wire: random IDs never go through
-//! JSON numbers (ADR-0006). The core generates them (UUID v7).
+//! JSON numbers (ADR-0247). The core generates them (UUID v7).
 
 use std::fmt;
 
@@ -68,7 +68,7 @@ string_id!(
     NoticeId
 );
 string_id!(
-    /// A connection to an MCP server online (ADR-0102), drawn by the core
+    /// A connection to an MCP server online (ADR-0238), drawn by the core
     /// when the user adds it.
     ConnectionId
 );

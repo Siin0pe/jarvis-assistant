@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The « Langue et voix » step (ADR-0072): the language of the voice
+  // The « Langue et voix » step: the language of the voice
   // and of the answers (`settings.update`'s `language`), the voice of that
   // language among `models.lock`'s (`settings.update`'s `voices`), and
   // « Écouter un essai » (`voice.test`). The language is a group of buttons
@@ -8,7 +8,7 @@
   // its model downloads; the test button then plays that voice's sample,
   // shipped in the HUD, instead of asking the core for a voice it cannot
   // speak yet. The step decides no rule: it sends the existing commands and
-  // draws what the core answers (ADR-0005).
+  // draws what the core answers (ADR-0247).
   import { untrack } from "svelte";
   import { send as coreSend, type Send } from "../../bridge/send";
   import type { CoreSettings } from "../../protocol/CoreSettings";

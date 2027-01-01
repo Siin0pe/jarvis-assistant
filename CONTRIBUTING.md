@@ -8,7 +8,7 @@ Set up your machine with [docs/setup.md](docs/setup.md).
 
 ## Workflow
 
-Trunk-based ([ADR-0009](docs/decisions/ADR-0009-trunk-based-development.md)):
+Trunk-based ([ADR-0250](docs/decisions/ADR-0250-development-and-ci.md)):
 
 1. Branch from an up-to-date `main`: `feat/…`, `fix/…`, `docs/…` or `chore/…` (`feat/jar-N` when there is a ticket). One change, one pull request.
 2. Write commits as short [Conventional Commits](https://www.conventionalcommits.org/), with `Refs: JAR-N` or `Fixes: JAR-N` in the footer when there is a ticket.
@@ -23,7 +23,7 @@ Everything published on GitHub is in English. The interface is in French; what J
 
 - No check is skipped or weakened to make a change pass.
 - Every fix comes with a test that fails without it.
-- Read the [ADRs](docs/decisions/) of the part you touch. An accepted ADR is not edited: a new one supersedes it.
+- Read the [ADRs](docs/decisions/) of the part you touch. A changed decision edits its ADR ([docs/AGENTS.md](docs/AGENTS.md)).
 
 ## Proposing a plugin
 

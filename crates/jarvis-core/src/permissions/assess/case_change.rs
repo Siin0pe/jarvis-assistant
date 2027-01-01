@@ -1,4 +1,4 @@
-//! A move that only changes a name's case (ADR-0092). On a system that
+//! A move that only changes a name's case (ADR-0235). On a system that
 //! ignores case, canonicalization gives the existing name as the disk has
 //! it, so the target comes back as the source: the tool would get the old
 //! name twice and refuse.

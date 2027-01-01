@@ -7,8 +7,8 @@ use jarvis_voice::VoiceServiceClient;
 
 /// The voice told that its listening models are installed: it opens
 /// the listening it could not start without them, or loads the recognition
-/// model chosen, so Jarvis hears his name without a restart (ADR-0080,
-/// ADR-0100).
+/// model chosen, so Jarvis hears his name without a restart (ADR-0245,
+/// ADR-0244).
 pub(super) struct VoiceListening(pub(super) Arc<VoiceServiceClient>);
 
 impl ListeningReady for VoiceListening {

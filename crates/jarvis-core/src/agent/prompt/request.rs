@@ -1,4 +1,4 @@
-//! A request with its files, as the model reads it (ADR-0126).
+//! A request with its files, as the model reads it (ADR-0240).
 
 use jarvis_protocol::{ChatMessage, ToolContent, UserInput};
 use serde_json::json;

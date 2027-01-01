@@ -1,5 +1,5 @@
-// Data leaf: the plugins the installers ship (ADR-0077), those offered to
-// install afterwards (ADR-0138), why each other folder of `plugins/` is held
+// Data leaf: the plugins the installers ship (ADR-0240), those offered to
+// install afterwards (ADR-0249), why each other folder of `plugins/` is held
 // back, and the versions withdrawn. A folder of `plugins/` in none of the
 // three lists fails the tests: a new plugin is shipped, offered or held by a
 // decision, never by omission.
@@ -13,7 +13,7 @@
  * builds (Windows NSIS, Linux AppImage). Each manifest says whether it starts
  * on (`defaultEnabled`): `reminders`, `websearch`, `system` and `music` do, the others wait for
  * the user to turn them on in Réglages, « Fonctions ». The installation folder
- * is guarded first (ADR-0077).
+ * is guarded first (ADR-0240).
  */
 export const SHIPPED = ["reminders", "websearch", "files", "mail", "study", "office", "writing", "screen", "system", "mail-templates", "notes", "music", "weather", "outlook", "google"];
 
@@ -34,5 +34,5 @@ export const WITHDRAWN = [];
  * out until it is decided.
  */
 export const HELD = {
-  echo: "the test plugin, never shipped (ADR-0060)",
+  echo: "the test plugin, never shipped (ADR-0237)",
 };

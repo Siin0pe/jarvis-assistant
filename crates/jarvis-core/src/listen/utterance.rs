@@ -13,7 +13,7 @@ impl ListenController {
     /// it. A shortcut pressed while the user speaks counts the sentence
     /// already started, whenever its transcript comes; an utterance
     /// started longer ago than any lasts ended without one. The name is
-    /// read from the transcript of the utterance that said it (ADR-0080),
+    /// read from the transcript of the utterance that said it (ADR-0245),
     /// so after a wake by the name none of it is still to come, and its
     /// request comes inside the window just opened.
     pub(super) fn wake_during_speech(timers: &mut Timers, source: WakeSource) {

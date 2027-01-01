@@ -362,7 +362,7 @@ impl Engine for HeldFirstTurn {
 }
 
 /// The model about to be replaced may still serve an interrupted turn: the
-/// switch waits for it, and holds no request meanwhile (ADR-0165).
+/// switch waits for it, and holds no request meanwhile (ADR-0241).
 #[tokio::test]
 async fn the_switch_waits_for_a_draining_turn_and_blocks_no_request() {
     let (release, held) = oneshot::channel();

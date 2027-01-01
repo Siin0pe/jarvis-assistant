@@ -1,5 +1,5 @@
 //! The sentence of a planned call, from its tool's `summary` template
-//! (ADR-0007, ADR-0010): « Supprimer {/path} » becomes « Supprimer
+//! (ADR-0239): « Supprimer {/path} » becomes « Supprimer
 //! C:\Users\me\a.txt » on the plan and the card, and « Supprimer a.txt »
 //! in the sentence Jarvis says.
 
@@ -23,7 +23,7 @@ pub(super) fn spoken(template: &str, arguments: &Value, paths: &[String]) -> Str
     })
 }
 
-/// `template` filled as [`fill`] does, for a receipt (ADR-0132): a path is
+/// `template` filled as [`fill`] does, for a receipt (ADR-0239): a path is
 /// shown by its last name, with its folder when the tool takes several (a
 /// move keeps the file's name). An argument that may be a path without being
 /// declared one, an Office document's, is shortened when it is a full path.

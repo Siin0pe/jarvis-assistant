@@ -2,7 +2,7 @@
 //! (`voice.ptt`). The mode is read from two facts: the user cut the
 //! microphone, for as long as Jarvis runs, and `pushToTalk`, a setting. So
 //! opening it again finds the mode it had, and the settings screen and the
-//! HUD's button never disagree (ADR-0124).
+//! HUD's button never disagree (ADR-0245).
 
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Event, Lang, NoticeLevel, VoiceMode, WakeSource,
@@ -131,7 +131,7 @@ impl Orchestrator {
         // Cut before taking `microphone`: a turn that changes `pushToTalk`
         // waits for that lock and would deadlock against `interrupt_current`.
         if self.listen.cut_speech() {
-            // The voice first, before any wait (ADR-0127).
+            // The voice first, before any wait (ADR-0245).
             self.stop_speech().await;
             if self.cards.pending().is_empty() {
                 self.interrupt_current().await;

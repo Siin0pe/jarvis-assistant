@@ -1,4 +1,4 @@
-//! The second pass of the medium and heavy recognition models (ADR-0100):
+//! The second pass of the medium and heavy recognition models (ADR-0244):
 //! what it writes, and when it is asked.
 
 use std::sync::atomic::Ordering;

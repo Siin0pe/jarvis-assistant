@@ -1,5 +1,5 @@
 //! The MCP face of the plugin: its three tools and the results the model and
-//! the HUD read (ADR-0004).
+//! the HUD read (ADR-0237).
 
 use std::fmt::Write as _;
 use std::future::Future;

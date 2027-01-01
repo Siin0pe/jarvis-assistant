@@ -1,7 +1,7 @@
 //! The servers whose authorization server registers no client on its own:
 //! Jarvis signs in to them with the client its maintainers registered once,
 //! compiled into the official builds and never written in this repository
-//! (ADR-0121).
+//! (ADR-0238).
 
 use jarvis_protocol::ConnectionUrl;
 use reqwest::Url;

@@ -4,7 +4,7 @@
 //! The [`Endpointer`] owns the speech recognizer of the listening thread. It
 //! reads the speech starts and ends of the [`SpeechDetector`](crate::SpeechDetector)
 //! and the transcripts of the [`SttEngine`], and decides with the silences
-//! the transcription bench chose ([ADR-0034]) when the request is over: a
+//! the transcription bench chose ([ADR-0244]) when the request is over: a
 //! pause shorter than [`EndpointSettings::end_silence`] in the middle of a
 //! question does not end it, whatever word the text stops on. At the end it
 //! flushes the recognizer, so the last words come at once instead of waiting
@@ -18,7 +18,7 @@
 //! stream goes on, so the listening thread never waits for it, but
 //! for its first 3 chunks while Jarvis speaks.
 //!
-//! [ADR-0034]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0034-voice-models.md
+//! [ADR-0244]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0244-voice.md
 
 use jarvis_protocol::{Lang, VoiceEvent};
 use tracing::debug;

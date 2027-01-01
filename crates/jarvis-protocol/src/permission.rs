@@ -1,4 +1,4 @@
-//! `PermissionGate` decisions (ADR-0007).
+//! `PermissionGate` decisions (ADR-0239).
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -18,7 +18,7 @@ pub use crate::verdict::{Decision, PermissionReason};
 #[ts(export)]
 pub struct PlannedCall {
     /// The call, with its path arguments already canonicalized by the gate:
-    /// these exact arguments are sent to the tool (ADR-0007 §5).
+    /// these exact arguments are sent to the tool (ADR-0239).
     pub call: ToolCall,
     /// One sentence built by the core from the parsed arguments and the
     /// tool's `summary` template, for example "supprimer
@@ -45,11 +45,11 @@ pub struct PlannedCall {
     /// [`value`](Self::value), for example a command's working folder.
     pub folder: Option<String>,
     /// What « always allow » would keep for this call, so the card offers
-    /// it only when the core would (ADR-0010, ADR-0028).
+    /// it only when the core would (ADR-0239, ADR-0240).
     pub always: AlwaysOffer,
     /// The connection found by a search of this turn, when the call adds
     /// it: its service, address, origin and whether it is official, from
-    /// the search and never from the model's arguments (ADR-0178).
+    /// the search and never from the model's arguments (ADR-0238).
     pub connection: Option<ConnectionCard>,
 }
 
@@ -63,7 +63,7 @@ impl PlannedCall {
     }
 
     /// Whether the step stays on the computer: it sends nothing to a person
-    /// or a service online (ADR-0106).
+    /// or a service online (ADR-0251).
     #[must_use]
     pub fn stays_on_the_computer(&self) -> bool {
         match self.reason {
@@ -74,7 +74,7 @@ impl PlannedCall {
     }
 
     /// Whether the call deletes something, for the filled folder and the
-    /// spoken « oui, supprime-le » (ADR-0130). A guard of the core keeps its
+    /// spoken « oui, supprime-le » (ADR-0239). A guard of the core keeps its
     /// own word: an earlier identifier or a protected folder asks for what
     /// it names, not as a deletion.
     #[must_use]
@@ -94,7 +94,7 @@ pub enum AlwaysOffer {
     /// once.
     Never,
     /// The whole tool: the same permission as « Toujours » in the settings'
-    /// plugin page (ADR-0084).
+    /// plugin page (ADR-0239).
     Tool,
 }
 
@@ -145,14 +145,14 @@ pub struct ToolPlan {
     /// model read earlier in this turn, in the order first read, each by its
     /// label in the turn's language (« Lire le texte sélectionné »), by its
     /// name for a tool no manifest labels. Not empty: the step may come from
-    /// that text rather than from the user, and the card says so (ADR-0030).
+    /// that text rather than from the user, and the card says so (ADR-0240).
     pub untrusted_sources: Vec<String>,
 }
 
 impl ToolPlan {
     /// Whether at least one step of this plan waits for the user's answer on
     /// a card (`needs_validation`). Plans without validation show on the HUD
-    /// without being read aloud (ADR-0118).
+    /// without being read aloud (ADR-0241).
     #[must_use]
     pub fn asks_validation(&self) -> bool {
         self.calls.iter().any(|call| call.needs_validation)
@@ -178,16 +178,16 @@ pub struct PermissionRequest {
     /// takes « always » on a card that does not offer it as « once ».
     pub always: AlwaysOffer,
     /// Whether a « oui » said aloud answers the card. Never when the voice
-    /// cannot say the announcement whole, spaces aside (ADR-0156), nor for a
-    /// card that adds a connection (ADR-0105) or teaches a procedure (ADR-0183).
+    /// cannot say the announcement whole, spaces aside (ADR-0251), nor for a
+    /// card that adds a connection (ADR-0238) or teaches a procedure (ADR-0246).
     /// For the other cards: without
-    /// text from outside, always; after it (ADR-0030), only for steps that stay
+    /// text from outside, always; after it (ADR-0240), only for steps that stay
     /// on the computer, said in one sentence, and once Jarvis has said that
     /// sentence aloud, which the core checks: the « oui » then answers what the
-    /// user heard (ADR-0106). Otherwise the « oui » is given on screen.
+    /// user heard (ADR-0251). Otherwise the « oui » is given on screen.
     pub spoken_yes: bool,
     /// The label of the account-link button: set by the gate when its one
-    /// call to validate is the core's `connections.link` (ADR-0134), so the
+    /// call to validate is the core's `connections.link` (ADR-0238), so the
     /// card's buttons say what they do.
     pub links: Option<Localized>,
 }
@@ -196,7 +196,7 @@ impl PermissionRequest {
     /// The card of `plan`, its « always » offer taken from its calls. A
     /// step that follows text from outside (`untrusted_sources`) runs this
     /// time only: a lasting rule would keep a value that text may have
-    /// chosen (ADR-0030).
+    /// chosen (ADR-0240).
     #[must_use]
     pub fn new(plan: ToolPlan) -> Self {
         let trusted = plan.untrusted_sources.is_empty();
@@ -244,7 +244,7 @@ pub enum UserDecision {
     /// Run these calls this time.
     AllowOnce,
     /// Run them, and never ask again: the tool's permission becomes
-    /// « Toujours » (ADR-0084). Never for a call in a protected folder nor a
+    /// « Toujours » (ADR-0239). Never for a call in a protected folder nor a
     /// sensitive setting: these run this time only.
     AlwaysAllow,
     /// Run none of them; each is recorded as refused by the user.
@@ -253,7 +253,7 @@ pub enum UserDecision {
 
 /// A rule of `permissions.toml` (spec §6.6): the tool's own permission, set
 /// in the settings' plugin page: `allow` (« Toujours »), `ask` (« Demander »)
-/// or `deny` (« Jamais ») for every call of the tool, any tool (ADR-0084). A
+/// or `deny` (« Jamais ») for every call of the tool, any tool (ADR-0239). A
 /// tool without one keeps its default: « Demander » when its effect asks
 /// (`ToolPolicy::effect.ask`), « Toujours » otherwise.
 ///
@@ -294,7 +294,7 @@ impl PermissionRule {
 }
 
 /// What the settings' « Fonctions » and « Confidentialité » pages show and
-/// edit (spec §6.6, ADR-0007, ADR-0084, ADR-0109).
+/// edit (spec §6.6, ADR-0239).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
@@ -308,16 +308,16 @@ pub struct PermissionSettings {
     pub revision: u32,
     /// Rules of `permissions.toml`, including the "always allow" ones.
     pub rules: Vec<PermissionRule>,
-    /// Protected folders: a path in one is asked every time (ADR-0028).
+    /// Protected folders: a path in one is asked every time (ADR-0240).
     /// Taking a folder off the list gives lasting access to it. Jarvis's
     /// data folder is not listed: it is refused in any case.
     pub protected_folders: Vec<String>,
     /// Folders the user forbids: a path in one is refused with no question,
-    /// whatever the rules and the answer (ADR-0028).
+    /// whatever the rules and the answer (ADR-0240).
     /// Empty unless the user fills it; a `permissions.toml` without it
     /// reads as empty.
     pub forbidden_folders: Vec<String>,
-    /// Whether Jarvis may delete a folder that is not empty (ADR-0130). Off,
+    /// Whether Jarvis may delete a folder that is not empty (ADR-0239). Off,
     /// such a call is refused with no question; on, it is asked each time. Off
     /// unless the user turns it on; a `permissions.toml` without it reads as off.
     pub folder_deletion: bool,

@@ -3,7 +3,7 @@ import type { PermissionRule } from "./PermissionRule";
 
 /**
  * What the settings' « Fonctions » and « Confidentialité » pages show and
- * edit (spec §6.6, ADR-0007, ADR-0084, ADR-0109).
+ * edit (spec §6.6, ADR-0239).
  */
 export type PermissionSettings = { 
 /**
@@ -20,20 +20,20 @@ revision: number,
  */
 rules: Array<PermissionRule>, 
 /**
- * Protected folders: a path in one is asked every time (ADR-0028).
+ * Protected folders: a path in one is asked every time (ADR-0240).
  * Taking a folder off the list gives lasting access to it. Jarvis's
  * data folder is not listed: it is refused in any case.
  */
 protectedFolders: Array<string>, 
 /**
  * Folders the user forbids: a path in one is refused with no question,
- * whatever the rules and the answer (ADR-0028).
+ * whatever the rules and the answer (ADR-0240).
  * Empty unless the user fills it; a `permissions.toml` without it
  * reads as empty.
  */
 forbiddenFolders: Array<string>, 
 /**
- * Whether Jarvis may delete a folder that is not empty (ADR-0130). Off,
+ * Whether Jarvis may delete a folder that is not empty (ADR-0239). Off,
  * such a call is refused with no question; on, it is asked each time. Off
  * unless the user turns it on; a `permissions.toml` without it reads as off.
  */

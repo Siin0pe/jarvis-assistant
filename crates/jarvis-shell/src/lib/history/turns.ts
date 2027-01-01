@@ -1,5 +1,5 @@
 // What a past turn shows in the history: its actions, each named by its
-// receipt when it changes something (ADR-0132), else by
+// receipt when it changes something (ADR-0239), else by
 // the summary the core filled from the tool's template (never the raw
 // arguments), and how it ended. Read from the recorded turn only.
 
@@ -19,7 +19,7 @@ export interface Action {
   text: string;
   /** The language of `text`; `undefined` for the HUD's own words, the page's (WCAG 3.1.2). */
   lang: Lang | undefined;
-  /** Whether `text` is the core's receipt, for an action that changes something (ADR-0132). */
+  /** Whether `text` is the core's receipt, for an action that changes something (ADR-0239). */
   receipt: boolean;
   outcome: ActionOutcome;
 }

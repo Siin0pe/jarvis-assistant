@@ -1,5 +1,5 @@
 //! Linux: the webview learns by itself that its window is hidden, so
-//! nothing tells the page (ADR-0049).
+//! nothing tells the page (ADR-0247).
 
 use std::ffi::OsStr;
 
@@ -52,7 +52,7 @@ impl HudSystem for SystemHud {
     }
 
     /// Whether an application places its own windows: under X11, never under
-    /// Wayland (ADR-0044). GDK opens the session's Wayland display unless
+    /// Wayland. GDK opens the session's Wayland display unless
     /// `GDK_BACKEND` asks for X11 first.
     fn places_windows() -> bool {
         !on_wayland(

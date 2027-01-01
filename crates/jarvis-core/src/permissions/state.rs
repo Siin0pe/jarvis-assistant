@@ -35,7 +35,7 @@ pub(super) struct State {
 impl State {
     /// The policy of `call`'s tool: the core's own or the manifest's.
     /// `None` when no manifest describes it: such a call never runs
-    /// (ADR-0053).
+    /// (ADR-0237).
     pub(super) fn policy(&self, call: &ToolCall) -> Option<Cow<'_, ToolRules>> {
         if assess::is_core(call) {
             return assess::core_policy(&call.tool).map(Cow::Owned);
@@ -45,7 +45,7 @@ impl State {
             .map(Cow::Borrowed)
     }
 
-    /// Whether `call`'s result is text from outside (ADR-0030). With no
+    /// Whether `call`'s result is text from outside (ADR-0240). With no
     /// policy (a plugin disabled while its call ran), what it returns is not
     /// known: it is.
     pub(super) fn untrusted_output(&self, call: &ToolCall) -> bool {
@@ -61,14 +61,14 @@ impl State {
     }
 
     /// The arguments of `call` that name an object by an identifier a tool
-    /// gave (ADR-0112); none for a tool no manifest lists.
+    /// gave (ADR-0239); none for a tool no manifest lists.
     pub(super) fn ids(&self, call: &ToolCall) -> Vec<String> {
         self.policy(call)
             .map_or_default(|policy| policy.ids.clone())
     }
 
     /// Whether `call` only looks something up. An online account's tool is
-    /// always a change that asks (ADR-0030); one Jarvis knows as a lookup has
+    /// always a change that asks (ADR-0240); one Jarvis knows as a lookup has
     /// no receipt (`connections/words.rs`).
     pub(super) fn looks_up(&self, call: &ToolCall) -> bool {
         let online = call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX);
@@ -90,7 +90,7 @@ impl State {
     }
 
     /// The path of the file `call` reads, when its tool opens the user's files
-    /// (ADR-0126).
+    /// (ADR-0240).
     pub(super) fn reads_file(&self, call: &ToolCall) -> Option<String> {
         let rules = self.policy(call)?;
         let opener = rules.opens.as_ref()?;
@@ -99,13 +99,13 @@ impl State {
     }
 
     /// The sentence that says the wait of `call`, in `lang`, when its tool
-    /// is slow (ADR-0108).
+    /// is slow (ADR-0239).
     pub(super) fn slow(&self, call: &ToolCall, lang: Lang) -> Option<String> {
         let policy = self.policy(call)?;
         policy.slow().map(|slow| slow.get(lang).to_owned())
     }
 
-    /// What the user is told of `call`, ended as `outcome` (ADR-0132): `None`
+    /// What the user is told of `call`, ended as `outcome` (ADR-0239): `None`
     /// for a tool that changes nothing, or that no manifest describes.
     pub(super) fn receipt(
         &self,
@@ -143,7 +143,7 @@ impl State {
 #[derive(Debug, Clone)]
 pub(super) struct FolderKeys {
     /// The protected folders: asked. The data folder is not one of them: it
-    /// is refused, never asked (ADR-0028).
+    /// is refused, never asked (ADR-0240).
     pub(super) protected: Vec<FolderKey>,
     /// The folders the user forbids: refused, never asked.
     pub(super) forbidden: Vec<FolderKey>,
@@ -265,7 +265,7 @@ mod tests {
 
     #[test]
     fn an_unknown_core_tool_has_no_policy_and_never_runs() {
-        // As a plugin's tool with no manifest (ADR-0053): the gate refuses
+        // As a plugin's tool with no manifest (ADR-0237): the gate refuses
         // a call it has no policy for, and reads its result as untrusted.
         let state = state();
         let unknown = call(CORE_PLUGIN, "files.wipe");

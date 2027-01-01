@@ -1,9 +1,9 @@
 //! The plugins' MCP servers, as the core's tool registry sees them
-//! (ADR-0004): a port the adapter crate `jarvis-plugins` implements with
+//! (ADR-0237): a port the adapter crate `jarvis-plugins` implements with
 //! `rmcp`, each server a child process reached over its standard input and
 //! output.
 //!
-//! The core starts and stops no process itself (ADR-0023): its tool registry
+//! The core starts and stops no process itself (ADR-0235): its tool registry
 //! asks an [`McpLauncher`] for a server, then calls its tools and watches it
 //! through the [`McpSession`] it gets back.
 
@@ -23,7 +23,7 @@ use crate::traits::{EngineError, McpServerSpec, PluginNoticeMessage};
 use crate::voice::Lang;
 
 /// Where a plugin's notices go: the core reads them one at a time. Bounded,
-/// as a plugin is another process and may send without end (ADR-0029).
+/// as a plugin is another process and may send without end (ADR-0241).
 pub type NoticeSender = mpsc::Sender<(PluginId, PluginNoticeMessage)>;
 
 /// Starts the MCP servers of the plugins.
@@ -34,7 +34,7 @@ pub trait McpLauncher: Send + Sync {
     ///
     /// The notices the server sends go to `notices` with `try_send`: one past
     /// the queue's capacity is dropped and logged, so a plugin can never
-    /// make Jarvis wait or grow its memory (ADR-0029).
+    /// make Jarvis wait or grow its memory (ADR-0241).
     ///
     /// Cancel safe: a start the caller stops waiting for leaves no process
     /// behind. The launcher sets no time limit; the caller does.
@@ -92,10 +92,10 @@ pub struct ObjectTool {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CallRefusal {
     /// Refused whether or not a card asks: « Toujours » does not let it
-    /// through (ADR-0146, ADR-0148).
+    /// through (ADR-0238).
     Always(String),
     /// Refused only where a card would ask, before the object is read: the
-    /// card could not show the whole call (ADR-0145).
+    /// card could not show the whole call (ADR-0238).
     BeforeCard(String),
 }
 
@@ -196,7 +196,7 @@ pub trait McpSession: Send + Sync {
     }
 
     /// The source of a line under the clock that this session reads without
-    /// the model when its connector declared one (ADR-0210). The core checks
+    /// the model when its connector declared one (ADR-0237). The core checks
     /// the user's permission on [`HomeLineSource::request`] through the gate
     /// before reading [`HomeLineSource::line`]. By default, none.
     fn home_line_source(&self) -> Option<&dyn HomeLineSource> {
@@ -205,7 +205,7 @@ pub trait McpSession: Send + Sync {
 
     /// Calls `call.tool` with `call.arguments`, the turn's id in
     /// `_meta["jarvis/turnId"]` ([`crate::MCP_META_TURN_ID`], ENF-10) and its
-    /// language in `_meta["jarvis/lang"]` ([`crate::MCP_META_LANG`], ADR-0169).
+    /// language in `_meta["jarvis/lang"]` ([`crate::MCP_META_LANG`], ADR-0237).
     ///
     /// When `cancel` fires, the server is told (`notifications/cancelled`)
     /// and the call returns at once, with an error result. A server that
@@ -233,7 +233,7 @@ pub trait McpSession: Send + Sync {
 }
 
 /// A server reached outside the plugin host, handed to the engine whole: a
-/// connection's (ADR-0102), whose tools the engine runs and the gate reviews
+/// connection's (ADR-0238), whose tools the engine runs and the gate reviews
 /// like a plugin's.
 pub struct AttachedServer {
     /// The plugin id that owns its tools (`ConnectionId::owner`).

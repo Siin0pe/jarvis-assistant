@@ -1,7 +1,7 @@
 # Add a language
 
 A language is a `Lang` variant, one catalogue per component, its rule modules
-and its voices ([ADR-0175](decisions/ADR-0175-i18n-catalogues-and-language-tables.md)).
+and its voices ([ADR-0248](decisions/ADR-0248-languages.md)).
 No logic changes: each step adds an entry beside the French and English ones.
 The steps below take `es` as the example.
 

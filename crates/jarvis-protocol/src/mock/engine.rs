@@ -16,7 +16,7 @@ use crate::turn::TurnStatus;
 
 /// Notices the mock engine keeps for a test that has not read them yet:
 /// past that, [`MockEngine::notify`] drops one and returns `false`, as the
-/// plugin host does (ADR-0029).
+/// plugin host does (ADR-0241).
 pub const MOCK_NOTICES_KEPT: usize = 64;
 
 /// Replays a script of events, one every `delay`, for every turn, and records

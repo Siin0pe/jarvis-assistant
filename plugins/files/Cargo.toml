@@ -14,14 +14,14 @@ path = "src/main.rs"
 
 [dependencies]
 base64.workspace = true
-# Tells an image by its first bytes (ADR-0126).
+# Tells an image by its first bytes (ADR-0240).
 infer = "0.22.0"
-# Brings an image to a size and a kind the model server reads (ADR-0126). No
+# Brings an image to a size and a kind the model server reads (ADR-0240). No
 # "gif": its decoder locks a second weezl beside lopdf's.
 image = { version = "0.25.10", default-features = false, features = ["bmp", "jpeg", "png", "webp"] }
 # Atomic write of its journal, data folder and stdio start.
 jarvis-plugin-kit.workspace = true
-# The system's recycle bin, for a folder deleted with its content (ADR-0130).
+# The system's recycle bin, for a folder deleted with its content (ADR-0239).
 # From the author of `trash`, which is unmaintained since 5.4.2. Patched from
 # `vendor/dua-trash`, on `jiff` 1.
 dua-trash = "0.1"

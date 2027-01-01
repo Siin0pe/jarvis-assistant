@@ -113,7 +113,7 @@ pub(crate) fn with_rules(rules: Vec<PermissionRule>) -> PermissionSettings {
 }
 
 /// A rule on the whole `tool`: its permission, as « Fonctions » sets it
-/// (ADR-0084).
+/// (ADR-0239).
 pub(crate) fn whole(tool: &str, effect: Decision) -> PermissionRule {
     PermissionRule {
         tool: tool.to_owned(),

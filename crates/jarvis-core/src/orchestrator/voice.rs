@@ -189,7 +189,7 @@ impl Orchestrator {
     }
 
     /// Whether `text` is Jarvis's name and nothing else, said while a card
-    /// waits: he is called back to it (ADR-0197).
+    /// waits: he is called back to it (ADR-0245).
     async fn calls_over_a_card(&self, text: &str) -> bool {
         let said = without_hesitations(text);
         !said.is_empty() && without_name(&said).is_empty() && self.open_card().await.is_some()
@@ -249,7 +249,7 @@ impl Orchestrator {
     }
 
     /// Stops the voice: a question it was saying was not heard whole
-    /// (ADR-0106). Marked first, as its `tts.ended` follows.
+    /// (ADR-0251). Marked first, as its `tts.ended` follows.
     pub(super) async fn cut_voice(&self) {
         self.shared.lock().question_cut();
         self.voice.stop().await;
@@ -291,7 +291,7 @@ impl Orchestrator {
 
     /// « Arrêter » (`conversation.suspend`): silences Jarvis, pauses
     /// listening, then interrupts the turn that runs, and keeps the
-    /// conversation (ADR-0127).
+    /// conversation (ADR-0245).
     ///
     /// The voice first: a listening transition under way would delay it.
     /// The turn last: what is said while it ends is no longer a request.

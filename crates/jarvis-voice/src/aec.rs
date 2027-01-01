@@ -9,11 +9,11 @@
 //!
 //! The [`EchoTap`] copies each sentence the speaker plays into the
 //! [`EchoReference`]; the [`EchoCanceller`] removes it from the microphone
-//! with WebRTC's AEC3 ([`sonora`], [ADR-0036]) while Jarvis speaks and for a
+//! with WebRTC's AEC3 ([`sonora`], [ADR-0244]) while Jarvis speaks and for a
 //! short tail after, and passes the microphone as it is the rest of the
 //! time.
 //!
-//! [ADR-0036]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0036-echo-cancellation-aec3.md
+//! [ADR-0244]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0244-voice.md
 
 mod canceller;
 mod reference;

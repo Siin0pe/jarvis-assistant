@@ -24,7 +24,7 @@ pub(crate) struct Parts {
     pub(crate) gate: Arc<dyn PlanGate>,
     pub(crate) skills: Arc<RwLock<Skills>>,
     /// Object names returned by built-in plugins' trusted calls, kept by call
-    /// id and pruned to the current history on each turn (ADR-0184).
+    /// id and pruned to the current history on each turn (ADR-0239).
     pub(crate) call_names: Arc<Mutex<CallNames>>,
     /// Recalls what earlier conversations asked (EF-29); `None` without a
     /// memory.

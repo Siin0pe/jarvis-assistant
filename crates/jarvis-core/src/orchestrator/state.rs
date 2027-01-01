@@ -1,6 +1,6 @@
 //! What the orchestrator and its turn tasks share: the session and the
 //! settings a turn needs. Held behind a `parking_lot` mutex, never across an
-//! `.await` (ADR-0018). An ended turn that changes is recorded here, under
+//! `.await` (ADR-0243). An ended turn that changes is recorded here, under
 //! that lock, so an older version can never be queued after a newer one.
 
 use std::sync::Arc;
@@ -35,7 +35,7 @@ pub(super) struct Shared {
     /// When the user stopped asking, for the first word of the turn.
     heard: Option<FirstWord>,
     /// The wait notice the running turn shows, kept here so the close of the
-    /// turn closes it first (ADR-0118, ADR-0165).
+    /// turn closes it first (ADR-0241).
     pub(super) wait_notice: Option<NoticeId>,
     /// When the current turn wrote its first token, kept by turn id so the
     /// orchestrator records it when closing an interrupted turn itself.
@@ -355,7 +355,7 @@ impl Shared {
     /// Ends `turn_id` with its status and latency, and records it. Returns
     /// `true` if this call closed the turn, or `false` when it has already
     /// ended (or belongs to a closed session), so only one caller closes a
-    /// turn (ADR-0165).
+    /// turn (ADR-0241).
     pub(super) fn end(
         &mut self,
         turn_id: &TurnId,

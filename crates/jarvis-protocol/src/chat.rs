@@ -53,7 +53,7 @@ pub struct ChatRequest {
     /// The conversation, oldest first.
     pub messages: Vec<ChatMessage>,
     /// The tools the model may call. When there are some, several calls per
-    /// answer are allowed: they form one plan (ADR-0010).
+    /// answer are allowed: they form one plan (ADR-0239).
     pub tools: Vec<ToolSpec>,
     /// Thinking mode (spec §6.2: off by default, for voice latency).
     pub thinking: Thinking,

@@ -1,4 +1,4 @@
-//! The system's recycle bin (ADR-0130), through `dua-trash`: the Shell's
+//! The system's recycle bin (ADR-0239), through `dua-trash`: the Shell's
 //! `ITransferSource::RecycleItem` on Windows, the freedesktop trash on Linux,
 //! `NSFileManager` on macOS. Each is asked to recycle and nothing else, and
 //! should fail where there is no bin (a network share, some USB keys): what

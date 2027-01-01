@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The folders of « Confidentialité » (ADR-0028): whether Jarvis may delete
-  // one with what it holds (ADR-0130, where a refused deletion brings the
+  // The folders of « Confidentialité » (ADR-0240): whether Jarvis may delete
+  // one with what it holds (ADR-0239, where a refused deletion brings the
   // user); the ones the user forbids, added and taken off here; the protected
   // ones, asked every time;
   // Jarvis's data folder, always refused. The section sends the changes.

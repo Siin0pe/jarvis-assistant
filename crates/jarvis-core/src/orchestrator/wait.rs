@@ -1,7 +1,7 @@
 //! The wait of a turn that takes time: with no answer text for
 //! [`SILENT_AFTER`], or as soon as a tool is called, the orb shows that the
 //! turn is working, without a word (`turn.working`). A slow tool's call says
-//! its own sentence once per turn (ADR-0108), never over an answer: once text
+//! its own sentence once per turn (ADR-0239), never over an answer: once text
 //! has come, or a plan asked for confirmation, or the speech was stopped, it
 //! is off for the turn.
 //!

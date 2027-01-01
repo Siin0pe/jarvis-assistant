@@ -1,7 +1,7 @@
 <script lang="ts">
   // The language of Jarvis, offered as a grouped choice on the journey's first
   // screens and on « Langue et voix ». The list comes from `LANGUAGES`, the
-  // protocol's single declaration (ADR-0175).
+  // protocol's single declaration (ADR-0248).
   import { LANGUAGES } from "../i18n";
   import type { Lang } from "../protocol/Lang";
   import { texts } from "../texts";

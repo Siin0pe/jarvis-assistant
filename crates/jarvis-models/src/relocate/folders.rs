@@ -1,5 +1,5 @@
 //! The folders and files of a models folder move, one type per role
-//! (ADR-0128): [`CurrentFolder`], [`DefaultFolder`] and [`Destination`]
+//! (ADR-0243): [`CurrentFolder`], [`DefaultFolder`] and [`Destination`]
 //! prevent swapping them when checking, copying or cleaning, and the
 //! internal file types keep copy rollback on destination files and cleanup
 //! on previous files. A leaf: it imports nothing of the parent module.

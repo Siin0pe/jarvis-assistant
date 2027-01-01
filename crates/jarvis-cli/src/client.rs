@@ -7,9 +7,9 @@
 //! same id while the core publishes `event`s between them. A version
 //! mismatch is refused on either side before any request.
 //!
-//! The bus keeps 1,024 events (ADR-0027). A CLI that falls behind sees a
+//! The bus keeps 1,024 events (ADR-0241). A CLI that falls behind sees a
 //! gap in [`EventEnvelope::seq`](jarvis_protocol::EventEnvelope::seq); it
-//! reads the core's state again (`status`) and goes on, as ADR-0027 asks
+//! reads the core's state again (`status`) and goes on, as ADR-0241 asks
 //! its clients to.
 
 use std::collections::VecDeque;
@@ -27,7 +27,7 @@ use tokio_util::codec::{FramedRead, FramedWrite, LinesCodec};
 /// carries a delta or a result), and a core that sends more is broken.
 const MAX_FRAME_BYTES: usize = 1024 * 1024;
 
-/// Events kept while a reply is awaited: the bus's own bound (ADR-0027),
+/// Events kept while a reply is awaited: the bus's own bound (ADR-0241),
 /// so a core that publishes faster than it answers never grows the CLI
 /// without end.
 const PENDING_EVENTS: usize = 1_024;
@@ -228,7 +228,7 @@ where
     /// A gap in the events' `seq`, or an event dropped while a reply was
     /// awaited, reloads the state with `status` first, then the event is
     /// given as it came: the caller never sees a silent gap in the state,
-    /// though the events themselves are lost (ADR-0027).
+    /// though the events themselves are lost (ADR-0241).
     pub(crate) async fn next_event(&mut self) -> Result<Option<EventEnvelope>> {
         let Some(envelope) = self.connection.next_event().await? else {
             return Ok(None);

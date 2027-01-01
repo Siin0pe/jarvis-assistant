@@ -10,7 +10,7 @@ use crate::vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad, samples_in};
 
 /// Settings of a [`SpeechDetector`].
 ///
-/// No default on purpose: the values come from ADR-0033, not from here.
+/// No default on purpose: the values come from ADR-0244, not from here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SpeechDetectorSettings {
     /// Audio kept in memory: the last seconds, read back for the beginning

@@ -1,8 +1,8 @@
-//! The first-launch journey ([ADR-0072], [ADR-0129]): its eight steps, the
+//! The first-launch journey ([ADR-0247], [ADR-0243]): its eight steps, the
 //! state the core publishes, and the progress `config.toml` keeps.
 //!
-//! [ADR-0072]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0072-onboarding-journey.md
-//! [ADR-0129]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0129-first-launch-models-folder.md
+//! [ADR-0247]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0247-hud.md
+//! [ADR-0243]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0243-models.md
 
 use std::fmt;
 
@@ -91,9 +91,9 @@ impl fmt::Display for OnboardingStep {
 
 /// The smallest NVIDIA driver major version the shipped CUDA build of
 /// llama-server runs on: CUDA 13.x needs the R580 branch or later
-/// ([ADR-0070]).
+/// ([ADR-0242]).
 ///
-/// [ADR-0070]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0070-llama-server-cuda-sidecar.md
+/// [ADR-0242]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0242-model-engine.md
 pub const MINIMUM_DRIVER_MAJOR: u32 = 580;
 
 /// The processor, as the system reports it.
@@ -112,7 +112,7 @@ pub struct Processor {
     /// Threads the system runs at once: the logical processors.
     pub threads: Option<u32>,
     /// Whether it runs AVX2 instructions; `None` when it was not read. The
-    /// recognition model the journey recommends follows it (ADR-0114).
+    /// recognition model the journey recommends follows it (ADR-0243).
     pub avx2: Option<bool>,
 }
 
@@ -143,7 +143,7 @@ pub struct MachineState {
     /// so the smallest runs partly on the processor.
     pub below_smallest_tier: bool,
     /// The recognition model the journey recommends for the processor,
-    /// preselected on a first launch (ADR-0114).
+    /// preselected on a first launch (ADR-0243).
     pub recommended_recognition: crate::RecognitionModel,
 }
 
@@ -171,7 +171,7 @@ pub struct OnboardingState {
     pub models: Vec<CatalogueModel>,
     /// The active profile is written in `config.toml`: a choice of the
     /// user's, never the default the first start seeded
-    /// (ADR-0072 point 2). The model step preselects the proposed profile
+    ///. The model step preselects the proposed profile
     /// until this is true, and the recorded one after.
     pub profile_chosen: bool,
     /// Where the models go on a first launch, the free space of its disk and

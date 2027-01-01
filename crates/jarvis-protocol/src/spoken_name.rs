@@ -16,7 +16,7 @@ const NAME_ENDINGS: &[&str] = &[
 
 /// Other spellings of the name Nemotron writes, once repeated letters are
 /// reduced (« J'avvis » is `javis`); « J'arvis » is read as one word,
-/// `jarvis` (ADR-0080).
+/// `jarvis` (ADR-0245).
 const SPELLINGS: &[&str] = &["javis", "jardis", "janvis"];
 
 /// Whether `word`, case folded and without accents, is a sure spelling of

@@ -1,4 +1,4 @@
-# Catalogue Fluent (ADR-0175) : le menu et l'infobulle de la barre système, les
+# Catalogue Fluent (ADR-0248) : le menu et l'infobulle de la barre système, les
 # notifications de la coquille et la fenêtre d'échec de démarrage.
 
 ## Barre système

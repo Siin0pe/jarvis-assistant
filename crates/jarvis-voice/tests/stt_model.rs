@@ -145,7 +145,7 @@ fn the_final_text_does_not_depend_on_how_the_audio_is_cut() {
 #[test]
 #[ignore = "needs the Nemotron model (JARVIS_TEST_STT_MODEL)"]
 fn a_sentence_cut_where_it_ends_keeps_its_last_words() {
-    // The detector's settings (ADR-0033).
+    // The detector's settings.
     let settings = EndpointSettings::with_detector(&SileroVadSettings {
         threshold: 0.5,
         min_silence: Duration::from_millis(500),

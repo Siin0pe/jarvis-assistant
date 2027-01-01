@@ -16,9 +16,9 @@ export const VERSION = "2.0.3";
 
 const RELEASES = "https://github.com/k2-fsa/sherpa-onnx/releases/download";
 
-// Static libraries per system Jarvis targets (ADR-0014). On Windows the `MD`
+// Static libraries per system Jarvis targets (ADR-0234). On Windows the `MD`
 // build, which uses the dynamic C runtime as Rust does; the build script's
-// own download is the `MT` one (ADR-0025).
+// own download is the `MT` one.
 const ARCHIVES = {
   "linux-x64": {
     name: `sherpa-onnx-v${VERSION}-linux-x64-static-lib`,

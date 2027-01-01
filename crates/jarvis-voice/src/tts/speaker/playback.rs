@@ -1,7 +1,7 @@
 //! The playback thread of [`super::Speaker`]: sends `tts.started`,
 //! `tts.sentence`, `tts.ended`, and `tts.silent` around [`AudioOutput`], and
 //! drops any cancellable wait announcement that became stale before its first
-//! sample played (ADR-0118).
+//! sample played (ADR-0241).
 
 use jarvis_protocol::{TurnId, VoiceEvent};
 use tokio_util::sync::CancellationToken;

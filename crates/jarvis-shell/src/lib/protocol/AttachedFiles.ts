@@ -6,7 +6,7 @@
  *
  * Paths alone, never a content or the tool that reads them: attaching a file
  * gives no right on it, and the gate judges each read as any other
- * (ADR-0126). A request with no file holds no such list, so « no file » is
+ * (ADR-0240). A request with no file holds no such list, so « no file » is
  * written one way.
  */
 export type AttachedFiles = Array<string>;

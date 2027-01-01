@@ -1,6 +1,6 @@
 //! [`ListenTimeouts`]: how long Jarvis listens without the wake word, how
 //! long he stays awake without an exchange, and how long a conversation
-//! lasts without one (§6.1, EF-28, ADR-0083).
+//! lasts without one (§6.1, EF-28, ADR-0245).
 
 use std::time::Duration;
 
@@ -11,7 +11,7 @@ use jarvis_protocol::CoreSettings;
 pub struct ListenTimeouts {
     /// After a wake by the shortcut or on screen, how long Jarvis listens
     /// without the wake word for a first word (`idleTimeoutMs`, 8 s,
-    /// §6.1). A wake by « Jarvis » comes with its request (ADR-0197).
+    /// §6.1). A wake by « Jarvis » comes with its request (ADR-0245).
     pub idle: Duration,
     /// After Jarvis spoke (`tts.ended`), how long it listens without the
     /// wake word (`followUpMs`, 20 s).
@@ -24,7 +24,7 @@ pub struct ListenTimeouts {
     pub session_end: Duration,
 }
 
-/// How long a conversation lasts without an exchange: 5 min (ADR-0083,
+/// How long a conversation lasts without an exchange: 5 min (ADR-0245,
 /// `docs/rules/numbers.md`). Not a setting of the screen.
 pub const SESSION_END: Duration = Duration::from_mins(5);
 

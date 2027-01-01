@@ -5,7 +5,7 @@
 //! conversations follow it. The agent loop offers and runs it, the permission
 //! gate refuses what it cannot read, refuses procedures after text from
 //! outside, asks a card for every procedure and for preferences after text
-//! from outside (ADR-0030), and the orchestrator stores it and says what it
+//! from outside (ADR-0240), and the orchestrator stores it and says what it
 //! kept.
 //!
 //! The model writes either a preference (`text` alone, kept with
@@ -34,7 +34,7 @@ use crate::messages;
 pub(crate) const MEMORY_REMEMBER: &str = CoreToolName::MemoryRemember.as_str();
 
 /// The arguments of `memory.remember`, parsed strictly: the model's output
-/// is untrusted (ADR-0007). Flat, with `text` required and `task` optional,
+/// is untrusted (ADR-0239). Flat, with `text` required and `task` optional,
 /// as [`spec`] declares it.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -1,5 +1,5 @@
 //! An image pasted in a request, saved where the user says: a request
-//! carries paths, so the image becomes a file (ADR-0126).
+//! carries paths, so the image becomes a file (ADR-0240).
 //!
 //! The shell opens the system's dialog, writes the file and gives the page
 //! its path. The page never holds a right to write: taken over, it can only

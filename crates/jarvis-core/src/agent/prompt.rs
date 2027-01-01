@@ -38,13 +38,13 @@ pub(crate) const REPEATED: &str = "You made the same tool call again and again w
 Do not call any tool. In one or two short spoken sentences, say what you found and what is \
 left to do.";
 
-/// Introduces the plugins that are off (ADR-0099).
+/// Introduces the plugins that are off (ADR-0237).
 pub(crate) const OFF_PLUGINS: &str = "Plugins installed but off:\n";
 
 /// Introduces the user's online accounts.
 pub(crate) const CONNECTIONS: &str = "Connections to online accounts: ";
 
-/// Introduces the accounts the user can link, or connect again (ADR-0134).
+/// Introduces the accounts the user can link, or connect again (ADR-0238).
 pub(crate) const LINKABLE: &str = "Accounts not connected: ";
 
 /// The role line, before the system's name.
@@ -161,7 +161,7 @@ pub(crate) fn system_prompt(
 /// previous turns (request, tools that ran and answer, including the part kept
 /// from an interrupted turn), then the time and the recalled
 /// `memories`, then the current request, along with the latest `{id: name}`
-/// pairs replayed from built-in plugins' earlier calls (ADR-0184). [`bound`]
+/// pairs replayed from built-in plugins' earlier calls (ADR-0239). [`bound`]
 /// cuts it to the profile's budget before each request.
 ///
 /// # Errors

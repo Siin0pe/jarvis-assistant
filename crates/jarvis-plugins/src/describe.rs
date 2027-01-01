@@ -1,7 +1,7 @@
 //! What a failure with a plugin's server is, told without the server's own
 //! words: an rmcp error's `Display` quotes the peer's message, which may hold
 //! user content, and these descriptions go to the logs and to a plugin's
-//! `failed` state (ADR-0013: untrusted output is never logged).
+//! `failed` state (ADR-0242: untrusted output is never logged).
 
 use rmcp::service::{ClientInitializeError, ServiceError};
 

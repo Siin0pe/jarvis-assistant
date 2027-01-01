@@ -102,7 +102,7 @@ fn call(id: &str, tool: &str) -> ToolCall {
 }
 
 /// A plan announced by the permission gate: only plans with a step needing
-/// confirmation (`needs_validation`) are read aloud (ADR-0118).
+/// confirmation (`needs_validation`) are read aloud (ADR-0241).
 fn plan(announcement: &str, read_only: bool, needs_validation: bool) -> Event {
     let tool = if read_only {
         "files.read"

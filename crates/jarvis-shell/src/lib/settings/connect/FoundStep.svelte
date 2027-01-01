@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The server a search found (ADR-0140): its address, where it was found and
+  // The server a search found (ADR-0238): its address, where it was found and
   // whether it is the service's own, before its rights. Another one than the
   // service's is shown with a warning.
   import { texts } from "../../texts";

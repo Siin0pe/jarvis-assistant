@@ -1,6 +1,6 @@
 //! How finely the model reads a screen capture (« Lecture de l'écran »):
 //! the visual tokens llama-server gives one image (`--image-max-tokens`),
-//! and where the vision projector runs, which sets the default (ADR-0088).
+//! and where the vision projector runs, which sets the default (ADR-0242).
 
 use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
@@ -18,12 +18,12 @@ pub enum ProjectorPlace {
 
 /// Where every launch of llama-server puts the vision projector: on the
 /// graphics card, beside compute, while excess weights offload to RAM
-/// automatically (ADR-0117, superseding ADR-0088 decision 1).
+/// automatically (ADR-0242).
 pub const PROJECTOR_PLACE: ProjectorPlace = ProjectorPlace::Gpu;
 
 /// How finely the model reads a screen capture (« Lecture de l'écran »):
 /// fast, or precise enough for small figures. Times measured on the 8 GB
-/// profile with the projector on the processor (ADR-0088).
+/// profile with the projector on the processor (ADR-0242).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS, WireName)]
 #[serde(rename_all = "camelCase")]
 #[wire_name(all = "ALL")]

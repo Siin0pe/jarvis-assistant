@@ -4,7 +4,7 @@
   // core's time left, one row per part with its own bytes and state, a pause,
   // a resume, and « Réessayer » under the row that failed. It shows what
   // `models.state` carries and sends `models.pause` / `models.download`; it
-  // decides nothing (ADR-0005).
+  // decides nothing (ADR-0247).
   import type { Send } from "../bridge/send";
   import type { Command } from "../protocol/Command";
   import type { ModelInstall } from "../protocol/ModelInstall";

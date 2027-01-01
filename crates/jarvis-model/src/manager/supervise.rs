@@ -83,7 +83,7 @@ struct Failure {
     /// For the logs: never holds llama-server's output.
     reason: String,
     /// For the `down` state shown in the HUD: the reason, with the last
-    /// error line of a process that exited. Never logged (ADR-0013).
+    /// error line of a process that exited. Never logged (ADR-0242).
     down_reason: String,
 }
 

@@ -1,4 +1,4 @@
-//! The models folder move (ADR-0128): `modelsFolder.check`, `.move` and
+//! The models folder move (ADR-0243): `modelsFolder.check`, `.move` and
 //! `.cancel`, the `modelsFolder.state` event, and the cleanup of the folder
 //! a move left at the next start. The disk work is `jarvis-models` behind
 //! [`ModelsRelocation`]; the core holds the state, the one move at a time, the

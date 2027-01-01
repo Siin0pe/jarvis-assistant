@@ -26,7 +26,7 @@ pub(super) struct Entry {
     pub(super) state: watch::Sender<ConnectionState>,
     pub(super) run: Option<Run>,
     /// The tools seen on this connection, kept after a disconnect or a
-    /// failure so removing it forgets their rules (ADR-0177).
+    /// failure so removing it forgets their rules (ADR-0239).
     pub(super) tools: Vec<String>,
     /// The account's address, since its server last connected.
     pub(super) account: Option<AccountAddress>,

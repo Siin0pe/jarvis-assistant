@@ -1,5 +1,5 @@
 //! What the permission gate judges a tool by, once its manifest is read
-//! (ADR-0116). `ToolPolicy` is the manifest's flat text, which a plugin
+//! (ADR-0239). `ToolPolicy` is the manifest's flat text, which a plugin
 //! writes and the HUD reads; `ToolRules` is the same tool parsed: the effect
 //! is neutral, and every other field keeps what only its kind of tool may
 //! use. The gate keeps `ToolRules` alone, so no decision can meet a
@@ -22,9 +22,9 @@ pub struct ToolRules {
     /// It reads one level only, the path it is given and what is directly in
     /// it (`ToolPolicy::shallow`), for a read.
     pub shallow: bool,
-    /// The sentence said as a slow read starts (ADR-0108).
+    /// The sentence said as a slow read starts (ADR-0239).
     pub slow: Option<Localized>,
-    /// The sentence the user reads once a change succeeded (ADR-0132).
+    /// The sentence the user reads once a change succeeded (ADR-0239).
     pub receipt: Option<Localized>,
     /// Ask only when this argument is present and not empty.
     pub confirm_when: Option<String>,
@@ -35,7 +35,7 @@ pub struct ToolRules {
     /// The arguments that are paths (`ToolPolicy::paths`).
     pub paths: Vec<String>,
     /// How the gate resolves missing folder segments in [`paths`](Self::paths)
-    /// (ADR-0092).
+    /// (ADR-0235).
     pub path_lookup: PathLookup,
     /// The arguments that name an object a tool gave (`ToolPolicy::ids`).
     pub ids: Vec<String>,
@@ -54,7 +54,7 @@ pub struct ToolRules {
     pub card: Vec<CardField>,
 }
 
-/// The files a tool opens (ADR-0126).
+/// The files a tool opens (ADR-0240).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileOpener {
     /// The name of the argument that takes the file's path.

@@ -1,6 +1,6 @@
 //! A spoken wait announcement still active for the turn: its HUD notice and
 //! the token that drops it from the voice queue if the step or the turn moves
-//! on before playback begins (ADR-0118).
+//! on before playback begins (ADR-0241).
 
 use jarvis_protocol::{NoticeId, ToolCallId};
 use tokio_util::sync::{CancellationToken, DropGuard};

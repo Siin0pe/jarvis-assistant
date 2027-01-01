@@ -12,7 +12,7 @@
 //!
 //! When the language model, or its vision projector, goes from downloading
 //! to ready, the installer tells a [`ModelReady`] hook, which starts the
-//! model server again on the profile that names it (ADR-0071).
+//! model server again on the profile that names it (ADR-0243).
 
 use std::sync::{Arc, OnceLock};
 
@@ -78,7 +78,7 @@ impl ModelInstaller {
     }
 
     /// Gives the installer the gate a models folder move holds, so
-    /// downloads and rechecks wait for it (ADR-0128). Set once, at
+    /// downloads and rechecks wait for it (ADR-0243). Set once, at
     /// assembly.
     pub fn guard_moves(&self, gate: Arc<ModelsMoveGate>) {
         if self.move_gate.set(gate).is_err() {
@@ -170,7 +170,7 @@ impl ModelInstaller {
     }
 
     /// Pauses the installation and waits for its run to end, for a models
-    /// folder move (ADR-0128): an archive already unpacking holds the
+    /// folder move (ADR-0243): an archive already unpacking holds the
     /// models folder until it ends.
     pub async fn pause_for_move(&self) {
         self.pause();

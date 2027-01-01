@@ -72,7 +72,7 @@ pub fn model_starting() -> Vec<EventEnvelope> {
         .done()
 }
 
-/// The model server gave up after three restarts (ADR-0013): `down`, and
+/// The model server gave up after three restarts (ADR-0242): `down`, and
 /// no telemetry from it.
 #[must_use]
 pub fn model_down() -> Vec<EventEnvelope> {

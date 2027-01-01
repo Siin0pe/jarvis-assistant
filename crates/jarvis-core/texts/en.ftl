@@ -1,4 +1,4 @@
-# The core's catalogue (ADR-0175): what Jarvis shows and says.
+# The core's catalogue (ADR-0248): what Jarvis shows and says.
 still-answering = I'm not done answering yet.
 confirm-on-screen = Confirm that one on screen.
 unclear-answer = I didn't understand your answer.

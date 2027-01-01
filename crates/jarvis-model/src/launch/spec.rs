@@ -52,7 +52,7 @@ impl LaunchSpec {
     /// defaults (`-ngl auto`, `--fit on`, `--op-offload`) put every layer on
     /// the GPU when it fits, with 1,024 MiB left free, and automatically
     /// offload excess weights to system RAM when the model is larger than the
-    /// card (ADR-0117):
+    /// card (ADR-0242):
     ///
     /// - the vision projector runs on the graphics card (`--mmproj-offload`):
     ///   all vision encoding and compute stay on the GPU rather than the CPU,
@@ -95,7 +95,7 @@ impl LaunchSpec {
         let port = local_port(&profile.base_url)?;
         // A GGUF file the user brought is read where it is, by its absolute
         // path; a profile of the catalogue reads its files in
-        // `<models>/<id>/` (ADR-0047), and a manual profile in `<models>/`.
+        // `<models>/<id>/` (ADR-0243), and a manual profile in `<models>/`.
         let (model, mmproj) = match &profile.origin {
             ProfileOrigin::Brought { model_path } => {
                 let file = Path::new(model_path);

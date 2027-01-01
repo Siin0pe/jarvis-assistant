@@ -1,6 +1,6 @@
 //! One answer's plan: its calls reviewed together by the gate, then the
 //! allowed ones run—adjacent reads together in the turn's task, every other
-//! call one at a time as a barrier (ADR-0168)—with results published and
+//! call one at a time as a barrier (ADR-0236)—with results published and
 //! given to the model in call order. The loop and a plugin surface's action
 //! (`action.rs`) both run a plan through here.
 
@@ -139,7 +139,7 @@ struct RefusedCall {
     reason: Refusal,
 }
 
-/// One sequential unit of a plan (ADR-0168): adjacent allowed reads run
+/// One sequential unit of a plan (ADR-0236): adjacent allowed reads run
 /// together; any change, core tool, unknown effect or refused call stands
 /// alone as a barrier.
 enum PlanStep {
@@ -307,7 +307,7 @@ impl<'a> PlanState<'a> {
         self.record_result(ctx, model_id, &call, result, None).await
     }
 
-    /// Writes the call's receipt (ADR-0132), emits `ToolResult` and keeps what
+    /// Writes the call's receipt (ADR-0239), emits `ToolResult` and keeps what
     /// the model reads of the call.
     async fn record_result(
         &mut self,
@@ -318,9 +318,9 @@ impl<'a> PlanState<'a> {
         duration: Option<Duration>,
     ) -> Result<(), Stop> {
         // The result leaves the core without its names: the cards and receipts
-        // read them, the HUD and the history do not (ADR-0112). Successful
+        // read them, the HUD and the history do not (ADR-0239). Successful
         // built-in plugin calls with trusted output also keep them in memory
-        // so later turns can replay `{id: name}` (ADR-0184).
+        // so later turns can replay `{id: name}` (ADR-0239).
         if let Some(names) = result.names.take() {
             if result.outcome == ToolOutcome::Done && trusted_plugin_output(&*ctx.parts.gate, call)
             {
@@ -377,7 +377,7 @@ impl<'a> PlanState<'a> {
 }
 
 /// Takes out of `result` what `call` recorded, as its receipt shows it
-/// (ADR-0230): from a built-in plugin with trusted output only, as an outside
+/// (ADR-0236): from a built-in plugin with trusted output only, as an outside
 /// server writes nothing in a receipt.
 fn recorded(
     gate: &dyn PlanGate,
@@ -393,7 +393,7 @@ fn recorded(
 }
 
 /// Whether `call` is from a built-in plugin with trusted output, whose
-/// `{id: name}` pairs may be replayed in later turns (ADR-0184).
+/// `{id: name}` pairs may be replayed in later turns (ADR-0239).
 fn trusted_plugin_output(gate: &dyn PlanGate, call: &ToolCall) -> bool {
     let owner = call.plugin_id.as_str();
     owner != CORE_PLUGIN
@@ -528,7 +528,7 @@ pub(super) async fn run_plan(
 
 /// Has `calls` reviewed together, then runs the allowed ones—adjacent reads
 /// together in the turn's task, changes and core or unknown tools one at a
-/// time as barriers (ADR-0168)—and returns what the model reads of each, in
+/// time as barriers (ADR-0236)—and returns what the model reads of each, in
 /// call order. A call whose result is text from outside joins the turn's
 /// `untrusted_sources` in that same order, and a result's names join its
 /// names, which the next steps' plans carry. Returns how an allowed

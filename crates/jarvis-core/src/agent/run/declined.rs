@@ -1,5 +1,5 @@
 //! An account the user said « Pas maintenant » to is not offered again in the
-//! conversation (ADR-0134, ADR-0193): the model is told on every request that
+//! conversation (ADR-0238, ADR-0245): the model is told on every request that
 //! the account can be linked, so without this the card would open at each
 //! request about mail. The user links it from Fonctions or in a new
 //! conversation.
@@ -81,7 +81,7 @@ fn declined_before(history: &[Arc<Turn>], account: &CatalogueId) -> bool {
                 account_tool::is_link(call)
                     && account_tool::account(call).is_ok_and(|named| &named == account)
             })?;
-            // Not the whole result: it also holds its receipt (ADR-0132).
+            // Not the whole result: it also holds its receipt (ADR-0239).
             let refused = refused_result(&call.id, USER_REFUSED);
             // A call with no result was allowed, then cut by « stop ».
             Some(turn.tool_results.iter().any(|result| {

@@ -48,7 +48,7 @@ impl Orchestrator {
     /// Silences the current answer without stopping the turn
     /// (`speech.stop`): the voice (§6.1, 100 ms), and a slow tool's
     /// sentence of the turn that was speaking, which stays unsaid. A card's
-    /// question cut so was not heard whole (ADR-0106).
+    /// question cut so was not heard whole (ADR-0251).
     pub async fn stop_speech(&self) {
         let hush = self.hush.lock().clone();
         self.cut_voice().await;
@@ -92,7 +92,7 @@ impl Orchestrator {
 
     /// `voice.stop_heard`: a stop begun at `speech_start_ms`, Jarvis silent
     /// while `turn_id` ran, cuts it as by hand, ahead of its transcript
-    /// (ADR-0188). Nothing happens once that turn ended or was replaced, when
+    /// (ADR-0244). Nothing happens once that turn ended or was replaced, when
     /// it started after the speech, or while a card waits: the transcript
     /// decides there.
     pub(super) async fn interrupt_heard(
@@ -136,7 +136,7 @@ impl Orchestrator {
 
     /// Cancels a turn, closes its open card, stops the voice, closes the turn
     /// itself under the session lock, and lets the old task drain in the
-    /// background (ADR-0165).
+    /// background (ADR-0241).
     ///
     /// The voice is stopped once (`VoiceLink::stop_turn`), keeping `turn_id`
     /// silent until the draining task ends and calls `release_turn`: a late first

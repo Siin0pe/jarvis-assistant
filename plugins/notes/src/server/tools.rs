@@ -1,5 +1,5 @@
 //! The tool list the model reads. The descriptions say what a note is, against
-//! a reminder and a memory: the core's prompt says nothing of it (ADR-0139).
+//! a reminder and a memory: the core's prompt says nothing of it (ADR-0237).
 
 use rmcp::model::Tool;
 

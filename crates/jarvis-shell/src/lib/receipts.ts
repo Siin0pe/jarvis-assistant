@@ -1,4 +1,4 @@
-// The receipts of a turn (ADR-0132): one line per action that changes
+// The receipts of a turn (ADR-0239): one line per action that changes
 // something, worded by the core from what ran, never from the answer. The
 // HUD adds only how it ended, read from the result's `outcome`.
 

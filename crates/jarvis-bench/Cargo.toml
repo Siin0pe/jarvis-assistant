@@ -25,7 +25,7 @@ jarvis-protocol.workspace = true
 jarvis-voice.workspace = true
 jiff.workspace = true
 parking_lot.workspace = true
-# Kyutai's Pocket TTS, vendored (ADR-0042, JAR-123).
+# Kyutai's Pocket TTS, vendored (ADR-0244, JAR-123).
 pocket-tts.workspace = true
 process-wrap = { workspace = true, features = ["std"] }
 serde.workspace = true

@@ -1,6 +1,6 @@
 //! End-to-end tests of refusals, object-name lookup, session cards and
 //! irreversible rules through [`PermissionGate`], [`ToolRegistry`] and
-//! [`AgentLoop`] (ADR-0145).
+//! [`AgentLoop`] (ADR-0238).
 
 #![expect(
     clippy::unwrap_used,
@@ -214,7 +214,7 @@ async fn every_change_card_says_what_its_session_worded() {
         LookupMode::Named("Budget 2026.pdf".to_owned()),
         LOOKUP_TOOLS,
     );
-    // `get_file_metadata` set to Ask: lookup runs without a second card (ADR-0145).
+    // `get_file_metadata` set to Ask: lookup runs without a second card (ADR-0238).
     let (gate, _reg, mut events, _saved) = wired_gate(
         with_rules(vec![whole("get_file_metadata", Decision::Ask)]),
         drive,

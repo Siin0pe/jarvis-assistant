@@ -1,4 +1,4 @@
-//! The models folder service (ADR-0128): `modelsFolder.check`, `.move`,
+//! The models folder service (ADR-0243): `modelsFolder.check`, `.move`,
 //! `.cancel`, `modelsFolder.state`, the cleanup at the next start and the
 //! installer's refusal during a move.
 

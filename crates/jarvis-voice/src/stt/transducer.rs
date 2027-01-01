@@ -108,13 +108,13 @@ impl StreamingTransducer {
     /// Call it on the listening thread, which reads the microphone
     /// ([`AudioCapture::read`](crate::AudioCapture::read) resamples there),
     /// detects speech and feeds this engine: it first raises that thread
-    /// above other programs with `priority` ([ADR-0034], [ADR-0035]), so
+    /// above other programs with `priority` ([ADR-0244]), so
     /// the threads ONNX Runtime starts while the model loads inherit it on
     /// Linux. Without the priority the recognizer fell behind under load
     /// (RTF 1.59). A refusal is logged, never fatal. The microphone's
     /// callback thread belongs to cpal and stays as it is: it only copies
     /// samples into a ring, and cpal's `realtime` feature would put it in
-    /// a real-time class, which ADR-0034 rules out.
+    /// a real-time class, which Jarvis does not use.
     ///
     /// The raise lasts as long as the thread, even when the model then
     /// fails to load: call it on a thread of its own, never on a pool
@@ -129,8 +129,7 @@ impl StreamingTransducer {
     ///
     /// As [`TransducerFiles::in_dir`] and [`StreamingTransducer::open`].
     ///
-    /// [ADR-0034]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0034-voice-models.md
-    /// [ADR-0035]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0035-speech-engine-voices-and-priority.md
+    /// [ADR-0244]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0244-voice.md
     pub fn load(models_dir: &Path, priority: &dyn ThreadPriority) -> Result<Self, SttError> {
         let files = TransducerFiles::in_dir(&models_dir.join(STT_MODEL_ID))?;
         raise_voice_thread(priority);
@@ -386,7 +385,7 @@ fn recognizer_config(
     // its vocabulary: subtracted from the blank's logit before each greedy
     // choice of the NeMo transducer decoder (sherpa-onnx 2.0.3,
     // `online-transducer-greedy-search-nemo-decoder.cc`, passed by
-    // `online-recognizer-transducer-nemo-impl.h`, ADR-0080).
+    // `online-recognizer-transducer-nemo-impl.h`, ADR-0245).
     config.blank_penalty = BLANK_PENALTY;
     if settings.name_boost {
         let tokens = std::fs::read_to_string(&files.tokens).map_err(|source| SttError::Io {

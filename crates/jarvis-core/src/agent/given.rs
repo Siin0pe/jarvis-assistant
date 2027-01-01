@@ -2,14 +2,14 @@
 //! turn: a `connections.add` whose host is in none of the user's messages
 //! and whose whole address is not in the servers a search of the turn found
 //! is not run, so no card ever offers a server the model made up (JAR-489,
-//! ADR-0178). A made-up name may belong to nobody today and to anyone
+//! ADR-0238). A made-up name may belong to nobody today and to anyone
 //! tomorrow.
 //!
 //! A search of a service's server does not start after text from outside in
-//! the same request: that text may steer the search (ADR-0030, ADR-0178).
+//! the same request: that text may steer the search (ADR-0240, ADR-0238).
 //!
 //! A tool's result does not count: it may repeat what the model wrote, or
-//! hold text from outside (ADR-0030). Nor does the name of an attached file,
+//! hold text from outside (ADR-0240). Nor does the name of an attached file,
 //! which came with the file.
 //!
 //! The address of a person, in a call to a connection or to a plugin's tool

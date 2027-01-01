@@ -1,14 +1,14 @@
 <script lang="ts">
-  // The first-launch journey's frame (ADR-0072), the mockup's panel: the rail
+  // The first-launch journey's frame, the mockup's panel: the rail
   // of the steps the core sends, the current step's title and what it
   // settles, « Précédent », « Suivant » and « Terminer » pinned at its foot,
   // and the download bar under the steps while models download (`journey/DownloadBar.svelte`),
   // with, on the microphone step, when Jarvis will hear his name. It decides
   // no rule: it sends `onboarding.go`, `profile.select` for
   // the model the step holds when the model step is left (the card's proposal
-  // until a choice is recorded, ADR-0072 point 2) and, from the last step,
+  // until a choice is recorded) and, from the last step,
   // `onboarding.finish`, then draws the `onboarding.state` that follows
-  // (ADR-0005). Each step's own controls live in its file: « Le dossier » in
+  // (ADR-0247). Each step's own controls live in its file: « Le dossier » in
   // `steps/FolderStep.svelte`, the welcome and machine steps in
   // `journey/Welcome.svelte` and `journey/Machine.svelte`, the model step in
   // `steps/ModelStep.svelte`, « Langue et voix » in
@@ -123,7 +123,7 @@
   let visitedMicrophone = $state(false);
   /**
    * The microphone step was opened and left without one « Jarvis »: the
-   * ready step says the wake word was not tried (ADR-0072 point 2). A
+   * ready step says the wake word was not tried. A
    * journey reopened at a later step claims nothing.
    */
   const wakeSkipped = $derived(visitedMicrophone && !heard);
@@ -145,7 +145,7 @@
     if (outcome.error.code === "onboarding_refused") {
       return () => texts.journey.refused(texts.journey.steps[step]);
     }
-    // The disk has no room for the downloads (ADR-0129).
+    // The disk has no room for the downloads (ADR-0243).
     if (outcome.error.code === "models_folder_refused") {
       const { reason } = outcome.error;
       if (reason !== "disk_full") {
@@ -185,7 +185,7 @@
     try {
       let refusal: Sentence | null = null;
       // Leaving the model step writes the choice: the one the user picked,
-      // or the profile the core's card proposes (ADR-0072 point 2), never
+      // or the profile the core's card proposes, never
       // the first start's seeded default.
       if (journey.step === "model") {
         const chosen = modelChoice ?? initialModelChoice(journey, profile);
@@ -304,7 +304,7 @@
             {texts.journey.previous}
           </Button>
           {#if canFinish && after !== null}
-            <!-- A relaunched journey ends from any step (ADR-0072 point 6). -->
+            <!-- A relaunched journey ends from any step. -->
             <Button onclick={finish} aria-disabled={pending !== null}>
               {texts.journey.finish}
             </Button>

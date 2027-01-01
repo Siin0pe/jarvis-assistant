@@ -1,4 +1,4 @@
-// The orb's state, read from what the core said (ADR-0005): the HUD decides
+// The orb's state, read from what the core said (ADR-0247): the HUD decides
 // nothing, it picks which of the core's states to draw when several hold.
 //
 // Priority, from the order the core sends (docs/architecture.md, « A turn »;
@@ -8,7 +8,7 @@
 // 2. thinking, when the turn works: `turn.working` or a step of
 //    tools came after its last text. `speech.state` stays on from a turn's
 //    first sound to its last, tools included but for a card's question
-//    (ADR-0157), so the voice alone cannot say whether Jarvis speaks or works.
+//    (ADR-0251), so the voice alone cannot say whether Jarvis speaks or works.
 // 3. speaking: Jarvis's voice plays. It goes on after `turn.ended` until the
 //    last sound (`tts.ended` follows `end_turn`), a pause does not interrupt
 //    a turn, and a notice can be said at rest.

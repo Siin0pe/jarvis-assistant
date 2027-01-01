@@ -154,7 +154,7 @@ pub enum ManifestError {
     #[error("tool {0} opens files: it must only read, with one argument for the path")]
     OpensMoreThanAFile(String),
     /// A tool that opens attached files without `untrustedOutput`: what a file
-    /// holds comes from outside (ADR-0030).
+    /// holds comes from outside (ADR-0240).
     #[error("tool {0} opens files: it must declare untrustedOutput")]
     OpensAsTrusted(String),
     /// An extension that is not lowercase letters and digits.

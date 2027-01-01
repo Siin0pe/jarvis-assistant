@@ -51,7 +51,7 @@ pub trait ToolExecutor: Send + Sync {
     async fn register(&self, plugin: &PluginEngineSpec) -> Result<(), EngineError>;
 
     /// Adds the tools of one server already running, owned by `owner`: a
-    /// connection's server online (ADR-0102). [`unregister`](Self::unregister)
+    /// connection's server online (ADR-0238). [`unregister`](Self::unregister)
     /// removes them. An executor that runs no such server stops it and
     /// refuses it.
     ///
@@ -103,7 +103,7 @@ pub enum Verdict {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reviewed {
     /// The call, with its canonical arguments and summary: what is validated
-    /// is what runs (ADR-0007).
+    /// is what runs (ADR-0239).
     pub call: ToolCall,
     /// The decision.
     pub verdict: Verdict,
@@ -116,7 +116,7 @@ pub struct PlanFacts<'a> {
     pub lang: Lang,
     /// The tools whose results, text from outside, the model read earlier in
     /// this turn: the plan carries them, so the card warns that the step may
-    /// come from that text (ADR-0030).
+    /// come from that text (ADR-0240).
     pub untrusted_sources: &'a [String],
     /// For each `settings.set` of the plan, the value in use of its setting,
     /// which the card shows next to the new one.
@@ -129,15 +129,15 @@ pub struct PlanFacts<'a> {
     pub named: &'a HashMap<ToolCallId, String>,
     /// The calls that modify an object by an identifier read only in an
     /// earlier request: the gate asks a confirmation card naming the object
-    /// with no « always », whatever the tool's permission (ADR-0184).
+    /// with no « always », whatever the tool's permission (ADR-0239).
     pub earlier_ids: &'a [ToolCallId],
     /// The servers a search of this turn found, with the service searched:
     /// the card of a `connections.add` takes its fields from these, never
-    /// from the model's arguments (ADR-0178).
+    /// from the model's arguments (ADR-0238).
     pub found: &'a [ConnectionCard],
 }
 
-/// The permission gate (ADR-0007, ADR-0010).
+/// The permission gate (ADR-0239).
 #[async_trait]
 pub trait PlanGate: Send + Sync {
     /// Reviews the tool calls of one model answer together, as one plan:
@@ -165,8 +165,8 @@ pub trait PlanGate: Send + Sync {
 
     /// The call as it runs when `call` may run unasked, outside any turn:
     /// only when a whole-tool `allow` rule (« Toujours ») covers the tool
-    /// and the gate assesses it as `Planned` without validation (ADR-0084,
-    /// ADR-0151). An argument-only rule, « Demander », « Jamais », a missing
+    /// and the gate assesses it as `Planned` without validation (ADR-0239,
+    /// ADR-0237). An argument-only rule, « Demander », « Jamais », a missing
     /// or unknown policy, or anything that asks every time returns `None`
     /// without opening a card. By default, none runs unasked.
     async fn unasked(&self, _call: ToolCall) -> Option<ToolCall> {
@@ -182,7 +182,7 @@ pub trait PlanGate: Send + Sync {
     }
 
     /// Whether `call`'s result is text from outside (its manifest's
-    /// `untrustedOutput`, ADR-0030). By default, no.
+    /// `untrustedOutput`, ADR-0240). By default, no.
     fn untrusted_output(&self, _call: &ToolCall) -> bool {
         false
     }
@@ -195,7 +195,7 @@ pub trait PlanGate: Send + Sync {
     }
 
     /// The arguments of `call` that name an object by an identifier a tool
-    /// gave, as JSON pointers (its manifest's `ids`, ADR-0112): the loop
+    /// gave, as JSON pointers (its manifest's `ids`, ADR-0239): the loop
     /// runs the model's call only when each value appeared in a tool result
     /// of the turn. By default, none.
     fn ids(&self, _call: &ToolCall) -> Vec<String> {
@@ -221,19 +221,19 @@ pub trait PlanGate: Send + Sync {
     }
 
     /// The path of the file `call` reads, when its tool is one that opens the
-    /// user's files (its manifest's `opens`, ADR-0126). By default, none.
+    /// user's files (its manifest's `opens`, ADR-0240). By default, none.
     fn reads_file(&self, _call: &ToolCall) -> Option<String> {
         None
     }
 
     /// The sentence that says the wait of `call`, in `lang`, when its tool
-    /// is slow (its manifest's `slow`, ADR-0108). By default, none.
+    /// is slow (its manifest's `slow`, ADR-0239). By default, none.
     fn slow(&self, _call: &ToolCall, _lang: Lang) -> Option<String> {
         None
     }
 
     /// What the user is told of `call`, which ended as `outcome`, in `lang`
-    /// (ADR-0132): what was done, else the step that was not; `name` is the
+    /// (ADR-0239): what was done, else the step that was not; `name` is the
     /// object it names by its id ([`PlanFacts::named`]). `None` for a call
     /// that changes nothing. By default, none.
     fn receipt(
@@ -246,7 +246,7 @@ pub trait PlanGate: Send + Sync {
         None
     }
 
-    /// Whether the user set `tool` to « Jamais » (ADR-0084): every call of it
+    /// Whether the user set `tool` to « Jamais » (ADR-0239): every call of it
     /// is refused, so the loop leaves it out of the request. By default, no.
     fn never(&self, _tool: &str) -> bool {
         false

@@ -1,6 +1,6 @@
 //! The language a document's own words are written in: the labels the plugin
 //! adds around what the model wrote, from its catalogues (`texts/<lang>.ftl`,
-//! ADR-0175).
+//! ADR-0248).
 
 use std::sync::LazyLock;
 

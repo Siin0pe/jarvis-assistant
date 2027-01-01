@@ -1,4 +1,4 @@
-//! Link argument for the static sherpa-onnx libraries (ADR-0025), which
+//! Link argument for the static sherpa-onnx libraries, which
 //! `jarvis-voice` brings into the bench's binaries.
 
 fn main() {

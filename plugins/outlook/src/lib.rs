@@ -1,4 +1,4 @@
-//! `jarvis.outlook`: Jarvis's Outlook plugin (ADR-0189). Its MCP server offers
+//! `jarvis.outlook`: Jarvis's Outlook plugin (ADR-0238). Its MCP server offers
 //! the mailbox's and the calendar's tools, each calling Microsoft Graph with
 //! the short token the core lends in `_meta["jarvis/accounts"]`. No long
 //! token, OAuth client or credential store lives here.

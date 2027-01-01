@@ -1,7 +1,7 @@
-//! `jarvis.files` (ADR-0063): the files plugin's MCP server.
+//! `jarvis.files`: the files plugin's MCP server.
 //!
 //! The permission gate checks and canonicalizes every path before a call
-//! reaches this server (ADR-0007, ADR-0028). The server still refuses what a
+//! reaches this server (ADR-0239, ADR-0240). The server still refuses what a
 //! canonical path never is: a relative path, a `..`, a symbolic link.
 //!
 //! ```

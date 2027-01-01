@@ -1,9 +1,9 @@
 <script lang="ts">
-  // The journey's download step (ADR-0072): the models' progress inside the
+  // The journey's download step: the models' progress inside the
   // frame, drawn by `ModelProgress` with its rows, pause, resume and
   // failed-row retry. The frame's
   // « Suivant » waits for `models.state`'s `ready`, and the core verifies each
-  // file by its SHA-256 before reporting it (ADR-0047).
+  // file by its SHA-256 before reporting it (ADR-0243).
   import type { Send } from "../../bridge/send";
   import type { ModelInstall } from "../../protocol/ModelInstall";
   import ModelProgress from "../ModelProgress.svelte";

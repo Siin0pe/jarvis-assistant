@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The journey's download bar, under the rail's steps (ADR-0072): every
+  // The journey's download bar, under the rail's steps: every
   // model the install fetches (the language model, the voices, the listening
   // models), with the share done, the bytes and the time left, at each step
   // while a download runs, paused or stopped. It draws `models.state`

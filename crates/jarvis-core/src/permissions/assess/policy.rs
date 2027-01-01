@@ -54,10 +54,10 @@ fn template(words: fn(Lang, &str) -> String, pointer: &str) -> Localized {
 /// `settings.set`, `memory.remember`, `plugins.enable`, `connections.add`
 /// and `connections.link`, steps like any other; `connections.find` reads
 /// the registry and gives text from outside. « Always » covers one
-/// setting only (ADR-0010), and nothing for a preference: each one is the
+/// setting only (ADR-0239), and nothing for a preference: each one is the
 /// user's words.
 /// A name that is no core tool has no policy, so its call never runs, as
-/// for a plugin's tool no manifest describes (ADR-0053): the gate
+/// for a plugin's tool no manifest describes (ADR-0237): the gate
 /// knows nothing of it, and a permissive default would let it through.
 pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolRules> {
     let name = CoreToolName::from_name(tool)?;

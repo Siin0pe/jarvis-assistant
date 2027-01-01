@@ -89,7 +89,7 @@ fn a_gate_refuses_to_start_when_a_folder_cannot_be_resolved() {
     .unwrap_err();
     assert_eq!(protected.kind(), io::ErrorKind::NotFound);
     // An installation folder that cannot be resolved stops the start too: a
-    // gate that guards less is not started (ADR-0077).
+    // gate that guards less is not started (ADR-0240).
     let installation = PermissionGate::new(
         EventBus::new(),
         Arc::new(GoneOnePath),

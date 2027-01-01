@@ -1,4 +1,4 @@
-//! A `plugins.enable` that names a plugin the user left off (ADR-0099): it
+//! A `plugins.enable` that names a plugin the user left off (ADR-0237): it
 //! widens what the model may do, so it is asked on a card whatever the
 //! tool's permission, as a sensitive setting is, and the user's « oui »
 //! counts for this time only. The card names the plugin as the settings show it.

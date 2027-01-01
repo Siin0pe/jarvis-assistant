@@ -236,7 +236,7 @@ fn user_line(text: String) -> ChatMessage {
 }
 
 /// Each call the model `requested`, read, or what is wrong with it. An id it
-/// passes must come from a tool result (ADR-0112).
+/// passes must come from a tool result (ADR-0239).
 fn read_calls(
     parts: &Parts,
     reader: &mut CallReader<'_>,
@@ -308,7 +308,7 @@ fn set_aside(
 
 /// Each call that was `read`, with the id the model gave it, and the ids of
 /// those that modify an object using an identifier read only in an earlier
-/// request (ADR-0184).
+/// request (ADR-0239).
 fn paired(
     model_ids: Vec<String>,
     read: Vec<Result<tool_ids::CheckedCall, String>>,

@@ -74,7 +74,7 @@ pub use state::TurnMeasures;
 /// the core closes the interrupted turn itself (`turn.ended { interrupted }`,
 /// partial answer kept) before publishing the new `turn.started`, and lets the
 /// old task drain in the background without holding the running lock
-/// (ADR-0165). Interrupting cancels the engine (model request and tools),
+/// (ADR-0241). Interrupting cancels the engine (model request and tools),
 /// closes open cards, and silences the voice for that turn within 200 ms
 /// (spec §6.2).
 ///
@@ -100,7 +100,7 @@ pub struct Orchestrator {
     running: tokio::sync::Mutex<Slot>,
     /// Interrupted turn tasks draining after the core closed their turn:
     /// profile switches, session changes, updates and shutdown wait for them
-    /// (ADR-0165).
+    /// (ADR-0241).
     draining: TaskTracker,
     /// Serializes callers waiting for `draining` to empty so one cannot reopen
     /// the tracker while another awaits it.
@@ -128,7 +128,7 @@ pub struct Orchestrator {
     /// their change: a session deleted while it is resumed would be opened
     /// again, and its next turn would record it back. Turns never take it.
     history_change: tokio::sync::Mutex<()>,
-    /// Held by a models folder move, set at assembly (ADR-0128).
+    /// Held by a models folder move, set at assembly (ADR-0243).
     move_gate: OnceLock<Arc<ModelsMoveGate>>,
 }
 
@@ -278,7 +278,7 @@ impl Orchestrator {
     /// the model is not ready is refused (`turn.submit`).
     ///
     /// A server that passes to [`ModelHealth::Down`] is announced once, by
-    /// a notice said aloud like the other model notices (ADR-0013):
+    /// a notice said aloud like the other model notices (ADR-0242):
     /// it gave up, and a new `start` is the way back. Not during a profile
     /// switch, which goes back to the previous model and says so itself.
     pub fn relay_model_health(&self, server: &dyn ModelServer) -> JoinHandle<()> {
@@ -332,7 +332,7 @@ impl Orchestrator {
         action: Option<RequestedAction>,
     ) -> Result<TurnId, CommandError> {
         // Serializes turn starts without waiting for the previous turn's task
-        // to drain (ADR-0165).
+        // to drain (ADR-0241).
         let running = self.running.lock().await;
         self.start_in(running, input, spoken, action).await
     }

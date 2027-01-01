@@ -27,7 +27,7 @@ jarvis-models = { workspace = true, features = ["download"] }
 # Starts the plugins' MCP servers (JAR-175).
 jarvis-plugins.workspace = true
 jarvis-protocol.workspace = true
-# Dictated folder names compared as they are heard (ADR-0092).
+# Dictated folder names compared as they are heard (ADR-0235).
 jarvis-spoken.workspace = true
 jarvis-storage.workspace = true
 # The voice chain behind `VoiceLink` (JAR-110).
@@ -42,7 +42,7 @@ jiff.workspace = true
 # The icon in the notification area and its menu (JAR-186).
 tauri = { workspace = true, features = ["tray-icon"] }
 # The global shortcuts (JAR-108), registered from Rust only: no
-# `@tauri-apps/plugin-global-shortcut` in the HUD (ADR-0011 aligns them
+# `@tauri-apps/plugin-global-shortcut` in the HUD (ADR-0250 aligns them
 # only when both are present).
 tauri-plugin-global-shortcut = "2.4.1"
 # A second launch brings the first Jarvis's window back and exits, instead
@@ -55,13 +55,13 @@ tauri-plugin-opener = "2.7.3"
 # The system's file picker for « Apporter mon modèle » (JAR-265) and the
 # files of a request (JAR-465): the HUD never reads a file itself, it sends
 # the chosen paths to the core. Its save dialog, opened from Rust alone, says
-# where a pasted image goes (ADR-0126).
+# where a pasted image goes (ADR-0240).
 tauri-plugin-dialog = "2.9.0"
-# Jarvis's start with the computer (JAR-189, ADR-0050): the crate under
+# Jarvis's start with the computer (JAR-189): the crate under
 # `tauri-plugin-autostart`, used directly because the plugin cannot keep the
 # Windows entry to the current user. 0.6.1 or later quotes the program's path.
 auto-launch = "0.6.1"
-# The update of Jarvis (JAR-36, ADR-0066): reads `latest.json` from the
+# The update of Jarvis (JAR-36, ADR-0249): reads `latest.json` from the
 # GitHub Releases and installs the signed package. Registered only when the
 # build has an update key, which the release workflow injects (JAR-35).
 tauri-plugin-updater = "2.14.1"
@@ -92,7 +92,7 @@ tracing-subscriber = { workspace = true, features = ["env-filter"] }
 # features only concern Linux.
 [target.'cfg(windows)'.dependencies]
 known-folders.workspace = true
-# Windows' own counters of a graphics card (JAR-509, ADR-0125): the memory
+# Windows' own counters of a graphics card (JAR-509, ADR-0242): the memory
 # and load of the card Vulkan computes on. Without `chrono`, which only its
 # dates need.
 wmi = { version = "0.18", default-features = false }

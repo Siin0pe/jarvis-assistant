@@ -7,7 +7,7 @@ Measured on 2026-12-05 and 2026-12-06 with `jarvis-bench stt` (JAR-83) and the r
 **Nemotron 3.5 ASR Streaming, 1.12 s chunks, int8, through `StreamingTransducer`, 3 threads, end of utterance after 800 ms of silence, 1 s of audio replayed after each end of utterance, the voice threads above the other applications.**
 
 - It is the only model measured that is accurate in French and English and keeps up with real time on this machine: WER 17.4 % in French and 3.1 % in English, RTF 0.71 at rest with 3 threads, final text 2.0 s after the end of speech (median).
-- Under `stress-ng --cpu 4` at the **same** priority as Jarvis, no model keeps up (Nemotron 1.12 s: RTF 1.59 with 2 threads). **With the voice above the load** (`stress-ng` at `nice 10`, the bench at `nice 0`), Nemotron 1.12 s passes under RTF 1: **0.82 with 3 threads, 0.91 with 2**, final text 2.2 to 2.4 s after the end of speech (median), 3.0 to 3.3 s at p90. **Raising the priority of the audio and speech recognition threads is therefore a requirement** for JAR-96 and JAR-99 (`THREAD_PRIORITY_ABOVE_NORMAL` on Windows, a nice value or `SCHED_*` on Linux and macOS, behind a trait per system, ADR-0014).
+- Under `stress-ng --cpu 4` at the **same** priority as Jarvis, no model keeps up (Nemotron 1.12 s: RTF 1.59 with 2 threads). **With the voice above the load** (`stress-ng` at `nice 10`, the bench at `nice 0`), Nemotron 1.12 s passes under RTF 1: **0.82 with 3 threads, 0.91 with 2**, final text 2.2 to 2.4 s after the end of speech (median), 3.0 to 3.3 s at p90. **Raising the priority of the audio and speech recognition threads is therefore a requirement** for JAR-96 and JAR-99 (`THREAD_PRIORITY_ABOVE_NORMAL` on Windows, a nice value or `SCHED_*` on Linux and macOS, behind a trait per system, ADR-0234).
 - The proposed thresholds are partly met: RTF ≤ 0.5 at rest is **not** met (0.71 with the proposed settings, 0.58 at best without the replay after silence); RTF < 1 under load with 2 threads is met only with the higher priority (0.91). 3 threads leave more margin (0.82) and are proposed.
 - It is a streaming transducer, as `architecture.md` planned: no ADR is needed.
 
@@ -133,7 +133,7 @@ JAR-423, 2026-12-24, on the listening chain (`OfflineListening`: Silero v6, Nemo
 | 800 ms for every text | 2 of 30 | 1.07 / 1.08 s |
 | 2 s when the text stops in the middle of a sentence | **19 of 30** | 1.07 / 1.53 s |
 
-The 11 requests still cut end on a word the recognizer changed or left out (« la recette des » written « la recetter ») or on a finished word (« est-ce que tu peux »); the core joins their rest when the model has not answered yet ([ADR-0133](../decisions/ADR-0133-unfinished-requests.md)), which this chain does not measure. Three finished requests wait longer because the last word is not decoded yet when 800 ms have passed: the text then stops on « à », and the wait brings « Lyon », which the 800 ms rule lost.
+The 11 requests still cut end on a word the recognizer changed or left out (« la recette des » written « la recetter ») or on a finished word (« est-ce que tu peux »); the core joins their rest when the model has not answered yet ([ADR-0245](../decisions/ADR-0245-listening.md)), which this chain does not measure. Three finished requests wait longer because the last word is not decoded yet when 800 ms have passed: the text then stops on « à », and the wait brings « Lyon », which the 800 ms rule lost.
 
 #### An order that ends on its pronoun
 

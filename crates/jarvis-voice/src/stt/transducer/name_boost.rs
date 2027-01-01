@@ -1,7 +1,7 @@
 //! « Jarvis » as hotwords of sherpa-onnx's beam search: the name, outside
 //! the model's vocabulary, written as the model's own pieces, so the
 //! decoder favours it over a nearer word (« Travis », « J'arrive »)
-//! (ADR-0094).
+//! (ADR-0245).
 //!
 //! sherpa-onnx 2.0.3 reads a hotword line that starts with `▁` and whose
 //! pieces are all in `tokens.txt` as given, with no BPE model

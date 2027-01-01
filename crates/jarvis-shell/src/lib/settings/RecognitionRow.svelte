@@ -1,6 +1,6 @@
 <script lang="ts">
   // « Modèle de reconnaissance » (`CoreSettings::recognitionModel`,
-  // ADR-0100): light, medium or heavy, in the settings and in the journey's
+  // ADR-0244): light, medium or heavy, in the settings and in the journey's
   // microphone step. The choice is sent whole with `settings.update` at the
   // revision read last, shown until the core reports a newer one, and the
   // settings are read again after it; a refusal leaves the list on what the
@@ -34,7 +34,7 @@
     changed?: () => void;
     /** The label above the list, as the journey's fields are, and no line of progress. */
     stacked?: boolean;
-    /** The model the journey recommends for the processor, said in the list (ADR-0114). */
+    /** The model the journey recommends for the processor, said in the list (ADR-0243). */
     recommended?: RecognitionModel | null;
   } = $props();
 

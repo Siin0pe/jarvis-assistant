@@ -99,7 +99,7 @@ struct WindowIdArgs {
 }
 
 /// What a successful tool call returns: the text for the model, and the
-/// names of the objects it lists for the permission card (ADR-0112).
+/// names of the objects it lists for the permission card (ADR-0239).
 struct Reply {
     text: String,
     names: BTreeMap<String, String>,
@@ -223,7 +223,7 @@ impl ServerHandler for SystemServer {
 }
 
 /// A successful result, with the names of the objects it lists in `_meta`
-/// (ADR-0112).
+/// (ADR-0239).
 fn completed(reply: Reply) -> CallToolResponse {
     let mut result = CallToolResult::success(vec![ContentBlock::text(reply.text)]);
     if !reply.names.is_empty() {

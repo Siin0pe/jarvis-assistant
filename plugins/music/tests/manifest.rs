@@ -1,6 +1,6 @@
 //! The manifest is what the permission gate reads: a title is written by
 //! whoever published it, so a step asked for after reading one is flagged
-//! (ADR-0030).
+//! (ADR-0240).
 
 use jarvis_protocol::PluginManifest;
 

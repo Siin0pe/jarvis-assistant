@@ -1,8 +1,8 @@
 <script lang="ts">
   // The approval card (mockup 02): what Jarvis waits for the
   // user's answer on, the exact value, the folder, the text from outside the
-  // step may come from (ADR-0030), and the answers the core takes
-  // (ADR-0010, ADR-0028). It shows what it is given and calls `onanswer`;
+  // step may come from (ADR-0240), and the answers the core takes
+  // (ADR-0239, ADR-0240). It shows what it is given and calls `onanswer`;
   // `Approval.svelte` opens it, closes it and sends the answer.
   import { cardArrives } from "../popups/card-waits";
   import Button from "../ui/Button.svelte";

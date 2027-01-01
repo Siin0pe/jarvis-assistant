@@ -1,4 +1,4 @@
-// The HUD's Fluent catalogues and language list (ADR-0175). One catalogue
+// The HUD's Fluent catalogues and language list (ADR-0248). One catalogue
 // per language and per domain, `texts/<domain>/texts/<lang>.ftl`, parsed by
 // `@fluent/bundle`; English is required and is the fallback when a message is
 // missing or cannot be formatted.
@@ -10,7 +10,7 @@ import languages from "./protocol/fixtures/languages.json";
 /** The languages Jarvis offers, from the protocol's single declaration (`Lang`). */
 export const LANGUAGES: readonly Lang[] = languages as Lang[];
 
-/** The longest catalogue file accepted, in bytes (ADR-0175). */
+/** The longest catalogue file accepted, in bytes (ADR-0248). */
 export const CATALOGUE_MAX_BYTES = 32 * 1024;
 
 /** The language every catalogue set has, and the fallback of a missing message. */

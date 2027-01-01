@@ -1,7 +1,7 @@
 //! The list of what the model can change, each setting with its
 //! category: direct, or asked on a card each time. What is not here, the
-//! model cannot change. The categories of ADR-0052 are a proposal for the
-//! user to confirm; the listening ones are decided (ADR-0055, ADR-0159).
+//! model cannot change. The categories of ADR-0239 are a proposal for the
+//! user to confirm; the listening ones are decided (ADR-0239).
 //!
 //! Each setting also declares what kind of value it takes and the label of
 //! each of its values, so the model's error, `settings.get`, the card and
@@ -93,9 +93,9 @@ pub(crate) enum Target {
     Shortcut(ShortcutAction),
 }
 
-/// How Jarvis's own window takes the screen (ADR-0136).
+/// How Jarvis's own window takes the screen (ADR-0247).
 pub(crate) const DISPLAY_MODE: Target = Target::Core("/display/mode");
-/// Only the orb and the words on that window (ADR-0136).
+/// Only the orb and the words on that window (ADR-0247).
 const MINIMAL_VIEW: Target = Target::Core("/display/minimalView");
 
 const fn direct(
@@ -128,7 +128,7 @@ const fn asked(
 }
 
 /// A delay during which Jarvis listens: asked on a card each time
-/// (ADR-0055, ADR-0159).
+/// (ADR-0239).
 const fn delay(key: &'static str, target: Target, name: fn(Lang) -> String) -> Setting {
     asked(key, target, ValueKind::Delay, name)
 }

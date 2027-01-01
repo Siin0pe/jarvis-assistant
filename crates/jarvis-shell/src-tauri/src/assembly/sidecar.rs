@@ -1,4 +1,4 @@
-//! Where the llama-server program is (ADR-0022 point 4).
+//! Where the llama-server program is (ADR-0235).
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use anyhow::Context;
 
 /// Environment variable naming the llama-server program, for a development
-/// build and for the Linux `AppImage`, which ships none yet (ADR-0070): the
+/// build and for the Linux `AppImage`, which ships none yet (ADR-0242): the
 /// Windows installer puts it next to Jarvis, as a Tauri sidecar (spec §6.8).
 /// Read in a release build too, for that reason.
 pub const LLAMA_SERVER_ENV: &str = "JARVIS_LLAMA_SERVER";

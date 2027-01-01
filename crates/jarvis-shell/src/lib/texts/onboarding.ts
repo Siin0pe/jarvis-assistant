@@ -1,4 +1,4 @@
-// The first-launch journey's texts (ADR-0072, ADR-0129): the
+// The first-launch journey's texts (ADR-0243): the
 // eight steps' names, a short lead where one is needed, the folder step's
 // words, the welcome step's line, the machine step's facts and advice, the
 // ready step's shortcuts and example, and the frame's way through. The core
@@ -9,7 +9,7 @@ import type { ModelsFolderProblem } from "../protocol/ModelsFolderProblem";
 import type { ModelStrength } from "../protocol/ModelStrength";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
 
-/** Optional variant label when a retired tier shares the model name of a tier on offer (ADR-0123). */
+/** Optional variant label when a retired tier shares the model name of a tier on offer (ADR-0243). */
 const MODEL_VARIANTS = {
   toolUse: null,
   balanced: null,
@@ -49,7 +49,7 @@ export const onboardingTexts = {
   } satisfies Record<OnboardingStep, string | null>,
   /**
    * The first step: where the heavy models go, the folder's disk, its free
-   * space and the space the proposed model needs (ADR-0129).
+   * space and the space the proposed model needs (ADR-0243).
    */
   folderStep: {
     get reading() { return msg("journey-folderStep-reading"); },
@@ -105,7 +105,7 @@ export const onboardingTexts = {
   get previous() { return msg("journey-previous"); },
   get next() { return msg("journey-next"); },
   /**
-   * The microphone step may be passed (ADR-0072 point 2): its primary
+   * The microphone step may be passed: its primary
    * button says so until Jarvis heard its name.
    */
   get pass() { return msg("journey-pass"); },
@@ -261,8 +261,8 @@ export const onboardingTexts = {
     /** The sentence the user says or types. */
     get example() { return msg("journey-ready-example"); },
     /**
-     * The microphone step was passed without one « Jarvis » (ADR-0072
-     * point 2): the step says so instead of hiding it.
+     * The microphone step was passed without one « Jarvis »
+     * (ADR-0247): the step says so instead of hiding it.
      */
     get notTested() { return msg("journey-ready-notTested"); },
   },

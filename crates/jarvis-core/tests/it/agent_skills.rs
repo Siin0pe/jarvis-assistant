@@ -1,4 +1,4 @@
-//! Skills (ADR-0015, ADR-0023): given in memory when a plugin is enabled,
+//! Skills (ADR-0236, ADR-0235): given in memory when a plugin is enabled,
 //! listed in the system prompt by name, read with `load_skill` through the
 //! gate, and a plugin refused whole when one of its skills says nothing.
 //! No file is read: the application reads the `skills/` folder.

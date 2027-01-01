@@ -14,7 +14,7 @@
 //! listening thread never waits for it ([`ShortStep`]), but for its
 //! first 3 chunks while Jarvis speaks. The medium and heavy recognition
 //! models add a second pass ([`SecondPass`], [`TwoPass`]): an offline model
-//! transcribes a request's whole audio again once it has ended (ADR-0100).
+//! transcribes a request's whole audio again once it has ended (ADR-0244).
 
 mod endpoint;
 mod model;

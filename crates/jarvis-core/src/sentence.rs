@@ -15,7 +15,7 @@ use std::sync::LazyLock;
 /// Words that a single `.` follows without ending the sentence, lowercase.
 /// French and English (EF-03), each in its own module (`fr.rs`, `en.rs`).
 ///
-/// Kept over a library (ADR-0017): `sentencex` cuts after `e.g.` and fails
+/// Kept over a library (ADR-0235): `sentencex` cuts after `e.g.` and fails
 /// on streaming input, `segtok` cuts after `Mlle.` and `env.`, and Unicode
 /// UAX 29 cuts after `M.` and `Dr.`.
 static ABBREVIATIONS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {

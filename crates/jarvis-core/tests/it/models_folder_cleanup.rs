@@ -1,5 +1,5 @@
 //! The cleanup of the folder a move left does not hold the start, and keeps a
-//! move from filling that folder meanwhile (ADR-0128).
+//! move from filling that folder meanwhile (ADR-0243).
 
 use std::sync::Arc;
 

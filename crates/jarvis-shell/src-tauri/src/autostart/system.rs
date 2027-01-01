@@ -1,6 +1,6 @@
 //! [`LoginItem`](super::ports::LoginItem) over `auto-launch` (the crate under
 //! `tauri-plugin-autostart`, which does not let the Windows entry be limited
-//! to the user, ADR-0050):
+//! to the user):
 //!
 //! - Windows: `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value
 //!   `Jarvis`; added there only, never for the whole machine. The crate also

@@ -1,5 +1,5 @@
-//! Refusing a card aloud, and the words that decide nothing (ADR-0157,
-//! ADR-0213).
+//! Refusing a card aloud, and the words that decide nothing (ADR-0251,
+//! ADR-0251).
 
 use crate::support::asked;
 use crate::support::orchestrator as support;
@@ -173,7 +173,7 @@ async fn a_yes_over_his_voice_decides_nothing() {
 async fn words_a_card_answered_on_screen_does_not_take_say_so() {
     for (words, over) in [("Oui.", true), ("Oui.", false)] {
         let mut s = Asked::start(true).await;
-        // Its question is not said whole (ADR-0156).
+        // Its question is not said whole (ADR-0251).
         s.cards.pending.lock()[0].spoken_yes = false;
         s.sounds(500).await;
         if !over {

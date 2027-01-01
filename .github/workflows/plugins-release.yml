@@ -2,7 +2,7 @@ name: Plugins release
 
 # A `plugins-v*` tag on a commit of `main` packages every plugin for Windows
 # and Linux, then enters the `release` environment once to sign the list of
-# plugins and publish it (ADR-0138). Everything goes to the fixed `plugins`
+# plugins and publish it (ADR-0249). Everything goes to the fixed `plugins`
 # Release, a prerelease, so it is never « latest » and the application's update
 # files do not move. A version once published is never replaced.
 on:
@@ -90,7 +90,7 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
-      # A plugin window carries Fluent, from npm (ADR-0175).
+      # A plugin window carries Fluent, from npm (ADR-0248).
       - name: Install npm dependencies
         run: npm ci
 

@@ -1,4 +1,4 @@
-Jarvis ships llama-server and the libraries it runs with (JAR-252, ADR-0070).
+Jarvis ships llama-server and the libraries it runs with (JAR-252, ADR-0242).
 They are third-party software, used only by Jarvis's own model server, never
 offered apart from it.
 

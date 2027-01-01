@@ -8,7 +8,7 @@
 //! the conversation, what is said next opens no turn, and it lasts however
 //! long; after three requests in a row
 //! without the wake word, the answer takes Jarvis back to rest; five
-//! minutes without an exchange close the conversation (ADR-0083); a reply
+//! minutes without an exchange close the conversation (ADR-0245); a reply
 //! in a follow-up window starts its turn, a flow of speech none; a last request that starts nothing takes Jarvis back to rest.
 
 #![expect(

@@ -1,4 +1,4 @@
-// Data leaf: the llama.cpp release the Windows installer ships (ADR-0070),
+// Data leaf: the llama.cpp release the Windows installer ships (ADR-0242),
 // with the files of each archive the application needs and the
 // notice the bundle must carry.
 //
@@ -11,11 +11,11 @@ export const TRIPLE = "x86_64-pc-windows-msvc";
 /**
  * llama.cpp build b13551 (2026-12-20), CUDA 13.5, and the cudart bundle its
  * releases publish for it. b13551 includes Muse Glimmer 1.5 vision support
- * (llama.cpp #35153, #35195) and `--moe-cache-fit` (ADR-0117). CUDA 13.5 for
+ * (llama.cpp #35153, #35195) and `--moe-cache-fit` (ADR-0242). CUDA 13.5 for
  * Blackwell cards (sm_120): the release workflow's default architecture
  * list holds `120a-real` only from CUDA 12.8 on, and the 12.4 build stops at
  * `90-virtual`, a PTX the driver would have to compile for the card at its
- * first start (`ggml/src/ggml-cuda/CMakeLists.txt`; ADR-0070). A
+ * first start (`ggml/src/ggml-cuda/CMakeLists.txt`; ADR-0242). A
  * CUDA 13.x application runs on a Windows NVIDIA driver 580 or later (NVIDIA's
  * CUDA Toolkit release notes, table 2: CUDA 13.0 is the R580 branch, and
  * "existing CUDA 13.x applications run on drivers >=580"). The cudart archive has

@@ -18,7 +18,7 @@ pub trait ModelReady: Send + Sync {
 /// What the installer tells when it installed the last of the listening
 /// models (the speech detector and the recognizer): the voice,
 /// started before them on a first launch, opens its listening then, so
-/// Jarvis hears his name without a restart (ADR-0080). The shell's voice
+/// Jarvis hears his name without a restart (ADR-0245). The shell's voice
 /// is the one; a test gives a fake.
 pub trait ListeningReady: Send + Sync {
     /// Every listening model is ready, item `n` the last installed. Called

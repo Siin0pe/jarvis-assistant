@@ -244,7 +244,7 @@ async fn an_utterance_in_an_active_conversation_reaches_the_core() {
             text: "bonjour".into()
         }
     );
-    // « bonjour » does not name Jarvis: no wake (ADR-0080).
+    // « bonjour » does not name Jarvis: no wake (ADR-0245).
     let VoiceEvent::Final { text, lang, .. } = next(&mut events).await else {
         panic!("no voice.final");
     };
@@ -295,7 +295,7 @@ async fn heard_at_rest(heard: &'static str, settings: &CoreSettings) -> (Vec<Voi
 
 #[tokio::test]
 async fn a_call_at_rest_wakes_jarvis_with_its_request() {
-    // ADR-0080: the name in the transcript.
+    // ADR-0245: the name in the transcript.
     let (seen, _) = heard_at_rest("Jarvis, quelle heure est-il ?", &CoreSettings::default()).await;
     assert!(
         matches!(&seen[..], [VoiceEvent::Wake, VoiceEvent::Final { text, .. }] if text.contains("heure")),

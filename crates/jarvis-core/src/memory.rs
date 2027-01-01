@@ -1,12 +1,12 @@
 //! [`Memory`]: Jarvis's long-term local memory (EF-29, spec §6.2's
 //! `MemoryStore`). It keeps what the model remembers during a turn
-//! (`memory.remember`, ADR-0057), recalls the newest preferences and
+//! (`memory.remember`, ADR-0246), recalls the newest preferences and
 //! procedures for each turn (`AgentLoop --> MemoryStore : rappel du
 //! contexte`), and lists, corrects and erases them for the settings
 //! (`memory.list`, `memory.update`, `memory.forget`, `memory.clear`).
 //!
 //! The items live behind the [`MemoryStore`] port, which `jarvis-storage`
-//! implements: the core holds no SQL (ADR-0012, ADR-0015).
+//! implements: the core holds no SQL (ADR-0246, ADR-0236).
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};

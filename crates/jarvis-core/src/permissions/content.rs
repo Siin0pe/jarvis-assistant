@@ -1,4 +1,4 @@
-//! A folder deleted with its content (ADR-0130): the argument in which the
+//! A folder deleted with its content (ADR-0239): the argument in which the
 //! gate tells the tool that the user approved it, and the words the card,
 //! Jarvis's sentence and the receipt add for it.
 

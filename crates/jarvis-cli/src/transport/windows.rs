@@ -1,5 +1,5 @@
 //! The Windows named pipe: `\\.\pipe\jarvis`, or the name `JARVIS_PIPE`
-//! gives (ADR-0014).
+//! gives (ADR-0234).
 
 use std::ffi::OsString;
 

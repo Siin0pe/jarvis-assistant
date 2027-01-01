@@ -26,7 +26,7 @@ pub(crate) fn tool_spec(tool: Tool) -> ToolSpec {
 }
 
 /// The `tools/call` request of `call`, with the turn's id (ENF-10) and
-/// language (ADR-0169) in `_meta`.
+/// language (ADR-0237) in `_meta`.
 ///
 /// # Errors
 ///
@@ -53,7 +53,7 @@ pub(crate) fn call_params(
     Ok(params)
 }
 
-/// The `tools/call` request for a translated action (ADR-0148), carrying the
+/// The `tools/call` request for a translated action (ADR-0238), carrying the
 /// target server tool's name, its translated arguments, and the turn's id and
 /// language.
 pub(crate) fn translated_params(

@@ -26,7 +26,7 @@ function modelName(file: string): string {
 /**
  * The card of `profile`, by its `origin`. A profile of the catalogue shows as
  * the journey's model step shows it: its title, what it is for, the model's
- * name and its download, so no internal id reaches the user (ADR-0087). A
+ * name and its download, so no internal id reaches the user. A
  * brought GGUF file shows its own file name. A profile written by hand in
  * `config.toml` shows the name the user gave it and its model file name.
  */

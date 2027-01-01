@@ -1,4 +1,4 @@
-//! The real gate's card for `connections.link` (ADR-0134): asked whatever the
+//! The real gate's card for `connections.link` (ADR-0238): asked whatever the
 //! tool's permission, answered by voice, but by a click only once the model
 //! read text from outside.
 

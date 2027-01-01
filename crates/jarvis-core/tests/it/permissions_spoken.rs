@@ -1,8 +1,8 @@
 //! A spoken « oui » or « non » answers the real gate's card
-//! (ADR-0010): only the card of the turn that waits on it, and the calls run
+//! (ADR-0239): only the card of the turn that waits on it, and the calls run
 //! exactly as the card showed them; a « oui » to a card that names
 //! untrusted sources is taken by voice only once its step is heard, for a
-//! step that stays on the computer (ADR-0030, ADR-0106).
+//! step that stays on the computer (ADR-0240, ADR-0251).
 
 #![expect(
     clippy::unwrap_used,
@@ -107,7 +107,7 @@ async fn oui_to_a_card_naming_untrusted_sources_is_taken_once_its_step_is_heard(
 #[tokio::test]
 async fn oui_to_a_card_naming_untrusted_sources_is_taken_on_screen_when_not_heard() {
     // The model reads a file (text from outside), then asks to delete
-    // another: the card names the read (ADR-0030). Jarvis did not say the
+    // another: the card names the read (ADR-0240). Jarvis did not say the
     // step aloud (the voice is off), so the « oui » is given on screen.
     let mut s = setup(
         vec![

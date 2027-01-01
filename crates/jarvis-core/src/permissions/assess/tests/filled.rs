@@ -1,4 +1,4 @@
-//! A folder deleted with its content (ADR-0130): off until the user turns it
+//! A folder deleted with its content (ADR-0239): off until the user turns it
 //! on, then asked each time, and said for what it is.
 
 use super::{

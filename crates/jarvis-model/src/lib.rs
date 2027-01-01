@@ -1,4 +1,4 @@
-//! Jarvis model server (spec §6.3, ADR-0002, ADR-0013): starts the local
+//! Jarvis model server (spec §6.3, ADR-0242): starts the local
 //! `llama-server`, waits until it answers, watches it and restarts it after a
 //! crash.
 //!

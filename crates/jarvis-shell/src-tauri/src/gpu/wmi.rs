@@ -1,6 +1,6 @@
 //! The counters of [`counters`](super::counters), asked of Windows through
 //! WMI: a safe library, and names that do not change with the system's
-//! language, as PDH's do (ADR-0125).
+//! language, as PDH's do (ADR-0242).
 
 use serde::Deserialize;
 use wmi::{WMIConnection, WMIError};

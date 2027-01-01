@@ -120,7 +120,7 @@ impl Relay {
         let mut wait = WaitAnnouncer::new(self.started);
         // The wait sentence on screen and in the voice queue, dismissed once
         // its slow step ends, the answer starts, a card opens, or the turn
-        // ends (ADR-0118).
+        // ends (ADR-0241).
         let mut wait_notice: Option<PendingWait> = None;
         let mut last_call: Option<ToolCallId> = None;
         // One timer for the turn, moved to each new deadline.
@@ -397,7 +397,7 @@ impl Relay {
     /// answer (`WaitAnnouncer`), unless the turn was cancelled or its speech
     /// stopped; only shown while the answers are not spoken (EF-14). The
     /// returned handle cancels the queued voice sentence and closes the
-    /// notice as soon as the step or turn moves on (ADR-0118).
+    /// notice as soon as the step or turn moves on (ADR-0241).
     async fn announce(
         &self,
         wait: &mut WaitAnnouncer,
@@ -434,8 +434,8 @@ impl Relay {
 
     /// Follows the bus for a plan of this turn: only a plan asking for the
     /// user's confirmation on a card is spoken aloud (kept as heard for
-    /// ADR-0106) and silences a slow tool's sentence; plans
-    /// that run without a card show on the HUD silently (ADR-0118). The
+    /// ADR-0251) and silences a slow tool's sentence; plans
+    /// that run without a card show on the HUD silently (ADR-0241). The
     /// card's answer, said or clicked, closes the window it was awaited in.
     async fn on_seen(
         &self,

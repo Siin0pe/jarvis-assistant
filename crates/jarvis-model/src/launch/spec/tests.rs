@@ -79,7 +79,7 @@ fn leaves_gpu_layers_to_llama_server() {
 fn runs_the_vision_projector_and_moe_cache_fit_on_the_gpu() {
     let dir = models();
     let args = args(&spec(&profile(), dir.path()).unwrap());
-    // The default screen reading follows this place (ADR-0117).
+    // The default screen reading follows this place (ADR-0242).
     assert_eq!(PROJECTOR_PLACE, ProjectorPlace::Gpu);
     assert!(args.contains(&"--mmproj-offload".to_owned()));
     assert!(!args.contains(&"--no-mmproj-offload".to_owned()));

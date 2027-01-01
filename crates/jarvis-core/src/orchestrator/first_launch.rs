@@ -1,4 +1,4 @@
-//! A first launch's preselection (ADR-0114): the recognition model the
+//! A first launch's preselection (ADR-0243): the recognition model the
 //! journey recommends for the processor goes into the settings as a change
 //! of the user's would, so it is recorded and downloaded with the journey's
 //! other models.

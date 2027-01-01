@@ -4,7 +4,7 @@ Checked on 2026-12-26 against the publishers' pages and, for Home Assistant, its
 
 ## Recommendation
 
-**Go through Home Assistant, first as a connection** ([ADR-0102](../decisions/ADR-0102-connections.md)) to its « Device control » MCP server, `/api/mcp/assist`, for lights only (JAR-554). No plugin and no code per brand. The connection does not limit itself to lights: the owner does, by unexposing everything else.
+**Go through Home Assistant, first as a connection** ([ADR-0238](../decisions/ADR-0238-connections.md)) to its « Device control » MCP server, `/api/mcp/assist`, for lights only (JAR-554). No plugin and no code per brand. The connection does not limit itself to lights: the owner does, by unexposing everything else.
 
 Three conditions, the first two to settle before JAR-554:
 
@@ -36,31 +36,31 @@ Confirmed, from the [MCP Server integration](https://www.home-assistant.io/integ
 
 What matches, read in both sources and not tried:
 
-- **The client.** Jarvis signs in with its Client ID Metadata Document when the server says it takes one (ADR-0102), and Home Assistant does ([`login_flow.py`](https://github.com/home-assistant/core/blob/master/homeassistant/components/auth/login_flow.py)).
+- **The client.** Jarvis signs in with its Client ID Metadata Document when the server says it takes one (ADR-0238), and Home Assistant does ([`login_flow.py`](https://github.com/home-assistant/core/blob/master/homeassistant/components/auth/login_flow.py)).
 - **The redirect.** `docs/oauth/client-metadata.json` declares `http://127.0.0.1/callback` and Jarvis listens on a port the system chooses; Home Assistant accepts another loopback port when the request carries PKCE S256 ([`indieauth.py`](https://github.com/home-assistant/core/blob/master/homeassistant/components/auth/indieauth.py)).
 - **The metadata document.** Home Assistant downloads it itself: it must be served directly (200, no redirect, under 10 kB), as the raw GitHub address does today. The server needs Internet at sign-in.
 - **The issuer.** Home Assistant gives one only when the request's address matches its configured internal or external URL ([troubleshooting](https://www.home-assistant.io/integrations/mcp_server/#troubleshooting)).
 
 What does not:
 
-- **HTTPS.** `ConnectionUrl` takes `https`, or `http` on the loopback only (ADR-0102). The ways to get HTTPS:
+- **HTTPS.** `ConnectionUrl` takes `https`, or `http` on the loopback only (ADR-0238). The ways to get HTTPS:
 
   | Way | Cost | Where a command goes |
   |---|---|---|
   | [Home Assistant Link](https://www.home-assistant.io/link/) (`https://<id>.ui.nabu.casa`) | $6.50 or €7.50 a month | Through Nabu Casa's relay, « end-to-end encrypted » according to them ([SniTun](https://github.com/NabuCasa/snitun/)) |
   | The owner's certificate or reverse proxy ([HTTP](https://www.home-assistant.io/integrations/http/)) | A domain name and its setup | Can stay at home |
-  | Jarvis accepting `http` on a local address | A new ADR; the token travels in clear on the home network, and the MCP specification [requires HTTPS](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization) for the authorization server | Stays at home |
+  | Jarvis accepting `http` on a local address | An ADR change; the token travels in clear on the home network, and the MCP specification [requires HTTPS](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization) for the authorization server | Stays at home |
 
   Recommended: keep the rule while only the prototype exists. If most users of JAR-554 have a plain local server, decide the third way, or a built-in plugin, on purpose.
 - **Without a plugin, no reflex and no list of devices of Jarvis's own.** The model reads the devices with `GetLiveContext`, a tool call more per request. Wiring on and off as reflexes (JAR-554, JAR-532) on a connection's tools is to prototype.
 
-To prototype: the sign-in end to end; the protocol version each side opens with; the number of tokens of the « Device control » tools (past a tenth of the context they are loaded on demand, [ADR-0111](../decisions/ADR-0111-connection-tools-loaded-on-demand.md)); whether Qwen3.5-9B fills `name` and `area` right in French.
+To prototype: the sign-in end to end; the protocol version each side opens with; the number of tokens of the « Device control » tools (past a tenth of the context they are loaded on demand, [ADR-0236](../decisions/ADR-0236-the-model-decides.md)); whether Qwen3.5-9B fills `name` and `area` right in French.
 
 ## Sensitive actions
 
 The ticket asks that a lock or an alarm be **always confirmed**. Through the connection, that is not guaranteed.
 
-- Every tool of a connection asks by default, and the user may set it to « Toujours » ([ADR-0103](../decisions/ADR-0103-connections-in-functions.md)).
+- Every tool of a connection asks by default, and the user may set it to « Toujours » ([ADR-0238](../decisions/ADR-0238-connections.md)).
 - Home Assistant's tools are verbs, not devices. **`HassTurnOff` on a lock unlocks it**, `HassTurnOn` opens a cover, a garage door included ([`intent/__init__.py`](https://github.com/home-assistant/core/blob/master/homeassistant/components/intent/__init__.py)). One « Toujours » given for the lights therefore covers them, and « turn everything off in the hall » can match an exposed lock. Home Assistant asks for no confirmation of its own.
 - A rule of Jarvis cannot make up for it: a call may name a device or an area without saying its kind.
 - What is exposed protects, and the owner sets it ([exposing entities](https://www.home-assistant.io/voice_control/voice_remote_expose_devices/)): locks, alarm control panels and scripts are **not** exposed unless added; **covers (garage doors and gates included), switches and scenes are exposed by default** and must be removed: a gate opener wired to a relay is a switch, and a scene may set a lock. New entities of these kinds are exposed as they are added, until the owner turns off « Expose new entities » ([default domains](https://github.com/home-assistant/core/blob/2026.12.3/homeassistant/components/homeassistant/exposed_entities.py)). An exposed script does whatever it does, under its own name.
@@ -88,4 +88,4 @@ Not compared: [Matter](https://www.home-assistant.io/integrations/matter/), a lo
 - Jarvis's model and voice stay on the computer in both designs.
 - With Home Assistant, a command goes from Jarvis to the server (at home, or through the relay above), then to the device as its integration does: [local or cloud](https://www.home-assistant.io/blog/2016/02/12/classifying-the-internet-of-things/). Hue, Shelly, TP-Link and Matter are local; Tuya, SmartThings and Netatmo go through the vendor's servers.
 - With one API per brand, the same split applies, and the vendor's account and tokens live in Jarvis (the system's credential store).
-- What `GetLiveContext` returns, names of rooms and devices and their states, is text from outside to Jarvis ([ADR-0030](../decisions/ADR-0030-untrusted-sources-on-the-card.md)): the cards that follow it say so.
+- What `GetLiveContext` returns, names of rooms and devices and their states, is text from outside to Jarvis ([ADR-0240](../decisions/ADR-0240-untrusted-data.md)): the cards that follow it say so.

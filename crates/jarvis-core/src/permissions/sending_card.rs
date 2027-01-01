@@ -1,5 +1,5 @@
-//! What a card shows of a tool with declared fields (ADR-0162) and of every
-//! call of a connection (ADR-0122): its declared fields in order, then every
+//! What a card shows of a tool with declared fields (ADR-0237) and of every
+//! call of a connection (ADR-0239): its declared fields in order, then every
 //! argument no field names raw, taken from the arguments and never from what
 //! the model said of them. An action that goes to someone (a `required` people
 //! field) is also titled with its label and those people, on the card and in
@@ -82,7 +82,7 @@ pub(super) fn goes_to_someone(card: &[CardField]) -> bool {
     card.iter().any(|field| field.required)
 }
 
-/// The title of a `call` that goes to someone (ADR-0132): its label and the people its
+/// The title of a `call` that goes to someone (ADR-0239): its label and the people its
 /// card declares, for example « Envoyer un mail à Paul »; `None` without a
 /// people field or a label.
 pub(super) fn sending_title(

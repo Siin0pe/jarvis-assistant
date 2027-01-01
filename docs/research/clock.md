@@ -2,7 +2,7 @@
 
 JAR-129, checked on 2026-12-09. Stage 1: what exists, what a manual clock
 must do here, and the prototype that proves it. The decision is
-[ADR-0068](../decisions/ADR-0068-stepped-clock.md).
+[ADR-0250](../decisions/ADR-0250-development-and-ci.md).
 
 ## What the tests need
 
@@ -47,7 +47,7 @@ crate's `FakeClock` and `quanta`'s `Mock`.
 ## What was built
 
 The decision, `SteppedClock` and its rules, is
-[ADR-0068](../decisions/ADR-0068-stepped-clock.md). The prototype moves one
+[ADR-0250](../decisions/ADR-0250-development-and-ci.md). The prototype moves one
 bench output (`tts/playback.rs`'s `RealTime`) onto the clock and adds one
 test to it: a 0.5 s playback on a worker thread, the test advancing 10 ms at
 a time. The test asserts the playback's exact end (`0.500 s`) and the log's

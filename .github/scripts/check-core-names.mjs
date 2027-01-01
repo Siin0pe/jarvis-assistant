@@ -8,7 +8,7 @@
 //
 // An exception of `EXCEPTIONS` gives the exact count of one name in one file:
 // fewer occurrences make it stale, and an occurrence past the count fails with
-// its file and line (ADR-0041). The list can only shrink.
+// its file and line (ADR-0250). The list can only shrink.
 
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";

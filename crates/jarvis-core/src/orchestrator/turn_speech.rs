@@ -1,5 +1,5 @@
 //! What one running turn says aloud: its answer sentences, a confirmation
-//! card's announcement, and a cancellable wait announcement (ADR-0118).
+//! card's announcement, and a cancellable wait announcement (ADR-0241).
 
 use std::sync::Arc;
 
@@ -58,7 +58,7 @@ impl TurnSpeech {
     }
 
     /// Asks aloud the question of `plan`, which waits on a card: its
-    /// announcement, without what a voice does not read (ADR-0156), under an
+    /// announcement, without what a voice does not read (ADR-0251), under an
     /// id of its own ended at once. The voice then reports the question's end
     /// (`tts.ended`) while the turn waits, so the answer comes in a window,
     /// over silence; under the turn's id, that end would come with the
@@ -77,7 +77,7 @@ impl TurnSpeech {
         {
             let mut shared = log.shared.lock();
             // Cancelled before `Orchestrator::stop` takes the question under
-            // this lock: it is silenced there, or never asked (ADR-0165).
+            // this lock: it is silenced there, or never asked (ADR-0241).
             if cancel.is_cancelled() || !shared.is_open(&log.turn_id) {
                 return false;
             }

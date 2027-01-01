@@ -1,7 +1,7 @@
 // What the approval card shows of a `permission.request`, and
 // what its keys answer. The core decides what is asked, what « always »
 // keeps (`always`) and which « oui » it takes by voice (`spokenYes`,
-// ADR-0106); these functions only read it.
+// ADR-0251); these functions only read it.
 
 import type { ConnectionCard } from "../protocol/ConnectionCard";
 import type { PermissionRequest } from "../protocol/PermissionRequest";
@@ -26,7 +26,7 @@ export function question(call: PlannedCall): string {
 
 /**
  * The connection a search found, when a card asks about adding it alone
- * (ADR-0178), else `null`.
+ * (ADR-0238), else `null`.
  */
 export function connectionCard(request: PermissionRequest): ConnectionCard | null {
   const asked = askedCalls(request);
@@ -59,7 +59,7 @@ export type VoiceHint = "both" | "no" | null;
 /**
  * The voice hint while the voice `listening`. The core takes a spoken
  * « non » always, and a spoken « oui » where the card says so (`spokenYes`,
- * ADR-0106).
+ * ADR-0251).
  */
 export function voiceHint(request: PermissionRequest, listening: boolean): VoiceHint {
   if (!listening) return null;

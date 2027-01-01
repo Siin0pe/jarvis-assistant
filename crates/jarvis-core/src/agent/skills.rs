@@ -1,6 +1,6 @@
 //! Skills: Markdown files a plugin ships in its `skills/` folder. The
 //! application reads them and gives them as [`SkillDoc`]s when the plugin
-//! is enabled; the core keeps them in memory and reads no file (ADR-0023).
+//! is enabled; the core keeps them in memory and reads no file (ADR-0235).
 //! The system prompt lists them by name with one line each; the model reads
 //! one with the core tool `load_skill` when it needs it (spec §6.2).
 
@@ -115,7 +115,7 @@ pub(crate) fn load(skills: &RwLock<Skills>, call: &ToolCall) -> ToolResult {
 }
 
 /// The arguments of `load_skill`, parsed strictly: the model's output is
-/// untrusted (ADR-0007).
+/// untrusted (ADR-0239).
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct LoadSkillArgs {

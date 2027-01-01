@@ -1,5 +1,5 @@
 //! The date a reminder was recorded at, as its receipt shows it in each of
-//! Jarvis's languages (ADR-0230). The dates come from CLDR, through ICU.
+//! Jarvis's languages (ADR-0236). The dates come from CLDR, through ICU.
 
 use jarvis_protocol::{Lang, Localized};
 

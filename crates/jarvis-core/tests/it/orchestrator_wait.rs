@@ -258,7 +258,7 @@ async fn a_tool_call_shows_it_at_once_and_a_long_tool_says_nothing() {
     assert_eq!(s.voice.spoken(), Vec::new());
 }
 
-/// A slow tool's sentence, as seen (ADR-0108).
+/// A slow tool's sentence, as seen (ADR-0239).
 fn slow_notice() -> Seen {
     Seen::Notice {
         text: "Je regarde ton écran.".into(),

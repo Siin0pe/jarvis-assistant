@@ -82,7 +82,7 @@ body {
 }
 
 /* Until a window's root is mounted, nothing is drawn: the orb's window is
-   transparent and may be on screen before its page is ready (ADR-0113). */
+   transparent and may be on screen before its page is ready (ADR-0247). */
 body:has(> #app:empty) {
   background: transparent;
 }
@@ -201,7 +201,7 @@ textarea {
 }
 
 /*
- * The four frames of the HUD (ADR-0163), each a class a surface takes; no
+ * The four frames of the HUD (ADR-0247), each a class a surface takes; no
  * component draws its own. The glass lets the backdrop through; the window and
  * the line are opaque; the cut one has two corners cut, drawn on `::before` and
  * `::after`, so the focus outline of what it holds is never clipped

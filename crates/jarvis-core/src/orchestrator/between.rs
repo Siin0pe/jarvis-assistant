@@ -15,7 +15,7 @@ impl Turns for Orchestrator {
     /// Marks the place of the running turn while `work` runs: a request
     /// made meanwhile is refused, and an interrupt answers at once. The lock
     /// is held from the check to the mark only; any interrupted turn still
-    /// draining finishes before `work` runs (ADR-0165).
+    /// draining finishes before `work` runs (ADR-0241).
     async fn between_turns(&self, work: BoxFuture<'_, ()>) -> bool {
         let mark = self.running.lock().await.install();
         let Some(_installing) = mark else {
@@ -45,7 +45,7 @@ impl Orchestrator {
     /// Ends the turn and keeps the running lock, for a change an update
     /// being installed refuses (the conversation, the model): checked before
     /// anything is cut, under the lock the change keeps, and waits for any
-    /// draining turn task to finish before the change applies (ADR-0165).
+    /// draining turn task to finish before the change applies (ADR-0241).
     pub(super) async fn interrupt_for_change(
         &self,
     ) -> Result<tokio::sync::MutexGuard<'_, Slot>, CommandError> {

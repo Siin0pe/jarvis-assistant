@@ -1,5 +1,5 @@
 // Downloads the CUDA build of llama-server and the CUDA runtime it needs, and
-// stages them for the Windows installer (ADR-0070).
+// stages them for the Windows installer (ADR-0242).
 //
 // Usage: node .github/scripts/llama-server.mjs <download-folder> <src-tauri-folder> [config-file]
 //

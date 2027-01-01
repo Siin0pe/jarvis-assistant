@@ -1,4 +1,4 @@
-//! What the voice needs from a system to run its threads first (ADR-0014):
+//! What the voice needs from a system to run its threads first (ADR-0234):
 //! each system's `SystemPriority` implements it.
 
 use std::fmt;

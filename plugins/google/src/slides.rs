@@ -1,4 +1,4 @@
-//! Google Slides' tools and translated actions (ADR-0148): the two reads are
+//! Google Slides' tools and translated actions (ADR-0238): the two reads are
 //! offered, and `update_presentation` is hidden behind `replace_in_slides`
 //! and `add_slide`, translated right before sending.
 
@@ -18,7 +18,7 @@ const PRESENTATION_ID: (&str, &str) = (
      (docs.google.com/presentation/d/ID/edit) or from search_files when Google Drive is linked.",
 );
 
-/// Google Slides' tools as the model gets them (ADR-0148): the two reads of
+/// Google Slides' tools as the model gets them (ADR-0238): the two reads of
 /// Google's list but the thumbnail, which answers an image's address, and two
 /// narrow translated actions backed by `update_presentation`.
 pub(crate) const OFFERED: Offered = Offered {
@@ -99,7 +99,7 @@ pub(crate) const OFFERED: Offered = Offered {
 };
 
 /// Reads a presentation's title from Google before showing the card for a
-/// Slides change (ADR-0148). The field and where it is read follow the REST
+/// Slides change (ADR-0238). The field and where it is read follow the REST
 /// API; Google documents no field inside `content`, and no account tried it.
 pub(crate) const OBJECT: ObjectLookup = ObjectLookup {
     tools: slides::CHANGES,

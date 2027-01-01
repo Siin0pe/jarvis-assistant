@@ -123,7 +123,7 @@ async fn pause() {
     tokio::time::sleep(Duration::from_millis(200)).await;
 }
 
-/// The card's memory says nothing of a model the processor runs (ADR-0125).
+/// The card's memory says nothing of a model the processor runs (ADR-0242).
 #[tokio::test]
 async fn on_the_processor_automatic_is_32k_whatever_the_card() {
     let s = setup(Launch::Ready, ContextSize::Automatic, Some(12_282));

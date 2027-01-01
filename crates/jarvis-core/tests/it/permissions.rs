@@ -1,4 +1,4 @@
-//! The permission gate (spec §6.6, ADR-0007, ADR-0028, ADR-0084) in the
+//! The permission gate (spec §6.6, ADR-0239, ADR-0240) in the
 //! real agent loop, with fake tools that record their calls: a protected
 //! folder is asked whatever the tool's permission and allowed this time
 //! only; Jarvis's data folder, a refusal or no answer runs nothing; « oui »
@@ -26,7 +26,7 @@ use tokio_util::sync::CancellationToken;
 #[tokio::test]
 async fn a_protected_folder_is_asked_even_for_a_tool_set_to_always_and_allowed_this_time_only() {
     // « Toujours » on the card: the read runs, and no rule is added, so the
-    // same read is asked again (ADR-0028).
+    // same read is asked again (ADR-0240).
     let mut s = setup(
         vec![
             calls(&[("files.read", r#"{"path":"/link/secret/key"}"#)]),
@@ -228,7 +228,7 @@ async fn a_tool_whose_policy_does_not_parse_never_runs() {
     .await;
     // A read that asks for confirmation: the manifest's check refuses it, so
     // the gate keeps no rules for it, and a tool it does not know never runs
-    // (ADR-0053, ADR-0116).
+    // (ADR-0237, ADR-0239).
     let mut tools = policies();
     tools[1].effect.ask = ToolAsk::Default;
     s.engine
@@ -303,7 +303,7 @@ async fn settings_are_updated_on_the_current_revision_only() {
 async fn a_step_after_reading_a_file_names_it_on_the_card() {
     // The model reads a file (text from outside), then asks to delete
     // another: the card says the step may come from what it read
-    // (ADR-0030). The read itself, read-only, needs no card.
+    // (ADR-0240). The read itself, read-only, needs no card.
     let mut s = setup(
         vec![
             calls(&[("files.read", r#"{"path":"/real/notes.txt"}"#)]),
@@ -327,7 +327,7 @@ async fn a_step_after_reading_a_file_names_it_on_the_card() {
 #[tokio::test]
 async fn a_forbidden_folder_is_refused_without_a_question_whatever_the_rules() {
     // Inside a protected folder, the tool set to « Toujours »: still
-    // refused, and no card waits for an answer (ADR-0028).
+    // refused, and no card waits for an answer (ADR-0240).
     let allow = PermissionRule {
         tool: "files.read".to_owned(),
         effect: Decision::Allow,

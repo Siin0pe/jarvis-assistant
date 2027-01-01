@@ -4,7 +4,7 @@
 //! The transport is a Windows named pipe, and a Unix domain socket on
 //! Linux and macOS ([`transport`]); [`Session`] speaks the protocol's
 //! [`PipeFrame`](jarvis_protocol::PipeFrame) and reloads the core's state
-//! when the bus's events have a gap (ADR-0027).
+//! when the bus's events have a gap (ADR-0241).
 //!
 //! ```no_run
 //! # async fn example() -> anyhow::Result<()> {

@@ -1,4 +1,4 @@
-//! Cards for Google Docs changes (ADR-0148): one sentence per translated
+//! Cards for Google Docs changes (ADR-0238): one sentence per translated
 //! action (`append_to_doc`, `replace_in_doc`), naming the document from the
 //! title Google gave and showing every character written. Replacing says that
 //! every occurrence changes. A call the card cannot show whole is refused.

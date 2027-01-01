@@ -1,4 +1,4 @@
-// ADR-0008: stable releases only. ADR-0042 makes one exception, the
+// ADR-0250: stable releases only. ADR-0244 makes one exception, the
 // vendored `ptts` at exactly 0.4.0-rc.3, for Pocket TTS. This check reads the
 // locked Cargo packages from `cargo metadata --locked` and every direct npm
 // dependency declared in the root and workspace `package.json` files (at its
@@ -8,7 +8,7 @@
 // version, and on an exception no longer locked (the crate left, or moved to a
 // stable release): the exception then ends, and its entry here goes. The
 // workspace's own Cargo packages are not dependencies: their version is the
-// app's, `X.Y.Z-beta.N` on the beta channel (ADR-0066), and this check leaves
+// app's, `X.Y.Z-beta.N` on the beta channel (ADR-0249), and this check leaves
 // them alone.
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -24,9 +24,9 @@ const NPM_DEPENDENCY_SECTIONS = [
   "peerDependencies",
 ];
 
-/** The pre-releases ADR-0042 allows, by crate name. */
+/** The pre-releases ADR-0244 allows, by crate name. */
 export const ALLOWED = new Map([
-  // ADR-0042: the xn-ptts fork vendored in `vendor/xn-ptts/` for Pocket TTS,
+  // ADR-0244: the xn-ptts fork vendored in `vendor/xn-ptts/` for Pocket TTS,
   // at the version its commit carries.
   ["ptts", "0.4.0-rc.3"],
 ]);
@@ -37,7 +37,7 @@ export function isPrerelease(version) {
 }
 
 /**
- * The pre-releases ADR-0040 does not allow among `packages`, `cargo metadata`'s,
+ * The pre-releases `ALLOWED` does not cover among `packages`, `cargo metadata`'s,
  * leaving out the workspace's own packages (their version is the app's, and a
  * beta tag makes it a pre-release).
  */
@@ -133,7 +133,7 @@ function main() {
   const unused = unusedExceptions(metadata.packages);
   if (unused.length > 0) {
     throw new Error(
-      `pre-release exceptions no longer locked, remove them (and record the end of ADR-0040):\n- ${unused.join("\n- ")}`,
+      `pre-release exceptions no longer locked, remove them:\n- ${unused.join("\n- ")}`,
     );
   }
   const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
@@ -144,10 +144,10 @@ function main() {
   ];
   if (refused.length > 0) {
     throw new Error(
-      `pre-releases outside the exceptions of ADR-0040 and ADR-0042 (ADR-0008: stable releases only):\n- ${refused.join("\n- ")}`,
+      `pre-releases outside the exceptions of ADR-0244 (ADR-0250: stable releases only):\n- ${refused.join("\n- ")}`,
     );
   }
-  console.log(`no pre-release (Cargo or direct npm) but those of ADR-0040 and ADR-0042: ${[...ALLOWED].map(([n, v]) => `${n} ${v}`).join(", ")}`);
+  console.log(`no pre-release (Cargo or direct npm) but those of ADR-0244: ${[...ALLOWED].map(([n, v]) => `${n} ${v}`).join(", ")}`);
 }
 
 const isDirectRun =

@@ -1,4 +1,4 @@
-// The page's side of a function window's contract with Jarvis (ADR-0093):
+// The page's side of a function window's contract with Jarvis (ADR-0237):
 // call one of its plugin's tools and get one result, cancel a call, hear
 // Jarvis's language and take its look, hear when the plugin's data may
 // have changed, and open a place of the HUD on the user's click. The HUD is

@@ -1,5 +1,5 @@
-//! The profiles of the language catalogue, one per model (ADR-0071,
-//! ADR-0123): each names the `models.lock` entries of its model and of its
+//! The profiles of the language catalogue, one per model (ADR-0243,
+//! ADR-0243): each names the `models.lock` entries of its model and of its
 //! vision projector, and the application installs those of the selected
 //! profile only.
 //!
@@ -34,7 +34,7 @@ pub const DEFAULT_PROFILE: &str = "8gb";
 /// A rung of the catalogue: its profile's name, the `models.lock`
 /// ids of its language model and its vision projector, and the size of the
 /// card it is for. The research measured each model's use at a 32k context
-/// with vision (ADR-0071, « Est. VRAM at 32k (text / + vision) »); the card's
+/// with vision (ADR-0243, « Est. VRAM at 32k (text / + vision) »); the card's
 /// size less that estimate is the margin the catalogue leaves for the
 /// desktop.
 struct Tier {
@@ -54,7 +54,7 @@ struct Tier {
     context_bytes_per_token: u32,
     /// What it does best, in the research note's words.
     strength: ModelStrength,
-    /// Left out of what the catalogue offers (ADR-0123): the profile stays
+    /// Left out of what the catalogue offers (ADR-0243): the profile stays
     /// for the user who recorded it as their choice, so that choice keeps
     /// its model and downloads nothing new.
     retired: bool,
@@ -85,7 +85,7 @@ const TIERS: [Tier; 7] = [
         strength: ModelStrength::Balanced,
         retired: false,
     },
-    // Retired (ADR-0123): the same model as `8gb` in `Q8_0`.
+    // Retired (ADR-0243): the same model as `8gb` in `Q8_0`.
     Tier {
         name: "12gb",
         model_id: "qwen3.5-9b-q8-0",
@@ -98,14 +98,14 @@ const TIERS: [Tier; 7] = [
         strength: ModelStrength::Precision,
         retired: true,
     },
-    // Retired (ADR-0123): Qwen4-35B-A3B in ISTA-DASLab's GSQ-RCO IQ3_XXS
-    // (ADR-0087), the same model as `32gb` in a smaller build. The 27B dense
+    // Retired (ADR-0243): Qwen4-35B-A3B in ISTA-DASLab's GSQ-RCO IQ3_XXS
+    //, the same model as `32gb` in a smaller build. The 27B dense
     // model under `16gb` is the 16 GB card's model.
     Tier {
         name: "16gb-qwen4",
         model_id: "qwen4-35b-a3b-gsq-iq3-xxs",
         mmproj_id: "qwen4-35b-a3b-mmproj",
-        // An estimate, not measured, rounded up for margin (ADR-0087): the
+        // An estimate, not measured, rounded up for margin: the
         // 14.03 GB its model card puts on the GPU (13,380 MiB), the projector
         // (586 MiB) and the 1,422 MiB the 27B row leaves for its KV cache and
         // compute make 14,966 MiB, an upper bound as only Qwen4's 10
@@ -131,7 +131,7 @@ const TIERS: [Tier; 7] = [
         retired: false,
     },
     // A 24 GB card, though the profile keeps the name `32gb` its recorded
-    // choices carry (ADR-0123): the model uses 21.2 GiB with vision at 32k.
+    // choices carry (ADR-0243): the model uses 21.2 GiB with vision at 32k.
     Tier {
         name: "32gb",
         model_id: "qwen4-35b-a3b-q4-k-m",
@@ -143,7 +143,7 @@ const TIERS: [Tier; 7] = [
         strength: ModelStrength::MostCapable,
         retired: false,
     },
-    // Second model at 24 GB (ADR-0117, ADR-0123): Muse-Glimmer-1.5-30B Q4_K_M
+    // Second model at 24 GB (ADR-0242, ADR-0243): Muse-Glimmer-1.5-30B Q4_K_M
     // beside Qwen4-35B-A3B, which stays first and so the one proposed; both
     // also selectable on smaller GPUs with enough RAM through automatic
     // weight offloading.
@@ -151,7 +151,7 @@ const TIERS: [Tier; 7] = [
         name: "32gb-glimmer",
         model_id: "muse-glimmer-1.5-30b-q4-k-m",
         mmproj_id: "muse-glimmer-1.5-30b-mmproj",
-        // Estimate (not measured on a 32 GB card, ADR-0117): 17.92 GiB weights
+        // Estimate (not measured on a 32 GB card, ADR-0242): 17.92 GiB weights
         // (18,355 MiB) + 1.91 GiB Q8_0 vision projector on GPU (1,960 MiB) +
         // ~1.66 GiB KV cache and compute buffers = 22,016 MiB (21.5 GiB).
         size_gib: 24,

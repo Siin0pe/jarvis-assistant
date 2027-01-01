@@ -8,7 +8,7 @@ use jarvis_spoken::spoken;
 
 use crate::error::FilesError;
 
-// One module per system (ADR-0014): whether a `:` is refused in a bare name,
+// One module per system (ADR-0234): whether a `:` is refused in a bare name,
 // and whether a rename that changes only the case is let through.
 #[cfg(windows)]
 mod windows;
@@ -21,10 +21,10 @@ mod other;
 use self::other as system;
 
 /// The largest text written, or compared with what replaces it: 256 KiB,
-/// proposed (ADR-0063).
+/// proposed.
 pub const TEXT_MAX_BYTES: u64 = 256 * 1024;
 
-/// The largest file opened, a text or an image: 8 MiB, proposed (ADR-0126).
+/// The largest file opened, a text or an image: 8 MiB, proposed (ADR-0240).
 pub const READ_MAX_BYTES: u64 = 8 * 1024 * 1024;
 
 /// `text` as a path, refused unless absolute and free of `..`.
@@ -37,7 +37,7 @@ pub(crate) fn absolute(text: &str) -> Result<&Path, FilesError> {
     Ok(path)
 }
 
-/// Entries listed at most, proposed (ADR-0063); also the entries read for
+/// Entries listed at most, proposed; also the entries read for
 /// the closest names of a missing path.
 pub const LIST_MAX: usize = 1_000;
 

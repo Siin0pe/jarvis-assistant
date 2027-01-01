@@ -3,10 +3,10 @@
 //! three times then given up with a notice, their state published as
 //! `plugin.state` and listed by `plugin.list`. Turning a plugin on turns on
 //! the plugins it needs; turning one off turns off the plugins that need it
-//! (`[plugin] requires`, ADR-0095).
+//! (`[plugin] requires`, ADR-0237).
 //!
 //! The application reads the manifests and skills and gives them
-//! ([`BuiltinPlugin`]): the core reads no file (ADR-0023). A plugin's engine
+//! ([`BuiltinPlugin`]): the core reads no file (ADR-0235). A plugin's engine
 //! side goes through the [`Engine`] (its tools to the [`ToolRegistry`], its
 //! policies to the permission gate, its skills to the loop).
 
@@ -167,7 +167,7 @@ impl PluginHost {
     }
 
     /// The lines under the clock, shared with the background sources
-    /// (ADR-0210).
+    /// (ADR-0237).
     #[must_use]
     pub fn home(&self) -> HomeBoard {
         self.inner.home.clone()
@@ -231,7 +231,7 @@ impl PluginHost {
     /// the plugins that need it, directly or not, that are on, each one
     /// ahead of those it needs: their tools, skills and servers are gone when
     /// this returns. When any dependent plugin was running and turned off
-    /// too, publishes a shown info notice naming them (ADR-0160).
+    /// too, publishes a shown info notice naming them (ADR-0237).
     ///
     /// # Errors
     ///

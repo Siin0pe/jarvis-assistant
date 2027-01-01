@@ -1,4 +1,4 @@
-// The rules of the signed list of plugins (ADR-0138), as pure functions: what
+// The rules of the signed list of plugins (ADR-0249), as pure functions: what
 // the list says of a plugin, which version may be published, and what a list
 // and the packages beside it lack or hold in excess. No disk, no network.
 

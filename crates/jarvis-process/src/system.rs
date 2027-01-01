@@ -1,4 +1,4 @@
-//! The contract every system's adapter keeps (ADR-0014): what [`Child`]
+//! The contract every system's adapter keeps (ADR-0234): what [`Child`]
 //! needs from the system to start, kill and drop a process with all it
 //! started. Each adapter is a type implementing [`System`], in a file per
 //! system; this module selects the one of the system being built, as

@@ -9,7 +9,7 @@ import type { JsonValue } from "./serde_json/JsonValue";
  * A tool call requested by the model.
  *
  * `arguments` stays untyped here; a tool parses them into its own struct
- * before anything runs (ADR-0007).
+ * before anything runs (ADR-0239).
  */
 export type ToolCall = { 
 /**

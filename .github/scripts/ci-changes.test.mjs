@@ -128,7 +128,7 @@ test("classifies documentation and agent files as docs-only", () => {
     ".github/pull_request_template.md",
     ".github/renovate.json",
     "docs/architecture.md",
-    "docs/decisions/ADR-0150-lighter-ci.md",
+    "docs/decisions/ADR-0250-development-and-ci.md",
     "docs/rules/code.md",
     "AGENTS.md",
     "CLAUDE.md",

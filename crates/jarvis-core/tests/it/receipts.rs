@@ -1,4 +1,4 @@
-//! The receipt of an action (ADR-0132): made by the core from what ran and
+//! The receipt of an action (ADR-0239): made by the core from what ran and
 //! how it ended, whatever the model says of it. The reminders' own manifest,
 //! the real gate, and a scripted model.
 
@@ -147,7 +147,7 @@ async fn a_reminder_created_has_its_receipt() {
 }
 
 /// The model may copy a date wrong: its answer is said as written, and the
-/// receipt shows the date the plugin recorded (ADR-0230).
+/// receipt shows the date the plugin recorded (ADR-0236).
 #[tokio::test]
 async fn the_receipt_shows_the_recorded_date_and_the_answer_stays_the_models() {
     const WRONG: &str = "C'est noté pour samedi.";

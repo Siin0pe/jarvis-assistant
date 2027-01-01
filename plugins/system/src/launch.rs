@@ -22,7 +22,7 @@ use crate::taskbar::window_of;
 const NEAR_MAX: usize = 5;
 
 /// Entries of a folder read at most for the names heard the same as a
-/// missing one, proposed: as many as `files.list` reads (ADR-0063).
+/// missing one, proposed: as many as `files.list` reads.
 const ENTRIES_MAX: usize = 1_000;
 
 /// Opens the application of the menu whose whole name is `name`, case ignored.

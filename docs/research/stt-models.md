@@ -1,6 +1,6 @@
 # Recognition models to choose from (JAR-419)
 
-Measured on 2026-12-14. The decision is [ADR-0100](../decisions/ADR-0100-recognition-model-choice-and-second-pass.md); this page holds the candidates and the numbers.
+Measured on 2026-12-14. The decision is [ADR-0244](../decisions/ADR-0244-voice.md); this page holds the candidates and the numbers.
 
 ## Candidates
 
@@ -40,7 +40,7 @@ No other streaming model sherpa-onnx reads speaks both languages: a more accurat
 
 - Neither the beam search nor the full-precision export moves Nemotron much: about half a point at best, within the noise of 100 sentences.
 - The two offline models make a third fewer errors than Nemotron in both languages. Their RTF adds to the stream's only for a request, once it has ended, and only with the medium or heavy model.
-- The longest sentence took Parakeet 2.1 s and Canary 3.7 s, both past 20 s of audio; Jarvis gives the second pass 8 s at most ([ADR-0100](../decisions/ADR-0100-recognition-model-choice-and-second-pass.md)).
+- The longest sentence took Parakeet 2.1 s and Canary 3.7 s, both past 20 s of audio; Jarvis gives the second pass 8 s at most ([ADR-0244](../decisions/ADR-0244-voice.md)).
 
 ## Acceptance data
 

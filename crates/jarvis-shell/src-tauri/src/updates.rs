@@ -1,4 +1,4 @@
-//! The update's side of the shell (ADR-0066): the [`Updater`] port
+//! The update's side of the shell (ADR-0249): the [`Updater`] port
 //! over `tauri-plugin-updater`, the one place that touches it. The notes a
 //! version leaves for its first start are `jarvis-storage`'s
 //! (`UpdateNotesFile`).

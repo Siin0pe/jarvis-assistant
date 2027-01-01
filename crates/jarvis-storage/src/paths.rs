@@ -19,19 +19,19 @@ pub const DATA_DIR_ENV: &str = "JARVIS_DATA_DIR";
 const APP_FOLDER: &str = "Jarvis";
 
 /// File in the data folder that names the chosen models folder to the
-/// Windows uninstaller (ADR-0128): UTF-16LE, with a BOM and a line end.
+/// Windows uninstaller (ADR-0243): UTF-16LE, with a BOM and a line end.
 pub const MODELS_FOLDER_FILE: &str = "models-folder.txt";
 
 /// Jarvis's data folder, `Jarvis` in the system's local data folder by
-/// default (ADR-0012, ADR-0014).
+/// default (ADR-0246, ADR-0234).
 ///
 /// It holds all local data. It is a protected folder: tools cannot write
-/// into it (ADR-0007). The models folder it names with `modelsFolder` is
-/// guarded the same way (ADR-0128).
+/// into it (ADR-0239). The models folder it names with `modelsFolder` is
+/// guarded the same way (ADR-0243).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DataDir {
     root: PathBuf,
-    /// The models folder `config.toml` names (`modelsFolder`, ADR-0128);
+    /// The models folder `config.toml` names (`modelsFolder`, ADR-0243);
     /// `None` keeps `<root>/models/`.
     models_folder: Option<ModelsFolder>,
 }
@@ -67,7 +67,7 @@ impl DataDir {
     }
 
     /// The data folder at `root`, with the models folder its `config.toml`
-    /// names (`modelsFolder`, ADR-0128); a missing file keeps
+    /// names (`modelsFolder`, ADR-0243); a missing file keeps
     /// `<root>/models/`.
     ///
     /// # Errors
@@ -97,7 +97,7 @@ impl DataDir {
     /// [`Self::gather_plugin_data`]).
     ///
     /// A chosen models folder is never created here: its disk may be absent,
-    /// and Jarvis starts without writing there (ADR-0128).
+    /// and Jarvis starts without writing there (ADR-0243).
     ///
     /// # Errors
     ///
@@ -129,7 +129,7 @@ impl DataDir {
     }
 
     /// Rewrites [`MODELS_FOLDER_FILE`] from the `modelsFolder` key, or
-    /// removes it when the key is absent (ADR-0128).
+    /// removes it when the key is absent (ADR-0243).
     fn write_models_pointer(&self) -> Result<()> {
         let path = self.root.join(MODELS_FOLDER_FILE);
         match &self.models_folder {
@@ -251,7 +251,7 @@ impl DataDir {
     }
 
     /// `models/` of the data folder, or the chosen folder (`modelsFolder`,
-    /// ADR-0128): GGUF and ONNX files.
+    /// ADR-0243): GGUF and ONNX files.
     #[must_use]
     pub fn models_dir(&self) -> PathBuf {
         match &self.models_folder {

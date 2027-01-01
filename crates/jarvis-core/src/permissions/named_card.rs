@@ -1,4 +1,4 @@
-//! A step on an object named by its id alone (`ids`, ADR-0112): its card and
+//! A step on an object named by its id alone (`ids`, ADR-0239): its card and
 //! its sentence say the object's name, as the plugin's own listing gave it.
 //! « Annuler un rappel ? » had the user say « oui » without knowing which one
 //! goes (JAR-496).

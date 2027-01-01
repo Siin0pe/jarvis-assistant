@@ -8,7 +8,7 @@
 // Tauri sizes a window that is not resizable by the user too: Windows moves
 // it with `SetWindowPos`, macOS with `setContentSize`, GTK with
 // `gtk_window_resize` (tao 0.38). Wayland lets no application place its
-// windows (ADR-0044): there the window grows from its top left corner.
+// windows: there the window grows from its top left corner.
 
 import { LogicalSize, PhysicalPosition, getCurrentWindow } from "@tauri-apps/api/window";
 

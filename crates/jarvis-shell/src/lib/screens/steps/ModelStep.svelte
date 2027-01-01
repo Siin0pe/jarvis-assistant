@@ -1,11 +1,11 @@
 <script lang="ts">
-  // « Le modèle » (ADR-0072): the card's proposed model first, on its own,
+  // « Le modèle »: the card's proposed model first, on its own,
   // with what it brings in one line; the rest of the catalogue folded under
   // « Autres modèles », a model larger than the card shown there with the
   // reason it does not fit, and « Utiliser ton propre modèle » for a GGUF
   // file on the user's disk. The step decides no rule:
   // the core judged what fits and checks the file; the choice is view state
-  // until the frame sends `profile.select` when the step is left (ADR-0072 point 3).
+  // until the frame sends `profile.select` when the step is left.
   import { send as coreSend, type Send } from "../../bridge/send";
   import type { ModelProfile } from "../../protocol/ModelProfile";
   import type { ModelProfileId } from "../../protocol/ModelProfileId";
@@ -61,7 +61,7 @@
   const recommended = $derived(recommendedRow(rows));
   const others = $derived(otherRows(rows, recommended));
   // The step shows the frame's selection; until the frame has one, the one
-  // ADR-0072 prescribes: the recorded choice, else the card's proposal.
+  // ADR-0247 prescribes: the recorded choice, else the card's proposal.
   const selected = $derived(choice ?? initialModelChoice(journey, active));
   /** The fold is open: view state, opened at once when the selection is
    * one of the folded rows, so the choice is never hidden. */

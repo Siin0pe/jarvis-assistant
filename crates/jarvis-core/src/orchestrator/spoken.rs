@@ -8,7 +8,7 @@ use jarvis_protocol::Timestamp;
 use crate::direct_command::{accepting, without_hesitations, words};
 
 /// How long after his last sample Jarvis's voice still rings in the room:
-/// the reverberation of a living room (ADR-0036). The delay that ADR adds
+/// the reverberation of a living room (ADR-0244). The delay that ADR adds
 /// for the echo canceller is the longest it searches, not a usual one, and
 /// would refuse a quick « oui ».
 pub(super) const RINGS_FOR: Duration = Duration::from_millis(500);

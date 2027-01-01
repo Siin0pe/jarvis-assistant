@@ -168,7 +168,7 @@ enabled: boolean, } | { "type": "history.list",
 /**
  * Text searched in each session's preview only: the first 120
  * characters of its first request, case-insensitive for ASCII.
- * Later requests and the answers are not searched (ADR-0012).
+ * Later requests and the answers are not searched (ADR-0246).
  */
 query: string | null, 
 /**

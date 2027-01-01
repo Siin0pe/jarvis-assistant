@@ -1,6 +1,6 @@
 //! Where the models live on disk: the folder shown at a first launch
-//! (ADR-0129), the `ModelsRelocation` port the core drives to move them
-//! (ADR-0128), the `modelsFolder.*` commands and their events.
+//! (ADR-0243), the `ModelsRelocation` port the core drives to move them
+//! (ADR-0243), the `modelsFolder.*` commands and their events.
 
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
@@ -18,7 +18,7 @@ pub use first_launch::{
     WantedModels,
 };
 
-/// A models folder the user chose (`modelsFolder`, ADR-0128): an absolute
+/// A models folder the user chose (`modelsFolder`, ADR-0243): an absolute
 /// path ending in `Jarvis/models`, `<chosen>/Jarvis/models`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModelsFolder(PathBuf);
@@ -59,7 +59,7 @@ impl ModelsFolder {
     /// The folder the models go to when the user chooses `chosen`: the
     /// chosen folder itself when it already names Jarvis's models folder,
     /// `<chosen>/models` when it is named `Jarvis`, else
-    /// `<chosen>/Jarvis/models` (ADR-0128).
+    /// `<chosen>/Jarvis/models` (ADR-0243).
     ///
     /// # Errors
     ///
@@ -122,7 +122,7 @@ impl<'de> Deserialize<'de> for ModelsFolder {
 }
 
 /// An absolute path ending in `models`, without `..`: a move's destination,
-/// and the value inside [`PreviousModelsFolder`] (ADR-0128). Unlike [`ModelsFolder`], it keeps the default
+/// and the value inside [`PreviousModelsFolder`] (ADR-0243). Unlike [`ModelsFolder`], it keeps the default
 /// `<data>/models/` whatever the data folder is named.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModelsPath(PathBuf);
@@ -186,7 +186,7 @@ impl<'de> Deserialize<'de> for ModelsPath {
 }
 
 /// The models folder a move left behind (`previousModelsFolder` in
-/// `config.toml`, ADR-0128), and the only folder [`ModelsRelocation::cleanup`]
+/// `config.toml`, ADR-0243), and the only folder [`ModelsRelocation::cleanup`]
 /// may delete files from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -421,7 +421,7 @@ pub enum ModelsFolderCopy {
 
 /// The models folder on disk for a move: its size and free space, checking a
 /// destination, copying and verifying every file into it, and deleting the
-/// files a move left behind at the next start (ADR-0128). Implemented by
+/// files a move left behind at the next start (ADR-0243). Implemented by
 /// `jarvis-models`; the core holds the move's rules and state.
 #[async_trait]
 pub trait ModelsRelocation: Send + Sync {

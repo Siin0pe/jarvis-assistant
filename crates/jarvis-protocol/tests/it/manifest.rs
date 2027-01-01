@@ -310,7 +310,7 @@ fn the_core_id_is_reserved() {
 #[test]
 fn snake_case_keys_are_refused() {
     // The spec's example wrote `default_enabled`; the manifest is camelCase
-    // (ADR-0012), and an old-style key must fail, not be silently ignored.
+    // (ADR-0246), and an old-style key must fail, not be silently ignored.
     assert!(matches!(
         with("defaultEnabled = true", "default_enabled = true"),
         Err(ManifestError::Parse(_))

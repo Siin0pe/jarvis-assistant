@@ -13,7 +13,7 @@ use crate::turn::{Session, Turn};
 /// (`activeProfile` in `config.toml`, §6.6). Implemented by
 /// `jarvis-storage`. The profiles themselves are read once at start, with
 /// the rest of `config.toml`, and given to the `ProfileManager` as
-/// [`SavedProfiles`](crate::SavedProfiles) (ADR-0022).
+/// [`SavedProfiles`](crate::SavedProfiles) (ADR-0235).
 ///
 /// Small, blocking file I/O: an async caller runs it on a blocking thread.
 pub trait ProfileStore: Send + Sync {
@@ -39,7 +39,7 @@ pub trait ProfileStore: Send + Sync {
 /// orchestrator, the shortcuts' keys by the shell, in `config.toml`, §6.6),
 /// so the next start
 /// reads it back. Implemented by `jarvis-storage`. The settings themselves
-/// are read once at start, with the rest of `config.toml` (ADR-0022).
+/// are read once at start, with the rest of `config.toml` (ADR-0235).
 ///
 /// Small, blocking file I/O: an async caller runs it on a blocking thread.
 pub trait SettingsStore: Send + Sync {
@@ -88,14 +88,14 @@ pub trait SettingsStore: Send + Sync {
     fn save_autostart_asked(&self) -> Result<(), StoreError>;
 
     /// Records where the first-launch journey stands, under the one key
-    /// `onboarding` (ADR-0072), keeping the rest of the file.
+    /// `onboarding`, keeping the rest of the file.
     ///
     /// # Errors
     ///
     /// [`StoreError::Write`] when the file cannot be written.
     fn save_onboarding(&self, progress: crate::OnboardingProgress) -> Result<(), StoreError>;
 
-    /// Records a models folder move in one atomic write (ADR-0128):
+    /// Records a models folder move in one atomic write (ADR-0243):
     /// `modelsFolder` (`None` removes it, for the default `<data>/models/`),
     /// adds `previous` to `previousModelsFolder` (deduplicated, keeping
     /// existing entries when `previous` is `None` and removing `destination`
@@ -208,7 +208,7 @@ pub struct RecordedSettings {
 }
 
 /// Where the core's `SessionManager` keeps the conversations
-/// (`jarvis.db`, ADR-0012), reads them back for `history.list`,
+/// (`jarvis.db`, ADR-0246), reads them back for `history.list`,
 /// `history.get` and `history.resume`, and deletes them for
 /// `history.delete` (EF-15). Implemented by `jarvis-storage`.
 ///

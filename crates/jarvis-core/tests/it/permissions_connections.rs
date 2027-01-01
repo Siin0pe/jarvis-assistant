@@ -1,5 +1,5 @@
 //! The real gate's card for `connections.add` when a search of the turn
-//! found its server (ADR-0178): the card's fields come from the search,
+//! found its server (ADR-0238): the card's fields come from the search,
 //! with no « toujours » and no spoken « oui ».
 
 #![expect(

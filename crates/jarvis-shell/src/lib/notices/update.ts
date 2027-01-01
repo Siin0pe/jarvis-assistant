@@ -1,6 +1,6 @@
 // The update waiting to be installed, as the HUD points at it: a notice on
 // the full screen, closed once per version, and a mark on the settings'
-// gear. The core decides the update (ADR-0066); nothing here installs, a
+// gear. The core decides the update (ADR-0249); nothing here installs, a
 // click sends `update.install`.
 
 import type { UpdateState } from "../protocol/UpdateState";

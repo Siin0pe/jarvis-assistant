@@ -61,7 +61,7 @@ pub(super) async fn execute(
         }
     }
     // Its wait is the user's, in the browser, and ends within the
-    // connector's own limit on a sign-in (ADR-0134).
+    // connector's own limit on a sign-in (ADR-0238).
     if account_tool::is_link(call) {
         let linked = cancel
             .run_until_cancelled(link_account(parts, turn.lang, call, cancel, events))
@@ -152,7 +152,7 @@ async fn link_account(
 
 /// Adds the connection of `call`, and says that Jarvis waits for the user
 /// once its sign-in page is open: the page may be closed without a sign, and
-/// the wait lasts minutes (ADR-0134, ADR-0178).
+/// the wait lasts minutes (ADR-0238).
 async fn add_connection(
     parts: &Parts,
     lang: Lang,

@@ -2,12 +2,12 @@
 //! `DuckDuckGo` and reads a page, with no server to host and no API key.
 //!
 //! Its MCP server is started by the plugin host as a child process
-//! ([ADR-0004](../../../docs/decisions/ADR-0004-built-in-plugins-as-mcp-servers.md)).
+//! ([ADR-0237](../../../docs/decisions/ADR-0237-plugins.md)).
 //! The three tools are `websearch.search`, `websearch.read` and
 //! `websearch.query_api`; a page read is returned as an MCP `resource_link`
 //! besides the text the model reads, so the HUD can show it as a source. Their
 //! output comes from outside and the manifest says so (`untrustedOutput`,
-//! [ADR-0030]).
+//! [ADR-0240]).
 //!
 //! Every request has the 30 s a tool gets (spec §6.2); a page is read up to
 //! [`MAX_PAGE_BYTES`] and its cleaned text up to [`MAX_TEXT_BYTES`]. Searches
@@ -28,7 +28,7 @@
 //! # }
 //! ```
 //!
-//! [ADR-0030]: ../../../docs/decisions/ADR-0030-untrusted-sources-on-the-card.md
+//! [ADR-0240]: ../../../docs/decisions/ADR-0240-untrusted-data.md
 
 #![forbid(unsafe_code)]
 mod api;

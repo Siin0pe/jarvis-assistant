@@ -20,11 +20,11 @@ use crate::home::HomeReader;
 use crate::permissions::ObjectReader;
 
 /// Plugin notices waiting for the core, at most; a notice past them is
-/// dropped and logged by the MCP client ([ADR-0029]; the
+/// dropped and logged by the MCP client ([ADR-0241]; the
 /// mock's 64, proposed). A notice is a human-scale message: far fewer come
 /// in the time the core takes to read one.
 ///
-/// [ADR-0029]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0029-bounded-engine-queues.md
+/// [ADR-0241]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0241-turns-and-events.md
 pub const PLUGIN_NOTICES_KEPT: usize = 64;
 
 /// The MCP servers of one enabled plugin.
@@ -32,7 +32,7 @@ struct Hosted {
     sessions: Vec<Arc<dyn McpSession>>,
     /// Each tool's server, an index in `sessions`.
     tools: HashMap<String, usize>,
-    /// The tools as the model sees them, core tools left out (ADR-0015),
+    /// The tools as the model sees them, core tools left out (ADR-0236),
     /// built once at the start.
     listed: Vec<RegisteredTool>,
     /// Fired when the plugin is unregistered, before its servers stop: its
@@ -53,7 +53,7 @@ async fn stop_all(sessions: &[Arc<dyn McpSession>]) {
 }
 
 /// Runs the plugins' tools on their MCP servers, started through an
-/// [`McpLauncher`] (ADR-0046). The agent loop reaches it as its
+/// [`McpLauncher`] (ADR-0237). The agent loop reaches it as its
 /// [`ToolExecutor`]; the plugin host watches its servers with
 /// [`stopped`](Self::stopped).
 pub struct ToolRegistry {
@@ -170,7 +170,7 @@ impl ToolRegistry {
             };
             for spec in session.tools() {
                 if CORE_TOOLS.contains(&spec.name.as_str()) {
-                    // The loop ignores it too (ADR-0015).
+                    // The loop ignores it too (ADR-0236).
                     continue;
                 }
                 if let Some(other) = tools.insert(spec.name.clone(), sessions.len()) {

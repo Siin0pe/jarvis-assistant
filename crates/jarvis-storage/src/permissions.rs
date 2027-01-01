@@ -21,7 +21,7 @@ pub use stored::{StoredPermissions, ValueRules};
 /// The `permissions.toml` of the data folder.
 ///
 /// A record replaces the settings' keys and leaves the rest of the file as
-/// it was, its comments included (ADR-0026). The records are made one at a
+/// it was, its comments included (ADR-0246). The records are made one at a
 /// time: Windows refuses two renames over the same file at once
 /// (`AGENTS.md`).
 #[derive(Debug)]
@@ -111,7 +111,7 @@ fn merge_item(slot: &mut Item, next: &Item) {
 /// stays; only a rule the file does not hold is written as it is.
 fn merge_rules(old: &mut ArrayOfTables, next: &ArrayOfTables) {
     // An `allow` on a value of an older file is dropped, its comment with it:
-    // no rule of `next` takes its table (ADR-0161).
+    // no rule of `next` takes its table (ADR-0239).
     let mut unused: Vec<Option<Table>> = old
         .iter()
         .filter(|table| !allows_a_value(table))

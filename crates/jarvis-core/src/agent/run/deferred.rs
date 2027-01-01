@@ -1,4 +1,4 @@
-//! The tools the request only names (ADR-0111): the connections' past a tenth
+//! The tools the request only names (ADR-0236): the connections' past a tenth
 //! of the context, then the largest plugins' while the definitions pass the
 //! tools' share. They are left out of the request, and the core tool `tools.load`, whose description is their index (each tool's
 //! name and the first sentence of its description), gives the model the
@@ -321,7 +321,7 @@ enum Asked {
 }
 
 /// The arguments of `tools.load`, parsed strictly: the model's output is
-/// untrusted (ADR-0007).
+/// untrusted (ADR-0239).
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct LoadArgs {

@@ -1,5 +1,5 @@
 // Fails when the TypeScript bindings generated from `jarvis-protocol` are not
-// committed (ADR-0006). The whole folder is read with `git status --porcelain
+// committed (ADR-0247). The whole folder is read with `git status --porcelain
 // --untracked-files=all`, so a new, untracked binding fails too.
 
 import { execFileSync } from "node:child_process";
@@ -31,7 +31,7 @@ function main() {
   const problem = check(output);
   if (problem !== null) {
     console.error(problem);
-    console.error("Commit the regenerated bindings (ADR-0006).");
+    console.error("Commit the regenerated bindings (ADR-0247).");
     process.exit(1);
   }
   console.log(`${FOLDER}: generated bindings unchanged`);

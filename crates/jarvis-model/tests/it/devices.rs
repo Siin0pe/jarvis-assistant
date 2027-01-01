@@ -1,4 +1,4 @@
-//! The card a launch computes on (ADR-0125): asked of llama-server before
+//! The card a launch computes on (ADR-0242): asked of llama-server before
 //! the first launch, whoever asks first, and passed as `--device`.
 
 #![expect(

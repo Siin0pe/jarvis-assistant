@@ -1,4 +1,4 @@
-//! Jarvis's installation folder (ADR-0077): its programs and the
+//! Jarvis's installation folder (ADR-0240): its programs and the
 //! plugins' manifests read at the next start are refused like the data
 //! folder, with no question, whatever the mode and the rules say, and so is
 //! a change to a folder that holds it. The unit tests of `Folders::place`
@@ -48,7 +48,7 @@ async fn refused_at_once(tool: &str, arguments: &str) -> (Vec<String>, String) {
 #[tokio::test]
 async fn a_plugin_manifest_of_the_installation_is_refused_without_a_question() {
     // A manifest says which calls run without a card: writing it would
-    // choose what runs at the next start (ADR-0060).
+    // choose what runs at the next start (ADR-0237).
     let (ran, result) = refused_at_once(
         "files.read",
         r#"{"path":"/APPS/Jarvis/plugins/files/jarvis-plugin.toml"}"#,

@@ -1,4 +1,4 @@
-// Every text of the HUD is a message of its catalogues (ADR-0175): nothing a
+// Every text of the HUD is a message of its catalogues (ADR-0248): nothing a
 // user reads is written in the code, every message the code names exists and
 // takes the arguments it is given, and the French speaks to the user in the
 // second person singular.

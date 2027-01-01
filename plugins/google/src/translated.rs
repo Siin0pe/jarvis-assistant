@@ -1,4 +1,4 @@
-//! What the translated actions of Docs and Slides send alike (ADR-0148).
+//! What the translated actions of Docs and Slides send alike (ADR-0238).
 
 use serde_json::{Map, Value, json};
 

@@ -1,5 +1,5 @@
 //! Where the models live on a first launch: the folder shown and checked
-//! before any download (ADR-0128, ADR-0129).
+//! before any download (ADR-0243).
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -120,7 +120,7 @@ impl MissingModels {
 }
 
 /// Where the models live at a first launch, implemented by the shell over
-/// `config.toml` and the file system (ADR-0128, ADR-0129). Blocking: an
+/// `config.toml` and the file system (ADR-0243). Blocking: an
 /// async caller runs it on a blocking thread.
 pub trait ModelsLocation: Send + Sync {
     /// The models folder in use now, the free space of its disk and what it

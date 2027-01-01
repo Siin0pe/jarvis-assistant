@@ -6,7 +6,7 @@
 
 #![expect(
     unsafe_code,
-    reason = "the shell's applications folder, its activation manager and the ID of a packaged process are unsafe interfaces, and no maintained crate wraps them (ADR-0147)"
+    reason = "the shell's applications folder, its activation manager and the ID of a packaged process are unsafe interfaces, and no maintained crate wraps them (ADR-0235)"
 )]
 
 use std::path::{Path, PathBuf};

@@ -33,17 +33,16 @@ pub struct EndpointSettings {
 }
 
 impl EndpointSettings {
-    /// The values of [ADR-0034] point 1, the bench's: 800 ms of
+    /// The bench's values (`docs/research/stt-bench.md`): 800 ms of
     /// silence end an utterance, 2.4 s drop one without text, 20 s at
     /// most; the same as the recognizer's own rules
     /// ([`TransducerSettings::NEMOTRON`]). The detector's delays come from
-    /// the settings it runs with: with [ADR-0033]'s, it reports an end after
+    /// the settings it runs with: with [ADR-0244]'s, it reports an end after
     /// 500 ms of silence and a start after 250 ms of speech, so
     /// `voice.final` comes 1.05 s after the end of speech, which it
     /// carries.
     ///
-    /// [ADR-0033]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0033-silero-vad-v6.md
-    /// [ADR-0034]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0034-voice-models.md
+    /// [ADR-0244]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0244-voice.md
     #[must_use]
     pub const fn with_detector(detector: &SileroVadSettings) -> Self {
         Self {

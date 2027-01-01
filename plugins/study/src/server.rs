@@ -71,7 +71,7 @@ impl ServerHandler for StudyServer {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        // ADR-0169: the language of the request, for the quiz's examples.
+        // ADR-0237: the language of the request, for the quiz's examples.
         let turn_language = context
             .meta
             .get(MCP_META_LANG)

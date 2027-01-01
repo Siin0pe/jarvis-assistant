@@ -1,5 +1,5 @@
 //! A PowerPoint file read and changed as `OOXML`, without PowerPoint: only the
-//! slide that changes is written again, as for Word and Excel (ADR-0120).
+//! slide that changes is written again, as for Word and Excel (ADR-0240).
 
 mod text;
 

@@ -2,7 +2,7 @@
 
 JAR-139, measured on 7 December 2026. Every number here is a **synthetic estimate**: speech made by Kyutai's Pocket TTS, played into a file microphone, on the reference machine under the load of other workers. JAR-117 (end-to-end first word with a real voice), JAR-118 (barge-in and « stop » with a real voice) and the wake's measure on a microphone replace them.
 
-The wake in these runs is an openWakeWord classifier at a 0.5 threshold, as a measured option. Jarvis wakes on its name read in Nemotron's transcript ([ADR-0080](../decisions/ADR-0080-wake-by-transcript.md)), measured on synthetic speech in [wake-by-transcript.md](wake-by-transcript.md).
+The wake in these runs is an openWakeWord classifier at a 0.5 threshold, as a measured option. Jarvis wakes on its name read in Nemotron's transcript ([ADR-0245](../decisions/ADR-0245-listening.md)), measured on synthetic speech in [wake-by-transcript.md](wake-by-transcript.md).
 
 The reference machine (Intel i5-3470) is where Jarvis must work, not where the specification's figures are judged: every time below is an estimate for that machine, and none is a pass or a fail of a spec figure.
 
@@ -88,7 +88,7 @@ Two runs of the 40 requests (`a_synthetic_corpus_goes_through_the_real_chain`), 
 Every run dropped microphone audio: run 1, 26.9 s over 49 drops in 20 min, up to 2.8 s at once; run 2, 46.5 s over 96 drops, up to 3.6 s at once; even the background run dropped 9 times at rest, once 2.0 s while another bench ran Nemotron at nice 19. A drop takes the end of a request (the cut transcripts above), the wake word's audio, or the whole « stop ».
 
 - **Why**: the capture ring holds 1 s (`CAPTURE_BUFFER`, JAR-110, proposed), less than one Nemotron chunk (1.12 s), and decoding a chunk took about one second of CPU under load (real-time factor 0.94 on this machine with other workers, `jarvis-bench stt` the same night). The listening thread decodes on the thread that reads the microphone (JAR-126 bounds each step to one chunk, but not its time), while the synthesis of the answer takes two more cores: sampled per thread, `jarvis-listen` and its ONNX Runtime threads took 170 % of a core and the synthesis 95 % in the second after a request.
-- **The machine**: 4 cores; a headless Chromium (`--type=gpu-process`, running for 20 h) took a whole core during every measure, other workers compiled, and the container gives no voice priority (no `CAP_SYS_NICE`, no rtkit: `the system kept the voice thread's priority after=Nice(0)`). The product raises its voice threads (ADR-0035); here they ran at the load's priority.
+- **The machine**: 4 cores; a headless Chromium (`--type=gpu-process`, running for 20 h) took a whole core during every measure, other workers compiled, and the container gives no voice priority (no `CAP_SYS_NICE`, no rtkit: `the system kept the voice thread's priority after=Nice(0)`). The product raises its voice threads (ADR-0244); here they ran at the load's priority.
 - **Proposal**: a capture ring that covers a chunk's decoding under load, not one second.
 
   The same corpus with a 4 s ring, the value JAR-164 proposes (`CAPTURE_BUFFER`, 03:44 to 04:03, machine 37 % idle, load 3.5, as in run 2):
@@ -102,7 +102,7 @@ Every run dropped microphone audio: run 1, 26.9 s over 49 drops in 20 min, up to
 
 ### A short French « stop » over Jarvis gives no text (open)
 
-« Stop, stop that. » (1.24 s) cut the voice in 7 of 9 runs where it was said over French; « Stop, arrête. » (0.68 s) in 3 of 28, and never in the scenario. `Hearing` saw the user speak over Jarvis (`the user speaks over Jarvis`), but Nemotron gave no text for the short word under the echo's residue, so no barge-in: a barge-in comes from words, never from detected speech alone (ADR-0043). Offline, Nemotron hears the same clip alone as « Top arrêt ». JAR-118 measures « stop » with a real voice; this is the case to look at first.
+« Stop, stop that. » (1.24 s) cut the voice in 7 of 9 runs where it was said over French; « Stop, arrête. » (0.68 s) in 3 of 28, and never in the scenario. `Hearing` saw the user speak over Jarvis (`the user speaks over Jarvis`), but Nemotron gave no text for the short word under the echo's residue, so no barge-in: a barge-in comes from words, never from detected speech alone (ADR-0245). Offline, Nemotron hears the same clip alone as « Top arrêt ». JAR-118 measures « stop » with a real voice; this is the case to look at first.
 
 ## To replace
 

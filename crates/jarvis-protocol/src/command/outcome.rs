@@ -125,7 +125,7 @@ pub enum CommandOutcome {
     PermissionSettings {
         /// Current settings.
         settings: PermissionSettings,
-        /// Jarvis's data folder, canonical: always refused (ADR-0028), so not
+        /// Jarvis's data folder, canonical: always refused (ADR-0240), so not
         /// one of `settings`' folders; shown by the settings.
         data_folder: String,
     },

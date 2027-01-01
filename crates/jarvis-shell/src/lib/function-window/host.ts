@@ -1,4 +1,4 @@
-// The contract between a plugin's window and the core (ADR-0093): where its
+// The contract between a plugin's window and the core (ADR-0237): where its
 // page is served, what it may ask, and what it hears. The page sits in a
 // sandboxed frame of an opaque origin (`PluginFrame.svelte`) and talks only
 // through `postMessage`: it takes the HUD's look and says so (`ready`),

@@ -62,7 +62,7 @@ pub(super) enum OrbSize {
 
 /// Moves `orb` to the bottom right of `work`, the work area of a screen of
 /// `scale`. A failure is logged: the orb then stays where it is. Wayland lets
-/// no application place its windows (ADR-0044).
+/// no application place its windows.
 pub(super) fn place<R: Runtime>(
     orb: &WebviewWindow<R>,
     work: PhysicalRect<i32, u32>,

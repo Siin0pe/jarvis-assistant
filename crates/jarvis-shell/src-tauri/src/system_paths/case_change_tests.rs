@@ -1,5 +1,5 @@
 //! The gate with the real resolver, on a move that only changes a name's case
-//! (ADR-0092): the tool gets the name as the call wrote it.
+//! (ADR-0235): the tool gets the name as the call wrote it.
 
 use std::collections::HashMap;
 use std::path::Path;

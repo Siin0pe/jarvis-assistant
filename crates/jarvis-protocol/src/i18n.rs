@@ -1,4 +1,4 @@
-//! Localized messages read from Fluent catalogues (ADR-0175).
+//! Localized messages read from Fluent catalogues (ADR-0248).
 //!
 //! One catalogue holds the messages of one component in one language, in
 //! Project Fluent's format (`texts/<lang>.ftl` in the component's folder).
@@ -419,7 +419,7 @@ impl<'a> MessageArgs<'a> {
     }
 }
 
-/// Where a plugin's catalogues are read from its installed folder (ADR-0175).
+/// Where a plugin's catalogues are read from its installed folder (ADR-0248).
 ///
 /// The catalogue is untrusted input: the implementation reads at most
 /// [`CATALOGUE_MAX_BYTES`] bytes per file and returns a bounded

@@ -152,7 +152,7 @@
 !macroend
 
 ; Jarvis's program and each plugin's MCP server, which Tauri writes beside
-; it (ADR-0077), lie in `$INSTDIR` under names that start with `jarvis-`. An
+; it (ADR-0240), lie in `$INSTDIR` under names that start with `jarvis-`. An
 ; update copies over the earlier version's files and deletes none, and the
 ; uninstaller deletes the files of its own version only, so the program of a
 ; plugin that an earlier version shipped and this one does not would stay. Both delete every such program once the processes are
@@ -167,7 +167,7 @@
 ; Both hooks end with the wait: Tauri runs its own check again right after
 ; them.
 ;
-; The plugins' folder (`plugins/` of the resources, ADR-0077) holds the
+; The plugins' folder (`plugins/` of the resources, ADR-0240) holds the
 ; plugins of the version installed and nothing else, for the same reason: a
 ; plugin folder an earlier version shipped would be read at the next start.
 ; The folder is emptied before this version's plugins are copied into it.
@@ -189,7 +189,7 @@
 ; Removes the models folder the user moved out of the data folder: the
 ; pointer in the data folder, read before the data folder goes, names
 ; `<chosen>\Jarvis\models` in UTF-16LE (`MODELS_FOLDER_FILE` of
-; `jarvis-storage/src/paths.rs`, ADR-0128). Only that folder, then its
+; `jarvis-storage/src/paths.rs`, ADR-0243). Only that folder, then its
 ; `Jarvis` parent when empty: other files of the chosen folder stay.
 !macro JARVIS_DELETE_CHOSEN_MODELS
   Push $0
@@ -248,7 +248,7 @@
 ; deletes the WebView's folder, named after the bundle identifier. An update
 ; keeps everything. A models folder the user chose is read from the pointer
 ; before the data folder is removed, and only `<chosen>\Jarvis\models` then
-; its empty `Jarvis` parent are deleted (ADR-0128).
+; its empty `Jarvis` parent are deleted (ADR-0243).
 !macro NSIS_HOOK_POSTUNINSTALL
   ${If} $DeleteAppDataCheckboxState = 1
   ${AndIf} $UpdateMode <> 1

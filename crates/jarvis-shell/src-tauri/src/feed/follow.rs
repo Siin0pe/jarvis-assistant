@@ -41,7 +41,7 @@ impl Follower {
     ///
     /// One message is in flight at a time: the next one waits for the
     /// HUD's acknowledgment. A HUD that stops reading so leaves its events
-    /// in the bus's bounded buffer (ADR-0027), never in a queue of the
+    /// in the bus's bounded buffer (ADR-0241), never in a queue of the
     /// webview's; once it reads again, the bus says how many it lost
     /// (`Lagged(n)`) and the feed sends a new snapshot instead of them.
     pub(crate) async fn run(&self, mut events: Receiver<EventEnvelope>) -> End {

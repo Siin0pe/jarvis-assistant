@@ -22,6 +22,6 @@ cores: number | null,
 threads: number | null, 
 /**
  * Whether it runs AVX2 instructions; `None` when it was not read. The
- * recognition model the journey recommends follows it (ADR-0114).
+ * recognition model the journey recommends follows it (ADR-0243).
  */
 avx2: boolean | null, };

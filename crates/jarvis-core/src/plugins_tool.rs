@@ -1,9 +1,9 @@
 //! The core tools on plugins. `plugins.enable` runs the same command as the
 //! settings' button. « réactive le plugin Mail » restarts a plugin given up
-//! with no card unless the turn read text from outside (ADR-0030) or the
+//! with no card unless the turn read text from outside (ADR-0240) or the
 //! user set it to « Demander »; a plugin the user left off turns on only
 //! after the user's « oui » on a card, whatever the tool's permission
-//! (ADR-0099). `plugins.list`: « quels plugins as-tu ? » reads what
+//! (ADR-0237). `plugins.list`: « quels plugins as-tu ? » reads what
 //! `plugin.list` gives, each plugin with its state and what its tools do,
 //! and changes nothing. The system prompt names the plugins that are off, so
 //! the model offers one instead of saying it cannot.
@@ -35,7 +35,7 @@ pub(crate) const PLUGINS_LIST: &str = CoreToolName::PluginsList.as_str();
 struct ListArgs {}
 
 /// The arguments of `plugins.enable`, parsed strictly: the model's output is
-/// untrusted (ADR-0007).
+/// untrusted (ADR-0239).
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct EnableArgs {

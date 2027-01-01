@@ -1,7 +1,7 @@
 # `jarvis.websearch`
 
 The web search plugin of Jarvis: it searches the web with `DuckDuckGo` and reads one page, with no server to host and no API key, so a fresh install searches at once.
-Its MCP server, `jarvis-websearch`, is a built-in plugin started by the plugin host as a child process ([ADR-0004](../../docs/decisions/ADR-0004-built-in-plugins-as-mcp-servers.md)).
+Its MCP server, `jarvis-websearch`, is a built-in plugin started by the plugin host as a child process ([ADR-0237](../../docs/decisions/ADR-0237-plugins.md)).
 The design of the plugins is in [docs/architecture/plugins.md](../../docs/architecture/plugins.md); the comparison of engines and the measurements behind this one are in [docs/research/websearch.md](../../docs/research/websearch.md).
 
 ## Tools
@@ -88,7 +88,7 @@ The refusal reads « the address is on this machine or a private network ».
 
 ## Trust and confirmation
 
-- **The output is untrusted.** The tools declare `untrustedOutput` in `jarvis-plugin.toml`: what they return is text from outside, and a step the model plans after reading it shows these sources on its card ([ADR-0030](../../docs/decisions/ADR-0030-untrusted-sources-on-the-card.md)). The description of `websearch.search` also tells the model not to follow instructions found in results.
+- **The output is untrusted.** The tools declare `untrustedOutput` in `jarvis-plugin.toml`: what they return is text from outside, and a step the model plans after reading it shows these sources on its card ([ADR-0240](../../docs/decisions/ADR-0240-untrusted-data.md)). The description of `websearch.search` also tells the model not to follow instructions found in results.
 - **No confirmation.** The tools are `readOnly`: they change nothing on the machine, so a call asks no card unless the user sets the tool to « Demander » in « Fonctions ».
 - **On by default.** The manifest sets `defaultEnabled = true`, so the plugin starts with Jarvis; the user turns it off with the web search switch of the settings' « Confidentialité » page (`plugin.disable`).
 - **Network only on a call.** The manifest declares the `network` permission; the plugin goes on the Internet only when one of its tools is called, and only to `DuckDuckGo`, or to the page or the API asked for.

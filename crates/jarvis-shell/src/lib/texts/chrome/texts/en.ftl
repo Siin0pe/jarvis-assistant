@@ -1,4 +1,4 @@
-# The HUD's texts (ADR-0175): the badges, the header, the navigation, the keys, the notices and the orb.
+# The HUD's texts (ADR-0248): the badges, the header, the navigation, the keys, the notices and the orb.
 chrome-badge-active = Active
 chrome-badge-ready = Ready
 chrome-badge-waiting = Waiting

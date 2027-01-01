@@ -21,7 +21,7 @@ use crate::models_move::ModelsMoveGate;
 impl Orchestrator {
     /// Gives the orchestrator the gate a models folder move holds: a
     /// recognition change and a profile choice during the move are refused
-    /// (ADR-0128). Set once, at assembly.
+    /// (ADR-0243). Set once, at assembly.
     pub fn guard_moves(&self, gate: Arc<ModelsMoveGate>) {
         if self.move_gate.set(gate).is_err() {
             tracing::warn!("the orchestrator already has a move gate");

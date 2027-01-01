@@ -4,7 +4,7 @@ use url::Url;
 
 use super::error::ProfileError;
 
-/// The only host llama-server may listen on (ADR-0002).
+/// The only host llama-server may listen on (ADR-0242).
 pub(super) const HOST: &str = "127.0.0.1";
 
 /// The port of `http://127.0.0.1:<port>`; anything else is refused.

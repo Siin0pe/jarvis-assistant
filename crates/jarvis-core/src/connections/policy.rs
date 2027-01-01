@@ -2,8 +2,8 @@
 //! server claims. Its MCP annotations (`readOnlyHint` and the like) come
 //! from a server Jarvis does not control, so none is trusted: every tool
 //! is a change that acts on an account online, and its result is text from
-//! outside (ADR-0030). A catalogue service declares its tools' effect; any
-//! other tool, and every tool of a local program, asks each time (ADR-0122).
+//! outside (ADR-0240). A catalogue service declares its tools' effect; any
+//! other tool, and every tool of a local program, asks each time (ADR-0239).
 
 use jarvis_protocol::{KnownServer, ToolAsk, ToolEffect, ToolPolicy, ToolSpec};
 
@@ -32,7 +32,7 @@ const ID_SUFFIX: &str = "Id";
 
 /// The arguments of `spec` that name an object by an id only `server` gives,
 /// as JSON pointers: the model passes one it read, never one it made up
-/// (ADR-0112). None for a file, whose id the user may give in a link, nor
+/// (ADR-0239). None for a file, whose id the user may give in a link, nor
 /// for a server Jarvis does not know, whose names say nothing.
 fn given_ids(server: Option<&KnownServer>, spec: &ToolSpec) -> Vec<String> {
     let Some(server) = server else {
@@ -80,7 +80,7 @@ pub(super) fn for_tool(server: Option<&KnownServer>, spec: &ToolSpec) -> ToolPol
     }
 }
 
-/// The gate's metadata for a tool of a local connection (ADR-0181): every
+/// The gate's metadata for a tool of a local connection (ADR-0238): every
 /// one asks each time, and its result is text from outside. Its receipt does
 /// not say « online ».
 pub(super) fn for_local_tool(spec: &ToolSpec) -> ToolPolicy {

@@ -154,7 +154,7 @@ fn http_client() -> Result<Client, ConnectError> {
 
 /// The official clients compiled into a release build, as a JSON list of
 /// `{ "clientId", "clientSecret", "tokenUrl" }`; empty in a build without
-/// them ([`ADR-0121`]).
+/// them ([`ADR-0238`]).
 const OFFICIAL_CLIENTS: Option<&str> = option_env!("JARVIS_OFFICIAL_OAUTH_CLIENTS");
 
 /// The secret of the official client registered for `account`, only when

@@ -1,5 +1,5 @@
 //! What `permissions.toml` may hold, older forms included, and what each
-//! reads as (ADR-0161). A rule on one value (`argument`, `pattern`) is no
+//! reads as (ADR-0239). A rule on one value (`argument`, `pattern`) is no
 //! longer applied: a `deny` becomes one on the whole tool, so it never gets
 //! looser, and an `allow` is left out, so it never gets wider.
 
@@ -13,7 +13,7 @@ use crate::error::{Result, StorageError};
 use crate::toml_file;
 
 /// A key of `permissions.toml` that each tool's permission replaces
-/// (ADR-0084): read without error and ignored, and removed by the next
+/// (ADR-0239): read without error and ignored, and removed by the next
 /// record.
 pub(super) const DROPPED_KEY: &str = "validation";
 
@@ -62,7 +62,7 @@ struct FileRule {
 
 /// Parses `text`, the content of `permissions.toml` at `path`. A file
 /// without `forbiddenFolders` reads it as empty, one without
-/// `folderDeletion` as off (ADR-0130), and [`DROPPED_KEY`] is ignored. Any
+/// `folderDeletion` as off (ADR-0239), and [`DROPPED_KEY`] is ignored. Any
 /// other missing key, or an unknown one, is still an error.
 ///
 /// # Errors
@@ -98,7 +98,7 @@ pub(super) fn parse(path: &Path, text: &str) -> Result<StoredPermissions> {
         match effect {
             Decision::Deny => value_rules.blocked.insert(tool),
             Decision::Allow => value_rules.ignored.insert(tool),
-            // A tool is asked as a whole or not at all (ADR-0084): the file
+            // A tool is asked as a whole or not at all (ADR-0239): the file
             // is left for the user to fix.
             Decision::Ask => {
                 return Err(StorageError::AskOnValue {

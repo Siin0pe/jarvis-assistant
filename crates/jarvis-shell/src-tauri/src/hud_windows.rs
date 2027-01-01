@@ -2,9 +2,9 @@
 //! for the full screen, settings, history and first launch, and `orb`, the
 //! reduced window. The HUD switches between them itself; the shell places
 //! the orb at the bottom right of Jarvis's screen, and the main window as the
-//! settings « Affichage » ask (`display`, ADR-0136).
+//! settings « Affichage » ask (`display`, ADR-0247).
 //!
-//! The orb is Jarvis's lasting presence (ADR-0049): a request to close its
+//! The orb is Jarvis's lasting presence (ADR-0247): a request to close its
 //! window (Alt+F4, the task bar, the system) is refused and changes nothing.
 //! A request to close the main window brings the orb back, as Escape does.
 //! Jarvis ends only by « Quitter Jarvis » (the notification area's icon, the

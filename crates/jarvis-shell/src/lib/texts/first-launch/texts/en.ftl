@@ -1,4 +1,4 @@
-# The HUD's texts (ADR-0175): the first launch and its journey.
+# The HUD's texts (ADR-0248): the first launch and its journey.
 first-launch-autostart-title = Launch at start-up
 first-launch-autostart-help-windows = Jarvis opens as an orb at the bottom right of the screen. Its icon is near the clock, sometimes under the ^ arrow.
 first-launch-autostart-help-macos = Jarvis opens as an orb at the bottom right of the screen. Its icon is in the menu bar.

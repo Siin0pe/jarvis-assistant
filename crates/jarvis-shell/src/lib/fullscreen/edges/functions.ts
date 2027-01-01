@@ -1,5 +1,5 @@
 // The full screen's bar of functions, an icon for each function on that
-// declares a window, which it opens (ADR-0089). The icons come from the plugins the core lists (`plugin.list`) and follow
+// declares a window, which it opens (ADR-0237). The icons come from the plugins the core lists (`plugin.list`) and follow
 // `plugin.state`: none is made up here. A core that lists no plugin gives
 // no bar; the settings and the history are icons in the header's corner.
 

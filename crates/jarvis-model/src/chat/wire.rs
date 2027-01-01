@@ -5,7 +5,7 @@
 //! Stream chunks are read with only the fields Jarvis uses: unknown fields
 //! are ignored on purpose, because the server adds its own (`timings`,
 //! `id`, `created`…). The model's own output (text, tool arguments) stays in
-//! strings, checked later by the agent loop (ADR-0007).
+//! strings, checked later by the agent loop (ADR-0239).
 
 use jarvis_protocol::{
     ChatError, ChatMessage, ChatRequest, RequestedToolCall, Sampling, Thinking, ToolContent,
@@ -46,7 +46,7 @@ fn request_body_with_choices(request: &ChatRequest, choices: Option<&[&str]>) ->
     }
     if !request.tools.is_empty() {
         body["tools"] = request.tools.iter().map(tool).collect();
-        // The tool calls of one answer form one plan (ADR-0010).
+        // The tool calls of one answer form one plan (ADR-0239).
         body["parallel_tool_calls"] = Value::Bool(true);
     }
     if let Some(choices) = choices {

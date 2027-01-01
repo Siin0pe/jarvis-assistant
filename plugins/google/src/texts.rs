@@ -1,4 +1,4 @@
-//! The crate's Fluent catalogues (`texts/<lang>.ftl`, ADR-0175), built into
+//! The crate's Fluent catalogues (`texts/<lang>.ftl`, ADR-0248), built into
 //! the program: the cards of Google's changes.
 
 use std::sync::LazyLock;
