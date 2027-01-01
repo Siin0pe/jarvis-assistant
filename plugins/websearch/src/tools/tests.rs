@@ -1,6 +1,10 @@
 //! Unit tests for the MCP tools, their descriptions, schemas and browser
 //! links.
 
+#[cfg(test)]
+#[path = "../../../../crates/jarvis-protocol/tests/support/descriptions.rs"]
+mod descriptions;
+
 use jarvis_protocol::Lang;
 use rmcp::model::ContentBlock;
 use serde_json::json;
@@ -23,23 +27,6 @@ fn the_tools_served_are_every_name_in_order() {
         tools[0].input_schema["properties"]["language"]["enum"],
         json!(["fr", "en"])
     );
-}
-
-/// A search whose snippets hold no answer is followed by a page read:
-/// the model calls `websearch.read` only when the descriptions say so
-/// (JAR-469, measured in `docs/research/core-and-model.md`).
-#[test]
-fn the_descriptions_send_the_model_to_read_the_page() {
-    let described: Vec<String> = tools()
-        .into_iter()
-        .map(|tool| tool.description.unwrap_or_default().into_owned())
-        .collect();
-    let [search, read, _] = described.as_slice() else {
-        panic!("search, read, then query_api");
-    };
-    assert!(search.contains("call websearch.read on the most relevant result"));
-    assert!(search.contains("never send the user to a site you can read"));
-    assert!(read.contains("after websearch.search when the snippets do not answer"));
 }
 
 #[test]
@@ -76,14 +63,11 @@ fn the_addresses_given_need_no_encoding() {
     }
 }
 
-/// « Qui a gagné la Coupe du monde 2026 ? » was answered from memory:
-/// « elle n'a pas encore eu lieu » (JAR-498).
 #[test]
-fn the_description_sends_recent_facts_to_the_web_and_no_others() {
-    let tools = tools();
-    let search = tools[0].description.as_deref().unwrap_or_default();
-    assert!(search.contains("Never say a recent event has not happened yet without searching"));
-    assert!(search.contains("Facts that never change"));
+fn no_description_quotes_a_user_or_orders_another_tool() {
+    for tool in tools() {
+        descriptions::assert_described(&json!(tool));
+    }
 }
 
 #[test]
