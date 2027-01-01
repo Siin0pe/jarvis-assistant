@@ -18,8 +18,8 @@ use jarvis_core::{
     AgentLoop, EventBus, OwnFolders, PermissionGate, PlanFacts, PlanGate as _, Verdict,
 };
 use jarvis_protocol::{
-    Engine as _, EngineEvent, Lang, Localized, PluginEngineSpec, PluginManifest, ToolCall,
-    ToolCallId, ToolOutcome, TurnId, UserDecision,
+    ChangedLines, Engine as _, EngineEvent, Lang, Localized, PluginEngineSpec, PluginManifest,
+    Recorded, ToolCall, ToolCallId, ToolOutcome, TurnId, UserDecision,
 };
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -149,16 +149,29 @@ async fn a_reminder_created_has_its_receipt() {
 /// The model may copy a date wrong: its answer is said as written, and the
 /// receipt shows the date the plugin recorded (ADR-0236).
 #[tokio::test]
-async fn the_receipt_shows_the_recorded_date_and_the_answer_stays_the_models() {
+async fn the_receipt_shows_what_was_recorded_and_the_answer_stays_the_models() {
     const WRONG: &str = "C'est noté pour samedi.";
-    let recorded = Localized::en_fr("Friday, December 25", "vendredi 25 décembre");
-    for (outside, receipt) in [
+    let date = Recorded::Date(Localized::en_fr(
+        "Friday, December 25",
+        "vendredi 25 décembre",
+    ));
+    let lines = Recorded::Lines(ChangedLines {
+        added: 1,
+        removed: 4,
+    });
+    for (recorded, outside, receipt) in [
         (
+            &date,
             false,
             "Rappel créé : « appeler le garage », vendredi 25 décembre",
         ),
-        // Text from outside writes nothing in a receipt.
-        (true, "Rappel créé : « appeler le garage »"),
+        // Text from outside writes nothing in a receipt; numbers hold none.
+        (&date, true, "Rappel créé : « appeler le garage »"),
+        (
+            &lines,
+            true,
+            "Rappel créé : « appeler le garage », lignes ajoutées : 1, enlevées : 4",
+        ),
     ] {
         let events = events(
             &[("reminders.create", Behavior::Records(recorded.clone()))],

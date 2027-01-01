@@ -26,7 +26,7 @@ const VERSION: u32 = 1;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Action {
-    /// A file written, made or replaced (`files.write`).
+    /// A file written, made or replaced (`files.write`, `files.edit`).
     Write,
     /// A file renamed in its folder (`files.rename`).
     Rename,

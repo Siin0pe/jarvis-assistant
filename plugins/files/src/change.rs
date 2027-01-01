@@ -1,30 +1,22 @@
-//! What changes: write, rename in a batch, move, delete. Nothing but `write`
-//! replaces a file, and `write` returns what it changed.
+//! What changes: write, edit, rename in a batch, move, delete. Nothing but
+//! `write` and `edit` replaces a file: each returns what it changed, and the
+//! previous version goes to the recycle bin.
 
 use std::collections::HashSet;
 use std::fs;
-use std::io::Write as _;
 use std::path::Path;
 
 use renamore::rename_exclusive;
 use serde::Deserialize;
 use serde_json::json;
-use similar::TextDiff;
 
 use crate::bin::{self, Recycled};
 use crate::error::FilesError;
-use crate::path::{TEXT_MAX_BYTES, absolute, found, free_for, name, text};
+use crate::path::{TEXT_MAX_BYTES, absolute, found, free_for, name};
+use crate::save::{Current, Edited, save};
 
-// One module per system (ADR-0234): the rights a new file gets.
-#[cfg(unix)]
-mod unix;
-#[cfg(unix)]
-use self::unix as system;
-
-#[cfg(not(unix))]
-mod other;
-#[cfg(not(unix))]
-use self::other as system;
+mod edit;
+pub use edit::edit;
 
 /// One rename of a batch: two bare names of the same folder.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -40,16 +32,27 @@ pub struct Rename {
 /// text at least (proposed): a list or a short note is rewritten freely.
 const LONG_BYTES: usize = 2_000;
 
-/// Writes `content` to the file and returns the unified diff of the change.
-/// A file that is not small UTF-8 text is left alone: its change could not
-/// be shown, nor undone. So is a long one that would lose more than half of
-/// its text: a model given a part of a file, or a few sentences of it, writes
+/// Writes `content` to the file and returns what changed. The previous
+/// version goes to the recycle bin, under its own name: a text replaced can
+/// always be found again. A file that is not small UTF-8 text is left alone:
+/// its change could not be shown, nor undone. So is a long one that would lose
+/// more than half of its text: a model given a part of a file, or a few sentences of it, writes
 /// that part back as the whole (ADR-0236).
 ///
 /// # Errors
 ///
-/// The path or the content is refused, or the system fails.
-pub fn write(path: &str, content: &str) -> Result<String, FilesError> {
+/// The path or the content is refused, the recycle bin does not keep the
+/// previous version (the file is then left as it was), or the system fails.
+pub fn write(path: &str, content: &str) -> Result<Edited, FilesError> {
+    write_keeping(path, content, bin::recycle)
+}
+
+/// [`write`], the previous version given to `recycle`.
+fn write_keeping(
+    path: &str,
+    content: &str,
+    recycle: impl FnOnce(&Path) -> Result<Recycled, FilesError>,
+) -> Result<Edited, FilesError> {
     let target = absolute(path)?;
     if content.len() as u64 > TEXT_MAX_BYTES {
         return Err(FilesError::TooLarge {
@@ -60,44 +63,13 @@ pub fn write(path: &str, content: &str) -> Result<String, FilesError> {
     let old = match fs::symlink_metadata(target) {
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
         Err(err) => return Err(FilesError::io(target)(err)),
-        Ok(metadata) => Some((text(target)?, metadata.permissions())),
+        Ok(metadata) => Some(Current::of(target, &metadata)?),
     };
-    if old.as_ref().is_some_and(|(_, mode)| mode.readonly()) {
-        return Err(FilesError::ReadOnly(target.to_owned()));
-    }
-    let long = old.as_ref().map(|(text, _)| text.len());
+    let long = old.as_ref().map(|old| old.text.len());
     if long.is_some_and(|long| long > LONG_BYTES && content.len() < long / 2) {
         return Err(FilesError::LosesText(target.to_owned()));
     }
-    let Some(folder) = target.parent() else {
-        return Err(FilesError::NotAFile(target.to_owned()));
-    };
-    // A temporary file, synced, then renamed: never a half-written file.
-    let mut file = system::temporary(folder).map_err(FilesError::io(folder))?;
-    file.write_all(content.as_bytes())
-        .map_err(FilesError::io(target))?;
-    if let Some((_, mode)) = &old {
-        file.as_file()
-            .set_permissions(mode.clone())
-            .map_err(FilesError::io(target))?;
-    }
-    file.as_file().sync_all().map_err(FilesError::io(target))?;
-    let persisted = if old.is_some() {
-        file.persist(target)
-    } else {
-        file.persist_noclobber(target)
-    };
-    persisted.map_err(|err| FilesError::io(target)(err.error))?;
-    let before = old.as_ref().map_or("", |(text, _)| text.as_str());
-    let label = target.to_string_lossy();
-    let diff = TextDiff::from_lines(before, content)
-        .unified_diff()
-        .header(&label, &label)
-        .to_string();
-    if diff.is_empty() {
-        return Ok(format!("{label} is unchanged."));
-    }
-    Ok(diff)
+    save(target, old, content, recycle)
 }
 
 /// Renames files of one folder. The whole batch is checked first; no file is

@@ -61,8 +61,14 @@ pub enum FilesError {
     #[error("{0:?} is not UTF-8 text")]
     NotText(PathBuf),
     /// A long file would lose more than half of its text.
-    #[error("{}", would_lose_text(.0))]
+    #[error("{}", not_written(.0, "the file is long, and would lose more than half of its text"))]
     LosesText(PathBuf),
+    /// The passage to replace is not in the file.
+    #[error("{}", not_written(.0, "the passage is not in the file"))]
+    NoPassage(PathBuf),
+    /// The passage to replace could be one of several.
+    #[error("{}", not_written(.0, "the passage is in the file more than once"))]
+    ManyPassages(PathBuf),
     /// The file is marked read-only.
     #[error("{0:?} is read-only")]
     ReadOnly(PathBuf),
@@ -94,15 +100,32 @@ pub enum FilesError {
     /// there now: nothing is deleted.
     #[error("{0:?} was not deleted: it is no longer the folder the user approved")]
     NoLongerAFolder(PathBuf),
-    /// The recycle bin does not take the folder, which is still there.
-    #[error(
-        "{path:?} is still there: it holds files and the recycle bin did not take it ({source})"
-    )]
+    /// The recycle bin does not take the folder or the file, which is still
+    /// there.
+    #[error("{path:?} is still there, unchanged: the recycle bin did not take it ({source})")]
     NoBin {
-        /// The folder, still there.
+        /// The folder or the file, still there.
         path: PathBuf,
         /// The system's reason.
         source: io::Error,
+    },
+    /// The recycle bin did not keep the previous version of a file, which was
+    /// put back.
+    #[error("{path:?} is unchanged: the recycle bin did not keep its previous version ({reason})")]
+    NotKept {
+        /// The file, as it was.
+        path: PathBuf,
+        /// What the bin did.
+        reason: String,
+    },
+    /// The new version of a file took no place, and the previous one could
+    /// not leave the recycle bin.
+    #[error("{path:?} was not written, and its previous version is in the recycle bin: {source}")]
+    LeftInBin {
+        /// The file's path.
+        path: PathBuf,
+        /// Why the new version was not put there.
+        source: Box<FilesError>,
     },
     /// The plugin's journal is not one this build can read.
     #[error("{path:?} is not a readable journal: {reason}")]
@@ -132,13 +155,8 @@ fn image_kind_not_shown(path: &Path, kind: &str) -> String {
     .to_string()
 }
 
-fn would_lose_text(path: &Path) -> String {
-    json!({
-        "written": false,
-        "reason": "the file is long, and would lose more than half of its text",
-        "path": path.to_string_lossy(),
-    })
-    .to_string()
+fn not_written(path: &Path, reason: &str) -> String {
+    json!({ "written": false, "reason": reason, "path": path.to_string_lossy() }).to_string()
 }
 
 fn not_empty(path: &Path) -> String {

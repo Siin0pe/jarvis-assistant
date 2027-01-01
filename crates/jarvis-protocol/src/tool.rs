@@ -255,19 +255,41 @@ pub struct ToolResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub receipt: Option<String>,
-    /// The date the call recorded, as a plugin words it in each language
-    /// (`_meta["jarvis/recorded"]`, ADR-0236). The core adds it to the
-    /// receipt of a built-in plugin and empties it before publishing the
-    /// result.
+    /// What the call recorded (`_meta["jarvis/recorded"]`, ADR-0236). The
+    /// core adds it to the receipt of a built-in plugin and empties it before
+    /// publishing the result.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub recorded: Option<Localized>,
+    pub recorded: Option<Recorded>,
     /// Names of the objects a successful result lists, by identifier
     /// (`_meta["jarvis/names"]`, ADR-0239). The core keeps them for the turn
     /// and empties them before publishing the result.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub names: Option<BTreeMap<String, String>>,
+}
+
+/// What a call that changes something recorded, for its receipt.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(untagged)]
+#[ts(export)]
+pub enum Recorded {
+    /// How much of a text it changed: numbers alone, so the receipt shows them
+    /// even when the tool's output is text from outside.
+    Lines(ChangedLines),
+    /// A date, as the plugin words it in each language.
+    Date(Localized),
+}
+
+/// The lines a change added to a text and removed from it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct ChangedLines {
+    /// The lines added.
+    pub added: u32,
+    /// The lines removed.
+    pub removed: u32,
 }
 
 /// How a tool call ended.
@@ -411,7 +433,7 @@ pub const MCP_META_ASKED: &str = "jarvis/asked";
 pub const MCP_META_ACCOUNTS: &str = "jarvis/accounts";
 
 /// Key of the MCP `_meta` field of a `tools/call` result that holds the
-/// date it recorded, a [`Localized`].
+/// what it recorded, a [`Recorded`].
 pub const MCP_META_RECORDED: &str = "jarvis/recorded";
 
 /// Key of the MCP `_meta` field of a `tools/call` result that holds the

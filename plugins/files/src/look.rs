@@ -8,6 +8,7 @@ use walkdir::WalkDir;
 use crate::error::FilesError;
 use crate::path::{LIST_MAX, Opened, READ_MAX_BYTES, absolute, found};
 use crate::picture::{Picture, picture};
+use crate::save::Edited;
 
 /// Search results at most, proposed.
 pub const SEARCH_MAX_RESULTS: usize = 100;
@@ -96,6 +97,8 @@ pub fn search(path: &str, query: &str, cancel: &CancellationToken) -> Result<Str
 pub enum Content {
     /// A text: a file's, a list, what a change did.
     Text(String),
+    /// What a write or an edit changed.
+    Edited(Edited),
     /// An image the model can look at.
     Image(Picture),
 }

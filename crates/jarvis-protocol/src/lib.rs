@@ -171,9 +171,9 @@ pub use settings::{AudioDevice, CoreSettings, FunctionBar, QuietHours, SettingsE
 pub use shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 pub use theme::{Appearance, Theme};
 pub use tool::{
-    Localized, MCP_META_ACCOUNTS, MCP_META_ASKED, MCP_META_LANG, MCP_META_NAMES, MCP_META_RECORDED,
-    MCP_META_TURN_ID, ToolCall, ToolContent, ToolLabel, ToolOutcome, ToolResult, ToolSpec, Undo,
-    link_line, link_line_len,
+    ChangedLines, Localized, MCP_META_ACCOUNTS, MCP_META_ASKED, MCP_META_LANG, MCP_META_NAMES,
+    MCP_META_RECORDED, MCP_META_TURN_ID, Recorded, ToolCall, ToolContent, ToolLabel, ToolOutcome,
+    ToolResult, ToolSpec, Undo, link_line, link_line_len,
 };
 pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, LaunchSettings, McpServerSpec,

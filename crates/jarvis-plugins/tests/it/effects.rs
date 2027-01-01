@@ -68,6 +68,10 @@ const PLUGIN_OLD: &[(&str, OldGuard)] = &[
         old(OldAccess::Read, OldAsk::Never, false, false),
     ),
     (
+        "files.edit",
+        old(OldAccess::Change, OldAsk::Never, false, false),
+    ),
+    (
         "files.list",
         old(OldAccess::ReadShallow, OldAsk::Never, false, false),
     ),

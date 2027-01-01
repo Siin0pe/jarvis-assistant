@@ -7,7 +7,7 @@ use rmcp::ServerHandler;
 use rmcp::handler::server::tool::parse_json_object;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData,
-    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
+    ListToolsResult, MetaObject, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -18,11 +18,16 @@ use serde_json::{Map, Value, json};
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
-use crate::change::{Rename, delete, move_to, rename, write};
+use crate::change::{Rename, delete, edit, move_to, rename, write};
 use crate::error::FilesError;
 use crate::journal::{Action, Change, Journal, recent_text};
 use crate::look::{Content, list, read, search};
 use crate::picture::Picture;
+use crate::save::Edited;
+
+/// The key of a result's `_meta` that holds what it recorded, for its receipt
+/// (`jarvis_protocol::MCP_META_RECORDED`).
+const META_RECORDED: &str = "jarvis/recorded";
 
 /// The journal as the server holds it: the reason it could not be read
 /// instead, when its file is not one this build can use. Then nothing is
@@ -59,6 +64,24 @@ impl FilesServer {
                 reason: reason.clone(),
             }),
         }
+    }
+
+    /// The result of `done`, its `changes` journaled: a batch stopped part way
+    /// made some too. A journal not written is said after the result, and
+    /// never turns a change into a failure.
+    async fn journaled(
+        &self,
+        done: Result<Content, FilesError>,
+        changes: Vec<Change>,
+    ) -> CallToolResult {
+        let mut result = answer(done);
+        if !changes.is_empty()
+            && let Err(error) = self.record(changes).await
+        {
+            let note = format!("This change is not in the journal: {error}");
+            result.content.push(ContentBlock::text(note));
+        }
+        result
     }
 
     /// Adds `changes` to the journal and saves it; the journal in memory
@@ -122,6 +145,14 @@ struct WriteArgs {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct EditArgs {
+    path: String,
+    old: String,
+    new: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct RenameArgs {
     folder: String,
     renames: Vec<Rename>,
@@ -147,6 +178,8 @@ enum FilesTool {
     Read,
     #[serde(rename = "files.write")]
     Write,
+    #[serde(rename = "files.edit")]
+    Edit,
     #[serde(rename = "files.rename")]
     Rename,
     #[serde(rename = "files.move")]
@@ -196,8 +229,16 @@ fn tools() -> Vec<Tool> {
                     json!({ "path": path() }),
                 ),
                 FilesTool::Write => (
-                    "Write a UTF-8 text file, replacing it whole. Returns the diff.",
+                    "Write a UTF-8 text file, replacing it whole; the previous version goes to \
+                    the recycle bin. Returns the diff.",
                     json!({ "path": path(), "content": text() }),
+                ),
+                FilesTool::Edit => (
+                    "Replace one passage of a UTF-8 text file; the rest of the file stays as \
+                    it is. 'old' is the exact passage, in the file once only, and 'new' what \
+                    takes its place. The previous version goes to the recycle bin. Returns \
+                    the diff.",
+                    json!({ "path": path(), "old": text(), "new": text() }),
                 ),
                 FilesTool::Rename => (
                     "Rename several files of one folder. 'from' and 'to' are bare names.",
@@ -242,11 +283,12 @@ fn tools() -> Vec<Tool> {
 /// What a call did: its content, or why not, and the changes it made.
 type Done = (Result<Content, FilesError>, Vec<Change>);
 
-/// The changes a done rename made, one per file.
-fn renamed(folder: &str, renames: &[Rename]) -> Vec<Change> {
+/// The first `done` renames of a batch, one change per file.
+fn renamed(folder: &str, renames: &[Rename], done: usize) -> Vec<Change> {
     let folder = std::path::Path::new(folder);
     renames
         .iter()
+        .take(done)
         .map(|each| {
             let path = folder.join(&each.from).to_string_lossy().into_owned();
             let to = folder.join(&each.to).to_string_lossy().into_owned();
@@ -255,10 +297,20 @@ fn renamed(folder: &str, renames: &[Rename]) -> Vec<Change> {
         .collect()
 }
 
+/// How many renames of a batch of `len` were done: a batch stopped part way
+/// has changed the files before.
+fn renames_done(batch: &Result<String, FilesError>, len: usize) -> usize {
+    match batch {
+        Ok(_) => len,
+        Err(FilesError::Partly { done, .. }) => *done,
+        Err(_) => 0,
+    }
+}
+
 /// The changes of a call, once it is done; none when it failed.
-fn changed(done: Result<String, FilesError>, changes: impl FnOnce() -> Vec<Change>) -> Done {
+fn changed(done: Result<Content, FilesError>, changes: impl FnOnce() -> Vec<Change>) -> Done {
     let changes = if done.is_ok() { changes() } else { Vec::new() };
-    (done.map(Content::Text), changes)
+    (done, changes)
 }
 
 /// Parses the arguments of `name` and does it, `files.recent` aside.
@@ -294,25 +346,37 @@ fn run(
         }
         FilesTool::Write => {
             let args: WriteArgs = parse_json_object(arguments)?;
-            changed(write(&args.path, &args.content), || {
+            changed(
+                write(&args.path, &args.content).map(Content::Edited),
+                || vec![Change::now(Action::Write, args.path, None)],
+            )
+        }
+        FilesTool::Edit => {
+            let args: EditArgs = parse_json_object(arguments)?;
+            let edited = edit(&args.path, &args.old, &args.new);
+            changed(edited.map(Content::Edited), || {
                 vec![Change::now(Action::Write, args.path, None)]
             })
         }
         FilesTool::Rename => {
             let args: RenameArgs = parse_json_object(arguments)?;
-            changed(rename(&args.folder, &args.renames), || {
-                renamed(&args.folder, &args.renames)
-            })
+            let batch = rename(&args.folder, &args.renames);
+            let changes = renamed(
+                &args.folder,
+                &args.renames,
+                renames_done(&batch, args.renames.len()),
+            );
+            (batch.map(Content::Text), changes)
         }
         FilesTool::Move => {
             let args: MoveArgs = parse_json_object(arguments)?;
-            changed(move_to(&args.from, &args.to), || {
+            changed(move_to(&args.from, &args.to).map(Content::Text), || {
                 vec![Change::now(Action::Move, args.from, Some(args.to))]
             })
         }
         FilesTool::Delete => {
             let DeleteArgs { path, with_content } = parse_json_object(arguments)?;
-            changed(delete(&path, with_content), || {
+            changed(delete(&path, with_content).map(Content::Text), || {
                 vec![Change::now(Action::Delete, path, None)]
             })
         }
@@ -350,36 +414,33 @@ impl ServerHandler for FilesServer {
         let name = request.name;
         if FilesTool::from_name(&name) == Some(FilesTool::Recent) {
             parse_json_object::<NoArgs>(arguments)?;
-            return Ok(answer(self.recent().await.map(Content::Text)));
+            return Ok(answer(self.recent().await.map(Content::Text)).into());
         }
         let cancel = context.ct.clone();
         let (done, changes) = tokio::task::spawn_blocking(move || run(&name, arguments, &cancel))
             .await
             .map_err(|error| ErrorData::internal_error(error.to_string(), None))??;
-        // The change is done: a journal not written says so after it, and
-        // never turns the change into a failure.
-        let done = match (done, changes.is_empty()) {
-            (Ok(Content::Text(text)), false) => match self.record(changes).await {
-                Ok(()) => Ok(Content::Text(text)),
-                Err(error) => Ok(Content::Text(format!(
-                    "{text}\nThis change is not in the journal: {error}"
-                ))),
-            },
-            (done, _) => done,
-        };
-        Ok(answer(done))
+        Ok(self.journaled(done, changes).await.into())
     }
 }
 
 /// A call's content or why not, as the client reads it.
-fn answer(done: Result<Content, FilesError>) -> CallToolResponse {
+fn answer(done: Result<Content, FilesError>) -> CallToolResult {
     match done {
-        Ok(Content::Text(text)) => CallToolResult::success(vec![ContentBlock::text(text)]).into(),
+        Ok(Content::Text(text)) => CallToolResult::success(vec![ContentBlock::text(text)]),
+        Ok(Content::Edited(Edited { diff, lines })) => {
+            let mut result = CallToolResult::success(vec![ContentBlock::text(diff)]);
+            if let Ok(lines) = serde_json::to_value(lines) {
+                let meta = Map::from_iter([(META_RECORDED.to_owned(), lines)]);
+                result.meta = Some(MetaObject(meta));
+            }
+            result
+        }
         Ok(Content::Image(Picture { mime_type, bytes })) => {
             let data = STANDARD.encode(bytes);
-            CallToolResult::success(vec![ContentBlock::image(data, mime_type)]).into()
+            CallToolResult::success(vec![ContentBlock::image(data, mime_type)])
         }
-        Err(error) => CallToolResult::error(vec![ContentBlock::text(error.to_string())]).into(),
+        Err(error) => CallToolResult::error(vec![ContentBlock::text(error.to_string())]),
     }
 }
 
@@ -389,7 +450,12 @@ mod descriptions;
 
 #[cfg(test)]
 mod tests {
-    use super::{Action, Change, FilesError, FilesServer, PATH, Value, changed, tools};
+    use super::{
+        Action, Change, Content, Edited, FilesError, FilesServer, PATH, Rename, Value, answer,
+        changed, renamed, renames_done, tools,
+    };
+    use crate::save::ChangedLines;
+    use jarvis_protocol::{MCP_META_RECORDED, Recorded};
 
     #[test]
     fn a_change_that_failed_is_not_journaled() {
@@ -398,6 +464,35 @@ mod tests {
         });
         assert!(done.is_err());
         assert_eq!(changes, Vec::new());
+    }
+
+    #[test]
+    fn a_batch_stopped_part_way_journals_the_renames_done() {
+        let batch: Vec<Rename> = [("a", "x"), ("b", "y"), ("c", "z")]
+            .map(|(from, to)| Rename {
+                from: from.to_owned(),
+                to: to.to_owned(),
+            })
+            .into();
+        let stopped = Err(FilesError::Partly {
+            done: 2,
+            source: Box::new(FilesError::Empty("a name")),
+        });
+        for (outcome, expected) in [
+            (Ok(String::new()), 3),
+            (stopped, 2),
+            (Err(FilesError::Empty("the list of renames")), 0),
+        ] {
+            let changes = renamed("/home/u", &batch, renames_done(&outcome, batch.len()));
+            assert_eq!(changes.len(), expected, "{outcome:?}");
+            assert!(
+                changes
+                    .iter()
+                    .zip(&batch)
+                    .all(|(change, each)| change.path.ends_with(&each.from)),
+                "{changes:?}"
+            );
+        }
     }
 
     #[tokio::test]
@@ -423,6 +518,41 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "not a journal");
+    }
+
+    #[tokio::test]
+    async fn the_renames_done_before_a_batch_stopped_are_in_the_journal() {
+        let folder = tempfile::tempdir().unwrap();
+        let server = FilesServer::open(folder.path());
+        let stopped = FilesError::Partly {
+            done: 1,
+            source: Box::new(FilesError::Empty("a name")),
+        };
+        let changes = vec![Change::now(Action::Rename, "/home/u/a", None)];
+        let result = server.journaled(Err(stopped), changes).await;
+        assert_eq!(result.is_error, Some(true));
+        let recent = server.recent().await.unwrap();
+        assert!(recent.contains("/home/u/a"), "{recent}");
+    }
+
+    #[test]
+    fn a_write_records_its_lines_for_the_receipt() {
+        let edited = Edited {
+            diff: "a diff".to_owned(),
+            lines: ChangedLines {
+                added: 1,
+                removed: 4,
+            },
+        };
+        let meta = answer(Ok(Content::Edited(edited))).meta.expect("a _meta");
+        let read = serde_json::from_value::<Recorded>(meta.0[MCP_META_RECORDED].clone());
+        assert_eq!(
+            read.expect("what the core reads"),
+            Recorded::Lines(jarvis_protocol::ChangedLines {
+                added: 1,
+                removed: 4
+            })
+        );
     }
 
     #[test]

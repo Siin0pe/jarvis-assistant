@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use jarvis_protocol::{Localized, MCP_META_NAMES, MCP_META_RECORDED};
+use jarvis_protocol::{Localized, MCP_META_NAMES, MCP_META_RECORDED, Recorded};
 use rmcp::ServerHandler;
 use rmcp::handler::server::tool::parse_json_object;
 use rmcp::model::{
@@ -369,7 +369,7 @@ fn success(
 ) -> CallToolResponse {
     let mut result = CallToolResult::success(vec![ContentBlock::text(text)]);
     let mut meta = Map::with_capacity(2);
-    if let Some(Ok(recorded)) = recorded.map(serde_json::to_value) {
+    if let Some(Ok(recorded)) = recorded.map(|date| serde_json::to_value(Recorded::Date(date))) {
         meta.insert(MCP_META_RECORDED.to_owned(), recorded);
     }
     if !names.is_empty() {
