@@ -696,7 +696,8 @@ describe("the journey's frame", () => {
     button(root, "Terminer").click();
     await settled();
 
-    expect(sent).toEqual([{ type: "onboarding.finish" }]);
+    // The step reads the start with the computer when it opens.
+    expect(sent).toEqual([{ type: "autostart.get" }, { type: "onboarding.finish" }]);
   });
 
   it("waits for the models before ending a first run, and never on a relaunch", () => {
