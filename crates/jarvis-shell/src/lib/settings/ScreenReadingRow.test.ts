@@ -54,6 +54,9 @@ describe("ScreenReadingRow", () => {
     expect(root.textContent).toContain(texts.screenReading.title);
     expect(root.textContent).toContain(texts.screenReading.choices.fast.help);
     expect(root.textContent).not.toContain(texts.screenReading.choices.precise.help);
+    const held = root.querySelector('[role=group] button[aria-pressed="true"]');
+    const described = held?.getAttribute("aria-describedby") ?? "";
+    expect(root.querySelector(`[id="${described}"]`)?.textContent).toContain(texts.screenReading.choices.fast.help);
   });
 
   it("sends the choice whole at the revision read, then reads the settings again", async () => {

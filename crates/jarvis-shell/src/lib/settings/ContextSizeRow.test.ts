@@ -50,6 +50,10 @@ describe("ContextSizeRow", () => {
     expect(root.textContent).toContain(texts.contextSize.intro);
     expect(root.textContent).toContain("Taille utilisée : 128k.");
     expect(root.textContent).not.toContain(texts.contextSize.brought);
+    const ids = (list(root).getAttribute("aria-describedby") ?? "").split(" ");
+    const described = ids.map((id) => root.querySelector(`[id="${id}"]`)?.textContent).join(" ");
+    expect(described).toContain(texts.contextSize.intro);
+    expect(described).toContain("Taille utilisée : 128k.");
   });
 
   it("says a brought model keeps 32k, and no size before the model runs", async () => {
