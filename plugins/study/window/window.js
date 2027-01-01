@@ -113,13 +113,12 @@ export function start(doc, port) {
    * @param {string} text
    * @param {string} name
    * @param {() => void} onclick
-   * @param {string} [kind]
    */
-  function button(text, name, onclick, kind = "") {
+  function button(text, name, onclick) {
     const element = doc.createElement("button");
     element.type = "button";
     element.textContent = text;
-    if (kind !== "") element.className = kind;
+    element.className = "quiet";
     element.setAttribute("aria-label", name);
     element.addEventListener("click", onclick);
     return element;

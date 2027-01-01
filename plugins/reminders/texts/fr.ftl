@@ -12,6 +12,7 @@ window-tomorrow-for = Décaler « { $text } » à demain
 window-what = Rappel
 window-when = Quand
 window-add = Ajouter
+window-new-title = Nouveau rappel
 window-list-title = Rappels à venir
 window-none = Aucun rappel à venir.
 window-loading = Lecture des rappels…

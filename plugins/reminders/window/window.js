@@ -98,6 +98,7 @@ export function start(doc, port, now = () => new Date()) {
   function button(text, name, onclick) {
     const element = doc.createElement("button");
     element.type = "button";
+    element.className = "quiet";
     element.textContent = text;
     element.setAttribute("aria-label", name);
     element.addEventListener("click", onclick);
@@ -150,6 +151,7 @@ export function start(doc, port, now = () => new Date()) {
     $("when-label").textContent = w.when;
     $("add-button").textContent = w.add;
     $("list-title").textContent = w.listTitle;
+    $("add-title").textContent = w.newTitle;
   }
 
   // A button, not a form's submit: the page's sandboxed frame allows no

@@ -8,7 +8,6 @@ window-update = Modifier la note « { $text } »
 window-remove = Effacer la note « { $text } »
 window-new-title = Nouvelle note
 window-edit-title = Modifier la note
-window-body = Texte
 window-search-label = Chercher dans les notes
 window-list-title = Mes notes
 window-add-button = Ajouter

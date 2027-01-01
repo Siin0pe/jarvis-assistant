@@ -8,9 +8,9 @@
   </head>
   <body>
     <main>
-      <p id="status" class="status" role="status" aria-live="polite"></p>
       <section aria-labelledby="due-title">
         <h2 id="due-title">Fiches du jour</h2>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
         <ul id="due" class="list"></ul>
         <p id="due-empty" class="status"></p>
       </section>
@@ -21,16 +21,16 @@
       </section>
       <section aria-labelledby="add-title">
         <h2 id="add-title">Ajouter une fiche</h2>
-        <div class="add">
-          <label class="field question">
+        <div class="form">
+          <label class="field">
             <span id="front-label">Question</span>
             <input id="front" type="text" maxlength="500" autocomplete="off" />
           </label>
-          <label class="field answer">
+          <label class="field">
             <span id="back-label">Réponse</span>
             <input id="back" type="text" maxlength="500" autocomplete="off" />
           </label>
-          <label class="field deck">
+          <label class="field">
             <span id="deck-label">Paquet</span>
             <input id="deck" type="text" maxlength="80" autocomplete="off" list="deck-names" />
           </label>

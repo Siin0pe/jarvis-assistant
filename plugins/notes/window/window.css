@@ -4,30 +4,6 @@
   color-scheme: dark;
 }
 
-main {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-16);
-}
-
-.editor {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-12);
-}
-
-.item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: var(--space-12);
-}
-
-.text {
-  overflow-wrap: anywhere;
-}
-
-.actions {
-  display: flex;
-  gap: var(--space-8);
+.search {
+  margin-top: var(--space-12);
 }

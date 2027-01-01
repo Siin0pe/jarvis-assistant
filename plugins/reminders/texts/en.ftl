@@ -12,6 +12,7 @@ window-tomorrow-for = Postpone "{ $text }" to tomorrow
 window-what = Reminder
 window-when = When
 window-add = Add
+window-new-title = New reminder
 window-list-title = Upcoming reminders
 window-none = No upcoming reminder.
 window-loading = Reading the reminders…

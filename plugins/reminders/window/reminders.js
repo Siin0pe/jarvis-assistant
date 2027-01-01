@@ -21,7 +21,7 @@ const STAMP = /^(?:rings|postponed to) (?:today, |tomorrow, )?(\d{4})-(\d{2})-(\
  * @typedef {{ list: string, create: Phrase, done: Phrase, later: Phrase,
  *   doneButton: string, hourButton: string, tomorrowButton: string,
  *   doneFor: Phrase, hourFor: Phrase, tomorrowFor: Phrase,
- *   what: string, when: string, add: string, listTitle: string,
+ *   what: string, when: string, add: string, newTitle: string, listTitle: string,
  *   none: string, loading: string, failed: string, refused: string, missing: string,
  *   rung: string, postponed: Phrase, repeats: Record<string, string>,
  *   every: Phrase, days: Record<string, string>, locale: string }} Words
@@ -73,6 +73,7 @@ export function words(lang) {
     what: t("window-what"),
     when: t("window-when"),
     add: t("window-add"),
+    newTitle: t("window-new-title"),
     listTitle: t("window-list-title"),
     none: t("window-none"),
     loading: t("window-loading"),

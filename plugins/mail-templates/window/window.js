@@ -115,7 +115,7 @@ export function start(doc, port) {
     element.type = "button";
     element.textContent = text;
     element.setAttribute("aria-label", label);
-    if (kind !== undefined) element.className = kind;
+    element.className = kind === undefined ? "quiet" : `quiet ${kind}`;
     element.addEventListener("click", onclick);
     return element;
   }
