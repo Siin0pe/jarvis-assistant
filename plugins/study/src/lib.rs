@@ -11,8 +11,8 @@
 //! `jarvis-ooxml`, or Markdown; PDF unless the model asks for another format.
 //! The exercises' correction is a second file, beside the exercises, and a
 //! written document opens with the system's program. The quiz tools keep the
-//! questions, the current one and the score in memory, under a quiz id, and
-//! tell the model to answer in one short sentence.
+//! questions, the current one and the score in memory, under a quiz id; a
+//! start and an answer give them back as JSON facts.
 //!
 //! The revision cards are the plugin's own record: decks of cards, a question
 //! and its answer each, reviewed on the Leitner system (`study.decks`,

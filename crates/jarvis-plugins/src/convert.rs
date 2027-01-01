@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 
 use jarvis_protocol::{
-    AccountToken, Awaits, Decision, Lang, Localized, MCP_META_ACCOUNTS, MCP_META_ASKED,
-    MCP_META_AWAITS, MCP_META_LANG, MCP_META_NAMES, MCP_META_RECORDED, MCP_META_TURN_ID, ToolCall,
+    AccountToken, Decision, Lang, Localized, MCP_META_ACCOUNTS, MCP_META_ASKED,
+    MCP_META_LANG, MCP_META_NAMES, MCP_META_RECORDED, MCP_META_TURN_ID, ToolCall,
     ToolCallId, ToolContent, ToolOutcome, ToolResult, ToolSpec, TurnId,
 };
 use rmcp::model::{
@@ -146,7 +146,6 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
     };
     // A failed call waits for nothing, records nothing and names nothing.
     let mut meta = result.meta.filter(|_| outcome == ToolOutcome::Done);
-    let awaits = meta.as_mut().and_then(awaited);
     let recorded = meta.as_mut().and_then(recorded);
     let names = meta.as_mut().and_then(names);
     ToolResult {
@@ -155,24 +154,9 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
         outcome,
         undo: None,
         receipt: None,
-        awaits,
         recorded,
         names,
     }
-}
-
-/// What the result's `_meta` says the plugin waits for, within its bounds;
-/// `None` for none, or one the protocol cannot read.
-fn awaited(meta: &mut MetaObject) -> Option<Awaits> {
-    let value = meta.0.remove(MCP_META_AWAITS)?;
-    let awaits = serde_json::from_value::<Awaits>(value)
-        .ok()
-        .and_then(Awaits::bounded);
-    if awaits.is_none() {
-        // Never the value: a plugin's words may hold the user's content.
-        tracing::warn!("a result's jarvis/awaits is not one Jarvis takes");
-    }
-    awaits
 }
 
 /// The recorded date the result's `_meta` holds, `None` for none or one the
@@ -211,7 +195,6 @@ pub(crate) fn error_result(call_id: &ToolCallId, text: impl Into<String>) -> Too
         outcome: ToolOutcome::Failed,
         undo: None,
         receipt: None,
-        awaits: None,
         recorded: None,
         names: None,
     }
@@ -377,37 +360,6 @@ mod tests {
             json!({ "en": "a", "fr": "b", "de": "c" }),
         ] {
             assert_eq!(read(bad, false), None);
-        }
-    }
-
-    #[test]
-    fn the_awaited_answer_of_a_successful_result_is_read_within_its_bounds() {
-        let read = |meta: Value, is_error: bool| {
-            let result: CallToolResult = serde_json::from_value(json!({
-                "content": [{ "type": "text", "text": "ok" }],
-                "isError": is_error,
-                "_meta": meta,
-            }))
-            .unwrap();
-            tool_result(&ToolCallId::new("c1"), result).awaits
-        };
-        let declared = json!({ "jarvis/awaits": {
-            "tool": "study.quiz_answer",
-            "arguments": { "quizId": "q1" },
-            "question": "Qui a écrit ?",
-        }});
-        let awaits = read(declared.clone(), false).expect("declared");
-        assert_eq!(awaits.tool, "study.quiz_answer");
-        assert_eq!(awaits.arguments, json!({ "quizId": "q1" }));
-        assert_eq!(awaits.question.as_deref(), Some("Qui a écrit ?"));
-        assert_eq!(read(declared, true), None);
-        for bad in [
-            json!({}),
-            json!({ "jarvis/awaits": "study.quiz_answer" }),
-            json!({ "jarvis/awaits": { "tool": "t", "arguments": {}, "plugin": "other" } }),
-            json!({ "jarvis/awaits": { "tool": "t", "arguments": { "a": "x".repeat(1_000) } } }),
-        ] {
-            assert_eq!(read(bad.clone(), false), None, "{bad}");
         }
     }
 

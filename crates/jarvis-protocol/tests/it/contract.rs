@@ -101,7 +101,6 @@ fn events_use_spec_names() {
                         label: "Restaurer a.txt".into(),
                     }),
                     receipt: Some("Supprimé : a.txt".into()),
-                    awaits: None,
                     recorded: None,
                     names: None,
                 },

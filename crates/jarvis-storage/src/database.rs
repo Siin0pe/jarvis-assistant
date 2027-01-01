@@ -118,6 +118,20 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
             "ALTER TABLE memory_items ADD COLUMN task TEXT;
     CREATE INDEX memory_by_procedure_task ON memory_items (task) WHERE kind = 'procedure';",
         ),
+        // 7: no plugin waits for an answer any more (ADR-0234): a tool
+        // result's `awaits` leaves the recorded turns, as `Turn` refuses an
+        // unknown field. The question it repeated stays in the turn's call
+        // and result.
+        M::up(
+            "UPDATE turns SET data = json_set(data, '$.toolResults', json((
+        SELECT json_group_array(json_remove(result.value, '$.awaits'))
+        FROM json_each(turns.data, '$.toolResults') AS result
+    )))
+    WHERE EXISTS (
+        SELECT 1 FROM json_each(turns.data, '$.toolResults') AS result
+        WHERE json_type(result.value, '$.awaits') IS NOT NULL
+    );",
+        ),
     ])
 });
 
@@ -224,6 +238,42 @@ mod tests {
             outcomes,
             [("a", ToolOutcome::Done), ("b", ToolOutcome::Failed)]
         );
+        assert_eq!(turn.tool_results[0].content.len(), 1);
+    }
+
+    #[test]
+    fn a_turn_recorded_with_an_awaited_answer_is_read_without_it() {
+        use jarvis_protocol::Turn;
+
+        let mut conn = Connection::open_in_memory().unwrap();
+        // Schema version 6: a tool result may hold `awaits`.
+        MIGRATIONS.to_version(&mut conn, 6).unwrap();
+        let old = r#"{"id":"t1","sessionId":"s1","input":{"source":"text","text":"x"},
+            "lang":"fr","output":"y","status":"done","toolCalls":[],
+            "toolResults":[
+              {"callId":"a","content":[{"type":"text","text":"Qui ?"}],"outcome":"done",
+               "undo":null,"awaits":{"tool":"study.quiz_answer","arguments":{"quizId":"q"}}},
+              {"callId":"b","content":[],"outcome":"failed","undo":null}],
+            "latency":null,"startedAtMs":1,"endedAtMs":2}"#;
+        conn.execute_batch(
+            "INSERT INTO sessions (id, profile, preview, created_at_ms, updated_at_ms)
+             VALUES ('s1', 'local', 'x', 1, 2);",
+        )
+        .unwrap();
+        conn.execute("INSERT INTO turns VALUES ('t1', 's1', 0, 1, ?1)", [old])
+            .unwrap();
+        MIGRATIONS.to_latest(&mut conn).unwrap();
+
+        let data: String = conn
+            .query_row("SELECT data FROM turns", [], |row| row.get(0))
+            .unwrap();
+        let turn: Turn = serde_json::from_str(&data).unwrap();
+        let calls: Vec<_> = turn
+            .tool_results
+            .iter()
+            .map(|result| result.call_id.as_str())
+            .collect();
+        assert_eq!(calls, ["a", "b"]);
         assert_eq!(turn.tool_results[0].content.len(), 1);
     }
 

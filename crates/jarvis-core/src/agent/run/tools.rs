@@ -10,14 +10,12 @@ use jarvis_protocol::{
 use tokio_util::sync::CancellationToken;
 
 use super::super::earlier_ids::ReplayedNames;
-use super::super::pending;
 use super::super::ports::RegisteredTool;
 use super::super::prompt::{self, PromptBudget};
 use super::super::skills::{LOAD_SKILL, load_skill_schema};
 use super::deferred::Deferred;
 use super::long_file::Reading;
 use super::parts::Parts;
-use super::retry::Retry;
 use super::stop::{Stop, race};
 use crate::account_tool;
 use crate::connections_tool;
@@ -124,7 +122,6 @@ pub(super) struct PreparedTurn {
     pub(super) history_turns: Vec<usize>,
     pub(super) earlier_names: ReplayedNames,
     pub(super) request: ChatRequest,
-    pub(super) retry: Retry,
     pub(super) reading: Reading,
 }
 
@@ -182,8 +179,6 @@ pub(super) async fn prepare(
         &call_names,
     )
     .map_err(Stop::Failed)?;
-    let input = prompt::input_text(&context.turn.input);
-    let pending = pending::read(&context.history, input, &owners);
     let request = ChatRequest {
         model: context.profile.name.as_str().to_owned(),
         messages,
@@ -191,7 +186,6 @@ pub(super) async fn prepare(
         thinking: Thinking::from_setting(context.thinking),
         sampling: Sampling::Server,
     };
-    let retry = pending.map_or_else(Retry::default, Retry::awaiting);
     let with_tools = budget.less_tools(&request.tools);
     Ok(PreparedTurn {
         owners,
@@ -201,7 +195,6 @@ pub(super) async fn prepare(
         history_turns,
         earlier_names,
         request,
-        retry,
         reading: Reading::new(context),
     })
 }

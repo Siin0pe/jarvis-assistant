@@ -128,7 +128,9 @@ impl Repeats {
         } else {
             prompt::WRAP_UP
         };
-        super::user_line(line.to_owned())
+        ChatMessage::User(vec![ToolContent::Text {
+            text: line.to_owned(),
+        }])
     }
 
     pub(super) fn stuck(&self) -> bool {

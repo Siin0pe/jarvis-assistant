@@ -83,7 +83,6 @@ there.
 - `crates/jarvis-core/src/sentence.rs`
 - `crates/jarvis-core/src/direct_command.rs`
 - `crates/jarvis-core/src/listen/follow_up/lexicon.rs`
-- `crates/jarvis-core/src/agent/pending.rs`
 - `crates/jarvis-core/src/agent/given/people.rs`
 
 ## 4. Add a voice

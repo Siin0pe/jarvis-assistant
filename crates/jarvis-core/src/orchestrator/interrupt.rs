@@ -40,11 +40,6 @@ impl Orchestrator {
         }
     }
 
-    /// The user left what a plugin waited for (`Shared::forget_awaited`).
-    pub(super) fn forget_awaited(&self) {
-        self.shared.lock().forget_awaited();
-    }
-
     /// Silences the current answer without stopping the turn
     /// (`speech.stop`): the voice (§6.1, 100 ms), and a slow tool's
     /// sentence of the turn that was speaking, which stays unsaid. A card's
@@ -67,8 +62,7 @@ impl Orchestrator {
     /// over, as [`interrupt_current`](Self::interrupt_current)
     /// does. A turn asked for after it answers a later request, typed or
     /// said, and goes on: its transcript can come once that turn runs (the
-    /// end of the utterance, a short word read again). The user leaves what
-    /// a plugin waited for, unless the turn goes on.
+    /// end of the utterance, a short word read again).
     ///
     /// The sentences up to `upto` still with the judge are dropped, all of
     /// them when `None`. `false` when a later turn goes on: the stop did
@@ -85,8 +79,6 @@ impl Orchestrator {
         }
         self.drop_judged(upto);
         self.end_turn_in(&mut running).await;
-        // After the turn's end: what it declared is forgotten too.
-        self.forget_awaited();
         true
     }
 

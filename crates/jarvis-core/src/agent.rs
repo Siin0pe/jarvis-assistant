@@ -26,7 +26,6 @@ mod calls;
 mod earlier_ids;
 mod given;
 mod outside_turn;
-mod pending;
 mod ports;
 mod prompt;
 mod run;

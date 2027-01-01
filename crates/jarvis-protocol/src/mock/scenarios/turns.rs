@@ -153,7 +153,6 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
                         label: "Restaurer brouillon.docx".into(),
                     }),
                     receipt: Some("Supprimé : brouillon.docx".into()),
-                    awaits: None,
                     recorded: None,
                     names: None,
                 },

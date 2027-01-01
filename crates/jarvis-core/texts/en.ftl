@@ -37,8 +37,6 @@ setting-from =
     }
 answer-cut-too-long = I'll stop there, it was too long. Ask me for the rest if you want.
 request-too-long = That is too long for me. Make your request shorter.
-answer-not-counted = That hasn't been counted.
-question-still = The question is still: { $question }
 profile-stayed = The model “{ $next }” could not start, I am staying on “{ $previous }”.
 profile-neither = Neither the model “{ $next }” nor “{ $previous }” could start.
 profile-not-recorded = I switched to the model “{ $next }”, but I will be back on the old one at the next start.

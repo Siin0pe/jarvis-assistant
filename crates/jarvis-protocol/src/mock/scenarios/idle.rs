@@ -198,7 +198,6 @@ pub fn reminder_notice() -> Vec<EventEnvelope> {
                     outcome: ToolOutcome::Done,
                     undo: None,
                     receipt: None,
-                    awaits: None,
                     recorded: None,
                     names: None,
                 },

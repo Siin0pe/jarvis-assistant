@@ -141,7 +141,6 @@ pub fn web_search() -> Vec<EventEnvelope> {
                     outcome: ToolOutcome::Done,
                     undo: None,
                     receipt: None,
-                    awaits: None,
                     recorded: None,
                     names: None,
                 },

@@ -35,22 +35,6 @@ pub(super) async fn say_too_long(
     emit(events, cancel, EngineEvent::TextDelta(text)).await
 }
 
-/// Says the user's answer was not taken (`pending.rs`): `reminder`, on its
-/// own line when the answer said something.
-pub(super) async fn say_reminder(
-    reminder: String,
-    after_text: bool,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-) -> Result<(), Stop> {
-    let delta = if after_text {
-        format!("\n{reminder}")
-    } else {
-        reminder
-    };
-    emit(events, cancel, EngineEvent::TextDelta(delta)).await
-}
-
 /// Says that only the beginning of the file `name` is read, in the
 /// turn's language. Jarvis says it: told by a note alone, the model answers as
 /// if it had read the whole file.
