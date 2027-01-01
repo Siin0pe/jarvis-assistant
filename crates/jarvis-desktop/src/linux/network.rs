@@ -26,6 +26,12 @@ fn hex(field: &str) -> Option<u32> {
     u32::from_str_radix(field, 16).ok()
 }
 
+/// Whether a route with these flags is in use and lets through what it is
+/// given: an « unreachable » or « prohibit » default does not.
+fn leads_out(flags: u32) -> bool {
+    flags & (RTF_UP | RTF_REJECT) == RTF_UP
+}
+
 /// Whether `/proc/net/route` holds a default route in use: interface,
 /// destination, gateway, flags, refcnt, use, metric, mask.
 fn default_ipv4(table: &str) -> bool {
@@ -34,7 +40,7 @@ fn default_ipv4(table: &str) -> bool {
         matches!(
             fields[..],
             [_, "00000000", _, flags, _, _, _, "00000000", ..]
-                if hex(flags).is_some_and(|flags| flags & RTF_UP != 0)
+                if hex(flags).is_some_and(leads_out)
         )
     })
 }
@@ -50,7 +56,7 @@ fn default_ipv6(table: &str) -> bool {
             [destination, "00", _, _, _, _, _, _, flags, interface]
                 if interface != "lo"
                     && destination.bytes().all(|digit| digit == b'0')
-                    && hex(flags).is_some_and(|flags| flags & (RTF_UP | RTF_REJECT) == RTF_UP)
+                    && hex(flags).is_some_and(leads_out)
         )
     })
 }
@@ -66,10 +72,12 @@ mod tests {
     fn a_default_ipv4_route_in_use_leads_out() {
         let route = "eth0\t00000000\t0100A8C0\t0003\t0\t0\t100\t00000000\n";
         assert!(default_ipv4(&format!("{HEADER}{LOCAL}{route}")));
-        // The local network alone, a route taken down, no table at all.
+        // The local network alone, a route taken down or rejecting, no table.
         assert!(!default_ipv4(&format!("{HEADER}{LOCAL}")));
         let down = route.replace("0003", "0002");
         assert!(!default_ipv4(&format!("{HEADER}{down}")));
+        let rejecting = route.replace("0003", "0201");
+        assert!(!default_ipv4(&format!("{HEADER}{rejecting}")));
         assert!(!default_ipv4(""));
     }
 
