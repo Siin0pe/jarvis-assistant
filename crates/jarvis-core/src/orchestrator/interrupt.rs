@@ -86,8 +86,7 @@ impl Orchestrator {
     /// `said_at_ms`, numbered `order`: Jarvis falls silent, then listening
     /// pauses. The turn it is said over goes on in writing, so an action under
     /// way is not cut (ADR-0245). As a stop, nothing happens over a turn asked
-    /// for later, the sentences up to `order` are dropped, and the user
-    /// leaves what a plugin waited for.
+    /// for later, and the sentences up to `order` are dropped.
     pub(super) async fn pause_said(&self, said_at_ms: jarvis_protocol::Timestamp, order: u64) {
         let running = self.running.lock().await;
         if matches!(&*running, Slot::Turn(current) if current.asked_at_ms > said_at_ms) {
@@ -102,7 +101,6 @@ impl Orchestrator {
             self.cut_voice().await;
             self.listen.pause().await;
         }
-        self.forget_awaited();
     }
 
     /// `voice.stop_heard`: a stop begun at `speech_start_ms`, Jarvis silent
