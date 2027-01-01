@@ -271,7 +271,7 @@
   });
   const entries = $derived(functionEntries(plugins, states, hud?.settings?.language));
   const side = $derived(hud?.settings?.functionBar ?? "left");
-  const homeLines = $derived(offline ? offlineLines(hud?.home ?? [], plugins) : (hud?.home ?? []));
+  const homeLines = $derived(offline ? offlineLines(hud?.home ?? [], plugins, connections) : (hud?.home ?? []));
   const hiddenHomeLines = $derived(hud?.settings?.display.hiddenHomeLines ?? []);
   const homeCredits = $derived(creditUrls(plugins));
   // A plugin started since the list was read: read it again, once per change.

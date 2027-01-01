@@ -14,7 +14,7 @@
   import type { PluginState } from "../protocol/PluginState";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
-  import { accountKey, accountLine, connectionLine, connectionTools, isConnected } from "./connections";
+  import { accountKey, accountLine, connectionLine, connectionTools, isConnected, isOnThisComputer } from "./connections";
   import FunctionRow from "./FunctionRow.svelte";
   import { alsoOn, rowLine } from "./functions";
 
@@ -99,7 +99,7 @@
       {@const id = info.connection.id}
       {@const line = connectionLine(info.state, info.connection.kind === "local")}
       {@const tools = isConnected(info.state) ? ` · ${texts.functions.tools(connectionTools(info.state).length)}` : ""}
-      {@const waits = offline && info.connection.kind === "online" && isConnected(info.state)}
+      {@const waits = offline && !isOnThisComputer(info.connection) && isConnected(info.state)}
       <FunctionRow
         name={info.connection.name}
         line={line.problem
