@@ -421,10 +421,9 @@ pub const MCP_META_NAMES: &str = "jarvis/names";
 #[cfg(test)]
 mod tests {
     use super::{
-        BTreeMap, Config, Lang, Localized,
-        MCP_META_ACCOUNTS, MCP_META_ASKED, MCP_META_LANG, MCP_META_NAMES, MCP_META_RECORDED,
-        MCP_META_TURN_ID, TS, ToolCallId, ToolContent, ToolLabel, ToolOutcome, ToolResult, Value,
-        link_line, link_line_len,
+        BTreeMap, Config, Lang, Localized, MCP_META_ACCOUNTS, MCP_META_ASKED, MCP_META_LANG,
+        MCP_META_NAMES, MCP_META_RECORDED, MCP_META_TURN_ID, TS, ToolCallId, ToolContent,
+        ToolLabel, ToolOutcome, ToolResult, link_line, link_line_len,
     };
 
     #[test]
