@@ -185,7 +185,10 @@ const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 /** Whether the server runs on this computer: a program, or a loopback address. */
 export function isOnThisComputer(connection: Connection): boolean {
   if (connection.kind === "local") return true;
-  return URL.canParse(connection.url) && LOOPBACK.has(new URL(connection.url).hostname);
+  if (!URL.canParse(connection.url)) return false;
+  const { hostname } = new URL(connection.url);
+  // The core takes the whole of 127.0.0.0/8 as the loopback.
+  return LOOPBACK.has(hostname) || /^127(\.\d+){3}$/.test(hostname);
 }
 
 /**

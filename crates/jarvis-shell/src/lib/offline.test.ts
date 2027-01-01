@@ -10,7 +10,7 @@ const server = (id: string, url: string): ConnectionInfo => ({
   home: `${id}.line`,
 });
 
-const SERVERS = [server("far", "https://example.com/mcp"), server("near", "http://127.0.0.1:8123/mcp")];
+const SERVERS = [server("far", "https://example.com/mcp"), server("near", "http://127.0.1.1:8123/mcp")];
 
 describe("without internet", () => {
   it("keeps the connections to a server on this computer", () => {
