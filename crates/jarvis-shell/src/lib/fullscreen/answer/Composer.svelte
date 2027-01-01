@@ -131,13 +131,6 @@
     if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) focused = false;
   }
 
-  /** A field of several lines emptied by hand is one line again. */
-  function oninput(): void {
-    if (!multiline || draft !== "") return;
-    multiline = false;
-    void tick().then(() => field?.focus());
-  }
-
   function onwindowpaste(event: ClipboardEvent): void {
     if (!ready || busy || event.defaultPrevented || event.clipboardData === null) return;
     const inField = field !== undefined && event.target === field;
@@ -284,7 +277,6 @@
   bind:offsetHeight={lineHeight}
   onfocusin={() => (focused = true)}
   {onfocusout}
-  {oninput}
 >
   <IconButton
     label={texts.entry.attach}

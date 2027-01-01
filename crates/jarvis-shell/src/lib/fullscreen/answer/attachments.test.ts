@@ -228,15 +228,4 @@ describe("the entry while a dialog is open", () => {
     expect(button(root, "Envoyer").hasAttribute("aria-disabled")).toBe(false);
     expect(sent).toEqual([]);
   });
-
-  it("is one line again once several are emptied by hand", async () => {
-    const { root } = mountComposer();
-    paste(document.body, "A\nB");
-    await vi.waitFor(() => expect(root.querySelector("textarea")).not.toBeNull());
-    const area = find<HTMLTextAreaElement>(root, "textarea");
-    area.value = "";
-    area.dispatchEvent(new Event("input", { bubbles: true }));
-    flushSync();
-    expect(root.querySelector("textarea")).toBeNull();
-  });
 });

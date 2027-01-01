@@ -622,6 +622,19 @@ describe("the entry", () => {
       expect(sent).toEqual([PRESSED, RELEASED]);
     });
 
+    it("sends on a bare click after a key held to talk", async () => {
+      const { button, props, sent, write } = held();
+      key(button, { key: " " });
+      button.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true }));
+      props.mode = "listen";
+      write("Bonjour");
+      // A screen reader clicks with no key nor pointer down first.
+      button.click();
+      await vi.waitFor(() =>
+        expect(sent).toEqual([PRESSED, RELEASED, { type: "turn.submit", text: "Bonjour", attachments: null }]),
+      );
+    });
+
     it("ignores the other buttons of the mouse", () => {
       const { down, sent } = held();
       down(2);
