@@ -55,6 +55,10 @@ export type FromPage =
   | { type: "cancel"; id: number }
   /** The page took the look of the last `hello`: its frame shows. */
   | { type: "ready" }
+  /** The height of the page's content, which the window follows. */
+  | { type: "height"; height: number }
+  /** Escape was pressed in the page: close its window. */
+  | { type: "close" }
   /** Open a place of the HUD the page cannot show itself, on the user's
    * click: only those of `PLACES`. */
   | { type: "open"; place: Place };
@@ -83,6 +87,22 @@ export function placeOf(data: unknown): Place | null {
  */
 export function isReady(data: unknown): boolean {
   return typeof data === "object" && data !== null && (data as { type?: unknown }).type === "ready";
+}
+
+/** No page is this high: a larger height is not one. */
+const MAX_HEIGHT = 100_000;
+
+/** The height a page says its content has, or `null` for any other message. */
+export function heightOf(data: unknown): number | null {
+  if (typeof data !== "object" || data === null) return null;
+  const { type, height } = data as { type?: unknown; height?: unknown };
+  if (type !== "height" || typeof height !== "number") return null;
+  return height > 0 && height <= MAX_HEIGHT ? height : null;
+}
+
+/** Whether the page asks for its window to close (`close`). */
+export function isClose(data: unknown): boolean {
+  return typeof data === "object" && data !== null && (data as { type?: unknown }).type === "close";
 }
 
 /** How a call ended, as the page reads it. */

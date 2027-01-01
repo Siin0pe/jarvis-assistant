@@ -2,10 +2,9 @@ import { pair } from "../compare-rules.mjs";
 
 const RECT = ["left", "top", "width", "height"];
 const WINDOW = ".fullscreen .window > .window";
-const ANCHOR = { mockup: "#main .funcs", hud: ".fullscreen .side .bar" };
 
 const PAIRS = [
-  pair("window.box", "#panel", WINDOW, RECT, { anchor: ANCHOR }),
+  pair("window.box", "#panel", WINDOW, RECT),
   pair(
     "window.title",
     "#panel header .title",

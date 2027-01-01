@@ -14,7 +14,6 @@
   // the state by the `web_search` fixture. Dev only.
   import { onDestroy, tick } from "svelte";
   import type { Send } from "../bridge/send";
-  import { WindowPlaces } from "../function-window/place";
   import { Navigator } from "../nav/navigator.svelte";
   import type { EventEnvelope } from "../protocol/EventEnvelope";
   import type { FunctionBar } from "../protocol/FunctionBar";
@@ -43,8 +42,6 @@
   // The page reads the tokens of the document's root, as in the app.
   document.documentElement.dataset.theme = light ? "light" : "dark";
   const nav = new Navigator({ reduce: async () => {}, restore: async () => {}, reduced: async () => false }, { name: "fullscreen" });
-  /** No place kept: each capture opens the window beside its icon. */
-  const places = new WindowPlaces(null);
 
   const listeners = new Set<(envelope: EventEnvelope) => void>();
   let seq = 0;
@@ -129,7 +126,6 @@
       {send}
       appearance={light ? "light" : "dark"}
       {page}
-      {places}
       listen={(listener) => {
         listeners.add(listener);
         return () => listeners.delete(listener);

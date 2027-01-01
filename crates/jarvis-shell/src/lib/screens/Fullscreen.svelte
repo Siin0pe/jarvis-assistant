@@ -40,7 +40,7 @@
   import Suggestions from "../fullscreen/Suggestions.svelte";
   import { suggestionsFor } from "../fullscreen/suggestions";
   import FunctionWindow from "../function-window/FunctionWindow.svelte";
-  import { inside, type Point, type Size, WindowPlaces } from "../function-window/place";
+  import { GAP, inside, type Point, type Size } from "../function-window/place";
   import NoticeStack from "../notices/NoticeStack.svelte";
   import { readyVersion } from "../notices/update";
   import { currentKeySystem } from "../platform";
@@ -70,7 +70,6 @@
     wallClock = machineClock,
     appearance = "dark",
     page,
-    places = new WindowPlaces(),
     listen,
   }: {
     nav: Navigator;
@@ -94,8 +93,6 @@
     appearance?: string;
     /** Where the functions' pages are served, when not the shell's scheme (the demo). */
     page?: (plugin: PluginInfo) => string | null;
-    /** Where the user left each function's window. */
-    places?: WindowPlaces;
     /** Hears the core's events for the functions' pages; the store's when not given (the demo plays its own). */
     listen?: (listener: (envelope: EventEnvelope) => void) => () => void;
   } = $props();
@@ -281,7 +278,6 @@
    * the page loads its page again.
    */
   let stack: PluginId[] = $state([]);
-  const room = $derived({ width, height });
   // A function turned off takes its window with it.
   const shown = $derived(
     windows.flatMap((w) => {
@@ -320,8 +316,17 @@
     const { width, height } = at.window.movedSize;
     return { width, height: Math.min(height, kept ?? height) };
   }
-  const atPoint = (open: { moved: Point | null; height?: number }): Point =>
-    open.moved === null ? at.window.at : inside(open.moved, sizeOf(open), room);
+  /** The height each window is drawn at: its content's, under the one it may reach. */
+  let drawn: Partial<Record<PluginId, number>> = $state({});
+  /** What a window takes of the screen, for a move to keep it whole. */
+  function boxOf(open: { id: PluginId; moved: Point | null; height?: number }): Size {
+    const { width, height } = sizeOf(open);
+    return { width, height: drawn[open.id] || height };
+  }
+  /** Where a window may be moved: the full screen down to the bottom bar. */
+  const above = $derived({ width, height: height - at.talk.bottom + GAP });
+  const atPoint = (open: { id: PluginId; moved: Point | null; height?: number }): Point =>
+    open.moved === null ? at.window.at : inside(open.moved, boxOf(open), above);
 
   /** A narrowed box holds one suggestion: a second row would reach the footer. */
   const offered = $derived(at.talk.width < READING_WIDTH * at.unit ? suggestions.slice(0, 1) : suggestions);
@@ -336,11 +341,11 @@
   });
 
   function openAt(id: PluginId): void {
-    windows = [...windows, { id, moved: places.get(id) }];
+    windows = [...windows, { id, moved: null }];
     stack = [...stack, id];
   }
 
-  /** Opens `id`'s window where it was left, or in its place; closes it when open. */
+  /** Opens `id`'s window in its place; closes it when open. */
   function toggle(id: PluginId): void {
     if (windows.some((w) => w.id === id)) {
       close(id);
@@ -373,8 +378,7 @@
   function move(id: PluginId, to: Point): void {
     windows = windows.map((w) => {
       if (w.id !== id) return w;
-      const size = sizeOf(w);
-      return { id, moved: inside(to, size, room), height: size.height };
+      return { id, moved: inside(to, boxOf(w), above), height: sizeOf(w).height };
     });
   }
 
@@ -385,9 +389,18 @@
     move(id, { x: now.x + by.x, y: now.y + by.y });
   }
 
-  function moved(id: PluginId): void {
-    const kept = windows.find((w) => w.id === id)?.moved;
-    if (kept != null) places.set(id, kept);
+  /** The window Escape closes: the one in front, when the windows show. */
+  function onescape(event: KeyboardEvent): void {
+    // A function turned off keeps its window for later, out of reach.
+    const last = stack.filter((id) => shown.some((w) => w.id === id)).at(-1);
+    if (event.key !== "Escape" || event.repeat || event.defaultPrevented || event.isComposing || last === undefined) return;
+    if (minimal || card) return;
+    // Only from where nothing else takes Escape: the page itself, its title
+    // and the bar the window opened from.
+    const target = event.target as Element;
+    if (target !== document.body && target.closest("h1, .side") === null) return;
+    event.preventDefault();
+    close(last);
   }
   // Shown only when the core says so: a setting not yet known counts as off.
   const showTelemetry = $derived(hud?.settings?.showTelemetry === true);
@@ -397,6 +410,9 @@
 </script>
 
 <svelte:window {onkeydown} onkeyup={onpttkeyup} onblur={hold.release} />
+<!-- After the tooltips and dialogs, which take Escape on the window's capture,
+     and before the window's own, which reduces the full screen. -->
+<svelte:document onkeydown={onescape} />
 
 <div
   class="fullscreen"
@@ -469,7 +485,7 @@
         {page}
         onmove={(to) => move(open.id, to)}
         onnudge={(by) => nudge(open.id, by)}
-        onmoved={() => moved(open.id)}
+        onheight={(height) => (drawn[open.id] = height)}
         onclose={() => close(open.id)}
         onfront={() => front(open.id)}
         onopen={(place) => nav.open({ name: "settings", section: place, folders: true })}
@@ -581,6 +597,13 @@
   .side {
     --out: calc(var(--edge-x) - (var(--target-min) - var(--icon)) / 2 - var(--space-4));
     position: absolute;
+  }
+
+  /* While an icon's tooltip shows, over the windows: it takes the first
+     Escape, so it must be seen. */
+  .side:has(:global(button:hover)),
+  .side:has(:global(button:focus-visible)) {
+    z-index: calc(var(--layer-dialog) - 1);
   }
 
   .side.left,

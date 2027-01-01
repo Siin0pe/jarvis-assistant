@@ -10,7 +10,7 @@ import type { PluginInfo } from "../protocol/PluginInfo";
 import type { ToolCall } from "../protocol/ToolCall";
 import type { ToolResult } from "../protocol/ToolResult";
 import KIT from "./kit.css?raw";
-import { isReady, lookOf, pageUrl, placeOf, readMessage, runCommand, THEME_TOKENS, WindowHost, type ToPage } from "./host";
+import { heightOf, isClose, isReady, lookOf, pageUrl, placeOf, readMessage, runCommand, THEME_TOKENS, WindowHost, type ToPage } from "./host";
 
 function plugin(id: string, tools: string[], page: string | null = "window/index.html", reads: string[] = []): PluginInfo {
   return {
@@ -270,6 +270,10 @@ describe("lookOf", () => {
     expect([...read].filter((token) => !sent.has(token))).toEqual([]);
   });
 
+  it("keeps room under the last control for its focus ring", () => {
+    expect(KIT).toMatch(/\nbody \{[^}]*padding-bottom: var\(--space-4\);/);
+  });
+
   it("gives the page the frame's colour scheme, the sheet and the fonts it names", () => {
     const element = document.createElement("div");
     element.style.setProperty("color-scheme", "light");
@@ -306,5 +310,22 @@ describe("placeOf", () => {
     expect(placeOf({ type: "open" })).toBeNull();
     expect(placeOf({ type: "call", place: "privacy" })).toBeNull();
     expect(placeOf(null)).toBeNull();
+  });
+});
+
+describe("heightOf and isClose", () => {
+  it("reads a height a page could have, and no other", () => {
+    expect(heightOf({ type: "height", height: 240 })).toBe(240);
+    for (const height of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, 1e9, "240", undefined]) {
+      expect(heightOf({ type: "height", height })).toBeNull();
+    }
+    expect(heightOf({ type: "ready", height: 240 })).toBeNull();
+    expect(heightOf(null)).toBeNull();
+  });
+
+  it("knows the message that asks to close", () => {
+    expect(isClose({ type: "close" })).toBe(true);
+    expect(isClose({ type: "cancel" })).toBe(false);
+    expect(isClose("close")).toBe(false);
   });
 });

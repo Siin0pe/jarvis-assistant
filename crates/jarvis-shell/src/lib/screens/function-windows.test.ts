@@ -3,13 +3,12 @@
 // lists: the bar on the side the settings say, following each function
 // with a window turned on or off, a window opened from its
 // icon and closed by its cross or Escape with the focus back on the icon,
-// moved with the mouse or the arrows, opened again where it was left, and
-// a page's button that opens « Confidentialité ».
+// moved with the mouse or the arrows, opened again in its place, as high as
+// its page's content, and a page's button that opens « Confidentialité ».
 import { flushSync } from "svelte";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
 import { systemClock } from "../clock";
-import { PLACES_KEY, WindowPlaces } from "../function-window/place";
 import { Navigator } from "../nav/navigator.svelte";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { Event } from "../protocol/Event";
@@ -19,21 +18,7 @@ import { HudStore } from "../stores/hud.svelte";
 import { settings } from "../stores/test/settings";
 import { find, render } from "../ui/test/mount";
 import Fullscreen from "./Fullscreen.svelte";
-
-/** A storage in memory, as `localStorage` behaves. */
-function memory(): Storage {
-  const items = new Map<string, string>();
-  return {
-    get length() {
-      return items.size;
-    },
-    clear: () => items.clear(),
-    getItem: (key) => items.get(key) ?? null,
-    key: (index) => [...items.keys()][index] ?? null,
-    removeItem: (key) => void items.delete(key),
-    setItem: (key, value) => void items.set(key, value),
-  };
-}
+import SOURCE from "./Fullscreen.svelte?raw";
 
 type HappyDomWindow = Window & {
   happyDOM?: { settings: { disableIframePageLoading: boolean; enableIframePageLoading: boolean } };
@@ -48,6 +33,13 @@ beforeAll(() => {
   for (const [name, value] of Object.entries(sizes)) {
     Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => value });
   }
+  // A window is drawn 300 high: a move needs its height.
+  Object.defineProperty(HTMLDivElement.prototype, "offsetHeight", {
+    configurable: true,
+    get(this: HTMLDivElement) {
+      return this.getAttribute("role") === "dialog" ? 300 : 0;
+    },
+  });
   const settings = (window as HappyDomWindow).happyDOM?.settings;
   if (!settings) return;
   prevIframeLoading = { disable: settings.disableIframePageLoading, enable: settings.enableIframePageLoading };
@@ -56,6 +48,7 @@ beforeAll(() => {
 });
 afterAll(() => {
   for (const name of Object.keys(sizes)) Reflect.deleteProperty(HTMLElement.prototype, name);
+  Reflect.deleteProperty(HTMLDivElement.prototype, "offsetHeight");
   const settings = (window as HappyDomWindow).happyDOM?.settings;
   if (!settings || !prevIframeLoading) return;
   settings.disableIframePageLoading = prevIframeLoading.disable;
@@ -68,7 +61,7 @@ async function settle(): Promise<void> {
 }
 
 /** The full screen on a core that lists Rust's built-in plugins, the bar on `side`, the pages served at `page`. */
-async function mount(side: FunctionBar = "left", storage: Storage = memory(), page: () => string | null = () => null) {
+async function mount(side: FunctionBar = "left", page: () => string | null = () => null) {
   const store = new HudStore(systemClock);
   store.state.settings = settings({ functionBar: side });
   const send = vi.fn<Send>(async (command) =>
@@ -77,9 +70,9 @@ async function mount(side: FunctionBar = "left", storage: Storage = memory(), pa
       : { status: "rejected", error: { code: "unavailable", command: command.type } },
   );
   const nav = new Navigator({ reduce: vi.fn(async () => {}), restore: vi.fn(async () => {}), reduced: async () => false });
-  const root = render(Fullscreen, { nav, store, send, page, places: new WindowPlaces(storage) });
+  const root = render(Fullscreen, { nav, store, send, page });
   await settle();
-  return { root, storage, store, nav };
+  return { root, store, nav };
 }
 
 function names(root: HTMLElement): (string | null)[] {
@@ -94,6 +87,18 @@ function publish(store: HudStore, event: Event): void {
 
 function icon(root: HTMLElement): HTMLButtonElement {
   return find<HTMLButtonElement>(root, '.bar [data-plugin="jarvis.reminders"]');
+}
+
+/** Sends the HUD a message as `frame`'s page, once the frame holds the focus. */
+function fromPage(frame: HTMLIFrameElement): (data: unknown) => void {
+  const page = { postMessage: vi.fn() } as unknown as Window;
+  Object.defineProperty(frame, "contentWindow", { value: page });
+  frame.tabIndex = 0;
+  frame.focus();
+  return (data) => {
+    window.dispatchEvent(new MessageEvent("message", { source: page, origin: "null", data }));
+    flushSync();
+  };
 }
 
 function windowOf(root: HTMLElement): HTMLElement | null {
@@ -140,16 +145,10 @@ describe("the bar of functions", () => {
 
 describe("a function's window", () => {
   it("opens « Confidentialité » on its folders when its page asks after a click in it", async () => {
-    const { root, nav } = await mount("left", memory(), () => "about:blank");
+    const { root, nav } = await mount("left", () => "about:blank");
     icon(root).click();
     flushSync();
-    const frame = find<HTMLIFrameElement>(windowOf(root)!, "iframe");
-    const page = { postMessage: vi.fn() } as unknown as Window;
-    Object.defineProperty(frame, "contentWindow", { value: page });
-    frame.tabIndex = 0;
-    frame.focus();
-    window.dispatchEvent(new MessageEvent("message", { source: page, origin: "null", data: { type: "open", place: "privacy" } }));
-    flushSync();
+    fromPage(find<HTMLIFrameElement>(windowOf(root)!, "iframe"))({ type: "open", place: "privacy" });
     expect(nav.screen).toEqual({ name: "settings", section: "privacy", folders: true });
   });
 
@@ -192,8 +191,99 @@ describe("a function's window", () => {
     expect(windowOf(root)).toBeNull();
   });
 
-  it("moves with the arrows on its handle, and opens again where it was left", async () => {
-    const { root, storage } = await mount();
+  it("is as high as its page's content, never past the height it may reach", async () => {
+    const { root } = await mount("left", () => "about:blank");
+    icon(root).click();
+    flushSync();
+    const opened = windowOf(root)!;
+    const reach = opened.style.maxHeight;
+    // 900 high, less the bar at the bottom and the window's top.
+    // happy-dom rounds `height` and not `max-height`.
+    expect(parseFloat(opened.style.height)).toBeCloseTo(parseFloat(reach), 3);
+    fromPage(find<HTMLIFrameElement>(opened, "iframe"))({ type: "height", height: 210 });
+    expect(opened.style.height).toBe("");
+    expect(opened.style.maxHeight).toBe(reach);
+    expect(find(opened, ".page").style.flexBasis).toBe("210px");
+  });
+
+  it("closes on the Escape of its page, with the focus back on the icon", async () => {
+    const { root } = await mount("left", () => "about:blank");
+    icon(root).click();
+    flushSync();
+    fromPage(find<HTMLIFrameElement>(windowOf(root)!, "iframe"))({ type: "close" });
+    expect(windowOf(root)).toBeNull();
+    expect(document.activeElement).toBe(icon(root));
+  });
+
+  it("closes on Escape from its icon, before the full screen hears it", async () => {
+    const { root } = await mount();
+    icon(root).click();
+    flushSync();
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    icon(root).dispatchEvent(escape);
+    flushSync();
+    expect(windowOf(root)).toBeNull();
+    expect(escape.defaultPrevented).toBe(true);
+  });
+
+  it("ignores a page that asks to close while it does not hold the focus", async () => {
+    const { root } = await mount("left", () => "about:blank");
+    icon(root).click();
+    flushSync();
+    const frame = find<HTMLIFrameElement>(windowOf(root)!, "iframe");
+    const send = fromPage(frame);
+    icon(root).focus();
+    send({ type: "close" });
+    expect(windowOf(root)).not.toBeNull();
+  });
+
+  it("closes on Escape the window that shows, not the one of a function turned off", async () => {
+    const { root, store } = await mount();
+    icon(root).click();
+    flushSync();
+    find<HTMLButtonElement>(root, '.bar [data-plugin="jarvis.notes"]').click();
+    flushSync();
+    publish(store, { type: "plugin.state", pluginId: "jarvis.notes", state: { status: "disabled" } });
+    icon(root).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    flushSync();
+    expect(windowOf(root)).toBeNull();
+  });
+
+  it("leaves Escape to a tooltip or a dialog that takes it first, and ignores a held key", async () => {
+    const { root } = await mount();
+    icon(root).click();
+    flushSync();
+    const press = (repeat: boolean) =>
+      icon(root).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, repeat }));
+    const layer = (event: KeyboardEvent) => event.stopPropagation();
+    window.addEventListener("keydown", layer, true);
+    press(false);
+    window.removeEventListener("keydown", layer, true);
+    press(true);
+    flushSync();
+    expect(windowOf(root)).not.toBeNull();
+  });
+
+  it("raises the bar over the windows while one of its tooltips shows", () => {
+    expect(SOURCE).toMatch(/\.side:has\(:global\(button:focus-visible\)\) \{\s*z-index: calc\(var\(--layer-dialog\) - 1\);/);
+  });
+
+  it("stops above the bottom bar when dragged down", async () => {
+    const { root } = await mount();
+    icon(root).click();
+    flushSync();
+    const opened = windowOf(root)!;
+    const foot = corner(opened).y + parseFloat(opened.style.maxHeight);
+    const handle = find(opened, ".handle");
+    for (let i = 0; i < 60; i += 1) {
+      handle.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    }
+    flushSync();
+    expect(corner(opened).y + 300).toBeLessThanOrEqual(Math.ceil(foot));
+  });
+
+  it("moves with the arrows on its handle, and opens again in its place", async () => {
+    const { root } = await mount();
     icon(root).click();
     flushSync();
     const before = corner(windowOf(root)!);
@@ -203,17 +293,16 @@ describe("a function's window", () => {
     flushSync();
     const after = corner(windowOf(root)!);
     expect(after).toEqual({ x: before.x + 16, y: before.y + 16 });
-    expect(JSON.parse(storage.getItem(PLACES_KEY) ?? "{}")).toEqual({ "jarvis.reminders": after });
 
     find<HTMLButtonElement>(windowOf(root)!, ".close").click();
     flushSync();
     icon(root).click();
     flushSync();
-    expect(corner(windowOf(root)!)).toEqual(after);
+    expect(corner(windowOf(root)!)).toEqual(before);
   });
 
-  it("follows the mouse that drags its title bar, and keeps where it stopped", async () => {
-    const { root, storage } = await mount();
+  it("follows the mouse that drags its title bar, and stays where it stopped", async () => {
+    const { root } = await mount();
     icon(root).click();
     flushSync();
     const before = corner(windowOf(root)!);
@@ -224,12 +313,9 @@ describe("a function's window", () => {
     pointer("pointerdown", before.x + 50, before.y + 10);
     pointer("pointermove", before.x + 90, before.y + 70);
     flushSync();
-    expect(corner(windowOf(root)!)).toEqual({ x: before.x + 40, y: before.y + 60 });
-    expect(storage.getItem(PLACES_KEY)).toBeNull();
     pointer("pointerup", before.x + 90, before.y + 70);
+    pointer("pointermove", before.x + 300, before.y + 300);
     flushSync();
-    expect(JSON.parse(storage.getItem(PLACES_KEY) ?? "{}")).toEqual({
-      "jarvis.reminders": { x: before.x + 40, y: before.y + 60 },
-    });
+    expect(corner(windowOf(root)!)).toEqual({ x: before.x + 40, y: before.y + 60 });
   });
 });

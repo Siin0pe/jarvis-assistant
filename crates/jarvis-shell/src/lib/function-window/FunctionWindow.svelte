@@ -1,10 +1,11 @@
 <script lang="ts">
   // A function's window over the full screen: the window frame and its
   // brackets, the HUD's window header with the function's name, and its page
-  // built by its plugin (`PluginFrame`). The header moves it with the mouse,
-  // its handle beside the cross with the arrows; the
-  // parent keeps it inside the full screen and keeps where it was left.
-  // Escape or the cross closes it. A click in it brings it to the front.
+  // built by its plugin (`PluginFrame`). It is as high as the page's content,
+  // `size` at most, past which the page scrolls. The header moves it with the
+  // mouse, its handle beside the cross with the arrows; the parent keeps it
+  // inside the full screen. Escape or the cross closes it. A click in it
+  // brings it to the front.
   import { localized } from "../localized";
   import type { Send } from "../bridge/send";
   import type { EventEnvelope } from "../protocol/EventEnvelope";
@@ -28,7 +29,7 @@
     page,
     onmove,
     onnudge,
-    onmoved,
+    onheight,
     onclose,
     onfront,
     onopen,
@@ -36,6 +37,7 @@
     plugin: PluginInfo;
     /** Its top left corner in the full screen. */
     at: Point;
+    /** Its width, and the height it may reach. */
     size: Size;
     send: Send;
     /** Hears the core's events until the returned function is called. */
@@ -49,8 +51,8 @@
     onmove: (to: Point) => void;
     /** Asks for the window moved by this much: an arrow key. */
     onnudge: (by: Point) => void;
-    /** The move ended: where it stopped is kept. */
-    onmoved: () => void;
+    /** The height it is drawn at, 0 while hidden. */
+    onheight: (height: number) => void;
     onclose: () => void;
     onfront: () => void;
     /** Its page asks for a place of the HUD. */
@@ -61,6 +63,10 @@
   const name = $derived(localized(plugin.manifest.plugin.name, lang));
   /** Where the pointer grabbed the window, from its corner; `null` when it is not moving. */
   let grab: Point | null = $state(null);
+  /** The height of the page's content; `null` until the page says it. */
+  let content: number | null = $state(null);
+  let drawn = $state(0);
+  $effect(() => onheight(drawn));
 
   function onpointerdown(event: PointerEvent): void {
     if (event.button !== 0 || (event.target as Element).closest(".close") !== null) return;
@@ -75,9 +81,7 @@
   }
 
   function onpointerup(): void {
-    if (grab === null) return;
     grab = null;
-    onmoved();
   }
 
   const ARROWS: Record<string, Point> = {
@@ -92,7 +96,6 @@
     if (arrow === undefined) return;
     event.preventDefault();
     onnudge({ x: arrow.x * KEY_STEP, y: arrow.y * KEY_STEP });
-    onmoved();
   }
 
   function onkeydown(event: KeyboardEvent): void {
@@ -113,7 +116,9 @@
   style:left="{at.x}px"
   style:top="{at.y}px"
   style:width="{size.width}px"
-  style:height="{size.height}px"
+  style:height={content === null ? `${size.height}px` : undefined}
+  style:max-height="{size.height}px"
+  bind:offsetHeight={drawn}
   {onkeydown}
   onpointerdowncapture={onfront}
   onfocusin={onfront}
@@ -134,8 +139,8 @@
       </IconButton>
     {/snippet}
   </WindowHeader>
-  <div class="page">
-    <PluginFrame {plugin} {send} {listen} {lang} {appearance} {page} {onopen} />
+  <div class="page" class:fitted={content !== null} style:flex-basis={content === null ? undefined : `${content}px`}>
+    <PluginFrame {plugin} {send} {listen} {lang} {appearance} {page} {onopen} {onclose} onheight={(height) => (content = height)} />
   </div>
 </div>
 
@@ -173,8 +178,13 @@
   }
 
   .page {
-    flex: 1;
+    flex: 1 1 auto;
     min-height: 0;
+  }
+
+  /* With the content's height for its basis, it only shrinks. */
+  .page.fitted {
+    flex-grow: 0;
   }
 
   /* The page's frame would take the pointer from the move. */

@@ -54,6 +54,8 @@
 
 body {
   margin: 0;
+  /* The window ends with the content: room for the last control's focus ring. */
+  padding-bottom: var(--space-4);
   background: transparent;
 }
 
