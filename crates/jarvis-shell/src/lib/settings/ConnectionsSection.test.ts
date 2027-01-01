@@ -149,12 +149,17 @@ describe("connections in « Fonctions »", () => {
     await settle();
     const rows = [...root.querySelectorAll(".row")];
     expect(rows.map((row) => row.querySelector(".title")?.textContent)).toEqual(["Recherche web", "Agenda"]);
-    expect(rows[1].textContent).toContain("Connexion · Déconnectée");
+    expect(rows[1].textContent).toContain("Connexion");
+    expect(rows[1].textContent).toContain("Déconnectée");
     expect(root.textContent).toContain("1 activée sur 2");
 
     publish(store, CONNECTED);
     expect(root.textContent).toContain("2 activées sur 2");
-    expect(root.querySelectorAll(".row")[1].textContent).toContain("Connexion · 1 outil · Connectée");
+    expect(root.querySelectorAll(".row")[1].textContent).toContain("Connexion · 1 outil");
+    expect(root.querySelectorAll(".row")[1].textContent).toContain("Connectée");
+    // The state sits outside the line's button, which still reads it out.
+    const described = root.querySelectorAll(".row")[1].querySelector("button.choose")?.getAttribute("aria-describedby");
+    expect(document.getElementById(described ?? "")?.textContent).toBe("Connectée");
   });
 
   it("reads a local program as a program, in the list and on its page", async () => {
@@ -177,7 +182,7 @@ describe("connections in « Fonctions »", () => {
 
   it("shows a disconnected connection's page and connects it", async () => {
     const { root, sent, store } = await openAgenda({ "connection.connect": { status: "accepted" } });
-    expect(find(root, ".card h3").textContent).toBe("Agenda");
+    expect(find(root, ".card").getAttribute("aria-label")).toBe("Agenda");
     expect(root.textContent).toContain("Par Exemple");
     expect(root.textContent).toContain("https://agenda.example/mcp");
     expect(root.textContent).toContain(texts.connections.toolsLater);
@@ -248,6 +253,8 @@ describe("connections in « Fonctions »", () => {
     });
     const group = find(root, '[role=group][aria-label="events.create"]');
     expect(group.querySelector('[aria-pressed="true"]')?.textContent?.trim()).toBe("Demander");
+    // Asked each time: « Toujours » is not offered.
+    expect([...group.querySelectorAll("button")].map((one) => one.textContent?.trim())).toEqual(["Demander", "Jamais"]);
   });
 
   it("reconnects by signing out then in, and disconnects", async () => {
@@ -339,7 +346,8 @@ describe("connections in « Fonctions »", () => {
     const row = [...root.querySelectorAll<HTMLButtonElement>("button.choose")].find((one) =>
       one.textContent?.includes("Echo account"),
     );
-    expect(row?.textContent).toContain("Compte · Déconnecté");
+    expect(row?.textContent).toContain("Compte");
+    expect(row?.closest(".row")?.textContent).toContain("Déconnecté");
     row?.click();
     flushSync();
     expect(find(root, ".card .scopes").textContent).toContain("echo.read");

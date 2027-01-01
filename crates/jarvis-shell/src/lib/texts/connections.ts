@@ -11,6 +11,8 @@ import type { ProgramId } from "../settings/connect/programs";
 
 export const connectionTexts = {
   connections: {
+    /** Above the connections and the accounts. */
+    get title() { return msg("functions-connections-title"); },
     /** What a connection is, first on its line in the list and on its page. */
     get tag() { return msg("functions-connections-tag"); },
     get add() { return msg("functions-connections-add"); },

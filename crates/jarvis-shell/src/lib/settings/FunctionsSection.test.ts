@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// « Fonctions » against a fake core: the plugins listed, one switched off
-// from its page or from the list, a refusal, a tool's permission sent as a rule,
+// « Fonctions » against a fake core: the plugins listed, a line opened and
+// closed, one switched off from its line, a refusal, a tool's permission sent as a rule,
 // a change refused or behind the core's, and the section when the core lists
 // none.
 import { flushSync } from "svelte";
@@ -17,6 +17,7 @@ import { HudStore } from "../stores/hud.svelte";
 import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import FunctionsSection from "./FunctionsSection.svelte";
+import ScreenAgainFixture from "./test/ScreenAgainFixture.svelte";
 
 const tool = (
   name: string,
@@ -111,6 +112,17 @@ async function settle(): Promise<void> {
   flushSync();
 }
 
+/** Opens the line of the function or connection named `name`. */
+function openLine(root: HTMLElement, name: string): void {
+  row(root, name).click();
+  flushSync();
+}
+
+/** The function whose page is open. */
+function opened(root: HTMLElement): string | null {
+  return root.querySelector(".card")?.getAttribute("aria-label") ?? null;
+}
+
 function mount(answers: Answers): { root: HTMLElement; sent: Command[]; store: HudStore } {
   const store = new HudStore({ now: () => 0 });
   const { send, sent } = core(answers);
@@ -154,16 +166,26 @@ function rowNames(root: HTMLElement): string[] {
 }
 
 describe("FunctionsSection", () => {
-  it("lists the plugins with their state, and opens the first one's page", async () => {
+  it("lists one line per function, none open, and opens and closes one in place", async () => {
     const { root } = mount({ "plugin.list": LIST, "permission.settings": PERMISSIONS });
     await settle();
     expect(rowNames(root)).toEqual(["Recherche web", "Fichiers"]);
     expect(root.textContent).toContain("1 activée sur 2");
-    expect(root.textContent).toContain("2 outils · activée");
-    expect(find(root, "h3").textContent).toBe("Recherche web");
-    expect(find<HTMLInputElement>(root, ".card input[role=switch]").checked).toBe(true);
+    expect(row(root, "Recherche web").textContent).toContain("2 outils");
+    expect(opened(root)).toBeNull();
+    expect(row(root, "Recherche web").getAttribute("aria-expanded")).toBe("false");
+
+    openLine(root, "Recherche web");
+    expect(opened(root)).toBe("Recherche web");
+    expect(row(root, "Recherche web").getAttribute("aria-expanded")).toBe("true");
     // Its network reaches the hosts its manifest names, in amber.
     expect(find(root, ".access .outside").textContent).toContain("api.search.brave.com");
+
+    openLine(root, "Fichiers");
+    expect(root.querySelectorAll(".card")).toHaveLength(1);
+    expect(opened(root)).toBe("Fichiers");
+    openLine(root, "Fichiers");
+    expect(opened(root)).toBeNull();
   });
 
   it("marks the functions that are off in the list, and dims an off function's tools", async () => {
@@ -176,29 +198,27 @@ describe("FunctionsSection", () => {
       true,
       false,
     ]);
-    expect(find(root, ".card").classList.contains("off")).toBe(false);
 
-    row(root, "Fichiers").click();
-    flushSync();
+    openLine(root, "Fichiers");
     expect(find(root, ".card").classList.contains("off")).toBe(true);
 
     publish(store, { type: "plugin.state", pluginId: "jarvis.websearch", state: { status: "failed", reason: "crashed" } });
     expect(find(root, ".item .help").dataset.tone).toBe("error");
+    expect(find(root, ".item .help").textContent).toContain(texts.functions.failed);
   });
 
-  it("switches a function from its line in the list, and shows its page", async () => {
+  it("switches a function from its line, and leaves its page closed", async () => {
     const { root, sent } = mount({ "plugin.list": LIST, "plugin.enable": { status: "accepted" } });
     await settle();
     const files = root.querySelectorAll(".item")[1];
     find<HTMLInputElement>(files, "input[role=switch]").click();
     await settle();
     expect(sent.at(-1)).toEqual({ type: "plugin.enable", pluginId: "jarvis.files" });
-    expect(find(root, "h3").textContent).toBe("Fichiers");
     expect(find<HTMLInputElement>(files, "input[role=switch]").checked).toBe(true);
-    expect(find<HTMLInputElement>(root, ".card input[role=switch]").checked).toBe(true);
+    expect(opened(root)).toBeNull();
   });
 
-  it("marks both switches of a function pending with aria-disabled, and sends once while its move is on its way", async () => {
+  it("marks a switch pending with aria-disabled, and sends once while its move is on its way", async () => {
     let answer: (outcome: CommandOutcome) => void = () => {};
     const sent: Command[] = [];
     const send = vi.fn((command: Command): Promise<CommandOutcome> => {
@@ -210,17 +230,12 @@ describe("FunctionsSection", () => {
     });
     const root = render(FunctionsSection, { hud: new HudStore({ now: () => 0 }).state, send, nav: { open: () => {} } });
     await settle();
-    const files = root.querySelectorAll(".item")[1];
-    const rowSwitch = find<HTMLInputElement>(files, "input[role=switch]");
-    rowSwitch.click();
+    const moved = find<HTMLInputElement>(root.querySelectorAll(".item")[1], "input[role=switch]");
+    moved.click();
     flushSync();
-    const cardSwitch = find<HTMLInputElement>(root, ".card input[role=switch]");
-    for (const sw of [rowSwitch, cardSwitch]) {
-      expect(sw.getAttribute("aria-disabled")).toBe("true");
-      expect(sw.hasAttribute("disabled")).toBe(false);
-    }
-    rowSwitch.click();
-    cardSwitch.click();
+    expect(moved.getAttribute("aria-disabled")).toBe("true");
+    expect(moved.hasAttribute("disabled")).toBe(false);
+    moved.click();
     flushSync();
     expect(sent.filter((command) => command.type === "plugin.enable")).toHaveLength(1);
     answer({ status: "accepted" });
@@ -230,22 +245,22 @@ describe("FunctionsSection", () => {
   it("disables a plugin, keeps the core's answer, then follows plugin.state", async () => {
     const { root, sent, store } = mount({ "plugin.list": LIST, "plugin.disable": { status: "accepted" } });
     await settle();
-    find<HTMLInputElement>(root, ".card input[role=switch]").click();
+    const web = (): HTMLInputElement => find<HTMLInputElement>(root, ".item input[role=switch]");
+    web().click();
     await settle();
     expect(sent.at(-1)).toEqual({ type: "plugin.disable", pluginId: "jarvis.websearch" });
-    expect(find<HTMLInputElement>(root, ".card input[role=switch]").checked).toBe(false);
+    expect(web().checked).toBe(false);
 
     publish(store, { type: "plugin.state", pluginId: "jarvis.websearch", state: { status: "starting" } });
-    expect(find<HTMLInputElement>(root, ".card input[role=switch]").checked).toBe(true);
-    expect(root.textContent).toContain("démarrage…");
+    expect(web().checked).toBe(true);
+    expect(row(root, "Recherche web").textContent).toContain(texts.functions.starting);
   });
 
   it("reads « démarrage… » as soon as the core accepts a switch turned on, then follows plugin.state", async () => {
     const { root, store } = mount({ "plugin.list": LIST, "plugin.enable": { status: "accepted" } });
     await settle();
-    row(root, "Fichiers").click();
-    flushSync();
-    find<HTMLInputElement>(root, ".card input[role=switch]").click();
+    openLine(root, "Fichiers");
+    find<HTMLInputElement>(root.querySelectorAll(".item")[1], "input[role=switch]").click();
     await settle();
     expect(find(root, ".card .meta").textContent).toContain(texts.functions.starting);
     expect(row(root, "Fichiers").textContent).toContain(texts.functions.starting);
@@ -253,34 +268,60 @@ describe("FunctionsSection", () => {
     publish(store, { type: "plugin.state", pluginId: "jarvis.files", state: { status: "starting" } });
     publish(store, { type: "plugin.state", pluginId: "jarvis.files", state: { status: "running" } });
     expect(find(root, ".card .meta").textContent).toContain(texts.functions.on);
-    expect(row(root, "Fichiers").textContent).toContain(texts.functions.on);
+    // The switch says a function runs: the line does not.
+    expect(row(root, "Fichiers").textContent).not.toContain(texts.functions.on);
 
     publish(store, { type: "plugin.state", pluginId: "jarvis.files", state: { status: "failed", reason: "exit 1" } });
     expect(find(root, ".card .meta").textContent).toContain(texts.functions.failed);
     expect(row(root, "Fichiers").textContent).toContain(texts.functions.failed);
   });
 
-  it("opens on the page of the function the screen names", async () => {
+  it("opens the line of the function a link names, and scrolls to it", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
     const store = new HudStore({ now: () => 0 });
     const { send } = core({ "plugin.list": LIST });
     const root = render(FunctionsSection, { hud: store.state, send, nav: { open: () => {} }, opened: "jarvis.files" });
     await settle();
-    expect(find(root, "h3").textContent).toBe("Fichiers");
+    expect(opened(root)).toBe("Fichiers");
+    expect(scroll.mock.contexts).toEqual([root.querySelectorAll(".item")[1]]);
+    scroll.mockRestore();
   });
 
-  it("puts the switch back and says why when the core refuses", async () => {
+  it("keeps a clicked line in view when the one open above it closes", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+    const { root } = mount({ "plugin.list": LIST });
+    await settle();
+    openLine(root, "Fichiers");
+    await settle();
+    expect(scroll.mock.contexts).toEqual([row(root, "Fichiers").closest(".row")]);
+    expect(scroll.mock.calls).toEqual([[{ block: "nearest" }]]);
+    scroll.mockRestore();
+  });
+
+  it("leaves the open line open when the same screen is asked for again", async () => {
+    const { send } = core({ "plugin.list": LIST });
+    const root = render(ScreenAgainFixture, { hud: new HudStore({ now: () => 0 }).state, send });
+    await settle();
+    openLine(root, "Fichiers");
+    find<HTMLButtonElement>(root, "button.again").click();
+    flushSync();
+    expect(opened(root)).toBe("Fichiers");
+  });
+
+  it("puts the switch back and says why on its line when the core refuses", async () => {
     const { root } = mount({
       "plugin.list": LIST,
       "plugin.disable": { status: "rejected", error: { code: "unknown_plugin", pluginId: "jarvis.websearch" } },
     });
     await settle();
-    find<HTMLInputElement>(root, ".card input[role=switch]").click();
+    const web = find<HTMLInputElement>(root, ".item input[role=switch]");
+    web.click();
     await settle();
-    expect(find<HTMLInputElement>(root, ".card input[role=switch]").checked).toBe(true);
-    expect(root.textContent).toContain("Cette fonction n'existe plus.");
+    expect(web.checked).toBe(true);
+    expect(find(root, ".item").textContent).toContain("Cette fonction n'existe plus.");
   });
 
-  it("names what a plugin's switch turns on too, and turns them on with one command", async () => {
+  it("names on the line what a plugin's switch turns on too, and turns them on with one command", async () => {
     const office = plugin("jarvis.office", "Bureautique", [], ["files"], [], { status: "disabled" });
     const study = plugin("jarvis.study", "Révisions", [], ["files"], [], { status: "disabled" });
     study.manifest.plugin.requires = ["jarvis.office"];
@@ -289,8 +330,8 @@ describe("FunctionsSection", () => {
       "plugin.enable": { status: "accepted" },
     });
     await settle();
-    expect(find(root, ".card").textContent).toContain("Active aussi : Bureautique");
-    find<HTMLInputElement>(root, ".card input[role=switch]").click();
+    expect(row(root, "Révisions").textContent).toContain("Active aussi : Bureautique");
+    find<HTMLInputElement>(root, ".item input[role=switch]").click();
     await settle();
     expect(sent.filter((one) => one.type === "plugin.enable")).toEqual([
       { type: "plugin.enable", pluginId: "jarvis.study" },
@@ -306,18 +347,20 @@ describe("FunctionsSection", () => {
       "plugin.disable": { status: "accepted" },
     });
     await settle();
-    find<HTMLInputElement>(root, ".card input[role=switch]").click();
+    const first = find<HTMLInputElement>(root, ".item input[role=switch]");
+    first.click();
     await settle();
     expect(sent.filter((one) => one.type === "plugin.disable")).toEqual([
       { type: "plugin.disable", pluginId: "jarvis.office" },
     ]);
     expect(root.querySelector(".confirm")).toBeNull();
-    expect(find<HTMLInputElement>(root, ".card input[role=switch]").checked).toBe(false);
+    expect(first.checked).toBe(false);
   });
 
   it("shows each tool's permission as its default and the rules give it", async () => {
     const { root } = mount({ "plugin.list": LIST, "permission.settings": PERMISSIONS });
     await settle();
+    openLine(root, "Recherche web");
     expect(levelOf(root, "Chercher sur le web")).toBe("Toujours");
     expect(root.textContent).toContain("Lit seulement");
     row(root, "Fichiers").click();
@@ -337,6 +380,7 @@ describe("FunctionsSection", () => {
       "permission.update": { status: "accepted" },
     });
     await settle();
+    openLine(root, "Recherche web");
     const group = find(root, '[role=group][aria-label="Lire une page web"]');
     button(group, "Demander").click();
     await settle();
@@ -363,6 +407,7 @@ describe("FunctionsSection", () => {
       "permission.update": { status: "rejected", error: { code: "invalid_argument", reason: "x" } },
     });
     await settle();
+    openLine(root, "Recherche web");
     button(find(root, '[role=group][aria-label="Lire une page web"]'), "Jamais").click();
     await settle();
     expect(levelOf(root, "Lire une page web")).toBe("Toujours");
@@ -376,6 +421,7 @@ describe("FunctionsSection", () => {
       "permission.update": { status: "rejected", error: { code: "invalid_argument", reason: "x" } },
     });
     await settle();
+    openLine(root, "Recherche web");
     button(find(root, '[role=group][aria-label="Lire une page web"]'), "Jamais").click();
     await settle();
     const french = texts.permissions.refused.invalid;
@@ -398,6 +444,7 @@ describe("FunctionsSection", () => {
       "permission.update": { status: "accepted" },
     });
     await settle();
+    openLine(root, "Recherche web");
     button(root, "Tout demander").click();
     await settle();
     expect(sent.filter((command) => command.type === "permission.update")).toHaveLength(1);
@@ -417,6 +464,7 @@ describe("FunctionsSection", () => {
     });
     const root = render(FunctionsSection, { hud: new HudStore({ now: () => 0 }).state, send, nav: { open: () => {} } });
     await settle();
+    openLine(root, "Recherche web");
     const never = button(find(root, '[role=group][aria-label="Lire une page web"]'), "Jamais");
     never.click();
     flushSync();
@@ -447,6 +495,7 @@ describe("FunctionsSection", () => {
     });
     const root = render(FunctionsSection, { hud: new HudStore({ now: () => 0 }).state, send, nav: { open: () => {} } });
     await settle();
+    openLine(root, "Recherche web");
     button(find(root, '[role=group][aria-label="Lire une page web"]'), "Jamais").click();
     await settle();
     await settle();

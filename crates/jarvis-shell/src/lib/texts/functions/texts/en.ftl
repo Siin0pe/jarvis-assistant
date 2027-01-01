@@ -1,6 +1,6 @@
 # The HUD's texts (ADR-0248): the functions and the connections.
 functions-functions-label = Functions
-functions-functions-lead = What Jarvis can do. Turn on a function, then choose for each tool whether it acts alone or asks you first.
+functions-functions-lead = Turn a function on, then choose for each tool whether Jarvis acts on its own or asks you first.
 functions-functions-loading = Reading the functions…
 functions-functions-loadFailed = Jarvis could not read the functions.
 functions-functions-retry = Try again
@@ -23,9 +23,7 @@ functions-functions-access-rights-clipboard = Clipboard
 functions-functions-access-rights-screen = Screen capture
 functions-functions-access-rights-system_commands = System commands
 functions-functions-access-rights-conversation = Conversation
-functions-functions-tabs-label = Subject
 functions-functions-tabs-tools = Tools
-functions-functions-tabs-settings = Settings
 functions-functions-risks-read = Read only
 functions-functions-risks-change = Changes your data
 functions-functions-risks-delete = Deletes your data
@@ -55,6 +53,7 @@ functions-general-restart-action = Run the welcome again
 functions-general-restart-opening = Opening the welcome…
 functions-general-restart-refused = Jarvis could not open the welcome again.
 functions-general-restart-other = Jarvis could not open the welcome again. Try again in a moment.
+functions-connections-title = Connections
 functions-connections-tag = Connection
 functions-connections-add = Add a connection
 functions-connections-disconnected = Disconnected

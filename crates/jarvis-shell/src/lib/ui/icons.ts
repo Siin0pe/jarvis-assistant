@@ -21,6 +21,8 @@ export const ICONS = {
   sound: "M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14",
   soundoff: "M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6",
   close: "M6 6l12 12M18 6L6 18",
+  /** A line that opens; turned down once open. */
+  next: "M9 6l6 6-6 6",
   plus: "M12 5v14M5 12h14",
   check: "M5 12.5l4.5 4.5L19 7.5",
   /** A plugin with no icon of its own. */

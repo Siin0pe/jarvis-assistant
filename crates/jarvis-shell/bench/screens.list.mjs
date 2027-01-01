@@ -740,10 +740,10 @@ export default [
   },
   {
     name: "settings-functions",
-    title: "Réglages · Fonctions, la liste des plugins et la fiche du premier (?demo=settings_theme_functions)",
+    title: "Réglages · Fonctions, la liste des fonctions (?demo=settings_theme_functions)",
     demo: "settings_theme_functions",
     t: 0,
-    tickets: ["JAR-154", "JAR-351", "JAR-372"],
+    tickets: ["JAR-154", "JAR-351", "JAR-372", "JAR-870"],
   },
   ...[
     ["", "le champ et les services connus", "JAR-580"],

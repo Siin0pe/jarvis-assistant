@@ -4,11 +4,13 @@
   // labels, so a click on the title reaches it and a screen reader reads the
   // title then the help. `actions` are buttons or a value: the title labels
   // nothing, and its `id` is there to describe them. `onchoose` makes the
-  // title and its help a button that opens what the line names. Stacked, the
+  // title and its help a button that opens what the line names; with
+  // `expanded`, it opens it under the line, a chevron saying so. Stacked, the
   // title sits above its control, which takes the row's width, with no line:
   // a form's field, as the journey's steps draw them.
   import type { Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
+  import Icon from "./Icon.svelte";
   import ListItem from "./ListItem.svelte";
   import Message from "./Message.svelte";
 
@@ -35,6 +37,12 @@
     onchoose?: () => void;
     /** What `onchoose` opens is the one shown. */
     current?: boolean;
+    /** What `onchoose` opens shows under the line, or not. */
+    expanded?: boolean;
+    /** The id of what shows under the line. */
+    controls?: string;
+    /** The id of what else describes the button that opens the line. */
+    describedby?: string;
     stacked?: boolean;
   }
 
@@ -51,6 +59,9 @@
     children,
     onchoose,
     current = false,
+    expanded,
+    controls,
+    describedby,
     stacked = false,
     class: extra,
     ...rest
@@ -79,7 +90,12 @@
 {:else}
   <svelte:element this={as} class={["row text-body", extra]} {...rest}>
     <div class="text">
-      {#if onchoose}
+      {#if onchoose && expanded !== undefined}
+        <ListItem bare class="choose disclosure" aria-expanded={expanded} aria-controls={expanded ? controls : undefined} aria-describedby={describedby} onclick={onchoose}>
+          <span class="chevron"><Icon name="next" /></span>
+          <span>{@render heading()}</span>
+        </ListItem>
+      {:else if onchoose}
         <ListItem stack bare class="choose" aria-current={current ? "true" : undefined} onclick={onchoose}>
           {@render heading()}
         </ListItem>
@@ -149,6 +165,21 @@
     gap: 0;
     min-height: 0;
     padding: 0;
+  }
+
+  .text :global(.disclosure) {
+    gap: var(--space-8);
+  }
+
+  .chevron {
+    flex: none;
+    width: var(--icon-small);
+    height: var(--icon-small);
+    transition: transform var(--duration-switch) var(--ease-out);
+  }
+
+  .text :global(.disclosure[aria-expanded="true"] .chevron) {
+    transform: rotate(90deg);
   }
 
   .field {

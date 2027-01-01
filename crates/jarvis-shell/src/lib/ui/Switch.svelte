@@ -1,7 +1,7 @@
 <script lang="ts">
   // An on/off switch: a native checkbox with the `switch` role, so Space
-  // toggles it and a screen reader says « on » or « off ». The mockups' 44 × 26
-  // track with a 20 px thumb. Named by `label`, or by a `<label for={id}>`
+  // toggles it and a screen reader says « on » or « off ». The mockup's 44 × 26
+  // track with a 20 px thumb, scaled with the window. Named by `label`, or by a `<label for={id}>`
   // around it (a setting row).
   import type { HTMLInputAttributes } from "svelte/elements";
 
@@ -34,6 +34,7 @@
     width: var(--switch-width);
     height: var(--switch-height);
     margin: 0;
+    border: var(--stroke-hairline) solid var(--color-line);
     border-radius: var(--radius);
     background: var(--color-line);
     cursor: pointer;
@@ -43,10 +44,11 @@
   .switch::after {
     content: "";
     position: absolute;
-    top: var(--switch-inset);
-    left: var(--switch-inset);
-    width: var(--control-size);
-    height: var(--control-size);
+    /* From inside the border. */
+    top: calc(var(--switch-inset) - var(--stroke-hairline));
+    left: calc(var(--switch-inset) - var(--stroke-hairline));
+    width: var(--switch-knob);
+    height: var(--switch-knob);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     transition: transform var(--duration-switch) var(--ease-out);
@@ -58,23 +60,25 @@
    * 1.4.11's 3:1 for a control.
    */
   .switch:not(:checked) {
-    box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-text-muted);
+    border-color: var(--color-text-muted);
   }
 
   .switch:not(:disabled):not([aria-disabled="true"]):hover {
     background: var(--color-line-strong);
-    box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-accent);
+    border-color: var(--color-accent);
   }
 
   .switch:checked {
+    border-color: var(--color-accent);
     background: var(--color-accent);
   }
 
   .switch:checked::after {
-    transform: translateX(calc(var(--switch-width) - var(--control-size) - 2 * var(--switch-inset)));
+    transform: translateX(calc(var(--switch-width) - var(--switch-knob) - 2 * var(--switch-inset)));
   }
 
   .switch:checked:not(:disabled):not([aria-disabled="true"]):hover {
+    border-color: var(--color-text);
     background: var(--color-text);
   }
 

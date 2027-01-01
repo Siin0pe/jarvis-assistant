@@ -1,6 +1,6 @@
 <script lang="ts">
-  // One connection's page in « Fonctions » (ADR-0238), laid out as a
-  // function's page: its name, publisher, address and state; what can
+  // What a connection's line opens in « Fonctions » (ADR-0238): its
+  // publisher, address and state; what can
   // be done from that state (se connecter, réessayer, se reconnecter, se
   // déconnecter, retirer, the last after a question); then, connected, its
   // tools with their permission, as a plugin's are set (ADR-0239).
@@ -65,7 +65,6 @@
   const pending = $derived(isPending(info.state));
   const tools = $derived(connectionTools(info.state));
   const manyTools = $derived(manyToolsWarning(tools, settings));
-  const id = $props.id();
 
   /** Runs `action` unless a command is already on its way. */
   function act(action: () => void): () => void {
@@ -75,9 +74,8 @@
   }
 </script>
 
-<section class="card" aria-labelledby="{id}-name">
+<section class="card" aria-label={connection.name}>
   <div class="head">
-    <h3 class="text-section" id="{id}-name">{connection.name}</h3>
     {#if publisher !== null}
       <p class="description text-body">{texts.connections.publisher(publisher)}</p>
     {/if}
@@ -118,7 +116,7 @@
   {/if}
   <Message tone="error" class="connection-refusal" role="status">{refusal ?? ""}</Message>
 
-  <h4 class="text-body weight-semibold">{texts.functions.tabs.tools}</h4>
+  <h3 class="text-body weight-semibold">{texts.functions.tabs.tools}</h3>
   {#if connected}
     {#if manyTools !== null}
       <p class="note text-caption" role="status">{manyTools}</p>
@@ -136,7 +134,6 @@
   }
 
   h3,
-  h4,
   p,
   dl,
   dd {
@@ -203,7 +200,7 @@
     padding-top: var(--space-8);
   }
 
-  h4 {
+  h3 {
     margin: var(--space-24) 0 var(--space-8);
   }
 

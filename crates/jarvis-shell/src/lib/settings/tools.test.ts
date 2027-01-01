@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { PermissionRule } from "../protocol/PermissionRule";
 import type { PermissionSettings } from "../protocol/PermissionSettings";
 import type { ToolPolicy } from "../protocol/ToolPolicy";
-import { allAsked, defaultLevel, level, risk, toolTitle, withLevel } from "./tools";
+import { allAsked, defaultLevel, level, offeredLevels, risk, toolTitle, withLevel } from "./tools";
 
 const policy = (
   name: string,
@@ -96,6 +96,13 @@ describe("level", () => {
     expect(level(settings([whole("mail.send", "allow")]), SEND)).toBe("ask");
     expect(level(withLevel(settings(), SEND, "always"), SEND)).toBe("ask");
     expect(level(withLevel(settings(), SEND, "never"), SEND)).toBe("never");
+  });
+});
+
+describe("offeredLevels", () => {
+  it("offers no « Toujours » to a tool asked each time", () => {
+    expect(offeredLevels(policy("mail.send", false, "each-time"))).toEqual(["ask", "never"]);
+    expect(offeredLevels(policy("files.delete", false, "default"))).toEqual(["always", "ask", "never"]);
   });
 });
 

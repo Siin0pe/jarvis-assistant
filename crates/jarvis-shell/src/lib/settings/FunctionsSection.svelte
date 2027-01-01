@@ -1,26 +1,24 @@
 <script lang="ts">
-  // « Fonctions »: under the page's title, what the page is for and how
-  // many functions are on; the installed plugins of `plugin.list` on the
-  // left, each with its state and its switch (`plugin.enable`,
-  // `plugin.disable`), and the chosen one's page on the right: its switch
-  // again, its accesses, its tools with their permission and its own
-  // settings. Everything shown of a plugin comes from its manifest and its
-  // state. A tool's permission is a rule of `permission.settings`, sent
-  // whole with `permission.update` on the core's revision (ADR-0239): only
-  // the user changes it, here. The core turns on
-  // what a plugin needs with it, and off what needs a plugin
-  // turned off (ADR-0237): the page says the first, and sends
-  // `plugin.disable` straight away while the core publishes a notice when
-  // dependent plugins were stopped too. The connections of `connection.list` follow the plugins
-  // (ADR-0238), each with its state from the store; « Ajouter une
-  // connexion » opens the window that adds one, whose « Essayer » leaves for
-  // the conversation.
+  // « Fonctions »: what the page is for, then the installed plugins of
+  // `plugin.list`, one line each with its switch (`plugin.enable`,
+  // `plugin.disable`); a line opens its page under it: its settings, its tools
+  // with their permission and its accesses. Everything shown of a plugin comes
+  // from its manifest and its state. A tool's permission is a rule of
+  // `permission.settings`, sent whole with `permission.update` on the core's
+  // revision (ADR-0239): only the user changes it, here. The core turns on
+  // what a plugin needs with it, and off what needs a plugin turned off
+  // (ADR-0237): the line says the first, and sends `plugin.disable` straight
+  // away while the core publishes a notice when dependent plugins were stopped
+  // too. The connections of `connection.list` follow the plugins (ADR-0238),
+  // each with its state from the store; « Ajouter une connexion » opens the
+  // window that adds one, whose « Essayer » leaves for the conversation.
   import { onDestroy, untrack } from "svelte";
   import type { Send } from "../bridge/send";
   import { localized } from "../localized";
   import type { Navigator } from "../nav/navigator.svelte";
   import { FULLSCREEN } from "../nav/screen";
   import type { AccountInfo } from "../protocol/AccountInfo";
+  import type { AccountState } from "../protocol/AccountState";
   import type { Command } from "../protocol/Command";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { ConnectionId } from "../protocol/ConnectionId";
@@ -41,7 +39,7 @@
   import FunctionCard from "./FunctionCard.svelte";
   import FunctionList from "./FunctionList.svelte";
   import Message from "../ui/Message.svelte";
-  import { alsoOn, drawnState, isOn, pluginRefusal } from "./functions";
+  import { drawnState, isOn, pluginRefusal } from "./functions";
   import { accepted, refusalText } from "./permissions";
   import { allAsked, withLevel } from "./tools";
 
@@ -54,7 +52,7 @@
     hud: HudState;
     send: Send;
     nav: Pick<Navigator, "open">;
-    /** The plugin whose page shows first, when the screen names one. */
+    /** The plugin whose line a link opens. */
     opened?: PluginId;
   } = $props();
 
@@ -74,7 +72,12 @@
 
   let listed = $state<Listed>({ kind: "loading" });
   let permissions = $state<Permissions>({ kind: "loading" });
-  let chosen = $state<PluginId | ConnectionId | null>(untrack(() => opened ?? null));
+  /** The line a link names: it changes only with the name, not with each screen. */
+  const named = $derived(opened ?? null);
+  /** The line open: a plugin, a connection or an account. */
+  let open = $derived<string | null>(named);
+  /** The line to scroll to: one a link or the window that adds names. */
+  let reveal = $derived<string | null>(named);
   /** The connections `connection.list` gave, and those added since. */
   let listedConnections = $state<ConnectionInfo[]>([]);
   /** Whether the first read of `connection.list` ended. */
@@ -113,14 +116,6 @@
       connections.filter((info) => isConnected(info.state)).length +
       accountRows.filter((entry) => entry.state.status === "linked").length,
   );
-  const selectedConnection = $derived(connections.find((info) => info.connection.id === chosen) ?? null);
-  const selectedAccount = $derived(accountRows.find((entry) => accountKey(entry.info) === chosen) ?? null);
-  const selected = $derived(
-    selectedConnection !== null || selectedAccount !== null
-      ? null
-      : (plugins.find((info) => info.manifest.plugin.id === chosen) ?? plugins[0] ?? null),
-  );
-
   function pluginName(pluginId: PluginId): string {
     const info = plugins.find((one) => one.manifest.plugin.id === pluginId);
     const name = info?.manifest.plugin.name;
@@ -283,19 +278,19 @@
     removing = null;
     if (await onConnection(connectionId, { type: "connection.remove", connectionId })) {
       listedConnections = listedConnections.filter((info) => info.connection.id !== connectionId);
-      if (chosen === connectionId) chosen = null;
+      if (open === connectionId) open = null;
     }
   }
 
-  /** A connection the window recorded: listed, and its page shown. */
+  /** A connection the window recorded: listed, and its line open. */
   function added(info: ConnectionInfo): void {
     listedConnections = [...listedConnections.filter((one) => one.connection.id !== info.connection.id), info];
-    chosen = info.connection.id;
+    show(info.connection.id);
   }
 
   /** Shows a connection's page, reading the list again for one added since. */
   function shown(connectionId: ConnectionId): void {
-    choose(connectionId);
+    show(connectionId);
     if (!listedConnections.some((info) => info.connection.id === connectionId)) void loadConnections();
   }
 
@@ -362,16 +357,16 @@
     }
   }
 
-  /** A switch of the list moved: its function's page shows, to say what follows. */
-  function switched(info: PluginInfo, on: boolean): void {
-    choose(info.manifest.plugin.id);
-    void toggle(info.manifest.plugin.id, on);
-  }
-
-  function choose(id: PluginId | ConnectionId): void {
-    chosen = id;
+  /** Opens the line `key`, or closes it when it is the one open. */
+  function toggleLine(key: string): void {
+    open = open === key ? null : key;
     removing = null;
     notice = null;
+  }
+
+  function show(key: string): void {
+    if (open !== key) toggleLine(key);
+    reveal = key;
   }
 
   void load();
@@ -380,12 +375,7 @@
   void loadPermissions();
 </script>
 
-<div class="head">
-  <p class="lead text-body">{texts.functions.lead}</p>
-  {#if listed.kind === "ready" && plugins.length + connections.length + accountRows.length > 0}
-    <p class="count text-caption">{texts.functions.count(onCount, plugins.length + connections.length + accountRows.length)}</p>
-  {/if}
-</div>
+<p class="lead text-body">{texts.functions.lead}</p>
 {#if listed.kind === "loading"}
   <p class="note text-caption" role="status">{texts.functions.loading}</p>
 {:else if listed.kind === "missing"}
@@ -397,49 +387,43 @@
   <p class="note text-caption">{texts.functions.none}</p>
   <Button onclick={() => (adding = true)}>{texts.connections.add}</Button>
 {:else}
-  <div class="manager">
-    <FunctionList
-      {plugins}
-      selected={chosen ?? selected?.manifest.plugin.id ?? null}
-      {connections}
-      accounts={listedAccounts}
-      publishedAccounts={hud.accounts}
-      language={hud.settings?.language ?? "fr"}
-      {stateOf}
-      {onOf}
-      switching={(id) => sending[id] !== undefined}
-      onchoose={choose}
-      onswitch={switched}
-      onchooseconnection={choose}
-      onchooseaccount={(info) => choose(accountKey(info))}
-      onadd={() => (adding = true)}
-    />
-    {#if selectedAccount !== null}
-      {@const key = accountKey(selectedAccount.info)}
-      <AccountCard
-        info={selectedAccount.info}
-        state={selectedAccount.state}
-        pluginName={pluginName(selectedAccount.info.pluginId)}
+  <FunctionList
+    {plugins}
+    {open}
+    {reveal}
+    {connections}
+    accounts={listedAccounts}
+    publishedAccounts={hud.accounts}
+    language={hud.settings?.language ?? "fr"}
+    count={texts.functions.count(onCount, plugins.length + connections.length + accountRows.length)}
+    {stateOf}
+    {onOf}
+    switching={(id) => sending[id] !== undefined}
+    refusalOf={(id) => refusals[id]?.() ?? null}
+    ontoggle={toggleLine}
+    onswitch={(id, on) => void toggle(id, on)}
+    onadd={() => (adding = true)}
+  >
+    {#snippet pluginPage(info: PluginInfo)}
+      <FunctionCard
+        {info}
+        pluginState={stateOf(info)}
+        on={onOf(info)}
+        settings={permissions.kind === "ready" ? permissions.settings : null}
+        permissionsFailed={permissions.kind === "failed"}
+        {busy}
+        notice={said}
         language={hud.settings?.language ?? "fr"}
-        sending={accountSending[key] !== undefined}
-        refusal={accountRefusals[key]?.() ?? null}
-        onlink={() =>
-          void onAccount(selectedAccount.info, {
-            type: "account.link",
-            pluginId: selectedAccount.info.pluginId,
-            accountId: selectedAccount.info.accountId,
-          })}
-        onunlink={() =>
-          void onAccount(selectedAccount.info, {
-            type: "account.unlink",
-            pluginId: selectedAccount.info.pluginId,
-            accountId: selectedAccount.info.accountId,
-          })}
+        {send}
+        onlevel={(policy: ToolPolicy, wanted: ToolLevel) => void update((s) => withLevel(s, policy, wanted))}
+        onallask={(policies: ToolPolicy[]) => void update((s) => allAsked(s, policies))}
+        onretry={() => void loadPermissions()}
       />
-    {:else if selectedConnection !== null}
-      {@const connectionId = selectedConnection.connection.id}
+    {/snippet}
+    {#snippet connectionPage(info: ConnectionInfo)}
+      {@const connectionId = info.connection.id}
       <ConnectionCard
-        info={selectedConnection}
+        {info}
         sending={connectionSending[connectionId] !== undefined}
         refusal={connectionRefusals[connectionId]?.() ?? null}
         confirmingRemove={removing === connectionId}
@@ -457,28 +441,23 @@
         onallask={(policies: ToolPolicy[]) => void update((s) => allAsked(s, policies))}
         onretry={() => void loadPermissions()}
       />
-    {:else if selected !== null}
-      {@const id = selected.manifest.plugin.id}
-      <FunctionCard
-        info={selected}
-        pluginState={stateOf(selected)}
-        on={onOf(selected)}
-        switching={sending[id] !== undefined}
-        refusal={refusals[id]?.() ?? null}
-        alsoOn={alsoOn(selected, plugins, onOf, hud.settings?.language ?? "fr")}
-        settings={permissions.kind === "ready" ? permissions.settings : null}
-        permissionsFailed={permissions.kind === "failed"}
-        {busy}
-        notice={said}
+    {/snippet}
+    {#snippet accountPage(info: AccountInfo, accountState: AccountState)}
+      {@const key = accountKey(info)}
+      <AccountCard
+        {info}
+        state={accountState}
+        pluginName={pluginName(info.pluginId)}
         language={hud.settings?.language ?? "fr"}
-        {send}
-        ontoggle={(on) => void toggle(id, on)}
-        onlevel={(policy: ToolPolicy, wanted: ToolLevel) => void update((s) => withLevel(s, policy, wanted))}
-        onallask={(policies: ToolPolicy[]) => void update((s) => allAsked(s, policies))}
-        onretry={() => void loadPermissions()}
+        sending={accountSending[key] !== undefined}
+        refusal={accountRefusals[key]?.() ?? null}
+        onlink={() =>
+          void onAccount(info, { type: "account.link", pluginId: info.pluginId, accountId: info.accountId })}
+        onunlink={() =>
+          void onAccount(info, { type: "account.unlink", pluginId: info.pluginId, accountId: info.accountId })}
       />
-    {/if}
-  </div>
+    {/snippet}
+  </FunctionList>
 {/if}
 {#if adding}
   <ConnectionDialog
@@ -494,32 +473,9 @@
 {/if}
 
 <style>
-  .head {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: var(--space-8) var(--space-16);
-    margin-top: var(--space-8);
-  }
-
   .lead {
-    margin: 0;
-    color: var(--color-text-soft);
-  }
-
-  .count {
-    margin: 0;
+    margin: var(--space-8) 0 0;
     color: var(--color-text-muted);
-  }
-
-  /* The list, then the chosen function's page. */
-  .manager {
-    display: grid;
-    grid-template-columns: minmax(var(--size-manager-list-min), var(--size-manager-list)) minmax(0, var(--size-manager-page));
-    gap: var(--space-48);
-    align-items: start;
-    margin-top: var(--space-24);
   }
 
   .note {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One plugin account's page in « Fonctions », under Connexions: its name,
+  // What a plugin account's line opens in « Fonctions », under Connexions:
   // the plugin that declares it, the scopes it asks and its state; it is
   // linked or unlinked here, the service's page opening in the browser.
   import type { AccountInfo } from "../protocol/AccountInfo";
@@ -34,7 +34,6 @@
   const line = $derived(accountLine(state));
   const linked = $derived(state.status === "linked");
   const pending = $derived(state.status === "authorizing");
-  const id = $props.id();
 
   function act(action: () => void): () => void {
     return () => {
@@ -43,9 +42,8 @@
   }
 </script>
 
-<section class="card" aria-labelledby="{id}-name">
+<section class="card" aria-label={localized(info.name, language)}>
   <div class="head">
-    <h3 class="text-section" id="{id}-name">{localized(info.name, language)}</h3>
     <p class="description text-body">{pluginName}</p>
     <p class="meta text-caption">{texts.connections.accountTag} · <Message as="span" tone={line.problem ? "error" : "neutral"} role="status">{line.text}</Message></p>
   </div>
@@ -73,7 +71,6 @@
     border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
-  h3,
   p {
     margin: 0;
   }

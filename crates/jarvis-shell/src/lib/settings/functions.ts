@@ -51,6 +51,25 @@ export function stateLine(state: PluginState): { text: string; problem: boolean 
   }
 }
 
+/**
+ * What a function's line reads: its number of tools, or what it does when it
+ * has none; then what the switch does not say: a problem, a start under way,
+ * or what turning it on turns on too.
+ */
+export function rowLine(
+  info: PluginInfo,
+  state: PluginState,
+  needed: readonly string[],
+  language?: Lang | null,
+): { text: string; problem: boolean } {
+  const tools = info.manifest.engine?.tools.length ?? 0;
+  const parts = [tools > 0 ? texts.functions.tools(tools) : localized(info.manifest.plugin.description, language)];
+  const line = stateLine(state);
+  if (state.status !== "running" && state.status !== "disabled") parts.push(line.text);
+  if (!isOn(state) && needed.length > 0) parts.push(texts.functions.alsoOn(needed));
+  return { text: parts.join(" · "), problem: line.problem };
+}
+
 /** One access the page shows: what it reaches, and how. */
 export interface Access {
   right: PluginPermission;

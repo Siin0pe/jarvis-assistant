@@ -222,9 +222,10 @@
   --icon-small: max(12px, 14 * var(--p));
   /* Checkbox and radio boxes, and the switch: the mockups' sizes. */
   --control-size: 20px;
-  --switch-width: 44px;
-  --switch-height: 26px;
+  --switch-width: calc(44 * var(--p));
+  --switch-height: calc(26 * var(--p));
   --switch-inset: 3px;
+  --switch-knob: calc(var(--switch-height) - 2 * var(--switch-inset));
 
   /* Widths: a card, a message, a column of reading, a page, a window's
      navigation column and a list's. */
@@ -283,9 +284,6 @@
   --size-orb-core: 22px;
   /* Columns of the settings and of the journey. */
   --size-column-lead: 1.15fr;
-  --size-manager-list-min: 260px;
-  --size-manager-list: 0.8fr;
-  --size-manager-page: 1.4fr;
   --size-field-value: 1.2fr;
   --size-right-min: 180px;
   --size-row-control: 60%;
