@@ -24,6 +24,7 @@ import SettingsMissingDemo from "./SettingsMissingDemo.svelte";
 import SettingsVoiceDemo from "./SettingsVoiceDemo.svelte";
 import SettingsWaylandDemo from "./SettingsWaylandDemo.svelte";
 import SettingsPrivacyDemo from "./SettingsPrivacyDemo.svelte";
+import SettingsFunctionsDemo from "./SettingsFunctionsDemo.svelte";
 import SettingsMemoryEditDemo from "./SettingsMemoryEditDemo.svelte";
 import SettingsContextDemo from "./SettingsContextDemo.svelte";
 import SettingsRestartDemo from "./SettingsRestartDemo.svelte";
@@ -47,6 +48,8 @@ export const demoPages: Partial<Record<string, Component>> = {
   // The settings: a model switch, and a section waiting for its core.
   settings: SettingsDemo,
   settings_missing: SettingsMissingDemo,
+  // « Fonctions » with the validated mockup's functions and connection.
+  settings_functions: SettingsFunctionsDemo,
   // The voice column's settings changing.
   settings_voice: SettingsVoiceDemo,
   // The listening commands, their keys and the automatic pause.

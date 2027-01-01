@@ -1,11 +1,14 @@
 <script lang="ts">
-  // The installed functions, one line each with its tools, its state and
-  // its switch; then the connections to services online, which are
-  // connected from their page; then the button that adds a connection.
+  // The installed functions, one line each with its switch; then, under
+  // « Connexions », the connections to services online and the plugins'
+  // accounts, and the button that adds a connection. One line at a time is
+  // open, its page under it.
+  import type { Snippet } from "svelte";
+  import { localized } from "../localized";
   import type { AccountInfo } from "../protocol/AccountInfo";
   import type { AccountState } from "../protocol/AccountState";
-  import type { ConnectionId } from "../protocol/ConnectionId";
   import type { ConnectionInfo } from "../protocol/ConnectionInfo";
+  import type { Lang } from "../protocol/Lang";
   import type { PluginId } from "../protocol/PluginId";
   import type { PluginInfo } from "../protocol/PluginInfo";
   import type { PluginState } from "../protocol/PluginState";
@@ -13,30 +16,34 @@
   import Button from "../ui/Button.svelte";
   import { accountKey, accountLine, connectionLine, connectionTools, isConnected } from "./connections";
   import FunctionRow from "./FunctionRow.svelte";
-  import { stateLine } from "./functions";
-  import { localized } from "../localized";
-  import type { Lang } from "../protocol/Lang";
+  import { alsoOn, rowLine } from "./functions";
 
   let {
     plugins,
-    selected,
+    open,
+    reveal,
     connections,
     accounts,
     publishedAccounts,
     language,
+    count,
     stateOf,
     onOf,
     switching,
-    onchoose,
+    refusalOf,
+    ontoggle,
     onswitch,
-    onchooseconnection,
-    onchooseaccount,
     onadd,
+    pluginPage,
+    connectionPage,
+    accountPage,
   }: {
     /** Every plugin installed. */
     plugins: readonly PluginInfo[];
-    /** The plugin, connection or account whose page is shown. */
-    selected: PluginId | ConnectionId | null;
+    /** The plugin, connection or account whose line is open. */
+    open: string | null;
+    /** The line a link names. */
+    reveal: string | null;
     /** Every connection recorded, with its last state. */
     connections: readonly ConnectionInfo[];
     /** Every account the plugins declare. */
@@ -45,61 +52,82 @@
     publishedAccounts: Readonly<Record<string, AccountState | null>>;
     /** The settings' language, for the plugins' names. */
     language: Lang;
+    /** How many are on, of all. */
+    count: string;
     stateOf: (info: PluginInfo) => PluginState;
     onOf: (info: PluginInfo) => boolean;
     /** A move of the plugin's switch is on its way to the core. */
     switching: (id: PluginId) => boolean;
-    onchoose: (id: PluginId) => void;
-    onswitch: (info: PluginInfo, on: boolean) => void;
-    onchooseconnection: (id: ConnectionId) => void;
-    onchooseaccount: (info: AccountInfo) => void;
+    refusalOf: (id: PluginId) => string | null;
+    /** Opens the line, or closes it. */
+    ontoggle: (key: string) => void;
+    onswitch: (id: PluginId, on: boolean) => void;
     onadd: () => void;
+    pluginPage: Snippet<[PluginInfo]>;
+    connectionPage: Snippet<[ConnectionInfo]>;
+    accountPage: Snippet<[AccountInfo, AccountState]>;
   } = $props();
 </script>
 
-<div class="list">
-  <ul aria-label={texts.settings.functions}>
-    {#each plugins as info (info.manifest.plugin.id)}
-      {@const meta = info.manifest.plugin}
-      {@const line = stateLine(stateOf(info))}
-      <FunctionRow
-        name={localized(meta.name, language)}
-        line="{texts.functions.tools(info.manifest.engine?.tools.length ?? 0)} · {line.text}"
-        problem={line.problem}
-        on={onOf(info)}
-        chosen={meta.id === selected}
-        switching={switching(meta.id)}
-        onchoose={() => onchoose(meta.id)}
-        onswitch={(on) => onswitch(info, on)}
-      />
-    {/each}
+<ul aria-label={texts.settings.functions}>
+  {#each plugins as info (info.manifest.plugin.id)}
+    {@const id = info.manifest.plugin.id}
+    {@const line = rowLine(info, stateOf(info), alsoOn(info, plugins, onOf, language), language)}
+    <FunctionRow
+      name={localized(info.manifest.plugin.name, language)}
+      line={line.text}
+      problem={line.problem}
+      on={onOf(info)}
+      open={id === open}
+      reveal={id === reveal}
+      switching={switching(id)}
+      refusal={refusalOf(id)}
+      onchoose={() => ontoggle(id)}
+      onswitch={(on) => onswitch(id, on)}
+    >
+      {@render pluginPage(info)}
+    </FunctionRow>
+  {/each}
+</ul>
+{#if connections.length + accounts.length > 0}
+  <h2 class="text-body weight-semibold">{texts.connections.title}</h2>
+  <ul aria-label={texts.connections.title}>
     {#each connections as info (info.connection.id)}
+      {@const id = info.connection.id}
       {@const line = connectionLine(info.state, info.connection.kind === "local")}
       {@const tools = isConnected(info.state) ? ` · ${texts.functions.tools(connectionTools(info.state).length)}` : ""}
       <FunctionRow
         name={info.connection.name}
-        line="{texts.connections.tag}{tools} · {line.text}"
+        line={line.problem ? `${texts.connections.tag} · ${line.text}` : `${texts.connections.tag}${tools}`}
         problem={line.problem}
-        chosen={info.connection.id === selected}
-        onchoose={() => onchooseconnection(info.connection.id)}
-      />
+        status={line.problem ? null : { text: line.text, ok: isConnected(info.state) }}
+        open={id === open}
+        reveal={id === reveal}
+        onchoose={() => ontoggle(id)}
+      >
+        {@render connectionPage(info)}
+      </FunctionRow>
     {/each}
     {#each accounts as info (accountKey(info))}
       {@const key = accountKey(info)}
-      {@const state = publishedAccounts[key] ?? info.state}
-      {@const line = accountLine(state)}
+      {@const accountState = publishedAccounts[key] ?? info.state}
+      {@const line = accountLine(accountState)}
       <FunctionRow
         name={localized(info.name, language)}
-        line="{texts.connections.accountTag} · {line.text}"
+        line={line.problem ? `${texts.connections.accountTag} · ${line.text}` : texts.connections.accountTag}
         problem={line.problem}
-        chosen={key === selected}
-        onchoose={() => onchooseaccount(info)}
-      />
+        status={line.problem ? null : { text: line.text, ok: accountState.status === "linked" }}
+        open={key === open}
+        onchoose={() => ontoggle(key)}
+      >
+        {@render accountPage(info, accountState)}
+      </FunctionRow>
     {/each}
   </ul>
-  <div class="add">
-    <Button onclick={onadd}>{texts.connections.add}</Button>
-  </div>
+{/if}
+<div class="add">
+  <Button onclick={onadd}>{texts.connections.add}</Button>
+  <p class="count text-caption">{count}</p>
 </div>
 
 <style>
@@ -107,10 +135,23 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
+  }
+
+  h2 {
+    margin: var(--space-24) 0 var(--space-8);
   }
 
   .add {
-    margin-top: var(--space-16);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-8) var(--space-16);
+    margin-top: var(--space-12);
+  }
+
+  .count {
+    margin: 0;
+    color: var(--color-text-muted);
   }
 </style>

@@ -67,9 +67,7 @@ export const pluginTexts = {
       } satisfies Record<PluginPermission, string>,
     },
     tabs: {
-      get label() { return msg("functions-functions-tabs-label"); },
       get tools() { return msg("functions-functions-tabs-tools"); },
-      get settings() { return msg("functions-functions-tabs-settings"); },
     },
     /** Under a tool's name: what it does to the user's data. */
     risks: {

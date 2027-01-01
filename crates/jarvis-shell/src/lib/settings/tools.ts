@@ -1,6 +1,6 @@
 // A plugin's tools in « Fonctions »: what each does (read, change, delete)
-// and its permission (« Toujours », « Demander », « Jamais »), any of the
-// three for any tool. A tool's permission is its rule in
+// and its permission (« Toujours », « Demander », « Jamais »); a tool asked
+// each time offers no « Toujours ». A tool's permission is its rule in
 // `permission.settings` (ADR-0239); without one the tool keeps its default,
 // « Demander » when its effect asks, else « Toujours », as the core's gate
 // does. Pure: the page sends what these return with
@@ -17,6 +17,14 @@ import { toolLabel } from "../tool-label";
 
 /** The levels, in the order the page offers them. */
 export const LEVELS: readonly ToolLevel[] = ["always", "ask", "never"];
+
+/**
+ * The levels the page offers for `policy`: a tool the core asks each time
+ * cannot be set to « Toujours ».
+ */
+export function offeredLevels(policy: ToolPolicy): readonly ToolLevel[] {
+  return policy.effect.ask === "each-time" ? LEVELS.filter((one) => one !== "always") : LEVELS;
+}
 
 /** What the tool does to the data: it only reads, deletes, or changes something. */
 export function risk(policy: ToolPolicy): ToolRisk {

@@ -10,7 +10,6 @@ import Switch from "./Switch.svelte";
 import TextArea from "./TextArea.svelte";
 import TextField from "./TextField.svelte";
 import RowFixture from "./test/RowFixture.svelte";
-import functionRow from "../settings/FunctionRow.svelte?raw";
 import restartRow from "../settings/RestartJourneyRow.svelte?raw";
 import shortcutRow from "../settings/ShortcutCard.svelte?raw";
 import toolList from "../settings/ToolList.svelte?raw";
@@ -181,11 +180,6 @@ describe("Row in a narrow window", () => {
     expect(row).not.toContain("min-width: min-content");
     expect(shortcutRow).toMatch(/\.waiting \{\s*flex-wrap: wrap;/);
     expect(toolList).toMatch(/li\.tool > \.end\) \{\s*flex-shrink: 0;\s*max-width: none;/);
-  });
-
-  it("keeps a function's line clickable to its edges, and dim when it is off", () => {
-    expect(functionRow).toMatch(/\.choose\) \{\s*min-height: var\(--target-min\);\s*padding: var\(--space-12\);/);
-    expect(functionRow).toMatch(/\.off \.help:not\(\[data-tone="error"\]\)\) \{\s*color: var\(--color-text-muted\);/);
   });
 
   it("gives the restart demo the row it scrolls to", () => {

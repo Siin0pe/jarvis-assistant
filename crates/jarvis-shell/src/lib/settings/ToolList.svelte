@@ -2,8 +2,8 @@
   // A function's tools: each by its name, what it does to the user's data
   // under it (amber when it changes or deletes), and its permission on the
   // right. A choice is sent at once; the buttons show what the core holds,
-  // the held one in the theme's accent. The three choices are offered for
-  // every tool (ADR-0239).
+  // the held one in the theme's accent. A tool asked each time offers no
+  // « Toujours » (ADR-0239).
   import type { PermissionSettings } from "../protocol/PermissionSettings";
   import type { ToolPolicy } from "../protocol/ToolPolicy";
   import { texts } from "../texts";
@@ -12,7 +12,7 @@
   import Row from "../ui/Row.svelte";
   import Segmented from "../ui/Segmented.svelte";
   import Message from "../ui/Message.svelte";
-  import { LEVELS, toolLines } from "./tools";
+  import { offeredLevels, toolLines } from "./tools";
 
   let {
     tools,
@@ -58,7 +58,7 @@
       >
         {#snippet actions()}
           <Segmented
-            options={LEVELS.map((wanted) => ({ value: wanted, label: texts.functions.levels[wanted] }))}
+            options={offeredLevels(line.policy).map((wanted) => ({ value: wanted, label: texts.functions.levels[wanted] }))}
             value={line.level}
             disabled={busy}
             onchoose={(wanted) => onlevel(line.policy, wanted)}
@@ -91,7 +91,6 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
   /* The three choices cannot shrink: they narrow the title, never cover it. */

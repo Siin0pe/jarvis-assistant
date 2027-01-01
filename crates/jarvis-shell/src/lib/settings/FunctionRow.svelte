@@ -1,83 +1,103 @@
 <script lang="ts">
-  // One line of the list in « Fonctions »: the
-  // name and « N outils · activée » open the function's page, and its
-  // switch sits on the right. A connection's line has no switch: it is
-  // connected from its page. The chosen line is filled.
+  // One line of « Fonctions »: the name, opening under the line what it names,
+  // and what it says of itself; on the right its switch, or a connection's
+  // state. A line a link names is scrolled to.
+  import type { Snippet } from "svelte";
   import CoreSwitch from "../ui/CoreSwitch.svelte";
+  import Message from "../ui/Message.svelte";
   import Row from "../ui/Row.svelte";
+  import { texts } from "../texts";
 
   let {
     name,
     line,
     problem = false,
     on = null,
-    chosen,
+    status = null,
+    refusal,
+    open,
+    reveal = false,
     switching = false,
     onchoose,
     onswitch,
+    children,
   }: {
     name: string;
-    /** Under the name: its tools and its state. */
+    /** Under the name. */
     line: string;
-    /** The state is a problem. */
+    /** The line says a problem. */
     problem?: boolean;
     /** The switch's position, as the core says it; `null` draws no switch. */
     on?: boolean | null;
-    /** Its page is the one shown. */
-    chosen: boolean;
+    /** In the switch's place: a connection's state. */
+    status?: { text: string; ok: boolean } | null;
+    /** Why the last move of the switch was refused. */
+    refusal?: string | null;
+    /** What it names shows under it. */
+    open: boolean;
+    /** A link names this line: it is scrolled to. */
+    reveal?: boolean;
     /** A move is on its way to the core. */
     switching?: boolean;
     onchoose: () => void;
     /** The user moved the switch to `on`. */
     onswitch?: (on: boolean) => void;
+    children: Snippet;
   } = $props();
+
+  let element: HTMLLIElement | undefined = $state();
+  const id = $props.id();
+
+  $effect(() => {
+    if (reveal) element?.scrollIntoView({ block: "start" });
+  });
 </script>
 
 {#snippet toggle()}
-  <CoreSwitch checked={on ?? false} label={name} pending={switching} onchange={(wanted) => onswitch?.(wanted)} />
+  <CoreSwitch
+    checked={on ?? false}
+    label={texts.functions.enable(name)}
+    pending={switching}
+    onchange={(wanted) => onswitch?.(wanted)}
+  />
 {/snippet}
 
-<Row
-  as="li"
-  class={["function-row", "item", { chosen, off: on === false }]}
-  title={name}
-  help={line}
-  tone={problem ? "problem" : null}
-  current={chosen}
-  {onchoose}
-  control={on === null ? undefined : toggle}
-/>
+{#snippet holds()}
+  {#if status !== null}
+    <Message as="span" tone={status.ok ? "ok" : "neutral"}>{status.text}</Message>
+  {/if}
+{/snippet}
+
+<li class={["item", { off: on === false }]} bind:this={element}>
+  <Row
+    class="function-row"
+    title={name}
+    help={line}
+    tone={problem ? "problem" : null}
+    status={refusal === undefined ? undefined : (refusal ?? "")}
+    problem={Boolean(refusal)}
+    expanded={open}
+    controls="{id}-pane"
+    {onchoose}
+    control={on === null ? undefined : toggle}
+    actions={status === null ? undefined : holds}
+  />
+  {#if open}
+    <div class="pane" id="{id}-pane">{@render children()}</div>
+  {/if}
+</li>
 
 <style>
-  /* Over the row's own padding and ground: the chosen line is filled, and
-     its button reaches the line's edges. */
-  :global(li.row.function-row) {
-    padding: 0 var(--space-12) 0 0;
+  .item {
+    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
-  :global(li.row.function-row .choose) {
-    min-height: var(--target-min);
-    padding: var(--space-12);
+  /* The line's hairline is the item's, under what it opens. */
+  .item > :global(.function-row) {
+    border-bottom: 0;
   }
 
-  :global(li.row.function-row .choose:focus-visible) {
-    outline-offset: calc(-1 * var(--focus-offset));
-  }
-
-  :global(li.row.function-row .help:not([data-tone="error"])) {
-    color: var(--color-text-soft);
-  }
-
-  /* A function switched off reads quieter than one that is on. */
-  :global(li.row.function-row.off .help:not([data-tone="error"])) {
-    color: var(--color-text-muted);
-  }
-
-  :global(li.row.function-row:hover) {
-    background: var(--color-accent-fill);
-  }
-
-  :global(li.row.function-row.chosen) {
-    background: var(--color-surface-raised);
+  .pane {
+    padding: 0 0 var(--space-12) var(--space-24);
   }
 </style>

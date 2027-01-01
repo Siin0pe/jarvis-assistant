@@ -554,7 +554,7 @@ describe("the window that adds a connection", () => {
     button(dialog(), "Voir sa page").click();
     flushSync();
     expect(root.querySelector("dialog")).toBeNull();
-    expect(find(root, ".card h3").textContent).toBe("Mon courrier");
+    expect(find(root, ".card").getAttribute("aria-label")).toBe("Mon courrier");
   });
 
   it("shows the same screen when the core says the address is already added", async () => {
@@ -571,7 +571,7 @@ describe("the window that adds a connection", () => {
     expect(dialog().textContent).toContain("Gmail de Jarvis");
     button(dialog(), "Voir sa page").click();
     await settle();
-    expect(find(root, ".card h3").textContent).toBe("Gmail de Jarvis");
+    expect(find(root, ".card").getAttribute("aria-label")).toBe("Gmail de Jarvis");
   });
 
   it.each<[ConnectionFailure, string]>([
@@ -668,7 +668,7 @@ describe("the window that adds a connection", () => {
     await press(dialog(), "Enter");
     await press(dialog(), "Enter");
     expect(root.querySelector("dialog")).toBeNull();
-    expect(find(root, ".card h3").textContent).toBe("Mon courrier");
+    expect(find(root, ".card").getAttribute("aria-label")).toBe("Mon courrier");
   });
 
   it("closes from its first screen with « Fermer »", async () => {

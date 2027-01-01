@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { setLanguage } from "../language.svelte";
 import type { PluginInfo } from "../protocol/PluginInfo";
 import type { PluginMeta } from "../protocol/PluginMeta";
-import { accesses, alsoOn, isOn, isUsable, pluginRefusal, stateLine } from "./functions";
+import { accesses, alsoOn, isOn, isUsable, pluginRefusal, rowLine, stateLine } from "./functions";
 
 const meta = (permissions: PluginMeta["permissions"], hosts: string[] = []): PluginMeta => ({
   id: "jarvis.x",
@@ -95,6 +95,35 @@ describe("plugin state", () => {
     expect(pluginRefusal({ code: "plugin_requirement_cycle", pluginId: "jarvis.study" })).toBe(
       "Cette fonction ne peut pas démarrer : elle dépend d'elle-même.",
     );
+  });
+});
+
+describe("a function's line", () => {
+  const info = (tools: number): PluginInfo => ({
+    manifest: {
+      plugin: { ...meta([]), description: { en: "Reads the weather." } },
+      engine: { mcp: [], skills: null, tools: Array.from({ length: tools }, () => null as never) },
+      front: null,
+      settings: [],
+    },
+    state: { status: "running" },
+  });
+
+  it("reads its number of tools, or what it does when it has none", () => {
+    expect(rowLine(info(2), { status: "running" }, [])).toEqual({ text: "2 outils", problem: false });
+    expect(rowLine(info(0), { status: "disabled" }, [])).toEqual({ text: "Reads the weather.", problem: false });
+  });
+
+  it("adds a problem, a start under way, and what turning it on turns on too", () => {
+    expect(rowLine(info(1), { status: "starting" }, [])).toEqual({ text: "1 outil · démarrage…", problem: false });
+    expect(rowLine(info(1), { status: "needs_settings" }, [])).toEqual({
+      text: "1 outil · activée, à configurer",
+      problem: true,
+    });
+    expect(rowLine(info(1), { status: "disabled" }, ["Bureautique"])).toEqual({
+      text: "1 outil · Active aussi : Bureautique",
+      problem: false,
+    });
   });
 });
 
