@@ -41,7 +41,7 @@ fn tool_policy(
         name: name.to_owned(),
         effect,
         confirm_when: None,
-        shallow: name == "files.list",
+        shallow: matches!(name, "files.list" | "files.search"),
         summary: Some(Localized::en_fr(summary.0, summary.1)),
         paths: paths.iter().map(|p| (*p).to_owned()).collect(),
         path_lookup: None,

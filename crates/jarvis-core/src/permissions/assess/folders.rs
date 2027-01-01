@@ -87,8 +87,9 @@ pub(super) enum Place {
     },
     /// In a protected folder: asked.
     Protected,
-    /// A change to, or a walk through, a folder that holds a protected one:
-    /// asked, and the card names it ([`Folders::held_protected`]).
+    /// A change to a folder that holds a protected one, or a read of it that
+    /// is not shallow: asked, and the card names it
+    /// ([`Folders::held_protected`]).
     HoldsProtected,
     /// Anywhere else.
     Elsewhere,
@@ -157,7 +158,8 @@ impl<'a> Folders<'a> {
 
 impl Folders<'_> {
     /// The protected folders `path` holds, as the card says them: what a
-    /// change to `path` takes along, or a walk through it could return.
+    /// change to `path` takes along, or a read that is not shallow could
+    /// return.
     pub(super) fn held_protected(&self, path: &Path) -> Vec<&str> {
         let names = names(path);
         self.asked()

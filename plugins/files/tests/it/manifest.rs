@@ -6,7 +6,7 @@ use jarvis_protocol::{PluginManifest, ToolAsk};
 const MANIFEST: &str = include_str!("../../jarvis-plugin.toml");
 
 #[test]
-fn every_path_is_declared_and_only_one_level_tools_are_read_only() {
+fn every_path_is_declared_and_only_names_only_tools_are_shallow() {
     let manifest = PluginManifest::from_toml(MANIFEST).expect("a valid manifest");
     assert!(!manifest.plugin.default_enabled);
     let engine = manifest.engine.expect("an engine surface");
@@ -22,8 +22,7 @@ fn every_path_is_declared_and_only_one_level_tools_are_read_only() {
         tools,
         [
             ("files.list", true, vec!["/path"]),
-            // It goes down into folders: read, but judged on what it may
-            // walk as a change (ADR-0240).
+            // It goes down into folders, and gives names only (ADR-0240).
             ("files.search", true, vec!["/path"]),
             ("files.read", true, vec!["/path"]),
             ("files.write", false, vec!["/path"]),

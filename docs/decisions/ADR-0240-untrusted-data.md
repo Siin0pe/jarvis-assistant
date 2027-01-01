@@ -2,7 +2,7 @@
 
 ## Decision
 
-Text from a file, the web, an account or a window is marked as outside text for the turn, and the card names its source: a text cannot hide that warning. A path is resolved, then judged, and the tool receives the judged path. A parent folder is judged as the protected folder it holds. Jarvis's own folders (data, installation, models) are refused to every tool, without asking, as are the folders you forbid.
+Text from a file, the web, an account or a window is marked as outside text for the turn, and the card names its source: a text cannot hide that warning. A path is resolved, then judged, and the tool receives the judged path. A parent folder is judged as the protected folder it holds. Jarvis's own folders (data, installation, models) are refused to every tool, without asking, as are the folders you forbid. A tool that gives names only may list or search from above these folders.
 
 ## Why
 
@@ -19,5 +19,4 @@ A trapped document must not act or rewrite Jarvis.
 - A formula can reach the network: asked each time, refused as a plain value.
 - After outside text, a closed card's calls are not given back.
 - Relative paths with « .. » or links are refused; archive parts are bounded, XML entities never read.
-- Only names are listed or searched from above a guarded folder.
 - Changing what runs by itself at startup is always asked.
