@@ -4,16 +4,14 @@ use std::fs::File;
 use std::io::BufReader;
 use std::path::PathBuf;
 
-use calamine::{Data, ExcelDateTime, Range, Reader as _, SheetType, Xlsx};
+use calamine::{Data, Range, Reader as _, SheetType, Xlsx};
 
 use jarvis_ooxml::package::Package;
+use jarvis_ooxml::sheet::cell_text;
 
 use super::book::Book;
 use crate::error::OfficeError;
 use crate::excel::{Area, Cell, Position, Sheet};
-
-/// The seconds of a day: a spreadsheet counts its times in days.
-const DAY: f64 = 86_400.0;
 
 /// Every sheet's summary, or the cells of one range.
 ///
@@ -109,7 +107,7 @@ fn cells(values: &Range<Data>, formulas: Option<&Range<String>>, range: Area) ->
                 .filter(|formula| !formula.is_empty());
             let text = match (formula, values.get_value(at)) {
                 (Some(formula), _) => format!("={formula} (not computed yet)"),
-                (None, Some(value)) => text(value),
+                (None, Some(value)) => cell_text(value),
                 (None, None) => continue,
             };
             if !text.is_empty() {
@@ -121,43 +119,4 @@ fn cells(values: &Range<Data>, formulas: Option<&Range<String>>, range: Area) ->
         }
     }
     found
-}
-
-fn text(value: &Data) -> String {
-    match value {
-        Data::Int(number) => number.to_string(),
-        Data::Float(number) => number.to_string(),
-        Data::String(text) | Data::DateTimeIso(text) | Data::DurationIso(text) => text.clone(),
-        Data::Bool(true) => "TRUE".to_owned(),
-        Data::Bool(false) => "FALSE".to_owned(),
-        Data::DateTime(moment) => moment_text(moment),
-        Data::Error(error) => error.to_string(),
-        Data::Empty => String::new(),
-    }
-}
-
-/// A date, a time or a duration, in ISO order whatever the cell's format.
-fn moment_text(moment: &ExcelDateTime) -> String {
-    let days = moment.as_f64();
-    if moment.is_duration() {
-        let seconds = (days * DAY).round();
-        let sign = if seconds < 0.0 { "-" } else { "" };
-        let seconds = seconds.abs();
-        let (hours, rest) = ((seconds / 3_600.0).floor(), seconds % 3_600.0);
-        return format!(
-            "{sign}{hours}:{:02}:{:02}",
-            (rest / 60.0).floor(),
-            rest % 60.0
-        );
-    }
-    let (year, month, day, hour, minute, second, _) = moment.to_ymd_hms_milli();
-    if days < 1.0 {
-        return format!("{hour:02}:{minute:02}:{second:02}");
-    }
-    let date = format!("{year:04}-{month:02}-{day:02}");
-    if (hour, minute, second) == (0, 0, 0) {
-        date
-    } else {
-        format!("{date} {hour:02}:{minute:02}:{second:02}")
-    }
 }

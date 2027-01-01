@@ -116,3 +116,28 @@ fn a_read_only_file_is_not_replaced() {
     permissions.set_readonly(false);
     fs::set_permissions(&path, permissions).expect("the file is released");
 }
+
+#[test]
+fn parts_past_their_total_are_refused_and_bytes_held_are_not_written() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path =
+        fixture::write(dir.path(), &fixture::document("<w:p/>")).expect("the fixture is written");
+    let held = Package::from_bytes(
+        path.clone(),
+        fs::read(&path).expect("the file reads").into(),
+    );
+    let error = held
+        .check_parts::<Error>(1, || Ok(()))
+        .expect_err("past the total");
+    assert!(
+        matches!(&error, Error::Document { reason, .. } if reason.starts_with("its parts hold")),
+        "{error:?}"
+    );
+    held.check_parts::<Error>(u64::MAX, || Ok(()))
+        .expect("within the total");
+    let error = held.replace_part(PART, b"<x/>").expect_err("read only");
+    assert!(
+        matches!(&error, Error::Document { reason, .. } if reason.contains("held in memory")),
+        "{error:?}"
+    );
+}

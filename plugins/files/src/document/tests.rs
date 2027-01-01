@@ -1,0 +1,325 @@
+//! One test per format, through `files.read`'s own function.
+
+use std::fs::{self, File};
+use std::io::{Cursor, Write as _};
+use std::path::{Path, PathBuf};
+
+use lopdf::content::{Content as Operations, Operation};
+use lopdf::{Object, Stream, dictionary};
+use rust_xlsxwriter::{Formula, Workbook};
+use tokio_util::sync::CancellationToken;
+use zip::ZipWriter;
+use zip::write::SimpleFileOptions;
+
+use super::{Document, text};
+use crate::error::FilesError;
+use crate::look::{Content, read};
+
+/// What `files.read` gives for the file at `path`.
+fn read_text(path: &Path) -> String {
+    let read = read(&path.to_string_lossy(), &CancellationToken::new()).expect("read");
+    let Content::Text(text) = read else {
+        panic!("a text, not {read:?}");
+    };
+    text
+}
+
+/// A ZIP package of `parts`, written as `name` in `folder`.
+fn package(folder: &Path, name: &str, parts: &[(&str, &str)]) -> PathBuf {
+    let path = folder.join(name);
+    let mut writer = ZipWriter::new(File::create(&path).expect("created"));
+    for (part, content) in parts {
+        writer
+            .start_file(*part, SimpleFileOptions::default())
+            .expect("a part");
+        writer.write_all(content.as_bytes()).expect("written");
+    }
+    writer.finish().expect("closed");
+    path
+}
+
+#[test]
+fn a_pdf_is_read_page_by_page_and_a_page_without_text_is_said() {
+    let mut document = lopdf::Document::with_version("1.5");
+    let pages_id = document.new_object_id();
+    let font_id = document.add_object(dictionary! {
+        "Type" => "Font",
+        "Subtype" => "Type1",
+        "BaseFont" => "Helvetica",
+    });
+    let mut kids: Vec<Object> = Vec::new();
+    for words in [Some("Invoice"), None] {
+        let operations = words.map_or_else(Vec::new, |words| {
+            vec![
+                Operation::new("BT", vec![]),
+                Operation::new("Tf", vec!["F1".into(), 12.into()]),
+                Operation::new("Td", vec![72.into(), 720.into()]),
+                Operation::new("Tj", vec![Object::string_literal(words)]),
+                Operation::new("ET", vec![]),
+            ]
+        });
+        let content = Operations { operations };
+        let content_id = document.add_object(Stream::new(
+            dictionary! {},
+            content.encode().expect("encoded"),
+        ));
+        let page = document.add_object(dictionary! {
+            "Type" => "Page",
+            "Parent" => pages_id,
+            "Contents" => content_id,
+        });
+        kids.push(page.into());
+    }
+    let pages = dictionary! {
+        "Type" => "Pages",
+        "Kids" => kids,
+        "Count" => 2,
+        "Resources" => dictionary! { "Font" => dictionary! { "F1" => font_id } },
+        "MediaBox" => vec![0.into(), 0.into(), 595.into(), 842.into()],
+    };
+    document.objects.insert(pages_id, Object::Dictionary(pages));
+    let catalog = document.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+    document.trailer.set("Root", catalog);
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("bill.PDF");
+    document.save(&path).expect("saved");
+
+    let text = read_text(&path);
+    assert!(text.starts_with("[Page 1]\nInvoice"), "{text}");
+    assert!(
+        text.contains("[Page 2]\n[no text on this page: it may be a picture]"),
+        "{text}"
+    );
+
+    // The same file, said encrypted: one refusal, not one note per page.
+    let lock = document.add_object(dictionary! { "Filter" => "Standard" });
+    document.trailer.set("Encrypt", lock);
+    document.save(&path).expect("saved");
+    let refused = read(&path.to_string_lossy(), &CancellationToken::new());
+    assert!(
+        matches!(&refused, Err(FilesError::Document { reason, .. }) if reason == "it is encrypted"),
+        "{refused:?}"
+    );
+}
+
+#[test]
+fn a_word_document_gives_its_text() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let body = "<w:p><w:r><w:t>Bonjour à tous</w:t></w:r></w:p>";
+    let path = jarvis_ooxml::fixture::write(dir.path(), &jarvis_ooxml::fixture::document(body))
+        .expect("written");
+    assert_eq!(read_text(&path), "[Page 1]\nBonjour à tous\n");
+}
+
+#[test]
+fn a_presentation_gives_its_slides() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = package(
+        dir.path(),
+        "talk.pptx",
+        &[
+            (
+                "ppt/presentation.xml",
+                r#"<p:presentation xmlns:p="p" xmlns:r="r"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst></p:presentation>"#,
+            ),
+            (
+                "ppt/_rels/presentation.xml.rels",
+                r#"<Relationships><Relationship Id="rId1" Type="slide" Target="slides/slide1.xml"/></Relationships>"#,
+            ),
+            (
+                "ppt/slides/slide1.xml",
+                r#"<p:sld xmlns:p="p" xmlns:a="a"><a:p><a:r><a:t>Le plan</a:t></a:r></a:p></p:sld>"#,
+            ),
+        ],
+    );
+    assert_eq!(read_text(&path), "[Slide 1]\nLe plan\n");
+}
+
+#[test]
+fn a_workbook_gives_a_formula_with_no_saved_result_as_written() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("budget.xlsx");
+    let mut workbook = Workbook::new();
+    let sheet = workbook.add_worksheet();
+    // No saved result: the library writes « 0 » otherwise.
+    sheet.set_formula_result_default("");
+    sheet.write(0, 0, "Loyer").expect("written");
+    sheet.write(0, 1, 700).expect("written");
+    sheet.write(2, 0, "Total").expect("written");
+    sheet
+        .write_formula(2, 1, Formula::new("=SUM(B1:B2)"))
+        .expect("written");
+    // Alone in its row: no value puts it in the range of the values.
+    sheet
+        .write_formula(3, 3, Formula::new("=B3*2"))
+        .expect("written");
+    workbook.save(&path).expect("saved");
+
+    assert_eq!(
+        read_text(&path),
+        "[Sheet \"Sheet1\"]\n1: Loyer\t700\n\
+         3: Total\t=SUM(B1:B2) (not computed yet)\n\
+         4: \t\t\t=B3*2 (not computed yet)\n"
+    );
+}
+
+#[test]
+fn a_saved_result_that_may_be_old_is_not_given_as_the_total() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = package(
+        dir.path(),
+        "old.xlsx",
+        &[
+            (
+                "[Content_Types].xml",
+                r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>"#,
+            ),
+            (
+                "_rels/.rels",
+                r#"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#,
+            ),
+            (
+                "xl/workbook.xml",
+                r#"<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets><calcPr fullCalcOnLoad="1"/></workbook>"#,
+            ),
+            (
+                "xl/_rels/workbook.xml.rels",
+                r#"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#,
+            ),
+            (
+                "xl/worksheets/sheet1.xml",
+                r#"<worksheet><sheetData><row r="1"><c r="A1"><f>1+1</f><v>9</v></c></row></sheetData></worksheet>"#,
+            ),
+        ],
+    );
+    assert_eq!(
+        read_text(&path),
+        "[Sheet \"S\"]\n1: =1+1 (not computed yet)\n"
+    );
+}
+
+#[test]
+fn an_open_document_spreadsheet_is_read() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = package(
+        dir.path(),
+        "notes.ods",
+        &[
+            ("mimetype", "application/vnd.oasis.opendocument.spreadsheet"),
+            ("META-INF/manifest.xml", "<manifest:manifest/>"),
+            (
+                "content.xml",
+                r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:spreadsheet><table:table table:name="Notes"><table:table-row><table:table-cell office:value-type="string"><text:p>Maths</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="15"><text:p>15</text:p></table:table-cell><table:table-cell table:formula="of:=[.B1]*2"/></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>"#,
+            ),
+        ],
+    );
+    assert_eq!(
+        read_text(&path),
+        "[Sheet \"Notes\"]\n1: Maths\t15\t=[.B1]*2 (not computed yet)\n"
+    );
+}
+
+/// One record of the old binary workbook (BIFF8).
+fn record(stream: &mut Vec<u8>, kind: u16, data: &[u8]) {
+    stream.extend(kind.to_le_bytes());
+    stream.extend(u16::try_from(data.len()).expect("small").to_le_bytes());
+    stream.extend(data);
+}
+
+/// The first record of a part of the workbook: the globals or a sheet.
+fn start(stream: &mut Vec<u8>, part: u16) {
+    let mut data = Vec::new();
+    data.extend(0x0600_u16.to_le_bytes());
+    data.extend(part.to_le_bytes());
+    data.extend([0; 12]);
+    record(stream, 0x0809, &data);
+}
+
+#[test]
+fn an_old_excel_workbook_is_read() {
+    let mut stream = Vec::new();
+    start(&mut stream, 0x0005);
+    // Where the sheet starts: after this record (13 bytes) and the end of
+    // the globals (4).
+    let sheet_at = u32::try_from(stream.len() + 13 + 4).expect("small");
+    let mut named = sheet_at.to_le_bytes().to_vec();
+    named.extend([0, 0, 1, 0, b'S']);
+    record(&mut stream, 0x0085, &named);
+    record(&mut stream, 0x000A, &[]);
+    start(&mut stream, 0x0010);
+    let mut number = vec![0; 6];
+    number.extend(42.5_f64.to_le_bytes());
+    record(&mut stream, 0x0203, &number);
+    record(&mut stream, 0x000A, &[]);
+    let mut file = cfb::CompoundFile::create(Cursor::new(Vec::new())).expect("a file");
+    file.create_stream("/Workbook")
+        .expect("a stream")
+        .write_all(&stream)
+        .expect("written");
+    file.flush().expect("flushed");
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("old.xls");
+    fs::write(&path, file.into_inner().into_inner()).expect("written");
+
+    assert_eq!(read_text(&path), "[Sheet \"S\"]\n1: 42.5\n");
+}
+
+#[test]
+fn a_csv_that_is_not_utf_8_keeps_its_accents() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("liste.csv");
+    // « é;è » as Windows-1252 writes it.
+    fs::write(&path, b"\xe9;\xe8\n").expect("written");
+    assert_eq!(read_text(&path), "é;è\n");
+    // The same bytes under a name that says nothing of them.
+    let other = dir.path().join("liste.txt");
+    fs::write(&other, b"\xe9;\xe8\n").expect("written");
+    let refused = read(&other.to_string_lossy(), &CancellationToken::new());
+    assert!(
+        matches!(refused, Err(FilesError::NotText(_))),
+        "{refused:?}"
+    );
+}
+
+#[test]
+fn a_long_document_stops_at_its_limit_and_says_so_and_a_cancelled_read_stops() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let body = "<w:p><w:r><w:t>ééééééééééééééé</w:t></w:r></w:p>";
+    let path = jarvis_ooxml::fixture::write(dir.path(), &jarvis_ooxml::fixture::document(body))
+        .expect("written");
+    let cancel = CancellationToken::new();
+    // 16 falls inside a letter of two bytes.
+    let bytes = fs::read(&path).expect("read");
+    let cut = text(Document::Word, &path, bytes.clone(), 16, &cancel).expect("read");
+    assert_eq!(
+        cut,
+        "[Page 1]\nééé\n[the text stops here: only its first 16 B are given]"
+    );
+    cancel.cancel();
+    let cancelled = text(Document::Word, &path, bytes, 1024, &cancel);
+    assert!(
+        matches!(cancelled, Err(FilesError::Cancelled)),
+        "{cancelled:?}"
+    );
+}
+
+#[test]
+fn a_part_too_large_is_refused_whatever_its_name_and_what_stands_before_the_archive() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let large = "a".repeat(usize::try_from(jarvis_ooxml::MAX_PART_BYTES).expect("small") + 1);
+    let path = package(
+        dir.path(),
+        "bomb.xlsx",
+        &[("xl/worksheets/sheet1.dat", &large)],
+    );
+    let mut bytes = vec![0];
+    bytes.extend(fs::read(&path).expect("read"));
+    fs::write(&path, bytes).expect("written");
+    let refused = read(&path.to_string_lossy(), &CancellationToken::new())
+        .expect_err("refused")
+        .to_string();
+    assert!(
+        refused.contains("a part holds more than 64 MiB"),
+        "{refused}"
+    );
+}

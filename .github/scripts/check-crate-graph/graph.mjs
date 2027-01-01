@@ -59,6 +59,7 @@ export const ALLOWED = [
   { from: "jarvis-screen", to: "jarvis-desktop", reason: "the open windows, to look past Jarvis's own when it hides the screen (ADR-0235)" },
   { from: "jarvis-office", to: "jarvis-ooxml", reason: "reads and writes the closed files of Word, PowerPoint and Excel" },
   { from: "jarvis-study", to: "jarvis-ooxml", reason: "reads a course's .docx and .pptx" },
+  { from: "jarvis-files", to: "jarvis-ooxml", reason: "`files.read` reads .docx and .pptx and writes a spreadsheet cell as text" },
   { from: "jarvis-files", to: "jarvis-plugin-kit", reason: "atomic write of its journal, data folder and stdio start" },
   { from: "jarvis-mail-templates", to: "jarvis-plugin-kit", reason: "atomic write of its templates, data folder and stdio start" },
   { from: "jarvis-notes", to: "jarvis-plugin-kit", reason: "atomic write of its notes, data folder and stdio start" },

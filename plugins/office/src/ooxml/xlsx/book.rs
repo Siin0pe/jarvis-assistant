@@ -5,6 +5,7 @@ use quick_xml::escape::unescape;
 
 use jarvis_ooxml::package::Package;
 use jarvis_ooxml::relationships::{relationships, relationships_part};
+use jarvis_ooxml::sheet::awaits_calculation;
 use jarvis_ooxml::xml::{Document, Element, Node};
 
 use super::cell::forget_results;
@@ -60,9 +61,7 @@ impl Book {
     /// Whether the file asks a spreadsheet to compute its formulas when it
     /// opens it: the results it holds may then be old.
     pub(super) fn awaits_calculation(&self) -> bool {
-        self.root()
-            .and_then(|root| root.child("calcPr"))
-            .is_some_and(|calculation| calculation.flag("fullCalcOnLoad"))
+        self.root().is_some_and(awaits_calculation)
     }
 
     /// The part that holds the sheet `name`, compared as Excel does, without

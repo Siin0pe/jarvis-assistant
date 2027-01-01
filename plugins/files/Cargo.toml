@@ -14,6 +14,13 @@ path = "src/main.rs"
 
 [dependencies]
 base64.workspace = true
+# The text of a document `files.read` is given (JAR-483): Word and PowerPoint
+# packages, spreadsheets, PDF page by page, and a CSV that is not UTF-8. Each
+# is already locked for another crate.
+jarvis-ooxml = { workspace = true, features = ["sheets"] }
+calamine.workspace = true
+sillstone-pdf = "0.4.1"
+encoding_rs.workspace = true
 # Tells an image by its first bytes (ADR-0240).
 infer = "0.22.0"
 # Brings an image to a size and a kind the model server reads (ADR-0240). No
@@ -47,7 +54,13 @@ tokio = { workspace = true, features = ["macros", "rt", "sync"] }
 tokio-util.workspace = true
 
 [dev-dependencies]
+jarvis-ooxml = { workspace = true, features = ["test-fixtures"] }
 jarvis-plugins.workspace = true
+# The documents the tests read, built so no binary fixture is committed.
+cfb = "0.17"
+lopdf = { version = "0.48", default-features = false }
+rust_xlsxwriter = "0.107"
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 jarvis-protocol.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 
