@@ -78,7 +78,7 @@ A plugin contributes to up to three surfaces:
 
 | Surface | What it brings | Runs as |
 |---|---|---|
-| Engine | MCP server (tools), Markdown skills, tool policies (neutral effect, shallow reads, summary and receipt in English and French, path arguments) | Child process launched by the plugin host |
+| Engine | MCP server (tools), Markdown skills, tool policies (neutral effect, shallow (names only) reads, summary and receipt in English and French, path arguments) | Child process launched by the plugin host |
 | Front | The plugin's window (`[front.window] page`), opened from its icon in the bar of functions | Page in a sandboxed frame served by the shell |
 | Settings | Typed settings filled in the HUD (`plugin.settings`, `plugin.configure`) | Passed to the MCP servers as `JARVIS_SETTING_<KEY>`; secrets in the system credential store |
 

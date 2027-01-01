@@ -99,8 +99,8 @@ fn judge_paths<'a>(
     // The protected folders a path takes along or could return, for the card.
     let mut held: Vec<String> = Vec::new();
     // A tool that reads is judged as a change on a parent folder unless it
-    // says it stays at the folder's own level: one that walks the tree
-    // could return what a guarded folder holds (ADR-0240).
+    // says it gives names only: any other could return what a guarded folder
+    // holds (ADR-0240).
     let changes = !policy.shallow;
     for pointer in &policy.paths {
         // A path the gate did not see is never allowed: a tool could fall

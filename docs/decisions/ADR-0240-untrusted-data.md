@@ -19,5 +19,5 @@ A trapped document must not act or rewrite Jarvis.
 - A formula can reach the network: asked each time, refused as a plain value.
 - After outside text, a closed card's calls are not given back.
 - Relative paths with « .. » or links are refused; archive parts are bounded, XML entities never read.
-- A listing in depth over a protected folder is asked or refused.
+- Only names are listed or searched from above a guarded folder.
 - Changing what runs by itself at startup is always asked.

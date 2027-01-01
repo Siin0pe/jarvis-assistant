@@ -19,8 +19,8 @@ use crate::tool::{Localized, ToolLabel};
 pub struct ToolRules {
     /// What the tool does, in neutral terms (declared in the manifest).
     pub effect: ToolEffect,
-    /// It reads one level only, the path it is given and what is directly in
-    /// it (`ToolPolicy::shallow`), for a read.
+    /// It gives names only, never what a file holds (`ToolPolicy::shallow`),
+    /// for a read.
     pub shallow: bool,
     /// The sentence said as a slow read starts (ADR-0239).
     pub slow: Option<Localized>,
@@ -70,7 +70,7 @@ impl ToolRules {
         !self.effect.changes
     }
 
-    /// Whether the tool reads one level only.
+    /// Whether the tool gives names only.
     #[must_use]
     pub const fn shallow(&self) -> bool {
         self.shallow

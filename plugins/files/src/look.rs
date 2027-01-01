@@ -177,6 +177,19 @@ mod tests {
     }
 
     #[test]
+    fn a_search_gives_names_never_what_a_file_holds() {
+        let dir = tempfile::tempdir().expect("a folder");
+        fs::create_dir(dir.path().join(".ssh")).expect("created");
+        let key = dir.path().join(".ssh").join("id_key");
+        fs::write(&key, "hunter2").expect("written");
+        let root = dir.path().to_string_lossy();
+        let by_name = search(&root, "id_key", &CancellationToken::new()).expect("searched");
+        assert_eq!(by_name, key.to_string_lossy());
+        let by_content = search(&root, "hunter2", &CancellationToken::new()).expect("searched");
+        assert_eq!(by_content, "Nothing found.");
+    }
+
+    #[test]
     fn a_search_past_the_result_limit_stops_and_says_so() {
         let dir = tempfile::tempdir().expect("a folder");
         for index in 0..=SEARCH_MAX_RESULTS {

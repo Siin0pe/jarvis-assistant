@@ -438,6 +438,22 @@ fn a_read_that_may_walk_a_parent_of_a_protected_folder_is_asked_whatever_its_per
 }
 
 #[test]
+fn a_shallow_read_inside_a_guarded_folder_is_still_asked_or_refused() {
+    let off = settings(&[]);
+    let protected = [PathBuf::from("/home/me/.ssh")];
+    assert_asked(assess_in(
+        read("/home/me/.ssh"),
+        &reads_policy(true),
+        &off,
+        &protected,
+        &Paths,
+    ));
+    let assessed = assess_in(read("/data/jarvis"), &reads_policy(true), &off, &[], &Paths);
+    let reason = refusal_of(assessed);
+    assert!(reason.contains("Jarvis's data folder"), "{reason}");
+}
+
+#[test]
 fn a_shallow_read_of_a_parent_folder_is_not_judged() {
     let off = settings(&[]);
     let protected = [PathBuf::from("/home/me/.ssh")];
