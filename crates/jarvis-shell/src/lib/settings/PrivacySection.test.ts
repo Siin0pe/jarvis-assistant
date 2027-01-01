@@ -189,6 +189,25 @@ describe("PrivacySection", () => {
     expect(deletion.closest(".row")?.querySelector("[role=status]")?.textContent).not.toBe("");
   });
 
+  it("says a refused removal or addition on its own line", async () => {
+    const refused: CommandOutcome = { status: "rejected", error: { code: "unavailable", command: "permission.update" } };
+    const { send } = permissionCore([refused, refused]);
+    const root = permissionMount(send);
+    await settle();
+    const status = (line: Element | null) => line?.querySelector("[role=status]")?.textContent?.trim() ?? "";
+
+    labelled(root, "Retirer /home/lea/Banque").click();
+    await settle();
+    const removal = labelled(root, "Retirer /home/lea/Banque").closest(".row");
+    expect(status(removal)).not.toBe("");
+
+    type(root, "/home/lea/Photos");
+    find<HTMLButtonElement>(root, "form button[type=submit]").click();
+    await settle();
+    expect(status(root.querySelector("form"))).not.toBe("");
+    expect(status(removal)).toBe("");
+  });
+
   it("shows the forbidden folders, Jarvis's data folder and the protected ones", async () => {
     const root = permissionMount(permissionCore([]).send);
     await settle();

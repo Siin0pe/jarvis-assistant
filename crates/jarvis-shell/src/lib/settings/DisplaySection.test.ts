@@ -412,6 +412,18 @@ describe("« Affichage »", () => {
   });
 });
 
+describe("the language of the icons' sides", () => {
+  it("follows a change while the section is open", async () => {
+    const { root } = await open();
+    const buttons = () => [...root.querySelectorAll("button")].map((button) => button.textContent?.trim());
+    expect(buttons()).toContain("Gauche");
+    setLanguage("en");
+    flushSync();
+    expect(buttons()).toContain("Left");
+    setLanguage("fr");
+  });
+});
+
 describe("the language of the lists", () => {
   it("follows a change while the section is open", async () => {
     const { root } = await open();
