@@ -3918,7 +3918,6 @@ dependencies = [
  "anyhow",
  "async-trait",
  "auto-launch",
- "futures",
  "jarvis-bench",
  "jarvis-core",
  "jarvis-desktop",

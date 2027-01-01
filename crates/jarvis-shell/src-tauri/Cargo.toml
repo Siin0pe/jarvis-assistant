@@ -66,7 +66,6 @@ auto-launch = "0.6.1"
 # build has an update key, which the release workflow injects (JAR-35).
 tauri-plugin-updater = "2.14.1"
 parking_lot.workspace = true
-futures.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync"] }
