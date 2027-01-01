@@ -269,7 +269,6 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             Command::PermissionDecide {
                 plan_id: PlanId::new("plan-1"),
                 decision: UserDecision::AllowOnce,
-                rejected: Vec::new(),
             }
             .name(),
             CommandOutcome::Accepted,

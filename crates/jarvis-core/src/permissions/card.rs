@@ -12,8 +12,8 @@
 use std::collections::HashMap;
 
 use jarvis_protocol::{
-    AlwaysOffer, CommandError, Event, Localized, PermissionRequest, PlanId, ToolCallId, ToolPlan,
-    TurnId, UserDecision,
+    AlwaysOffer, CommandError, Event, Localized, PermissionRequest, PlanId, ToolPlan, TurnId,
+    UserDecision,
 };
 use parking_lot::Mutex;
 use tokio::sync::oneshot;
@@ -24,35 +24,22 @@ use crate::events::EventBus;
 use crate::memory_tool;
 use crate::orchestrator::{SpokenAnswer, said_whole};
 
-/// An open card: its calls, and where its answer goes.
+/// An open card, and where its answer goes.
 #[derive(Debug)]
 struct Card {
     /// The turn that waits on it: a spoken « oui » answers its card.
     turn_id: TurnId,
-    /// The calls of the plan that wait for this answer: the ones a
-    /// `permission.decide` may reject.
-    calls: Vec<ToolCallId>,
     /// The card as announced, for a client that reloads (`status`).
     request: PermissionRequest,
-    answer: oneshot::Sender<Answer>,
+    answer: oneshot::Sender<UserDecision>,
 }
 
 impl Card {
-    fn send(self, answer: Answer) {
-        if self.answer.send(answer).is_err() {
+    fn send(self, decision: UserDecision) {
+        if self.answer.send(decision).is_err() {
             tracing::debug!("a card was answered as its turn ended");
         }
     }
-}
-
-/// The user's answer to a card.
-#[derive(Debug)]
-pub(super) struct Answer {
-    /// « Oui », « non » or « toujours »: « toujours » only when the card
-    /// offered it.
-    pub(super) decision: UserDecision,
-    /// The calls the user took off the card: refused, the others as decided.
-    pub(super) rejected: Vec<ToolCallId>,
 }
 
 /// The cards waiting for an answer, by plan.
@@ -60,8 +47,8 @@ pub(super) struct Answer {
 pub(super) struct OpenCards(Mutex<HashMap<PlanId, Card>>);
 
 impl OpenCards {
-    /// Opens the card of `plan` for the calls `to_validate`, announces it
-    /// on `bus`, and waits for its answer; `None` when the turn ends first.
+    /// Opens the card of `plan`, announces it on `bus`, and waits for its
+    /// answer; `None` when the turn ends first.
     /// The card is closed whichever way this ends, even when the wait is
     /// dropped.
     pub(super) async fn ask(
@@ -69,10 +56,9 @@ impl OpenCards {
         bus: &EventBus,
         turn_id: &TurnId,
         plan: &ToolPlan,
-        to_validate: Vec<ToolCallId>,
         links: Option<Localized>,
         cancel: &CancellationToken,
-    ) -> Option<Answer> {
+    ) -> Option<UserDecision> {
         let (send, receive) = oneshot::channel();
         let mut request = PermissionRequest::new(plan.clone());
         request.links = links;
@@ -88,7 +74,6 @@ impl OpenCards {
                 plan.id.clone(),
                 Card {
                     turn_id: turn_id.clone(),
-                    calls: to_validate,
                     request: request.clone(),
                     answer: send,
                 },
@@ -100,7 +85,7 @@ impl OpenCards {
         scopeguard::defer! {
             self.0.lock().remove(&plan.id);
         }
-        let answer = tokio::select! {
+        let decision = tokio::select! {
             biased;
             () = cancel.cancelled() => None,
             answer = receive => answer.ok(),
@@ -109,11 +94,10 @@ impl OpenCards {
             Some(turn_id.clone()),
             Event::PermissionDecision {
                 plan_id: plan.id.clone(),
-                decision: answer.decision,
-                rejected: answer.rejected.clone(),
+                decision,
             },
         );
-        Some(answer)
+        Some(decision)
     }
 
     /// Closes every open card belonging to `turn_id` at once (ADR-0241), so
@@ -142,24 +126,17 @@ impl OpenCards {
         &self,
         plan_id: &PlanId,
         decision: UserDecision,
-        rejected: Vec<ToolCallId>,
     ) -> Result<(), CommandError> {
         let mut open = self.0.lock();
         let card = open.get(plan_id).ok_or_else(|| CommandError::UnknownPlan {
             plan_id: plan_id.clone(),
         })?;
-        // Checked before the card closes: a mistyped id leaves it open.
-        if let Some(unknown) = rejected.iter().find(|id| !card.calls.contains(id)) {
-            return Err(CommandError::UnknownToolCall {
-                call_id: unknown.clone(),
-            });
-        }
         let decision = match (decision, card.request.always) {
             (UserDecision::AlwaysAllow, AlwaysOffer::Never) => UserDecision::AllowOnce,
             (decision, _) => decision,
         };
         if let Some(card) = open.remove(plan_id) {
-            card.send(Answer { decision, rejected });
+            card.send(decision);
         }
         Ok(())
     }
@@ -186,10 +163,7 @@ impl OpenCards {
         let plan_id = plan_id.clone();
         match open.remove(&plan_id) {
             Some(card) => {
-                card.send(Answer {
-                    decision,
-                    rejected: Vec::new(),
-                });
+                card.send(decision);
                 SpokenAnswer::Decided
             }
             None => SpokenAnswer::NoCard,

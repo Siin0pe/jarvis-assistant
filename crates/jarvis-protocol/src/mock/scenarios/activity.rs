@@ -59,7 +59,6 @@ pub fn activity_turn() -> Vec<EventEnvelope> {
     let decision = Event::PermissionDecision {
         plan_id: PlanId::new("plan-a"),
         decision: UserDecision::AllowOnce,
-        rejected: vec![],
     };
     let answer =
         "Deux tests d'intégration échouent, tous deux sur le délai de connexion à la base.";

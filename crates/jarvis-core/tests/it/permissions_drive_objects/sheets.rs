@@ -123,7 +123,7 @@ async fn clearing_and_formulas_ask_each_time_whatever_toujours_says() {
         assert_eq!(plan.calls[0].summary, summary);
         assert_eq!(plan.calls[0].call.decision, Some(Decision::Ask));
         assert_eq!(plan.calls[0].always, AlwaysOffer::Never);
-        decide(&gate, &plan, UserDecision::AlwaysAllow, Vec::new()).await;
+        decide(&gate, &plan, UserDecision::AlwaysAllow).await;
         assert_eq!(review.await.unwrap(), Verdict::Allow);
     }
     assert_eq!(*saved.0.lock(), Vec::new(), "no always rule added");

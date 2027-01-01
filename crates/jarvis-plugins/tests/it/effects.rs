@@ -93,7 +93,8 @@ const PLUGIN_OLD: &[(&str, OldGuard)] = &[
     ),
     (
         "files.search",
-        old(OldAccess::Read, OldAsk::Never, false, false),
+        // Loosened on purpose: it gives names only (ADR-0240).
+        old(OldAccess::ReadShallow, OldAsk::Never, false, false),
     ),
     (
         "files.write",

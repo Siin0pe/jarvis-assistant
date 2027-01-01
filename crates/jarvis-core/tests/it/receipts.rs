@@ -100,7 +100,7 @@ async fn events(
     let answer = async {
         if let Some(decision) = decision {
             let card = next_card(&mut seen).await;
-            decide(&gate, &card, decision, Vec::new()).await;
+            decide(&gate, &card, decision).await;
         }
     };
     let (events, ()) = tokio::join!(turn, answer);

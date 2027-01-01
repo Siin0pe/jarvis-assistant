@@ -83,14 +83,12 @@ fn commands_from_the_hud_parse() {
         serde_json::from_value::<Command>(submit).unwrap(),
         Command::typed("ouvre Word".into())
     );
-    // `rejected` may be left out.
     let decide = json!({ "type": "permission.decide", "planId": "p1", "decision": "deny" });
     assert_eq!(
         serde_json::from_value::<Command>(decide).unwrap(),
         Command::PermissionDecide {
             plan_id: PlanId::new("p1"),
             decision: UserDecision::Deny,
-            rejected: vec![],
         }
     );
     let pause = json!({ "type": "listen.pause" });

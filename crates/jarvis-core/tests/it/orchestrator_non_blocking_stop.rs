@@ -549,7 +549,6 @@ async fn a_spoken_yes_after_interruption_never_accepts_the_old_turns_card() {
         gate.try_handle(Command::PermissionDecide {
             plan_id: plan_id.clone(),
             decision: UserDecision::AllowOnce,
-            rejected: Vec::new(),
         })
         .await
         .unwrap(),

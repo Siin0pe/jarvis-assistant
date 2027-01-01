@@ -126,7 +126,7 @@ pub trait Profiles: Send + Sync {
 /// answers the card the running turn waits on.
 pub trait Cards: Send + Sync {
     /// Answers the open card of `turn_id` with `decision`, for every call it
-    /// shows: the calls run exactly as the card showed them, none rejected.
+    /// shows: the calls run exactly as the card showed them.
     /// `heard` are the plans of the turn whose announcement the voice took.
     fn decide_open(
         &self,

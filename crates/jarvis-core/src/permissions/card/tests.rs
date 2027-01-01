@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
-use jarvis_protocol::{PlannedCall, PluginId, ToolAsk, ToolCall, ToolEffect};
+use jarvis_protocol::{PlannedCall, PluginId, ToolAsk, ToolCall, ToolCallId, ToolEffect};
 
 use super::{
-    AlwaysOffer, Answer, CancellationToken, CommandError, Event, EventBus, OpenCards,
-    PermissionRequest, PlanId, SpokenAnswer, ToolCallId, ToolPlan, TurnId, UserDecision,
+    AlwaysOffer, CancellationToken, CommandError, Event, EventBus, OpenCards, PermissionRequest,
+    PlanId, SpokenAnswer, ToolPlan, TurnId, UserDecision,
 };
 
 const EDIT: ToolEffect = ToolEffect {
@@ -36,21 +36,14 @@ fn opened(
     bus: &EventBus,
     plan: &ToolPlan,
     turn_id: &TurnId,
-) -> tokio::task::JoinHandle<Option<Answer>> {
+) -> tokio::task::JoinHandle<Option<UserDecision>> {
     let cards = Arc::clone(cards);
     let bus = bus.clone();
     let plan = plan.clone();
     let turn_id = turn_id.clone();
     tokio::spawn(async move {
         cards
-            .ask(
-                &bus,
-                &turn_id,
-                &plan,
-                Vec::new(),
-                None,
-                &CancellationToken::new(),
-            )
+            .ask(&bus, &turn_id, &plan, None, &CancellationToken::new())
             .await
     })
 }
@@ -69,42 +62,14 @@ async fn always_on_a_card_that_does_not_offer_it_counts_once() {
     ) {}
     assert_eq!(cards.pending().len(), 1);
 
-    cards
-        .decide(&plan.id, UserDecision::AlwaysAllow, Vec::new())
-        .unwrap();
+    cards.decide(&plan.id, UserDecision::AlwaysAllow).unwrap();
     let answer = waiting.await.unwrap().unwrap();
-    assert_eq!(answer.decision, UserDecision::AllowOnce);
+    assert_eq!(answer, UserDecision::AllowOnce);
     assert_eq!(
         cards.pending(),
         [] as [PermissionRequest; 0],
         "the card is closed"
     );
-}
-
-#[tokio::test]
-async fn a_mistyped_call_id_leaves_the_card_open() {
-    let cards = Arc::new(OpenCards::default());
-    let bus = EventBus::new();
-    let mut events = bus.subscribe();
-    let plan = plan();
-    let turn = TurnId::new("t1");
-    let waiting = opened(&cards, &bus, &plan, &turn);
-    while !matches!(
-        events.recv().await.unwrap().event,
-        Event::PermissionRequest { .. }
-    ) {}
-
-    let unknown = ToolCallId::new("t1.9");
-    assert_eq!(
-        cards.decide(&plan.id, UserDecision::AllowOnce, vec![unknown.clone()]),
-        Err(CommandError::UnknownToolCall { call_id: unknown })
-    );
-    assert_eq!(cards.pending().len(), 1, "still open for a right answer");
-
-    cards
-        .decide(&plan.id, UserDecision::Deny, Vec::new())
-        .unwrap();
-    assert_eq!(waiting.await.unwrap().unwrap().decision, UserDecision::Deny);
 }
 
 /// A step the card asks for, with `effect`.
@@ -162,7 +127,7 @@ async fn spoken(
     ) {}
     let said = cards.decide_spoken(&turn, decision, heard);
     if said == SpokenAnswer::Decided {
-        return (said, waiting.await.unwrap().map(|answer| answer.decision));
+        return (said, waiting.await.unwrap());
     }
     waiting.abort();
     (said, None)
@@ -310,7 +275,7 @@ fn a_card_nobody_opened_is_unknown_and_pending_is_empty() {
     let cards = OpenCards::default();
     assert_eq!(cards.pending(), [] as [PermissionRequest; 0]);
     assert_eq!(
-        cards.decide(&PlanId::new("p1"), UserDecision::AllowOnce, Vec::new()),
+        cards.decide(&PlanId::new("p1"), UserDecision::AllowOnce),
         Err(CommandError::UnknownPlan {
             plan_id: PlanId::new("p1")
         })
@@ -374,7 +339,7 @@ async fn a_card_that_adds_a_connection_takes_only_a_no_by_voice() {
         cards.decide_spoken(&turn, UserDecision::Deny, &[]),
         SpokenAnswer::Decided
     );
-    assert_eq!(waiting.await.unwrap().unwrap().decision, UserDecision::Deny);
+    assert_eq!(waiting.await.unwrap().unwrap(), UserDecision::Deny);
 }
 
 #[tokio::test]
@@ -386,7 +351,7 @@ async fn a_cancelled_turn_opens_no_late_card() {
     cancel.cancel();
 
     let answer = cards
-        .ask(&bus, &TurnId::new("t1"), &plan(), Vec::new(), None, &cancel)
+        .ask(&bus, &TurnId::new("t1"), &plan(), None, &cancel)
         .await;
     assert!(answer.is_none());
     assert_eq!(cards.pending(), [] as [PermissionRequest; 0]);
@@ -418,7 +383,7 @@ async fn closing_a_turn_drops_its_open_card() {
         SpokenAnswer::NoCard
     );
     assert_eq!(
-        cards.decide(&plan.id, UserDecision::AllowOnce, Vec::new()),
+        cards.decide(&plan.id, UserDecision::AllowOnce),
         Err(CommandError::UnknownPlan { plan_id: plan.id })
     );
     assert!(waiting.await.unwrap().is_none());

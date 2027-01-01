@@ -99,11 +99,7 @@ planId: PlanId,
 /**
  * The answer.
  */
-decision: UserDecision, 
-/**
- * Calls refused one by one.
- */
-rejected: Array<ToolCallId>, } | { "type": "turn.ended", 
+decision: UserDecision, } | { "type": "turn.ended", 
 /**
  * How it ended.
  */

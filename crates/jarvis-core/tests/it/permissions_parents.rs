@@ -39,7 +39,7 @@ async fn a_write_to_the_parent_of_a_protected_folder_is_asked() {
     );
     assert!(plan.calls[0].needs_validation, "{plan:?}");
     assert_eq!(
-        decide(&s.gate, &plan, UserDecision::Deny, Vec::new()).await,
+        decide(&s.gate, &plan, UserDecision::Deny).await,
         CommandOutcome::Accepted
     );
     turn.await.unwrap();

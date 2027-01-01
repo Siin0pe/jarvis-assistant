@@ -211,7 +211,7 @@ async fn a_preference_after_text_from_outside_is_asked_on_a_card() {
     assert_eq!(AlwaysOffer::of_card(&card.calls), AlwaysOffer::Never);
     assert_eq!(s.memory.items(), [], "nothing before the answer");
 
-    decide(&s.gate, &card, UserDecision::AllowOnce, Vec::new()).await;
+    decide(&s.gate, &card, UserDecision::AllowOnce).await;
     let seen = until_ended(&mut s.events, &turn).await;
     assert_eq!(s.memory.items()[0].content, "sois bref");
     assert_eq!(notices(&seen).len(), 1, "{seen:?}");
@@ -282,7 +282,7 @@ async fn a_procedure_asks_a_card_even_when_allowed_always_and_is_recalled_whatev
     assert_eq!(card.calls[0].value.as_deref(), Some(STEPS));
     assert_eq!(s.memory.items(), [], "nothing stored before approval");
 
-    decide(&s.gate, &card, UserDecision::AllowOnce, Vec::new()).await;
+    decide(&s.gate, &card, UserDecision::AllowOnce).await;
     let seen = until_ended(&mut s.events, &turn).await;
 
     let kept = s.memory.items();
@@ -341,7 +341,7 @@ async fn a_procedure_after_text_from_outside_is_refused_without_a_card() {
         .await
         .unwrap();
     let card = next_card(&mut s.events).await;
-    decide(&s.gate, &card, UserDecision::AllowOnce, Vec::new()).await;
+    decide(&s.gate, &card, UserDecision::AllowOnce).await;
     until_ended(&mut s.events, &taught).await;
     assert_eq!(s.memory.items().len(), 1);
 
@@ -403,7 +403,7 @@ async fn clearing_memory_while_a_procedure_card_is_open_keeps_the_approved_proce
         s.orchestrator.try_handle(Command::MemoryClear).await,
         Ok(CommandOutcome::Accepted)
     );
-    decide(&s.gate, &card, UserDecision::AllowOnce, Vec::new()).await;
+    decide(&s.gate, &card, UserDecision::AllowOnce).await;
     until_ended(&mut s.events, &turn).await;
 
     let kept = s.memory.items();

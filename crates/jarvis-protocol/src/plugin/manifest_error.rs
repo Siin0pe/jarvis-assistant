@@ -119,7 +119,7 @@ pub enum ManifestError {
     /// an effect that never asks (`effect.ask = "never"`).
     #[error("tool {0} says confirmWhen without an effect that asks")]
     ConfirmWhenWithoutConfirm(String),
-    /// A tool that changes something and says it reads one level only.
+    /// A tool that changes something and says it gives names only.
     #[error("tool {0} changes something and cannot be shallow")]
     ShallowChange(String),
     /// Two items of one kind of a manifest share a name.

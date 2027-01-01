@@ -1,9 +1,10 @@
 //! What reads: list one folder, search names under one, read a file.
 
+use std::collections::VecDeque;
 use std::fs;
+use std::path::Path;
 
 use tokio_util::sync::CancellationToken;
-use walkdir::WalkDir;
 
 use crate::error::FilesError;
 use crate::path::{LIST_MAX, Opened, READ_MAX_BYTES, absolute, found};
@@ -42,7 +43,9 @@ pub fn list(path: &str) -> Result<String, FilesError> {
 }
 
 /// The paths under a folder whose name holds `query`, case ignored. No link
-/// is followed, so the search stays under the folder the gate judged.
+/// is followed, so the search stays under the folder the gate judged. It goes
+/// level by level: a large folder visited first cannot use up the bounds
+/// before what sits near the top is seen.
 ///
 /// # Errors
 ///
@@ -59,25 +62,40 @@ pub fn search(path: &str, query: &str, cancel: &CancellationToken) -> Result<Str
     let mut hits = Vec::new();
     let mut unread = 0_usize;
     let mut stopped = false;
-    let walk = WalkDir::new(folder)
-        .min_depth(1)
-        .follow_links(false)
-        .follow_root_links(false);
-    for (visited, entry) in walk.into_iter().enumerate() {
-        if cancel.is_cancelled()
-            || visited >= SEARCH_MAX_VISITED
-            || hits.len() >= SEARCH_MAX_RESULTS
-        {
-            stopped = true;
-            break;
-        }
-        let Ok(entry) = entry else {
-            unread += 1;
-            continue;
+    let mut folders = VecDeque::from([folder.to_path_buf()]);
+    let mut visited = 0_usize;
+    'walk: while let Some(current) = folders.pop_front() {
+        let entries = match entries_of(&current) {
+            Ok(Some(entries)) => entries,
+            Ok(None) => continue,
+            Err(_) => {
+                unread += 1;
+                continue;
+            }
         };
-        let name = entry.file_name().to_string_lossy().to_lowercase();
-        if name.contains(&query) {
-            hits.push(entry.path().to_string_lossy().into_owned());
+        for entry in entries {
+            if cancel.is_cancelled()
+                || visited >= SEARCH_MAX_VISITED
+                || hits.len() >= SEARCH_MAX_RESULTS
+            {
+                stopped = true;
+                break 'walk;
+            }
+            visited += 1;
+            let Ok(entry) = entry else {
+                unread += 1;
+                continue;
+            };
+            let name = entry.file_name().to_string_lossy().to_lowercase();
+            if name.contains(&query) {
+                hits.push(entry.path().to_string_lossy().into_owned());
+            }
+            // The type of the entry itself: a link or a junction is no folder.
+            match entry.file_type() {
+                Ok(kind) if kind.is_dir() => folders.push_back(entry.path()),
+                Ok(_) => {}
+                Err(_) => unread += 1,
+            }
         }
     }
     if hits.is_empty() {
@@ -90,6 +108,16 @@ pub fn search(path: &str, query: &str, cancel: &CancellationToken) -> Result<Str
         hits.push(format!("[{unread} entries could not be read]"));
     }
     Ok(hits.join("\n"))
+}
+
+/// The entries of `folder`, `None` when it is a link: what was a folder when
+/// it was listed may be one by now, and `read_dir` would follow it. Only the
+/// folder itself is read again, not those above it.
+fn entries_of(folder: &Path) -> std::io::Result<Option<fs::ReadDir>> {
+    if fs::symlink_metadata(folder)?.is_symlink() {
+        return Ok(None);
+    }
+    fs::read_dir(folder).map(Some)
 }
 
 /// What a call gives the model.
@@ -174,6 +202,45 @@ mod tests {
         let listed = list(&dir.path().to_string_lossy()).expect("listed");
         assert_eq!(listed.lines().count(), LIST_MAX);
         assert!(!listed.contains("[only"), "no notice at the limit");
+    }
+
+    #[test]
+    fn a_search_gives_names_never_what_a_file_holds() {
+        let dir = tempfile::tempdir().expect("a folder");
+        fs::create_dir(dir.path().join(".ssh")).expect("created");
+        let key = dir.path().join(".ssh").join("id_key");
+        fs::write(&key, "hunter2").expect("written");
+        let root = dir.path().to_string_lossy();
+        let by_name = search(&root, "id_key", &CancellationToken::new()).expect("searched");
+        assert_eq!(by_name, key.to_string_lossy());
+        let by_content = search(&root, "hunter2", &CancellationToken::new()).expect("searched");
+        assert_eq!(by_content, "Nothing found.");
+    }
+
+    #[test]
+    fn a_search_gives_what_is_near_before_what_is_deep() {
+        let dir = tempfile::tempdir().expect("a folder");
+        for branch in ["a", "b"] {
+            let deep = dir.path().join(branch).join("deep");
+            fs::create_dir_all(&deep).expect("created");
+            fs::write(deep.join("report_deep"), "").expect("written");
+            fs::write(dir.path().join(branch).join("report_near"), "").expect("written");
+        }
+        let root = dir.path().to_string_lossy();
+        let found = search(&root, "report", &CancellationToken::new()).expect("searched");
+        let order: Vec<bool> = found.lines().map(|line| line.ends_with("near")).collect();
+        assert_eq!(order, [true, true, false, false], "{found}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_that_became_a_link_is_not_read() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let outside = tempfile::tempdir().expect("another folder");
+        let link = dir.path().join("away");
+        std::os::unix::fs::symlink(outside.path(), &link).expect("linked");
+        assert!(super::entries_of(&link).expect("looked at").is_none());
+        assert!(super::entries_of(dir.path()).expect("read").is_some());
     }
 
     #[test]

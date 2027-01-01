@@ -46,7 +46,7 @@ use crate::events::{Delivery, EventBus};
 use crate::messages;
 use crate::orchestrator::{Cards, SpokenAnswer};
 use assess::Assessed;
-use card::{Answer, OpenCards};
+use card::OpenCards;
 pub use own::OwnFolders;
 pub use ports::{ObjectReader, PathLookup, PathResolver};
 use rules::Rules;
@@ -245,11 +245,9 @@ impl PermissionGate {
     /// The command itself, when it is not one of the gate's.
     pub async fn try_handle(&self, command: Command) -> Result<CommandOutcome, Command> {
         let result = match command {
-            Command::PermissionDecide {
-                plan_id,
-                decision,
-                rejected,
-            } => self.inner.open.decide(&plan_id, decision, rejected),
+            Command::PermissionDecide { plan_id, decision } => {
+                self.inner.open.decide(&plan_id, decision)
+            }
             Command::PermissionSettings => {
                 return Ok(CommandOutcome::PermissionSettings {
                     settings: self.inner.state.load().settings.clone(),
@@ -441,24 +439,21 @@ fn not_saved(lang: Lang) -> String {
 
 impl PermissionGate {
     /// The verdict of each call of a plan, given the card's answer (`None`:
-    /// no card was needed). « Non » refuses them all; with « oui », the
-    /// rejected calls are refused and the others run. « Toujours » also adds
-    /// and records the rules of the calls it allowed.
-    async fn verdicts(&self, calls: Vec<PlannedCall>, answer: Option<&Answer>) -> Vec<Reviewed> {
-        let refused = |call: &ToolCall| {
-            answer.is_some_and(|answer| {
-                answer.decision == UserDecision::Deny || answer.rejected.contains(&call.id)
-            })
-        };
-        if answer.is_some_and(|answer| answer.decision == UserDecision::AlwaysAllow) {
+    /// no card was needed). « Non » refuses them all, « oui » runs them all.
+    /// « Toujours » also adds and records the rules of the calls it allowed.
+    async fn verdicts(
+        &self,
+        calls: Vec<PlannedCall>,
+        answer: Option<UserDecision>,
+    ) -> Vec<Reviewed> {
+        let refused = answer == Some(UserDecision::Deny);
+        if answer == Some(UserDecision::AlwaysAllow) {
             // A call in a protected folder runs this time only: lasting
             // access is taken off the list in the settings (ADR-0240). A
             // sensitive setting is asked each time too.
             let allowed: Vec<&ToolCall> = calls
                 .iter()
-                .filter(|call| {
-                    call.needs_validation && !call.this_time_only() && !refused(&call.call)
-                })
+                .filter(|call| call.needs_validation && !call.this_time_only())
                 .map(|call| &call.call)
                 .collect();
             if self.always_allow(&allowed) {
@@ -470,7 +465,7 @@ impl PermissionGate {
         calls
             .into_iter()
             .map(|call| {
-                let verdict = if refused(&call.call) {
+                let verdict = if refused {
                     Verdict::UserRefused
                 } else if turned_off && content::is_named(&call.call) {
                     Verdict::Refuse {

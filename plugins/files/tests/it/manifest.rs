@@ -6,7 +6,7 @@ use jarvis_protocol::{PluginManifest, ToolAsk};
 const MANIFEST: &str = include_str!("../../jarvis-plugin.toml");
 
 #[test]
-fn every_path_is_declared_and_only_one_level_tools_are_read_only() {
+fn every_path_is_declared_and_only_names_only_tools_are_shallow() {
     let manifest = PluginManifest::from_toml(MANIFEST).expect("a valid manifest");
     assert!(!manifest.plugin.default_enabled);
     let engine = manifest.engine.expect("an engine surface");
@@ -22,8 +22,7 @@ fn every_path_is_declared_and_only_one_level_tools_are_read_only() {
         tools,
         [
             ("files.list", true, vec!["/path"]),
-            // It goes down into folders: read, but judged on what it may
-            // walk as a change (ADR-0240).
+            // It goes down into folders, and gives names only (ADR-0240).
             ("files.search", true, vec!["/path"]),
             ("files.read", true, vec!["/path"]),
             ("files.write", false, vec!["/path"]),
@@ -37,18 +36,12 @@ fn every_path_is_declared_and_only_one_level_tools_are_read_only() {
             ("files.drives", true, vec![]),
         ]
     );
-    // Only the listing stays at one folder's level; the gate judges any other
-    // read as one that may walk the tree (ADR-0240).
+    // Only the listing and the search give names alone; the gate judges any
+    // other read as one that may return what a folder holds (ADR-0240).
     for tool in &engine.tools {
-        assert_eq!(tool.shallow, tool.name == "files.list", "{}", tool.name);
+        let names_only = matches!(tool.name.as_str(), "files.list" | "files.search");
+        assert_eq!(tool.shallow, names_only, "{}", tool.name);
     }
-    // The search is a read that still walks the tree, not a shallow one.
-    let search = engine
-        .tools
-        .iter()
-        .find(|tool| tool.name == "files.search")
-        .expect("the search is declared");
-    assert!(!search.effect.changes && !search.shallow);
     for tool in &engine.tools {
         let ask = if tool.name == "files.delete" {
             ToolAsk::Default

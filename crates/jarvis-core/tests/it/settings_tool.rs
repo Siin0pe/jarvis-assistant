@@ -320,16 +320,16 @@ async fn privacy_and_online_settings_are_asked_every_time_whatever_the_tool_s_pe
     // Nothing before the answer.
     assert!(s.orchestrator.settings().memory);
     // « Toujours », sent anyway, counts for this call only.
-    decide(&s.gate, &card, UserDecision::AlwaysAllow, Vec::new()).await;
+    decide(&s.gate, &card, UserDecision::AlwaysAllow).await;
 
     let card = next_card(&mut s.events).await;
     assert!(!s.orchestrator.settings().memory);
-    decide(&s.gate, &card, UserDecision::AllowOnce, Vec::new()).await;
+    decide(&s.gate, &card, UserDecision::AllowOnce).await;
     eventually(|| s.orchestrator.settings().memory).await;
 
     // A « non » leaves the setting unchanged.
     let card = next_card(&mut s.events).await;
-    decide(&s.gate, &card, UserDecision::Deny, Vec::new()).await;
+    decide(&s.gate, &card, UserDecision::Deny).await;
     until_ended(&mut s.events, &turn).await;
     assert!(s.orchestrator.settings().auto_update_check);
     // No rule was added by « toujours ».
@@ -377,7 +377,7 @@ async fn the_permissions_are_refused_even_when_a_tool_result_asks_for_them() {
         if fetch_asked {
             let card = next_card(&mut s.events).await;
             assert_eq!(card.calls[0].call.tool, "web.fetch");
-            decide(&s.gate, &card, UserDecision::AllowOnce, Vec::new()).await;
+            decide(&s.gate, &card, UserDecision::AllowOnce).await;
         }
         let seen = until_ended(&mut s.events, &turn).await;
 
@@ -500,7 +500,7 @@ async fn listening_settings_are_asked_every_time_and_unchanged_without_a_yes() {
         );
         assert_eq!(card.calls[0].always, AlwaysOffer::Never, "{key}");
         assert_eq!(s.orchestrator.settings(), before, "{key}");
-        decide(&s.gate, &card, UserDecision::Deny, Vec::new()).await;
+        decide(&s.gate, &card, UserDecision::Deny).await;
         let seen = until_ended(&mut s.events, &turn).await;
         assert!(notices(&seen).is_empty(), "{key}: {seen:?}");
         assert_eq!(s.orchestrator.settings(), before, "{key}");
@@ -521,7 +521,7 @@ async fn a_delay_the_user_approves_is_applied() {
         .await
         .unwrap();
     let card = next_card(&mut s.events).await;
-    decide(&s.gate, &card, UserDecision::AllowOnce, Vec::new()).await;
+    decide(&s.gate, &card, UserDecision::AllowOnce).await;
     until_ended(&mut s.events, &turn).await;
     assert_eq!(
         s.orchestrator.settings().follow_up_ms,
@@ -552,7 +552,7 @@ async fn the_notice_offers_an_undo_for_a_long_delay_too() {
         .await
         .unwrap();
     let card = next_card(&mut s.events).await;
-    decide(&s.gate, &card, UserDecision::AllowOnce, Vec::new()).await;
+    decide(&s.gate, &card, UserDecision::AllowOnce).await;
     let seen = until_ended(&mut s.events, &turn).await;
     let told: Vec<&str> = notices(&seen).iter().map(|n| n.text.as_str()).collect();
     assert_eq!(told.len(), 1, "{told:?}");
@@ -591,7 +591,7 @@ async fn a_very_long_delay_asks_on_a_card_in_seconds_and_changes_nothing_when_re
             card.calls[0].summary
         );
         assert_eq!(s.orchestrator.settings(), before, "{key}");
-        decide(&s.gate, &card, UserDecision::Deny, Vec::new()).await;
+        decide(&s.gate, &card, UserDecision::Deny).await;
         let seen = until_ended(&mut s.events, &turn).await;
         assert_eq!(notices(&seen), [] as [&Notice; 0], "{key}: {seen:?}");
         assert_eq!(s.orchestrator.settings(), before, "{key}");

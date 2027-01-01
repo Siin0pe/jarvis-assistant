@@ -157,8 +157,9 @@ pub struct ToolPolicy {
     /// example `/attendees` for an event that invites people; needs an
     /// effect that asks (`effect.ask` is not `never`).
     pub confirm_when: Option<String>,
-    /// Whether the tool reads one level only, the path it is given and what
-    /// is directly in it, never what is below (ADR-0240). Only for a tool
+    /// Whether the tool gives names only, of what the folder it is given
+    /// holds or of the paths under it, never what a file holds, so a path
+    /// that holds a guarded folder is not judged (ADR-0240). Only for a tool
     /// that does not change anything (`effect.changes` is `false`).
     #[serde(default)]
     pub shallow: bool,

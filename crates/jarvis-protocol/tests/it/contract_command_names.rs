@@ -50,7 +50,6 @@ fn commands_use_spec_names() {
             Command::PermissionDecide {
                 plan_id: PlanId::new("p1"),
                 decision: UserDecision::Deny,
-                rejected: vec![],
             },
             "permission.decide",
         ),

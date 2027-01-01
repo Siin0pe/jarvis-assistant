@@ -131,7 +131,6 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
             Event::PermissionDecision {
                 plan_id: PlanId::new("plan-1"),
                 decision: UserDecision::AllowOnce,
-                rejected: vec![],
             },
         )
         .after(

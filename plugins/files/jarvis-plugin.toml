@@ -1,10 +1,9 @@
 # Jarvis's files plugin (JAR-23). Every argument that is a path is
 # listed in `paths`: that is what the permission gate checks (ADR-0240).
-# `files.list` reads one level and says so (`shallow = true`), so listing a folder
-# that holds a guarded one is not judged. `files.search` goes down into
-# folders: it reads, and is judged as a change (ADR-0240).
-# `files.read` is a file: a tool that is read-only without being shallow is
-# judged on a parent folder as a change would be (ADR-0240).
+# `files.list` and `files.search` give names only and say so (`shallow = true`),
+# so a folder that holds a guarded one is not judged: the user's own folder
+# can be searched. A read-only tool without it is judged on a parent folder as
+# a change would be (ADR-0240).
 # `opens` lists the kinds of files it opens: the images it shows, and the
 # usual texts. It says that `path` names the file a call reads (ADR-0236).
 # `files.recent` reads the plugin's own journal of the changes it made (paths
@@ -14,7 +13,7 @@
 id = "jarvis.files"
 name = { en = "Files", fr = "Fichiers" }
 description = { en = "Lists, searches, reads, writes, edits, renames, moves and deletes files.", fr = "Liste, cherche, lit, écrit, modifie, renomme, déplace et supprime des fichiers." }
-version = "0.1.14"
+version = "0.1.15"
 api = "1"
 icon = "icon.svg"
 # Off by default: the user turns it on in « Fonctions ». The core guards the
@@ -29,7 +28,7 @@ page = "window/index.html"
 mcp = [{ name = "files", bin = "jarvis-files" }]
 tools = [
   { name = "files.list", effect = { changes = false, reversible = true, leaves = false, ask = "never" }, shallow = true, label = { en = "List a folder", fr = "Lister un dossier" }, untrustedOutput = true, paths = ["/path"], summary = { en = "List {/path}", fr = "Lister {/path}" } },
-  { name = "files.search", effect = { changes = false, reversible = true, leaves = false, ask = "never" }, label = { en = "Search files", fr = "Chercher des fichiers" }, untrustedOutput = true, paths = ["/path"], summary = { en = 'Search {/path} for "{/query}"', fr = "Chercher « {/query} » dans {/path}" } },
+  { name = "files.search", effect = { changes = false, reversible = true, leaves = false, ask = "never" }, shallow = true, label = { en = "Search files", fr = "Chercher des fichiers" }, untrustedOutput = true, paths = ["/path"], summary = { en = 'Search {/path} for "{/query}"', fr = "Chercher « {/query} » dans {/path}" } },
   { name = "files.read", effect = { changes = false, reversible = true, leaves = false, ask = "never" }, label = { en = "Read a file", fr = "Lire un fichier" }, untrustedOutput = true, paths = ["/path"], opens = ["png", "jpg", "jpeg", "webp", "gif", "bmp", "txt", "md", "csv", "tsv", "json", "xml", "yaml", "yml", "toml", "ini", "log", "html", "htm", "css", "js", "ts", "py", "rs", "java", "c", "h", "cpp", "cs", "sh", "ps1", "bat", "sql", "tex", "srt"], summary = { en = "Read {/path}", fr = "Lire {/path}" } },
   { name = "files.write", effect = { changes = true, reversible = true, leaves = false, ask = "never" }, label = { en = "Write a file", fr = "Écrire un fichier" }, untrustedOutput = true, paths = ["/path"], summary = { en = "Write {/path}", fr = "Écrire {/path}" }, receipt = { en = "File written: {/path}", fr = "Fichier écrit : {/path}" } },
   { name = "files.edit", effect = { changes = true, reversible = true, leaves = false, ask = "never" }, label = { en = "Edit a file", fr = "Modifier un fichier" }, untrustedOutput = true, paths = ["/path"], summary = { en = "Edit {/path}", fr = "Modifier {/path}" }, receipt = { en = "File edited: {/path}", fr = "Fichier modifié : {/path}" } },

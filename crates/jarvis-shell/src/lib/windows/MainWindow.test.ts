@@ -527,10 +527,9 @@ describe("Waiting layer on settings and history", () => {
       type: "permission.decide",
       planId: "plan-settings",
       decision: "allow_once",
-      rejected: [],
     });
 
-    emit(store, 3, "turn-1", { type: "permission.decision", planId: "plan-settings", decision: "allow_once", rejected: [] });
+    emit(store, 3, "turn-1", { type: "permission.decision", planId: "plan-settings", decision: "allow_once" });
     emit(store, 4, null, { type: "ui.show", view: { view: "history" } });
     await settled();
 
@@ -544,7 +543,6 @@ describe("Waiting layer on settings and history", () => {
       type: "permission.decide",
       planId: "plan-history",
       decision: "deny",
-      rejected: [],
     });
   });
 
@@ -603,7 +601,7 @@ describe("Waiting layer on settings and history", () => {
     expect(root.textContent).not.toContain("Second.");
     expect(status.textContent).not.toContain(texts.answer.answering);
 
-    emit(store, 6, "turn-1", { type: "permission.decision", planId: "plan-one", decision: "deny", rejected: [] });
+    emit(store, 6, "turn-1", { type: "permission.decision", planId: "plan-one", decision: "deny" });
     await settled();
     expect(root.textContent).toContain("Second.");
 
@@ -626,7 +624,7 @@ describe("Waiting layer on settings and history", () => {
 
     emit(store, 3, "turn-1", { type: "permission.request", request: safeRequest("plan-one") });
     expect(root.querySelector(".waiting .notice")).toBeNull();
-    emit(store, 4, "turn-1", { type: "permission.decision", planId: "plan-one", decision: "deny", rejected: [] });
+    emit(store, 4, "turn-1", { type: "permission.decision", planId: "plan-one", decision: "deny" });
     await settled();
 
     const back = find(root, ".waiting .notice button");

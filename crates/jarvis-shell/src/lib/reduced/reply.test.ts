@@ -280,7 +280,6 @@ describe("the reduced window's reply box", () => {
       type: "permission.decision",
       planId: "plan-1",
       decision: "allow_once",
-      rejected: [],
     });
     expect(find(root, ".reply .request").textContent).toBe("« Ajoute une note »");
   });

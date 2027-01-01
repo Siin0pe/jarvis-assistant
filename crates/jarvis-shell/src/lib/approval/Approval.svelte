@@ -90,7 +90,7 @@
     busy = true;
     error = null;
     try {
-      const outcome = await send({ type: "permission.decide", planId: open.plan.id, decision, rejected: [] });
+      const outcome = await send({ type: "permission.decide", planId: open.plan.id, decision });
       if (outcome.status === "rejected") error = texts.approval.refused;
     } catch {
       error = texts.approval.unsent;

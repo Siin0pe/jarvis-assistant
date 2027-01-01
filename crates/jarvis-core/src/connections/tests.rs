@@ -668,7 +668,6 @@ async fn review_asks_a_card(setup: &mut Setup, second: ToolCall, id_b: &Connecti
             .try_handle(Command::PermissionDecide {
                 plan_id: request.plan.id.clone(),
                 decision: UserDecision::AllowOnce,
-                rejected: Vec::new(),
             })
             .await
             .unwrap(),

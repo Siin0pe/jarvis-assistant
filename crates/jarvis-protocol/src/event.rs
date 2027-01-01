@@ -162,8 +162,6 @@ pub enum Event {
         plan_id: PlanId,
         /// The answer.
         decision: UserDecision,
-        /// Calls refused one by one.
-        rejected: Vec<ToolCallId>,
     },
     /// A turn ended. Its cards still open are closed: the HUD removes them,
     /// and a late `permission.decide` is accepted and ignored.
