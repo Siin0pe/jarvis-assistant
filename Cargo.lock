@@ -3555,20 +3555,27 @@ version = "1.0.0-beta.2"
 dependencies = [
  "base64 0.22.1",
  "bytesize",
+ "calamine",
+ "cfb 0.17.0",
  "dua-trash",
+ "encoding_rs",
  "image",
  "infer",
+ "jarvis-ooxml",
  "jarvis-plugin-kit",
  "jarvis-plugins",
  "jarvis-protocol",
  "jarvis-protocol-derive",
  "jarvis-spoken",
+ "lopdf",
  "parking_lot 0.13.0",
  "renamore",
  "rmcp",
+ "rust_xlsxwriter",
  "same-file",
  "serde",
  "serde_json",
+ "sillstone-pdf",
  "similar",
  "strsim",
  "sysinfo",
@@ -3576,6 +3583,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
+ "zip",
 ]
 
 [[package]]
@@ -3762,6 +3770,7 @@ dependencies = [
 name = "jarvis-ooxml"
 version = "1.0.0-beta.2"
 dependencies = [
+ "calamine",
  "quick-xml 0.42.0",
  "tempfile",
  "thiserror 2.0.21",

@@ -15,8 +15,8 @@ path = "src/main.rs"
 [dependencies]
 # Reads Excel files (JAR-481): MIT, rust-version 1.89, on the lockfile's
 # `zip` and `quick-xml`.
-calamine = "0.40"
-jarvis-ooxml.workspace = true
+calamine.workspace = true
+jarvis-ooxml = { workspace = true, features = ["sheets"] }
 jiff.workspace = true
 quick-xml = "0.42"
 rmcp = { workspace = true, features = ["server", "transport-io"] }

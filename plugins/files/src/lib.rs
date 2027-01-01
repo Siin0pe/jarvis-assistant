@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 mod bin;
 mod change;
+mod document;
 mod drives;
 mod error;
 mod journal;

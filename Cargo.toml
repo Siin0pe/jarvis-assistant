@@ -172,6 +172,8 @@ url = "2"
 # The character set a web page declares, to decode it (JAR-24). Already
 # compiled for `reqwest`'s `charset` feature.
 encoding_rs = "0.8"
+# Reads spreadsheets (JAR-481): MIT, on the lockfile's `zip` and `quick-xml`.
+calamine = "0.40"
 # Session and turn ids: UUID v7, time-ordered (JAR-2 design).
 uuid = { version = "1", features = ["v7"] }
 # The plugins' MCP servers and their client (ADR-0237, JAR-7): the official

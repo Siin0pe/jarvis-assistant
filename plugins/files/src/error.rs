@@ -60,6 +60,20 @@ pub enum FilesError {
     /// Bytes that are not UTF-8 text, nor an image `files.read` shows.
     #[error("{0:?} is not UTF-8 text")]
     NotText(PathBuf),
+    /// A document its reader cannot read.
+    #[error("{path:?} could not be read as a document: {reason}")]
+    Document {
+        /// The file.
+        path: PathBuf,
+        /// What the reader found.
+        reason: String,
+    },
+    /// An Office package that cannot be read.
+    #[error(transparent)]
+    Package(#[from] jarvis_ooxml::Error),
+    /// Nobody waits for the call any more.
+    #[error("cancelled")]
+    Cancelled,
     /// A long file would lose more than half of its text.
     #[error("{}", not_written(.0, "the file is long, and would lose more than half of its text"))]
     LosesText(PathBuf),

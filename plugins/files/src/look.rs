@@ -6,6 +6,7 @@ use std::path::Path;
 
 use tokio_util::sync::CancellationToken;
 
+use crate::document::{self, DOCUMENT_MAX_BYTES, Document};
 use crate::error::FilesError;
 use crate::path::{LIST_MAX, Opened, READ_MAX_BYTES, absolute, found};
 use crate::picture::{Picture, picture};
@@ -131,19 +132,30 @@ pub enum Content {
     Image(Picture),
 }
 
-/// The UTF-8 text file at `path`, whole, or the image there: the core knows
-/// what the model can take, and reads a long text in parts (ADR-0236). What is
-/// valid text is text, whatever its first letters: « BMW » starts as a BMP
-/// image does.
+/// The text of the file at `path`, or the image there: the core knows what the
+/// model can take, and reads a long text in parts (ADR-0236). A document is
+/// told by its extension and gives its text. Anything else is told by its
+/// bytes: what is valid UTF-8 is text, whatever its first letters (« BMW »
+/// starts as a BMP image does), and a CSV may be in another encoding.
 ///
 /// # Errors
 ///
-/// The path is refused, or the file is neither, or is over
-/// [`READ_MAX_BYTES`].
-pub fn read(path: &str) -> Result<Content, FilesError> {
+/// The path is refused, the file is none of these, is over its limit
+/// ([`READ_MAX_BYTES`], or what one part of an Office file may hold for a
+/// document), or the call is cancelled while a document is read.
+pub fn read(path: &str, cancel: &CancellationToken) -> Result<Content, FilesError> {
     let path = absolute(path)?;
-    match String::from_utf8(Opened::at(path)?.whole(READ_MAX_BYTES)?) {
+    let opened = Opened::at(path)?;
+    if let Some(kind) = Document::of(path) {
+        let bytes = opened.whole(DOCUMENT_MAX_BYTES)?;
+        let max = usize::try_from(READ_MAX_BYTES).unwrap_or(usize::MAX);
+        return document::text(kind, path, &bytes, max, cancel).map(Content::Text);
+    }
+    match String::from_utf8(opened.whole(READ_MAX_BYTES)?) {
         Ok(text) => Ok(Content::Text(text)),
+        Err(not_text) if document::is_delimited(path) => {
+            document::decoded(path, not_text.as_bytes()).map(Content::Text)
+        }
         Err(not_text) => picture(path, not_text.into_bytes()).map(Content::Image),
     }
 }
@@ -304,14 +316,14 @@ mod tests {
         let dir = tempfile::tempdir().expect("a folder");
         let image = dir.path().join("photo.txt");
         fs::write(&image, PIXEL).expect("written");
-        let shown = read(&image.to_string_lossy()).expect("read");
+        let shown = read(&image.to_string_lossy(), &CancellationToken::new()).expect("read");
         assert!(matches!(shown, Content::Image(_)), "{shown:?}");
         // A text that starts as a BMP, a GIF or a WebP image does.
         for text in ["BMW 2024", "GIF animés", "Format: WEBP"] {
             let file = dir.path().join("notes.png");
             fs::write(&file, text).expect("written");
             assert_eq!(
-                read(&file.to_string_lossy()).expect("read"),
+                read(&file.to_string_lossy(), &CancellationToken::new()).expect("read"),
                 Content::Text(text.to_owned())
             );
         }
@@ -324,12 +336,14 @@ mod tests {
         let path = file.to_string_lossy();
         let largest = usize::try_from(READ_MAX_BYTES).expect("small");
         fs::write(&file, "a".repeat(largest)).expect("written");
-        let Content::Text(text) = read(&path).expect("read") else {
+        let Content::Text(text) = read(&path, &CancellationToken::new()).expect("read") else {
             panic!("a text");
         };
         assert_eq!(text.len(), largest);
         fs::write(&file, "a".repeat(largest + 1)).expect("written");
-        let refused = read(&path).expect_err("over the limit").to_string();
+        let refused = read(&path, &CancellationToken::new())
+            .expect_err("over the limit")
+            .to_string();
         assert!(refused.ends_with("too large: 8.0 MiB at most"), "{refused}");
     }
 }

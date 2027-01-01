@@ -12,8 +12,12 @@ publish.workspace = true
 # Builds the small OOXML packages the tests of this crate and of a plugin
 # write, so no binary fixture is committed.
 test-fixtures = []
+# `sheet`, what a cell `calamine` read says: for the plugins that read
+# workbooks.
+sheets = ["dep:calamine"]
 
 [dependencies]
+calamine = { workspace = true, optional = true }
 quick-xml = "0.42"
 tempfile.workspace = true
 thiserror.workspace = true
