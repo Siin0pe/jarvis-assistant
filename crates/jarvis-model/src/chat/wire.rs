@@ -34,6 +34,9 @@ fn request_body_with_choices(request: &ChatRequest, choices: Option<&[&str]>) ->
         // llama-server's own field: its `timings` on every chunk, not only
         // the last one, for the speed shown while it writes.
         "timings_per_token": true,
+        // llama-server's own field: a payload after each batch of a long
+        // prompt it reads, so that reading is told apart from being frozen.
+        "return_progress": true,
         "chat_template_kwargs": { "enable_thinking": request.thinking != Thinking::Off },
     });
     if request.sampling == Sampling::MostLikely {

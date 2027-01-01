@@ -67,6 +67,7 @@ async fn sends_the_key_the_conversation_the_tools_and_thinking_off() {
     assert_eq!(body["stream"], true);
     assert_eq!(body["stream_options"]["include_usage"], true);
     assert_eq!(body["timings_per_token"], true);
+    assert_eq!(body["return_progress"], true);
     assert_eq!(body["chat_template_kwargs"]["enable_thinking"], false);
     assert_eq!(body["parallel_tool_calls"], true);
     assert_eq!(body["tools"][0]["type"], "function");

@@ -40,6 +40,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Short intent request (`JUDGE_TIMEOUT`, `orchestrator/judge.rs`) | 3 s at most, then the sentence is given up and said on screen | ENF-01's 90th percentile for a first word; not measured on this request | proposed |
 | Model server's device list | 10 s at most for `llama-server --list-devices`; past it launch leaves the card to llama-server (`Timings::device_listing`) | project default: it loads backends, no model | proposed |
 | Card's counters on Windows | read again when 5 s old (`gpu/latest.rs`) | WMI slower than a tick; PR review | proposed |
+| Server silent (`SILENCE_LIMIT`) | 600 s no headers or payload, pings not counted; no answer limit | openai-python `DEFAULT_TIMEOUT`; prompt batches unmeasured | proposed |
 | Model server health | `/health` every 10 s; 3 failed checks in a row or a crash: restart; 3 restarts, then `down`; count reset after 10 min clear | project default | confirmed |
 | Crashed plugin | restarted 3 times, then disabled with a notice | §6.4 | confirmed |
 | Plugin restarts forgotten | after 10 min running without a crash | model server's rule | proposed |

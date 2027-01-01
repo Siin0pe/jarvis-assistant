@@ -13,9 +13,11 @@ use jarvis_protocol::{
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Client, StatusCode};
 
+mod silence;
 mod stream;
 mod wire;
 
+use silence::{SILENCE_LIMIT, silent};
 pub use stream::ChatStream;
 
 /// Sends chat requests to llama-server.
@@ -45,7 +47,8 @@ impl LlamaClient {
     ///
     /// # Errors
     ///
-    /// [`ChatError::Connection`] when the server cannot be reached,
+    /// [`ChatError::Connection`] when the server cannot be reached or does
+    /// not answer within the silence limit,
     /// [`ChatError::Unauthorized`] when it refuses the key,
     /// [`ChatError::ContextFull`] when the request does not fit the context,
     /// and [`ChatError::Status`] for any other error status.
@@ -54,19 +57,8 @@ impl LlamaClient {
         endpoint: &ModelEndpoint,
         request: &ChatRequest,
     ) -> Result<ChatStream, ChatError> {
-        let mut builder = self
-            .client
-            .post(format!("{}/v1/chat/completions", endpoint.base_url))
-            .header(CONTENT_TYPE, "application/json")
-            .body(wire::request_body(request).to_string());
-        if let Some(key) = &endpoint.api_key {
-            builder = builder.bearer_auth(key);
-        }
-        let response = builder
-            .send()
+        self.post(endpoint, wire::request_body(request).to_string())
             .await
-            .map_err(|err| ChatError::Connection(err.to_string()))?;
-        Self::read_response(response).await
     }
 
     /// Sends `request` whose answer must be one JSON object holding one of
@@ -82,19 +74,32 @@ impl LlamaClient {
         request: &ChatRequest,
         choices: &[&str],
     ) -> Result<ChatStream, ChatError> {
+        self.post(
+            endpoint,
+            wire::request_body_choices(request, choices).to_string(),
+        )
+        .await
+    }
+
+    /// Posts `body` to the chat endpoint and reads the start of the answer.
+    async fn post(&self, endpoint: &ModelEndpoint, body: String) -> Result<ChatStream, ChatError> {
         let mut builder = self
             .client
             .post(format!("{}/v1/chat/completions", endpoint.base_url))
             .header(CONTENT_TYPE, "application/json")
-            .body(wire::request_body_choices(request, choices).to_string());
+            .body(body);
         if let Some(key) = &endpoint.api_key {
             builder = builder.bearer_auth(key);
         }
-        let response = builder
-            .send()
-            .await
-            .map_err(|err| ChatError::Connection(err.to_string()))?;
-        Self::read_response(response).await
+        tokio::time::timeout(SILENCE_LIMIT, async {
+            let response = builder
+                .send()
+                .await
+                .map_err(|err| ChatError::Connection(err.to_string()))?;
+            Self::read_response(response).await
+        })
+        .await
+        .map_err(|_elapsed| silent())?
     }
 
     async fn read_response(response: reqwest::Response) -> Result<ChatStream, ChatError> {
