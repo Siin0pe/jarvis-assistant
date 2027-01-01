@@ -20,6 +20,7 @@ const REST = {
   cornerHeight: 0,
   noticesHeight: 0,
   cardHeight: 0,
+  raised: 0,
 } as const;
 
 const css = (source.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "");

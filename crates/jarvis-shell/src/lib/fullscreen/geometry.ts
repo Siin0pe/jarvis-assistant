@@ -29,6 +29,8 @@ export interface Around {
   cornerHeight: number;
   noticesHeight: number;
   cardHeight: number;
+  /** The measured height of the entry with what shows over it, 0 when not drawn. */
+  raised: number;
 }
 
 /** A column beside the core. */
@@ -52,6 +54,8 @@ export interface Places {
   core: { x: number; top: number; scale: number };
   /** The request and the answer, under the core. */
   talk: { left: number; top: number; width: number; bottom: number };
+  /** The height the bottom bar takes, whatever shows over the entry. */
+  foot: number;
   sources: Column;
   activity: Column;
   links: { left: Link | null; right: Link | null };
@@ -175,6 +179,9 @@ export function places(around: Around): Places {
   const windowSize = sizeFrom(windowTop);
   const talkWidth = Math.max(0, Math.min(840 * u, 2 * ((big ? highest : width - side) - x), 2 * (x - lowest)));
 
+  // The measure is in whole px and `hit` is not: a fraction over is nothing.
+  const above = Math.floor(Math.max(0, around.raised - hit));
+
   const line = { core: { x, top: coreTop, scale }, width, side, sideWidth, unit: u };
   return {
     unit: u,
@@ -182,7 +189,8 @@ export function places(around: Around): Places {
     info: Math.min(INFO.width * u, Math.max(INFO.min, width - x - INFO.clear * radius - edge.x - infoInset - gap)),
     infoInset,
     core: { x, top: coreTop, scale },
-    talk: { left: x - talkWidth / 2, top: talkTop, width: talkWidth, bottom: foot },
+    foot,
+    talk: { left: x - talkWidth / 2, top: talkTop, width: talkWidth, bottom: foot + above },
     sources,
     activity,
     links: {

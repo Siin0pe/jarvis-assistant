@@ -632,7 +632,7 @@ export default [
     tickets: ["JAR-150"],
   },
   {
-    // The microphone's buttons by « Écrire »: ready « Parler », cut from 1 s
+    // The entry's button and the microphone: ready « Parler », cut from 1 s
     // to 2.5 s, open again, then in push to talk from 4 s with the button to
     // hold.
     name: "microphone",
@@ -646,7 +646,7 @@ export default [
   },
   {
     name: "microphone-talk",
-    title: "Bouton « Parler » prêt à côté de la coupure du micro (?demo=fullscreen&fixture=microphone_modes)",
+    title: "Bouton « Parler » prêt et coupure du micro (?demo=fullscreen&fixture=microphone_modes)",
     demo: "fullscreen",
     query: { fixture: "microphone_modes" },
     t: 0,
@@ -655,7 +655,7 @@ export default [
   },
   {
     name: "microphone-talk-1280",
-    title: "Plein écran 1280 × 800 : bouton « Parler » et télémétrie (?demo=fullscreen&fixture=microphone_modes)",
+    title: "Plein écran 1280 × 800 : bouton « Parler » et mesures (?demo=fullscreen&fixture=microphone_modes)",
     demo: "fullscreen",
     query: { fixture: "microphone_modes" },
     t: 0,
@@ -664,7 +664,7 @@ export default [
   },
   {
     name: "microphone-push-to-talk",
-    title: "Appuyer pour parler : le bouton à maintenir (?demo=fullscreen&fixture=microphone_modes)",
+    title: "Appuyer pour parler : le bouton de la saisie se maintient (?demo=fullscreen&fixture=microphone_modes)",
     demo: "fullscreen",
     query: { fixture: "microphone_modes" },
     t: 4500,

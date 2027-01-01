@@ -23,6 +23,7 @@ function around(width: number, height: number, with_: Partial<Around> = {}): Aro
     cornerHeight: 0,
     noticesHeight: 0,
     cardHeight: 0,
+    raised: 0,
     ...with_,
   };
 }
@@ -93,6 +94,21 @@ describe("nothing covers anything", () => {
       if (at.sources.shown) expect(left).toBeGreaterThanOrEqual(at.side + at.sources.width);
       // The request and the answer stay between the same neighbours.
       if (open.card) expect(at.talk.left + at.talk.width).toBeLessThanOrEqual(width - at.side - at.card.width);
+    }
+  });
+
+  it("ends the answer above what shows over the entry", () => {
+    for (const [width, height] of SIZES) {
+      const { talk } = places(around(width, height));
+      // One line of the entry already has its place under the answer.
+      expect(places(around(width, height, { raised: 20 })).talk.bottom).toBe(talk.bottom);
+      // One line as the page measures it: rounded to a whole px.
+      const line = Math.round(Math.max(34, 40 * places(around(width, height)).unit));
+      expect(places(around(width, height, { raised: line })).talk.bottom).toBe(talk.bottom);
+      const over = places(around(width, height, { raised: 200 }));
+      expect(over.talk.bottom).toBeGreaterThan(talk.bottom + 150);
+      // The bar itself, which the windows stop at, does not move.
+      expect(over.foot).toBe(talk.bottom);
     }
   });
 

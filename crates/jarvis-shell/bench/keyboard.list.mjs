@@ -54,15 +54,11 @@ export default [
   fullscreen("fullscreen-rest", "rest", 3000, [
     {
       name: "taper et envoyer",
-      steps: [{ type: "bonjour" }, { press: "Enter" }, { sent: { type: "turn.submit" } }, { focus: "Écrire" }],
+      steps: [{ type: "bonjour" }, { press: "Enter" }, { sent: { type: "turn.submit" } }, { focus: "Écrire à Jarvis" }],
     },
     {
-      name: "ouvrir la saisie avec Tab, envoyer",
-      steps: [{ tab: "Écrire" }, { press: "Enter" }, { type: "bonjour" }, { press: "Enter" }, { sent: { type: "turn.submit" } }, { focus: "Écrire" }],
-    },
-    {
-      name: "fermer la saisie",
-      steps: [{ tab: "Écrire" }, { press: "Enter" }, { press: "Escape" }, { focus: "Écrire" }],
+      name: "atteindre la saisie avec Tab, envoyer",
+      steps: [{ tab: "Écrire à Jarvis" }, { type: "bonjour" }, { press: "Enter" }, { sent: { type: "turn.submit" } }, { focus: "Écrire à Jarvis" }],
     },
     opens("aide", "Aide", ".help:not([hidden])"),
   ]),
@@ -71,7 +67,7 @@ export default [
   ]),
   fullscreen("fullscreen-long-request", "long_request", 9000, []),
   fullscreen("fullscreen-stop", "typed_stop", 4000, [
-    { name: "arrêter", steps: [{ tab: "Arrêter" }, { press: "Enter" }, { sent: { type: "turn.interrupt" } }, { kept: true }] },
+    { name: "arrêter", steps: [{ tab: "Arrêter" }, { press: "Enter" }, { sent: { type: "conversation.suspend" } }, { kept: true }] },
   ]),
   fullscreen("fullscreen-failed", "failed_turn", 1500, []),
   fullscreen("fullscreen-activity", "activity_turn", 3000, []),

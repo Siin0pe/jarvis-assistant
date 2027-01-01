@@ -122,6 +122,8 @@
     if (text === undefined || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => repin());
     observer.observe(text);
+    // The box gets shorter when what shows over the entry takes its room.
+    if (box) observer.observe(box);
     return () => observer.disconnect();
   });
 

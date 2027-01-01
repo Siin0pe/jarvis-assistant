@@ -30,14 +30,21 @@ export function takesKeys(target: EventTarget | null): boolean {
   return target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])") !== null;
 }
 
+/** Whether `target` is the entry's field with nothing written in it. */
+function emptyEntry(target: EventTarget | null): boolean {
+  const field = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ? target : null;
+  return field !== null && field.dataset.entry !== undefined && field.value === "" && !field.readOnly;
+}
+
 /**
  * Whether a Space press is push to talk: alone (Ctrl+Space is the
  * global shortcut that wakes Jarvis), and not on a control Space operates, a
- * field, a button or what the keyboard scrolls.
+ * field, a button or what the keyboard scrolls. In the entry's empty field,
+ * it is.
  */
 export function startsPushToTalk(event: Pick<KeyboardEvent, "key" | "ctrlKey" | "altKey" | "metaKey" | "target">): boolean {
   if (event.key !== " " || event.ctrlKey || event.altKey || event.metaKey) return false;
-  if (takesKeys(event.target)) return false;
+  if (takesKeys(event.target)) return emptyEntry(event.target);
   return !(event.target instanceof Element && event.target.closest("button, a[href], summary, [role='button'], [tabindex='0']"));
 }
 

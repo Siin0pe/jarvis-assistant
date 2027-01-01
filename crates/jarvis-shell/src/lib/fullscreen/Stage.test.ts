@@ -110,6 +110,7 @@ describe("the full screen's panels", () => {
       cornerHeight: 0,
       noticesHeight: 0,
       cardHeight: 0,
+      raised: 0,
     });
     const root = render(Stage, { store, framed: true, at });
     // The DOM keeps six digits of a length.

@@ -3,16 +3,16 @@
   // and the corner actions, the bar of functions on the side the settings
   // say, each icon opening its function's window over the full screen,
   // and the telemetry with the keyboard hints. At the bottom, the request and the
-  // answer word by word, the microphone, the
-  // keyboard entry and « Arrêter ». The
+  // answer word by word, the entry with its one
+  // button, the microphone. The
   // approval card waits at the bottom right, as near the orb.
   // Behind them, the central core and its panels, fed by
   // the same store in the app as in the demo. Each zone's place comes from
   // `fullscreen/geometry.ts`: the core moves aside for a card, a message or a
   // window. The core's notices
   // pile up in the right column, with their buttons, and a downloaded update's
-  // with them; while it waits, the gear leads to « Mises à jour ». Beside the
-  // keyboard entry, a button cuts Jarvis's voice and restores it.
+  // with them; while it waits, the gear leads to « Mises à jour ». At the
+  // bottom right, a button cuts Jarvis's voice and restores it.
   // The minimal view (`display.minimalView`, Ctrl+E) keeps the orb, the
   // request and the answer, with what asks for the user: the card, the
   // messages, the model's state, a microphone that is cut, missing or failed.
@@ -110,8 +110,10 @@
 
   /** Space starts a request: once, never on a control it operates, nor on a microphone the user cut. */
   function onpttkeydown(event: KeyboardEvent): void {
-    if (event.repeat || event.defaultPrevented || voiceMode === "muted" || !startsPushToTalk(event)) return;
-    hold.press();
+    if (event.defaultPrevented || voiceMode === "muted" || !startsPushToTalk(event)) return;
+    // No space written in the empty field it talks from.
+    event.preventDefault();
+    if (!event.repeat) hold.press();
   }
 
   /** Space ends the request where the audio stops. */
@@ -290,6 +292,8 @@
   );
   const card = $derived(send !== undefined && (turn?.permission ?? null) !== null);
   let noticesOpen = $state(false);
+  /** The height of the entry with what shows over it. */
+  let raised = $state(0);
   let startHeight = $state(0);
   let cornerHeight = $state(0);
   let noticesHeight = $state(0);
@@ -304,6 +308,7 @@
       notices: noticesOpen,
       window: windowState,
       activity: activityRows(turn, hud?.settings?.language).rows.length > 0,
+      raised,
       startHeight,
       cornerHeight,
       noticesHeight,
@@ -324,7 +329,7 @@
     return { width, height: drawn[open.id] || height };
   }
   /** Where a window may be moved: the full screen down to the bottom bar. */
-  const above = $derived({ width, height: height - at.talk.bottom + GAP });
+  const above = $derived({ width, height: height - at.foot + GAP });
   const atPoint = (open: { id: PluginId; moved: Point | null; height?: number }): Point =>
     open.moved === null ? at.window.at : inside(open.moved, boxOf(open), above);
 
@@ -458,6 +463,7 @@
 
   <div
     class="bottom"
+    class:squeezed={at.talk.bottom > at.foot}
     style:left="{at.talk.left}px"
     style:width="{at.talk.width}px"
     style:top="{at.talk.top}px"
@@ -536,10 +542,13 @@
           listening={hud?.listen?.value === "active"}
           send={send ?? coreSend}
           ready={canAnswer(hud?.model ?? null)}
+          mode={voiceMode}
+          voice={hud?.voice ?? null}
+          {hold}
           {draft}
           {attached}
           {minimal}
-          onfocuslost={focusHeading}
+          onraised={(value) => (raised = value)}
         />
       </div>
     {:else}
@@ -547,9 +556,9 @@
     {/if}
     <div class="toggles">
       {#if voiceMode !== null && hud?.settings}
-        <!-- Hidden, not unmounted: its held button releases Space's hold when it goes. -->
+        <!-- Hidden, not unmounted: what it says of a refused press stays. -->
         <div hidden={!micShown}>
-          <Microphone mode={voiceMode} coreMode={mode} voice={hud.voice} send={send ?? coreSend} {hold} />
+          <Microphone mode={voiceMode} voice={hud.voice} send={send ?? coreSend} />
         </div>
       {/if}
       <!-- Nothing until the core said whether it answers aloud. -->
@@ -590,6 +599,37 @@
     align-items: center;
     gap: var(--space-8);
     transition: left var(--duration-enter) var(--ease-out);
+  }
+
+  /* Files or a long line take part of the zone: the answer's box gives way
+     and scrolls, and nothing is drawn past the zone, under them. */
+  .bottom.squeezed {
+    overflow: hidden auto;
+    scrollbar-width: none;
+    /* Room for the focus outlines, which the zone would cut. */
+    padding: var(--space-8);
+    margin: calc(-1 * var(--space-8));
+  }
+
+  /* Nothing follows an answer that may run past the zone. */
+  .bottom.squeezed > :global(.suggestions) {
+    display: none;
+  }
+
+  .bottom.squeezed > :global(.conversation) {
+    min-height: 0;
+  }
+
+  .bottom.squeezed :global(.answer-frame) {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 1;
+    /* Two lines stay readable; under that, the zone scrolls. */
+    min-height: calc(2 * var(--leading-list) * var(--text-subtitle));
+  }
+
+  .bottom.squeezed :global(.answer-frame > .scroll) {
+    min-height: 0;
   }
 
   /* The bar of functions, midway down a side, its icons on the line of the
@@ -689,11 +729,8 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    min-width: var(--entry-width);
+    width: var(--entry-width);
     min-height: var(--target-min);
   }
 
-  .entry > :global(.composer) {
-    flex: 1;
-  }
 </style>

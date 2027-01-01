@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // The bottom of the full screen: the answer written from the
-// deltas, a stopped or failed turn, and the keyboard entry's commands.
+// deltas, a stopped or failed turn, and the entry with its one button.
 import { flushSync, tick, type ComponentProps } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../../bridge/send";
@@ -10,6 +10,7 @@ import type { Command } from "../../protocol/Command";
 import type { CommandOutcome } from "../../protocol/CommandOutcome";
 import { apply, initialState, type HudState, type TurnView } from "../../stores/hud";
 import { find, render } from "../../ui/test/mount";
+import { pushToTalk } from "../microphone/hold";
 import Answer from "./Answer.svelte";
 import Composer from "./Composer.svelte";
 import { canAnswer } from "./entry";
@@ -360,171 +361,320 @@ function key(target: EventTarget, init: KeyboardEventInit): KeyboardEvent {
   return event;
 }
 
-describe("the keyboard entry", () => {
-  function mountComposer(
-    turn: TurnView | null,
-    answer: Awaited<ReturnType<Send>> = { status: "turn_started", turnId: "t2" },
-    ready = true,
-  ) {
+describe("the entry", () => {
+  function entry(over: Partial<ComponentProps<typeof Composer>> = {}, answer?: CommandOutcome) {
     const sent: Command[] = [];
     const send = vi.fn<Send>(async (command) => {
       sent.push(command);
-      return answer;
+      return answer ?? { status: "turn_started", turnId: "t2" };
     });
-    const root = render(Composer, { turn, send, ready, speaking: false, listening: false });
-    return { root, sent };
+    const props = liveProps<ComponentProps<typeof Composer>>({
+      turn: null,
+      send,
+      ready: true,
+      speaking: false,
+      listening: false,
+      mode: "listen",
+      voice: { state: "ready" },
+      hold: pushToTalk(send),
+      ...over,
+    });
+    const root = render(Composer, props);
+    const field = () => find<HTMLInputElement>(root, "input");
+    const primary = () => find<HTMLButtonElement>(root, "button.primary");
+    const write = (text: string) => {
+      field().value = text;
+      field().dispatchEvent(new Event("input", { bubbles: true }));
+      flushSync();
+    };
+    const label = () => primary().getAttribute("aria-label");
+    return { root, sent, send, props, field, primary, write, label };
   }
 
-  it("opens with the character typed in the window, and sends it on Enter", async () => {
-    const { root, sent } = mountComposer(null);
-    expect(root.querySelector("input")).toBeNull();
+  const enter = (target: Element) => key(target, { key: "Enter" });
+
+  it("is always there, and takes a character typed in the window", async () => {
+    const { field, sent } = entry();
     key(document.body, { key: "Q" });
-    const input = find<HTMLInputElement>(root, "input");
-    expect(input.value).toBe("Q");
-    input.value = "Quelle heure est-il ?";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    find<HTMLFormElement>(root, "form").requestSubmit();
-    await vi.waitFor(() => expect(root.querySelector("input")).toBeNull());
-    expect(sent).toEqual([{ type: "turn.submit", text: "Quelle heure est-il ?", attachments: null }]);
+    await tick();
+    expect(field().value).toBe("Q");
+    // The focus follows the character, once the field holds it.
+    await vi.waitFor(() => expect(document.activeElement).toBe(field()));
+    enter(field());
+    await vi.waitFor(() => expect(field().value).toBe(""));
+    expect(sent).toEqual([{ type: "turn.submit", text: "Q", attachments: null }]);
   });
 
-  it("is not opened by a shortcut or by Space", () => {
-    const { root } = mountComposer(null);
+  it("takes neither a shortcut nor Space", () => {
+    const { field } = entry();
     key(document.body, { key: "k", ctrlKey: true });
     key(document.body, { key: " " });
-    expect(root.querySelector("input")).toBeNull();
+    expect(field().value).toBe("");
   });
 
-  it("closes on Escape without letting the window reduce", async () => {
-    const { root } = mountComposer(null);
-    find<HTMLButtonElement>(root, "button.open").click();
-    await tick();
-    const escape = key(find(root, "input"), { key: "Escape" });
+  it("leaves the field on Escape without letting the window reduce", async () => {
+    const { field, write } = entry();
+    field().focus();
+    write("a");
+    const escape = key(field(), { key: "Escape" });
     expect(escape.defaultPrevented).toBe(true);
-    await tick();
-    expect(root.querySelector("input")).toBeNull();
+    expect(document.activeElement).not.toBe(field());
+    expect(field().value).toBe("a");
   });
 
-  it("shows the core's refusal and keeps the text", async () => {
-    const { root } = mountComposer(null, { status: "rejected", error: { code: "model_unavailable" } });
-    key(document.body, { key: "a" });
-    find<HTMLFormElement>(root, "form").requestSubmit();
-    await vi.waitFor(() => expect(root.querySelector("[role=alert]")?.textContent).toBe("Le modèle n'est pas prêt : réessaie dans un instant."));
-    expect(find<HTMLInputElement>(root, "input").value).toBe("a");
+  it("talks at rest, sends what waits, and stops an answer, from one button", async () => {
+    const { sent, props, primary, write, label } = entry();
+    const button = primary();
+    expect(label()).toBe("Parler");
+    button.click();
+    flushSync();
+    await vi.waitFor(() => expect(button.hasAttribute("aria-disabled")).toBe(false));
+    write("Bonjour");
+    expect(label()).toBe("Envoyer");
+    button.click();
+    await vi.waitFor(() => expect(label()).toBe("Parler"));
+    props.speaking = true;
+    flushSync();
+    expect(label()).toBe("Arrêter");
+    button.click();
+    await vi.waitFor(() => expect(button.hasAttribute("aria-disabled")).toBe(false));
+    expect(primary()).toBe(button);
+    expect(sent).toEqual([
+      { type: "listen.wake" },
+      { type: "turn.submit", text: "Bonjour", attachments: null },
+      { type: "conversation.suspend" },
+    ]);
   });
 
-  it("says that Jarvis is updating", async () => {
-    const { root } = mountComposer(null, { status: "rejected", error: { code: "update_installing" } });
-    key(document.body, { key: "a" });
-    find<HTMLFormElement>(root, "form").requestSubmit();
-    await vi.waitFor(() => expect(root.querySelector("[role=alert]")?.textContent).toBe("Jarvis se met à jour : réessaie dans un instant."));
+  it("stops listening when there is no answer to cut", async () => {
+    const { sent, primary, label } = entry({ listening: true });
+    expect(label()).toBe("Arrêter l'écoute");
+    primary().click();
+    await vi.waitFor(() => expect(sent).toEqual([{ type: "conversation.suspend" }]));
   });
 
-  it("cannot be opened or sent while the model cannot answer", async () => {
-    const { root, sent } = mountComposer(null, undefined, false);
-    key(document.body, { key: "Q" });
-    expect(root.querySelector("input")).toBeNull();
-    const opener = find<HTMLButtonElement>(root, "button.open");
-    expect(opener.disabled).toBe(true);
-    opener.click();
-    await tick();
-    expect(root.querySelector("input")).toBeNull();
+  it("does not stop the answer with a press that began on « Envoyer »", () => {
+    const { sent, props, primary, write } = entry();
+    write("Bonjour");
+    primary().dispatchEvent(new PointerEvent("pointerdown", { button: 0, bubbles: true }));
+    props.speaking = true;
+    flushSync();
+    primary().click();
+    // The second click of a double click neither.
+    primary().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
     expect(sent).toEqual([]);
   });
 
-  it("disables the open field and its button once the model cannot answer", async () => {
-    const send = vi.fn<Send>(async () => ({ status: "turn_started", turnId: "t2" }));
-    const props = liveProps<ComponentProps<typeof Composer>>({ turn: null, send, ready: true, speaking: false, listening: false });
-    const root = render(Composer, props);
+  it("says why nobody would hear, on the button and on the line", () => {
+    for (const [over, why, line] of [
+      [{ ready: false }, "Le modèle n'est pas prêt", "Le modèle n'est pas prêt"],
+      [{ mode: "muted" }, "Micro coupé", "Écris à Jarvis"],
+      [{ voice: null }, "La voix démarre", "Écris à Jarvis"],
+      [{ voice: { state: "no_device" } }, "Aucun micro", "Aucun micro : écris à Jarvis"],
+      [{ voice: { state: "failed", reason: "x" } }, "Voix indisponible", "Voix indisponible : écris à Jarvis"],
+    ] as const) {
+      const { sent, field, primary, label } = entry(over);
+      expect(label()).toBe(why);
+      expect(primary().getAttribute("aria-disabled")).toBe("true");
+      expect(primary().disabled).toBe(false);
+      expect(field().placeholder).toBe(line);
+      primary().click();
+      expect(sent).toEqual([]);
+      document.body.innerHTML = "";
+    }
+  });
+
+  it("is read-only and sends nothing while the model cannot answer", () => {
+    const { field, write, sent } = entry({ ready: false });
     key(document.body, { key: "Q" });
-    props.ready = false;
+    expect(field().value).toBe("");
+    expect(field().readOnly).toBe(true);
+    write("a");
+    enter(field());
+    expect(sent).toEqual([]);
+  });
+
+  it("shows the core's refusal and keeps the text", async () => {
+    for (const [code, said] of [
+      ["model_unavailable", "Le modèle n'est pas prêt : réessaie dans un instant."],
+      ["update_installing", "Jarvis se met à jour : réessaie dans un instant."],
+    ] as const) {
+      const { root, field, write } = entry({}, { status: "rejected", error: { code } });
+      write("a");
+      enter(field());
+      await vi.waitFor(() => expect(root.querySelector("[role=alert]")?.textContent).toBe(said));
+      expect(field().value).toBe("a");
+      document.body.innerHTML = "";
+    }
+  });
+
+  it("puts a refusal away on Escape, and on a click elsewhere with nothing to send", async () => {
+    const refused = { status: "rejected", error: { code: "model_unavailable" } } as const;
+    const { root, field, primary, write } = entry({}, refused);
+    const alert = () => root.querySelector("[role=alert]");
+    const elsewhere = () => {
+      document.body.click();
+      flushSync();
+    };
+    write("a");
+    enter(field());
+    await vi.waitFor(() => expect(alert()).not.toBeNull());
+    // The text still waits: its refusal stays with it.
+    elsewhere();
+    expect(alert()).not.toBeNull();
+    key(field(), { key: "Escape" });
     flushSync();
-    expect(find<HTMLInputElement>(root, "input").disabled).toBe(true);
-    expect(find<HTMLButtonElement>(root, "button[type=submit]").disabled).toBe(true);
-    find<HTMLFormElement>(root, "form").requestSubmit();
-    await tick();
-    expect(send).not.toHaveBeenCalled();
+    expect(alert()).toBeNull();
+    expect(field().value).toBe("a");
+    write("");
+    primary().click();
+    await vi.waitFor(() => expect(alert()).not.toBeNull());
+    elsewhere();
+    expect(alert()).toBeNull();
   });
 
-  function button(root: ParentNode, name: string): HTMLButtonElement {
-    const found = [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === name);
-    if (found === undefined) throw new Error(`no « ${name} »`);
-    return found;
-  }
-
-  it("offers « Arrêter » during a turn, as one command of the core", async () => {
-    const { state } = await replay("typed_stop", 4_000);
-    const { root, sent } = mountComposer(turnOf(state), { status: "accepted" });
-    button(root, "Arrêter").click();
-    // The focus stays on it while the core answers.
-    expect(button(root, "Arrêter").disabled).toBe(false);
-    await vi.waitFor(() => expect(button(root, "Arrêter").getAttribute("aria-disabled")).toBe("false"));
-    expect(sent).toEqual([{ type: "conversation.suspend" }]);
-  });
-
-  it("offers « Arrêter » while an answer is still spoken once its turn ended", async () => {
-    const send = vi.fn<Send>(async () => ({ status: "accepted" }));
-    const root = render(Composer, { turn: null, send, ready: true, speaking: true, listening: true });
-    button(root, "Arrêter").click();
-    await vi.waitFor(() => expect(send.mock.calls).toEqual([[{ type: "conversation.suspend" }]]));
-  });
-
-  it("names the button for the pause when Jarvis is silent and listens", async () => {
-    const send = vi.fn<Send>(async () => ({ status: "accepted" }));
-    const root = render(Composer, { turn: null, send, ready: true, speaking: false, listening: true });
-    expect([...root.querySelectorAll("button")].map((b) => b.textContent?.trim())).not.toContain("Arrêter");
-    button(root, "Mettre l'écoute en pause").click();
-    await vi.waitFor(() => expect(send.mock.calls).toEqual([[{ type: "conversation.suspend" }]]));
-  });
-
-  it("gives its focus to « Écrire » once there is nothing left to pause", async () => {
-    const send = vi.fn<Send>(async () => ({ status: "accepted" }));
-    const props = liveProps<ComponentProps<typeof Composer>>({ turn: null, send, ready: true, speaking: false, listening: true });
-    const root = render(Composer, props);
-    button(root, "Mettre l'écoute en pause").focus();
-    props.listening = false;
-    flushSync();
-    await vi.waitFor(() => expect(document.activeElement).toBe(find(root, "button.open")));
-  });
-
-  it("marks « Envoyer » pending with aria-disabled while a request is on its way, and sends once", async () => {
+  it("marks the button pending with aria-disabled, and sends once", async () => {
     let answer: (outcome: CommandOutcome) => void = () => {};
     const sent: Command[] = [];
-    const send = vi.fn<Send>(
-      (command) =>
-        new Promise<CommandOutcome>((resolve) => {
-          sent.push(command);
-          answer = resolve;
-        }),
-    );
-    const root = render(Composer, { turn: null, send, ready: true, speaking: false, listening: false });
-    key(document.body, { key: "a" });
-    const form = find<HTMLFormElement>(root, "form");
-    form.requestSubmit();
-    flushSync();
-    const submit = find<HTMLButtonElement>(root, "button[type=submit]");
-    expect(submit.getAttribute("aria-disabled")).toBe("true");
-    expect(submit.disabled).toBe(false);
-    form.requestSubmit();
-    await tick();
+    const send: Send = (command) =>
+      new Promise<CommandOutcome>((resolve) => {
+        sent.push(command);
+        answer = resolve;
+      });
+    const { field, primary, write } = entry({ send });
+    write("a");
+    enter(field());
+    expect(primary().getAttribute("aria-disabled")).toBe("true");
+    expect(primary().disabled).toBe(false);
+    enter(field());
     expect(sent).toHaveLength(1);
     answer({ status: "turn_started", turnId: "t2" });
-    await vi.waitFor(() => expect(root.querySelector("input")).toBeNull());
+    await vi.waitFor(() => expect(field().value).toBe(""));
   });
 
   it("says why when Jarvis could not be reached", async () => {
-    const send = vi.fn<Send>(async () => {
+    const send: Send = async () => {
       throw new Error("out of reach");
-    });
-    const root = render(Composer, { turn: null, send, ready: true, speaking: true, listening: false });
-    button(root, "Arrêter").click();
-    await vi.waitFor(() => expect(root.querySelector("[role=alert]")).not.toBeNull());
+    };
+    for (const [over, said] of [
+      [{ speaking: true }, "Jarvis ne répond pas : la demande n'est pas partie."],
+      [{}, "Jarvis ne répond pas : l'écoute n'a pas démarré."],
+    ] as const) {
+      const { root, primary } = entry({ send, ...over });
+      primary().click();
+      await vi.waitFor(() => expect(root.querySelector("[role=alert]")?.textContent).toBe(said));
+      document.body.innerHTML = "";
+    }
   });
 
   it("offers no « Arrêter » once the turn ended", async () => {
     const { state } = await replay("typed_stop", 10_000);
-    const { root } = mountComposer(turnOf(state));
-    expect([...root.querySelectorAll("button")].map((b) => b.textContent?.trim())).not.toContain("Arrêter");
+    expect(entry({ turn: turnOf(state) }).label()).toBe("Parler");
+  });
+
+  it("shows in the minimal view only while it holds something or can stop", async () => {
+    const { root, props } = entry({ minimal: true });
+    const hidden = () => find(root, ".composer").classList.contains("hidden");
+    expect(hidden()).toBe(true);
+    props.speaking = true;
+    flushSync();
+    expect(hidden()).toBe(false);
+    props.speaking = false;
+    flushSync();
+    key(document.body, { key: "a" });
+    await tick();
+    expect(hidden()).toBe(false);
+  });
+
+  it("keeps the minimal view's line while the focus moves from the field to its button", () => {
+    const { root, field, primary } = entry({ minimal: true });
+    const hidden = () => find(root, ".composer").classList.contains("hidden");
+    field().focus();
+    flushSync();
+    expect(hidden()).toBe(false);
+    // The line must still show before the button takes the focus.
+    field().dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: primary() }));
+    flushSync();
+    expect(hidden()).toBe(false);
+    field().dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    flushSync();
+    expect(hidden()).toBe(true);
+  });
+
+  describe("held in push to talk", () => {
+    const PRESSED: Command = { type: "voice.ptt", pressed: true };
+    const RELEASED: Command = { type: "voice.ptt", pressed: false };
+    const HINT = "Pour parler, maintiens Espace, Entrée ou le bouton de la souris enfoncé.";
+
+    function held() {
+      const shown = entry({ mode: "ptt" }, { status: "accepted" });
+      const button = shown.primary();
+      button.setPointerCapture = vi.fn();
+      const down = (mouse = 0) =>
+        button.dispatchEvent(new PointerEvent("pointerdown", { button: mouse, pointerId: 1, bubbles: true }));
+      const hint = () => find(shown.root, '[role="status"]').textContent;
+      return { ...shown, button, down, hint };
+    }
+
+    it("is released once, however the hold ends", () => {
+      for (const end of ["pointerup", "pointercancel", "lostpointercapture", "blur"]) {
+        const { button, down, sent, label } = held();
+        expect(label()).toBe("Maintenir pour parler");
+        down();
+        expect(button.setPointerCapture).toHaveBeenCalledWith(1);
+        button.dispatchEvent(new Event(end, { bubbles: true }));
+        button.dispatchEvent(new Event("lostpointercapture", { bubbles: true }));
+        expect(sent, end).toEqual([PRESSED, RELEASED]);
+        document.body.innerHTML = "";
+      }
+    });
+
+    it("is held from the keyboard too", () => {
+      for (const pressed of [" ", "Enter"]) {
+        const { button, sent, hint } = held();
+        key(button, { key: pressed });
+        key(button, { key: pressed, repeat: true });
+        button.dispatchEvent(new KeyboardEvent("keyup", { key: pressed, bubbles: true }));
+        expect(sent).toEqual([PRESSED, RELEASED]);
+        expect(hint()).toBe("");
+        document.body.innerHTML = "";
+      }
+    });
+
+    it("is released when the microphone is cut under the hold", () => {
+      const { button, props, sent } = held();
+      key(button, { key: "Enter" });
+      props.mode = "muted";
+      flushSync();
+      expect(sent).toEqual([PRESSED, RELEASED]);
+    });
+
+    it("sends on a bare click after a key held to talk", async () => {
+      const { button, props, sent, write } = held();
+      key(button, { key: " " });
+      button.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true }));
+      props.mode = "listen";
+      write("Bonjour");
+      // A screen reader clicks with no key nor pointer down first.
+      button.click();
+      await vi.waitFor(() =>
+        expect(sent).toEqual([PRESSED, RELEASED, { type: "turn.submit", text: "Bonjour", attachments: null }]),
+      );
+    });
+
+    it("ignores the other buttons of the mouse", () => {
+      const { down, sent } = held();
+      down(2);
+      expect(sent).toEqual([]);
+    });
+
+    it("explains how to hold when a click comes without a held press", () => {
+      const { button, hint } = held();
+      expect(hint()).toBe("");
+      button.click();
+      flushSync();
+      expect(hint()).toBe(HINT);
+    });
   });
 });
 

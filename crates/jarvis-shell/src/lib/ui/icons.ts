@@ -23,6 +23,10 @@ export const ICONS = {
   close: "M6 6l12 12M18 6L6 18",
   /** A line that opens; turned down once open. */
   next: "M9 6l6 6-6 6",
+  /** The entry's button: speak, send, stop. */
+  talk: "M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4",
+  send: "M12 19V5M6 11l6-6 6 6",
+  stop: "M6 6h12v12H6z",
   plus: "M12 5v14M5 12h14",
   check: "M5 12.5l4.5 4.5L19 7.5",
   /** A plugin with no icon of its own. */
