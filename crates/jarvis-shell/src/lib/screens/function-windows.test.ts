@@ -189,7 +189,8 @@ describe("a function's window", () => {
     const opened = windowOf(root)!;
     const reach = opened.style.maxHeight;
     // 900 high, less the bar at the bottom and the window's top.
-    expect(opened.style.height).toBe(reach);
+    // happy-dom rounds `height` and not `max-height`.
+    expect(parseFloat(opened.style.height)).toBeCloseTo(parseFloat(reach), 3);
     fromPage(find<HTMLIFrameElement>(opened, "iframe"))({ type: "height", height: 210 });
     expect(opened.style.height).toBe("");
     expect(opened.style.maxHeight).toBe(reach);
