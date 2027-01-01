@@ -29,8 +29,9 @@ use state::Inner;
 /// After a crash, a server that stops answering or one silent on a request
 /// ([`ModelServer::restart_silent`]), it restarts the same
 /// profile up to [`Timings::max_restarts`] times, then reports
-/// [`ModelHealth::Down`]; the core turns that into a notice. Every launch
-/// uses a new random API key.
+/// [`ModelHealth::Down`]; the core turns that into a notice. A silence takes
+/// as long as [`Timings::stable_after`] to show, so silences alone do not
+/// reach `down`. Every launch uses a new random API key.
 #[derive(Debug)]
 pub struct LlamaServerManager {
     inner: Arc<Inner>,
