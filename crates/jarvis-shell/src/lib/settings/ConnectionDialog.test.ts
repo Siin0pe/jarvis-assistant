@@ -272,6 +272,15 @@ describe("the window that adds a connection", () => {
     expect(dialog().querySelector(".content h2")).toBeNull();
   });
 
+  it("starts each step at its top, whatever the last one had scrolled", async () => {
+    const { dialog } = await open();
+    const content = find<HTMLElement>(dialog(), ".content");
+    // jsdom lays nothing out: the offset is held by hand.
+    Object.defineProperty(content, "scrollTop", { value: 120, writable: true });
+    await enter(dialog(), "gmail");
+    expect(content.scrollTop).toBe(0);
+  });
+
   it("reads a pasted address: sign-in service, rights asked, a name to change, no publisher", async () => {
     const { dialog, sent } = await open();
     await enter(dialog(), NOTES);

@@ -12,6 +12,7 @@
   import Actions from "./Actions.svelte";
   import Message from "../../ui/Message.svelte";
   import { isFilled, type LocalDraft, type LocalProblem } from "./local";
+  import { reveal } from "./reveal";
   import Spinner from "./Spinner.svelte";
 
   let {
@@ -124,7 +125,7 @@
   <Button size="compact" bind:ref={more} onclick={() => void addVariable()}>{local.addVariable}</Button>
 </fieldset>
 {#if why !== null}
-  <Message boxed tone="error" role="alert">{why}</Message>
+  <div use:reveal={problem}><Message boxed tone="error" role="alert">{why}</Message></div>
 {/if}
 {#if working}
   <Spinner text={local.confirming} {reducedMotion} />

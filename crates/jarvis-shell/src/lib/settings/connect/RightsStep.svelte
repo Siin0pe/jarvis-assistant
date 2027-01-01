@@ -8,6 +8,7 @@
   import TextField from "../../ui/TextField.svelte";
   import { NAME_MAX, type Service } from "../connections";
   import Actions from "./Actions.svelte";
+  import { reveal } from "./reveal";
   import Message from "../../ui/Message.svelte";
   import Facts from "./Facts.svelte";
   import { factsOf, foundHeader, knownHeader } from "./server";
@@ -80,7 +81,7 @@
 {/if}
 <Facts {...factsOf(service, name)} />
 {#if problem !== null}
-  <Message boxed tone="error" role="alert">{problem}</Message>
+  <div use:reveal={problem}><Message boxed tone="error" role="alert">{problem}</Message></div>
 {/if}
 <Actions>
   <Button variant="primary" aria-disabled={blocked} onclick={() => !blocked && onconnect()}>

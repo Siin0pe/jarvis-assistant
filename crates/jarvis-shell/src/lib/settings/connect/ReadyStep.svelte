@@ -8,6 +8,7 @@
   import Button from "../../ui/Button.svelte";
   import Actions from "./Actions.svelte";
   import Message from "../../ui/Message.svelte";
+  import { reveal } from "./reveal";
 
   let {
     example: entryExample,
@@ -52,7 +53,7 @@
   {/if}
 </div>
 {#if problem !== null}
-  <Message boxed tone="error" role="alert">{problem()}</Message>
+  <div use:reveal={problem}><Message boxed tone="error" role="alert">{problem()}</Message></div>
 {/if}
 <p class="later text-caption">{dialog.rightsLater}</p>
 <Actions>

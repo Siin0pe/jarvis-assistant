@@ -105,6 +105,8 @@
   /** The failure kept on screen while its program is removed. */
   let held = $state.raw<Following | null>(null);
   let box: HTMLDialogElement | undefined = $state();
+  /** What scrolls between the header and the actions. */
+  let content: HTMLElement | undefined = $state();
   const id = $props.id();
 
   // The connect or reopen under way, which a cancel waits for.
@@ -126,12 +128,14 @@
   const adding = $derived((view.kind === "rights" || view.kind === "local") && working);
   const screen = $derived(`${view.kind} ${refusal === null ? (shown?.kind ?? "") : "refused"}`);
 
-  // Each new screen takes the focus: its field, else its main button. The
-  // wait takes it on the title: a second Enter after « Se connecter » must
+  // Each new screen starts at its top and takes the focus: its field, else its
+  // main button. The wait takes it on the title: a second Enter after « Se connecter » must
   // not press « Annuler ».
   $effect(() => {
     const waiting = screen === "follow waiting";
     void tick().then(() => {
+      // One area scrolls every step: the last one's offset would hide a header.
+      if (content) content.scrollTop = 0;
       // A card that waits keeps the focus it took.
       if (document.activeElement?.closest("[data-approval-card]")) return;
       const next =
@@ -406,7 +410,7 @@
     />
     <Trail {step} />
   </div>
-  <div class="content">
+  <div class="content" bind:this={content}>
 
     {#if view.kind === "rights"}
       {@const service = view.service}

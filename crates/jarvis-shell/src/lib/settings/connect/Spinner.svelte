@@ -7,8 +7,8 @@
   let { text, reducedMotion }: { text: string; reducedMotion: boolean | null | undefined } = $props();
 </script>
 
-<div class="wait text-body" role="status">
-  <p>{text}</p>
+<div class="wait text-body">
+  <p role="status">{text}</p>
   <ProgressBar label={text} still={stillMotion(reducedMotion)} />
 </div>
 
