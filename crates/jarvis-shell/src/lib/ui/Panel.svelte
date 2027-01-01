@@ -35,7 +35,7 @@
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    padding: var(--space-12) var(--space-16);
+    padding: var(--space-16);
   }
 
   /* Scrolls under the title when the panel's room is capped. Its clip leaves

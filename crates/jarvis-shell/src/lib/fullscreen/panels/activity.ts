@@ -1,9 +1,8 @@
-// The Activity panel's rows: the steps of the turn shown, named by the
-// tool's label in the settings' language, else as the core named the step
-// (`tool.plan`, `tool.call`), with how they stand. Calls of one same tool
-// that follow each other share one box: the tool's name, then one line per
-// call, which grows with each call. Display only: each state is read from
-// what the core said (ADR-0247).
+// The Activity panel's lines: one for each step of the turn shown, named by
+// the tool's label in the settings' language, else as the core named the step
+// (`tool.plan`, `tool.call`), with how it stands. Calls of one same tool that
+// follow each other are named by what each does, or they would read the same.
+// Display only: each state is read from what the core said (ADR-0247).
 
 import type { Lang } from "../../protocol/Lang";
 import type { ToolCall } from "../../protocol/ToolCall";
@@ -16,9 +15,9 @@ import { toolLabel } from "../../tool-label";
  */
 export type StepState = "planned" | "waiting" | "running" | "done" | "failed" | "refused" | "stopped" | "skipped";
 
-/** One line of the panel: a box's head, or one call inside a box. */
+/** One line of the panel: one step. */
 export interface ActivityLine {
-  /** The first call's id, the line's key: a box keeps it as it grows. */
+  /** The step's call id, the line's key. */
   id: string;
   /** What the step does, from the core's events. */
   label: string;
@@ -35,17 +34,9 @@ export interface ActivityLine {
   changedAtMs: number | null;
 }
 
-/** One box of the panel: a step, or the calls of one tool in a row. */
-export interface ActivityRow extends ActivityLine {
-  /** The box's calls, the latest {@link STEPS_SHOWN}; empty for a box of one call. */
-  steps: ActivityLine[];
-  /** How many of the box's calls came before its lines. */
-  earlier: number;
-}
-
-/** The panel's boxes, how many steps came before them, and when the panel came in. */
+/** The panel's lines, how many steps came before them, and when the panel came in. */
 export interface ActivityRows {
-  rows: ActivityRow[];
+  rows: ActivityLine[];
   earlier: number;
   /** When the turn's first step came in; `null` with no step, or for steps drawn in place. */
   shownAtMs: number | null;
@@ -57,46 +48,32 @@ export interface ActivityRows {
  */
 export const SHOWN_FROM_MS = 100;
 
-/** At most this many lines, boxes' heads and calls together: the latest ones, the earlier counted. */
-export const ROWS_SHOWN = 6;
+/** At most this many steps, the latest ones, the earlier counted. */
+export const STEPS_SHOWN = 5;
 
-/** The calls one box lists: the panel's lines but its head and the line that counts the earlier calls. */
-export const STEPS_SHOWN = ROWS_SHOWN - 2;
+/** The steps listed on a low window. */
+export const STEPS_SHOWN_LOW = 3;
 
-/** The boxes of `turn` that fit in {@link ROWS_SHOWN} lines, the latest, and how many steps came before. */
-export function activityRows(turn: TurnView | null, language?: Lang | null): ActivityRows {
+/** The latest `most` steps of `turn`, and how many came before. */
+export function activityRows(turn: TurnView | null, language?: Lang | null, most = STEPS_SHOWN): ActivityRows {
   if (turn === null || turn.steps.length === 0) return { rows: [], earlier: 0, shownAtMs: null };
-  const boxes = groups(turn).map((steps) => box(turn, steps, language));
-  let lines = 0;
-  let first = boxes.length;
-  // The latest box always shows; an earlier one, whole, while it fits.
-  while (first > 0) {
-    const next = linesOf(boxes[first - 1].row);
-    if (first < boxes.length && lines + next > ROWS_SHOWN) break;
-    lines += next;
-    first -= 1;
-  }
-  const earlier = boxes.slice(0, first).reduce((count, b) => count + b.count, 0);
-  return { rows: boxes.slice(first).map((b) => b.row), earlier, shownAtMs: turn.steps[0].shownAtMs };
+  const earlier = Math.max(0, turn.steps.length - most);
+  const rows = turn.steps.slice(earlier).map((step, i) => {
+    const shown = line(turn, step, language);
+    const summary = repeats(turn, earlier + i) ? callLabel(step) : null;
+    return summary === null ? shown : { ...shown, label: summary, lang: turn.lang };
+  });
+  return { rows, earlier, shownAtMs: turn.steps[0].shownAtMs };
 }
 
-/** The lines a box takes: its head, its calls, and the line that counts the earlier ones. */
-function linesOf(row: ActivityRow): number {
-  return 1 + row.steps.length + (row.earlier > 0 ? 1 : 0);
-}
-
-/** The turn's steps, those of one same tool that follow each other together. */
-function groups(turn: TurnView): ToolStep[][] {
-  const out: ToolStep[][] = [];
-  let lastTool: string | null = null;
-  for (const step of turn.steps) {
-    const tool = step.label === undefined ? null : toolOf(turn, step);
-    const last = out.at(-1);
-    if (last !== undefined && tool !== null && tool === lastTool) last.push(step);
-    else out.push([step]);
-    lastTool = tool;
-  }
-  return out;
+/** Whether the step at `index` calls the same labelled tool as the one before or after it. */
+function repeats(turn: TurnView, index: number): boolean {
+  const toolAt = (at: number): string | null => {
+    const step = turn.steps[at];
+    return step?.label === undefined ? null : toolOf(turn, step);
+  };
+  const tool = toolAt(index);
+  return tool !== null && (tool === toolAt(index - 1) || tool === toolAt(index + 1));
 }
 
 /** The plugin and tool `step` calls, from its call or its plan; `null` when unknown. */
@@ -113,39 +90,6 @@ function plannedCall(turn: TurnView, step: ToolStep): ToolCall | null {
   return null;
 }
 
-function box(turn: TurnView, steps: ToolStep[], language: Lang | null | undefined): { row: ActivityRow; count: number } {
-  const [first] = steps;
-  const lines = steps.map((step) => line(turn, step, language));
-  if (steps.length === 1) return { row: { ...lines[0], steps: [], earlier: 0 }, count: 1 };
-  // The box's lines come in with its second call: the first was its head until then.
-  const listedFrom = steps[1].shownAtMs;
-  const listed = lines.map((l, i) => {
-    const summary = callLabel(steps[i]);
-    return {
-      ...l,
-      ...(summary === null ? null : { label: summary, lang: turn.lang }),
-      shownAtMs: later(l.shownAtMs, listedFrom),
-    };
-  });
-  const state = boxState(lines.map((l) => l.state));
-  const durations = lines.map((l) => l.durationMs ?? 0).reduce((a, b) => a + b, 0);
-  const shown = listed.slice(-STEPS_SHOWN);
-  return {
-    row: {
-      id: first.id,
-      ...named(turn, first, language),
-      state,
-      durationMs: state === "done" && durations >= SHOWN_FROM_MS ? durations : null,
-      progress: null,
-      shownAtMs: first.shownAtMs,
-      changedAtMs: lines.map((l) => l.changedAtMs).reduce(later, null),
-      steps: shown,
-      earlier: listed.length - shown.length,
-    },
-    count: steps.length,
-  };
-}
-
 /** `step`'s name: its tool's label in the settings' language, else the core's words in the turn's. */
 function named(turn: TurnView, step: ToolStep, language: Lang | null | undefined): Pick<ActivityLine, "label" | "lang"> {
   const label = toolLabel(step.label, language);
@@ -155,20 +99,6 @@ function named(turn: TurnView, step: ToolStep, language: Lang | null | undefined
 /** What a call of a box does, as the core summed it up; `null` when the core had no summary for it. */
 function callLabel(step: ToolStep): string | null {
   return step.call === null || step.call.summary !== null ? step.summary : null;
-}
-
-/**
- * How a box stands: waiting while one call waits for « oui », running while
- * one runs or is still to come, else as its calls ended, a failure first.
- */
-export function boxState(states: StepState[]): StepState {
-  if (states.includes("waiting")) return "waiting";
-  if (states.every((s) => s === "planned")) return "planned";
-  if (states.some((s) => s === "running" || s === "planned")) return "running";
-  if (states.every((s) => s === states[0])) return states[0];
-  if (states.includes("failed")) return "failed";
-  if (states.includes("done")) return "done";
-  return states.includes("stopped") ? "stopped" : "skipped";
 }
 
 function line(turn: TurnView, step: ToolStep, language: Lang | null | undefined): ActivityLine {

@@ -37,10 +37,5 @@ export function panelMotion(shownAtMs: number | null, leftAtMs: number | null, n
 /** Whether a line of `activity` still moves at `nowMs`: the owner keeps drawing frames. */
 export function activityMoves(activity: ActivityRows, nowMs: number): boolean {
   const recent = (atMs: number | null, ms: number) => atMs !== null && nowMs - atMs < ms;
-  return activity.rows.some(
-    (row) =>
-      recent(row.shownAtMs, ENTER.durationMs) ||
-      recent(row.changedAtMs, STATUS_FADE_MS) ||
-      row.steps.some((step) => recent(step.shownAtMs, ENTER.durationMs) || recent(step.changedAtMs, STATUS_FADE_MS)),
-  );
+  return activity.rows.some((row) => recent(row.shownAtMs, ENTER.durationMs) || recent(row.changedAtMs, STATUS_FADE_MS));
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ENTER, LEAVE } from "../../popups/motion";
-import type { ActivityRow, ActivityRows } from "./activity";
+import type { ActivityLine, ActivityRows } from "./activity";
 import { STATUS_FADE_MS, activityMoves, lineMotion, panelMotion, statusOpacity } from "./motion";
 
 describe("a line's entrance", () => {
@@ -43,7 +43,7 @@ describe("a panel's motion", () => {
 });
 
 describe("activityMoves", () => {
-  const row = (shownAtMs: number | null, changedAtMs: number | null, steps: ActivityRow["steps"] = []): ActivityRow => ({
+  const row = (shownAtMs: number | null, changedAtMs: number | null): ActivityLine => ({
     id: "a",
     label: "a",
     lang: "fr",
@@ -52,15 +52,12 @@ describe("activityMoves", () => {
     progress: null,
     shownAtMs,
     changedAtMs,
-    steps,
-    earlier: 0,
   });
-  const of = (...rows: ActivityRow[]): ActivityRows => ({ rows, earlier: 0, shownAtMs: null });
+  const of = (...rows: ActivityLine[]): ActivityRows => ({ rows, earlier: 0, shownAtMs: null });
 
-  it("holds while a line comes in or its right column fades, a box's calls included", () => {
+  it("holds while a line comes in or its right column fades", () => {
     expect(activityMoves(of(row(1_000, 1_000)), 1_000 + ENTER.durationMs - 1)).toBe(true);
     expect(activityMoves(of(row(0, 5_000)), 5_000 + STATUS_FADE_MS - 1)).toBe(true);
-    expect(activityMoves(of(row(0, 0, [row(5_000, 5_000)])), 5_100)).toBe(true);
     expect(activityMoves(of(row(1_000, 1_000)), 1_000 + ENTER.durationMs)).toBe(false);
     expect(activityMoves(of(row(null, null)), 0)).toBe(false);
   });

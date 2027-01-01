@@ -54,21 +54,21 @@ async function replayed(atMs: number) {
 const activityPanel = (root: HTMLElement) => root.querySelector<HTMLElement>(".side.right");
 
 describe("the full screen's panels", () => {
-  it("list the reads of one tool in one box, its second call growing in", async () => {
+  it("give each read of one tool its line, a new one growing in", async () => {
     const { store, advance } = await replayed(1_200);
     const root = render(Stage, { store, framed: true });
     advance(1_270);
     const panel = find(root, ".side.right");
-    expect([...panel.querySelectorAll(".rows > li > .inner > .head .label")].map((l) => l.textContent)).toEqual([
+    const lines = panel.querySelectorAll<HTMLElement>(".rows > li");
+    expect([...lines].map((li) => find(li, ".label").textContent)).toEqual([
       "État du dernier build",
-      "Read a file",
+      "Lire logs/ci.log",
+      "Lire logs/test.log",
     ]);
-    const calls = panel.querySelectorAll<HTMLElement>(".steps > li");
-    expect(calls).toHaveLength(2);
-    expect(calls[1].classList).toContain("moving");
+    expect(lines[2].classList).toContain("moving");
     // In place once its entrance ended; the plan of `npm test`, at 1.96 s, comes in after it.
     advance(1_261 + ENTER.durationMs + 100);
-    expect(panel.querySelectorAll(".steps .moving")).toHaveLength(0);
+    expect(panel.querySelectorAll(".rows > li:nth-child(-n + 3).moving")).toHaveLength(0);
   });
 
   it("keep a panel while it leaves when the next turn starts, then let it go", async () => {

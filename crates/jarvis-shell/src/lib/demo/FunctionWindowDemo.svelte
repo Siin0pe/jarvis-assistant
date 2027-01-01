@@ -26,7 +26,7 @@
   import { demoSend } from "./outcomes";
   import { parseDemoParams } from "./params";
   import { ReplayClock, ReplaySource } from "./replay";
-  import { files, mailTemplates, notes, reminders, study } from "./window-plugins";
+  import { files, listedWith, mailTemplates, notes, reminders, study } from "./window-plugins";
 
   const demo = new URLSearchParams(location.search).get("demo") ?? "";
   const light = demo.endsWith("_light") || new URLSearchParams(location.search).get("theme") === "light";
@@ -57,10 +57,9 @@
 
   const send: Send = async (command) => {
     if (command.type === "plugin.list") {
+      // The mockup's five functions, the one shown among them.
       const outcome = structuredClone(await demoSend(command)) as CommandOutcome;
-      if (outcome.status !== "plugins") return outcome;
-      const added = outcome.plugins.some((known) => known.manifest.plugin.id === plugin.id) ? null : plugin.info(outcome.plugins);
-      return added === null ? outcome : { ...outcome, plugins: [...outcome.plugins, added] };
+      return listedWith(listedWith(outcome, study()), plugin);
     }
     if (command.type !== "tool.run") return await demoSend(command);
     const turnId = `w${++turns}`;

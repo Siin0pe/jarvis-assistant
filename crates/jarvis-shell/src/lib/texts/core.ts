@@ -100,7 +100,6 @@ export const panelTexts = {
   },
   sources: {
     get title() { return msg("core-sources-title"); },
-    caption: (n: number) => msg("core-sources-caption", { count: n }),
     more: (n: number) => msg("core-sources-more", { count: n }),
   },
 } as const;

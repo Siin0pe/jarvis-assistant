@@ -5,19 +5,19 @@ const TITLE = ["font-size", "font-weight", "color"];
 
 const BAR = pair("bar.box", "#main .funcs", ".fullscreen .side .bar", [...RECT, "background-color"]);
 const BAR_ICON = pair("bar.icon", "#main .funcs .ib", ".fullscreen .side .bar .action", [...RECT, "color"]);
-const ACTIVITY = pair("activity.box", "#activity", ".fullscreen .stage .screen .side.right > .panel", [
+const ACTIVITY = pair("activity.box", "#activity", ".fullscreen .screen .side.right > .panel", [
   ...RECT,
   "background-color",
 ]);
-const ACTIVITY_TITLE = pair("activity.title", "#activity .eyebrow", ".fullscreen .stage .screen .side.right .panel .title", [
+const ACTIVITY_TITLE = pair("activity.title", "#activity .eyebrow", ".fullscreen .screen .side.right .panel .title", [
   ...RECT,
   ...TITLE,
 ]);
-const SOURCES = pair("sources.box", "#sources", ".fullscreen .stage .screen .side.left > .panel", [
+const SOURCES = pair("sources.box", "#sources", ".fullscreen .screen .side.left > .panel", [
   ...RECT,
   "background-color",
 ]);
-const SOURCES_TITLE = pair("sources.title", "#sources .eyebrow", ".fullscreen .stage .screen .side.left .panel .title", [
+const SOURCES_TITLE = pair("sources.title", "#sources .eyebrow", ".fullscreen .screen .side.left .panel .title", [
   ...RECT,
   ...TITLE,
 ]);
