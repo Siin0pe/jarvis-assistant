@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The lines under the clock: at most three, in the core's order, each with
+  // The lines under the clock, flush right: at most three, in the core's order, each with
   // its optional marker and its text. A line declared to open a window is a
   // button; a credit link is an anchor; a line past its end or hidden by the
   // settings shows nothing.
@@ -36,7 +36,7 @@
 </script>
 
 {#if shown.length > 0}
-  <div class="home-lines text-caption">
+  <div class="home-lines">
     {#each shown as line (line.source)}
       {@const lead = line.lead === null ? null : localized(line.lead, lang)}
       {@const text = localized(line.text, lang)}
@@ -54,10 +54,8 @@
 <style>
   .home-lines {
     display: grid;
-    justify-items: start;
-    gap: var(--space-4);
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: end;
     max-width: 100%;
-    margin-top: var(--space-8);
-    color: var(--color-text-muted);
   }
 </style>

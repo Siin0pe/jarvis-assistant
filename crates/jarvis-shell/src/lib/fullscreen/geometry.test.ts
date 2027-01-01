@@ -47,6 +47,25 @@ describe("the core at rest", () => {
   });
 });
 
+describe("the top right column", () => {
+  it.each(SIZES)("stays clear of the core at %i × %i", (width, height) => {
+    const at = places(around(width, height));
+    const [left, , side] = core(at);
+    expect(at.info).toBeGreaterThanOrEqual(150);
+    expect(at.info).toBeLessThanOrEqual(270 * at.unit);
+    expect(width - 56 * at.unit - at.info).toBeGreaterThan(left + side / 2 + 0.78 * (side / 2));
+  });
+});
+
+describe("the top right column beside a bar on the right", () => {
+  it.each(SIZES)("ends before the bar at %i × %i", (width, height) => {
+    const at = places(around(width, height, { bar: "right" }));
+    expect(at.infoInset).toBe(at.side - 56 * at.unit);
+    expect(at.infoInset).toBeGreaterThan(0);
+    expect(places(around(width, height)).infoInset).toBe(0);
+  });
+});
+
 describe("nothing covers anything", () => {
   const cases: [string, Partial<Around>][] = [
     ["a card", { card: true, activity: true }],
@@ -85,7 +104,7 @@ describe("nothing covers anything", () => {
     }
   });
 
-  it("starts the left column and a window under the lines of the clock", () => {
+  it("starts the left column and a window under what the top left corner holds", () => {
     const at = places(around(960, 600, { window: "placed", startHeight: 140 }));
     expect(at.sources.top).toBeGreaterThan(140);
     expect(at.window.at.y).toBeGreaterThan(140);

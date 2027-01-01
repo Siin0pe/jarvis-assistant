@@ -123,8 +123,8 @@
     position: absolute;
     top: var(--space-8);
     right: var(--space-8);
-    width: var(--space-8);
-    height: var(--space-8);
+    width: var(--size-mark);
+    height: var(--size-mark);
     background: var(--color-accent);
   }
 </style>

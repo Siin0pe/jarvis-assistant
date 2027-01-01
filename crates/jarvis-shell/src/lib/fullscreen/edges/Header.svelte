@@ -1,12 +1,9 @@
 <script lang="ts">
-  // The full screen's header: the clock and date in the top
-  // left corner, and the corner actions in the top right one, with the
-  // model's state under them, small, while it is not ready.
-  // No brand nor tagline on screen: the
-  // brand stays as the hidden heading a screen reader lands on. The orb is
-  // reached by a corner action, by Escape and by the tray icon's « Passer en
-  // mode orbe ». The minimal view keeps the model's state and drops the
-  // clock and the lines under it.
+  // The full screen's header: the corner actions in the top left corner, and
+  // in the top right one the clock, the date, the model's state while it is not
+  // ready and the lines of the functions, all flush right. No brand nor tagline
+  // on screen: the brand stays as the hidden heading a screen reader lands on.
+  // The minimal view keeps the model's state and drops the clock and the lines.
   import type { Clock } from "../../clock";
   import { focusOnMount } from "../../nav/focus";
   import type { HomeEntry } from "../../protocol/HomeEntry";
@@ -37,6 +34,8 @@
     hidden = [],
     credits = {},
     onopenline,
+    infoWidth,
+    infoInset = 0,
     cornerHeight = $bindable(0),
     startHeight = $bindable(0),
   }: {
@@ -50,7 +49,7 @@
     onsettings: () => void;
     /** Opens the history from the header's corner. */
     onhistory: () => void;
-    /** Reduces Jarvis to the orb from the header's corner. */
+    /** Reduces Jarvis to the orb, from the corner's help. */
     onreduce: () => void;
     /** Switches the minimal view. */
     onminimal?: () => void;
@@ -70,6 +69,10 @@
     credits?: Readonly<Record<PluginId, string>>;
     /** Opens the window of the source a line names. */
     onopenline?: (source: PluginId, anchor: HTMLElement) => void;
+    /** The widest the right column may be, so it stays clear of the core. */
+    infoWidth?: number;
+    /** The right column's inset from the margin, past a bar of functions on that side. */
+    infoInset?: number;
     /** The top right corner's height, under which the right column starts. */
     cornerHeight?: number;
     /** The top left corner's height, under which the left column starts. */
@@ -109,31 +112,34 @@
 <header>
   <div class="start" bind:offsetHeight={startHeight}>
     <h1 class="visually-hidden" tabindex="-1" use:focusOnMount>{texts.brand.name}</h1>
+    <CornerActions {onsettings} {onhistory} {onreduce} {onminimal} {minimal} {hints} {updateReady} />
+  </div>
+  <div class="end text-caption" style:max-width={infoWidth === undefined ? null : `${infoWidth}px`} style:margin-right={infoInset === 0 ? null : `${infoInset}px`} bind:offsetHeight={cornerHeight}>
     {#if !minimal}
       <time class="clock" datetime={clock.datetime}>
         <span class="time num text-title weight-light leading-cap">{clock.time}</span>
-        <span class="date text-caption">{clock.date}</span>
+        <span class="date">{clock.date}</span>
       </time>
-      <HomeLines {lines} {hidden} {now} {lang} {credits} onopen={onopenline} />
     {/if}
-  </div>
-  <div class="end" bind:offsetHeight={cornerHeight}>
-    <div class="actions">
-      <CornerActions {onsettings} {onhistory} {onreduce} {onminimal} {minimal} {hints} {updateReady} />
-    </div>
-    {#if problem !== null}<p class="model danger text-caption" role="alert">{problem}</p>{/if}
+    {#if problem !== null}<p class="model danger" role="alert">{problem}</p>{/if}
     <!-- Always there, so a screen reader announces a change of state; the
          share of a download is shown, not announced at each percent. -->
     <div role="status">
       {#if line !== null}
-        <p class="model {line.tone} text-caption">
-          {texts.modelState[line.state]}{#if line.percent !== null}<span class="num" aria-hidden="true"
-              >&nbsp;{line.percent}&nbsp;%</span
-            >{/if}
-          {#if line.hint !== null}<span class="reason weight-regular">{line.hint}</span>{/if}
+        <p class="model {line.tone}">
+          <!-- One flex item, or the gap would part the words from their share. -->
+          <span
+            >{texts.modelState[line.state]}{#if line.percent !== null}<span class="num" aria-hidden="true"
+                >&nbsp;{line.percent}&nbsp;%</span
+              >{/if}</span
+          >
         </p>
+        {#if line.hint !== null}<p class="reason">{line.hint}</p>{/if}
       {/if}
     </div>
+    {#if !minimal}
+      <HomeLines {lines} {hidden} {now} {lang} {credits} onopen={onopenline} />
+    {/if}
   </div>
 </header>
 
@@ -146,6 +152,13 @@
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
+    /* Its empty middle and foot leave the panels under it to the pointer. */
+    pointer-events: none;
+  }
+
+  .start,
+  .end {
+    pointer-events: auto;
   }
 
   h1,
@@ -153,33 +166,34 @@
     margin: 0;
   }
 
+  /* The targets reach past the margin, so the icons line up with it, like the
+     clock. */
   .start {
-    max-width: var(--size-header-start);
-  }
-
-  /* The actions' targets reach past the header's right edge, so their icons
-     line up with the margin, like the clock. */
-  .actions {
-    margin-right: calc(-1 * (var(--target-min) - var(--icon)) / 2);
     margin-top: calc(-1 * (var(--target-min) - var(--icon)) / 2);
+    margin-left: calc(-1 * (var(--target-min) - var(--icon)) / 2);
   }
 
   .end {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
+    min-width: 0;
+    color: var(--color-text-muted);
+    text-align: right;
   }
 
-  /* Under the corner actions, small and flush with the right margin. */
+  [role="status"] {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
   .model {
     display: flex;
-    flex-wrap: wrap;
     justify-content: flex-end;
     align-items: center;
-    gap: var(--space-4);
-    max-width: var(--size-header-end);
-    margin-top: var(--space-4);
-    text-align: right;
+    gap: var(--space-8);
+    margin-block: var(--space-4);
   }
 
   .working {
@@ -189,8 +203,9 @@
   /* A beating mark, never the words: they keep their contrast (StatusBadge). */
   .working::before {
     content: "";
-    width: var(--space-8);
-    height: var(--space-8);
+    flex: none;
+    width: var(--size-mark);
+    height: var(--size-mark);
     background: currentColor;
     animation: beat var(--duration-beat) var(--ease-pulse) infinite;
   }
@@ -207,11 +222,6 @@
     color: var(--color-danger);
   }
 
-  .reason {
-    flex-basis: 100%;
-    color: var(--color-text-muted);
-  }
-
   @keyframes beat {
     50% {
       opacity: var(--opacity-beat);
@@ -221,17 +231,13 @@
   .clock {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: flex-end;
   }
 
   /* The mockup's room under digits set with no line spacing. */
   .time {
     margin-bottom: var(--space-12);
+    color: var(--color-text);
     letter-spacing: normal;
-  }
-
-  .date {
-    margin-top: var(--space-4);
-    color: var(--color-text-muted);
   }
 </style>

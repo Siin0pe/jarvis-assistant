@@ -1,7 +1,5 @@
-// The model's state in the header: nothing while it is ready,
-// a line while it starts, downloads, stops or fails. The mockup has no
-// place for it: it sits under the corner actions, small, in the top right
-// corner.
+// The model's state in the header: nothing while it is ready, a line under the
+// date while it starts, downloads, stops or fails, with what to do under it.
 
 import type { ModelHealth } from "../../protocol/ModelHealth";
 import { texts } from "../../texts";

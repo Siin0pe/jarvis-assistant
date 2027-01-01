@@ -1,7 +1,6 @@
 // The HUD's one set of icons, by name: one path on a 24 px grid, drawn by
 // `Icon` in the current colour. The validated mockup's set, plus what the app
-// has and the mockup does not (`minimal`, `restore`, `globe`, `plus`,
-// `plugin`).
+// has and the mockup does not (`restore`, `globe`, `plus`, `plugin`).
 // The drawings are Feather Icons' or follow their stroke (MIT, © Cole Bemis).
 
 /** A full circle of radius `r` around `(x, y)`, as path data. */
@@ -14,10 +13,6 @@ export const ICONS = {
     "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z",
   history: "M3 12a9 9 0 1 0 3.2-6.88L3 8M3 3v5h5M12 7v5l3 1.8",
   help: circle(12, 12, 9) + "M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.2-2.4 3.7M12 17.2h.01",
-  /** A screen, and the orb at its bottom right. */
-  reduce: "M10.5 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4.5" + circle(17.5, 16.5, 3.5),
-  /** The orb and a line of words. */
-  minimal: circle(12, 9, 5) + "M5 18h14M8 21h8",
   /** The panels back, around. */
   restore: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   mic: "M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8",

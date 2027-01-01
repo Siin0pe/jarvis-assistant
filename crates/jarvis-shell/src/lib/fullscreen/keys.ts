@@ -16,6 +16,8 @@ export interface KeyHint {
   readonly keys: readonly string[];
   /** What the keys do, as the help writes it. */
   readonly action: string;
+  /** What the help's line does on a click, for a key that has no button. */
+  readonly move?: "reduce" | "minimal";
 }
 
 /**
@@ -66,6 +68,7 @@ export function keyHints(
     .filter((s) => s.state === "active" && (wakes || s.action !== "wake"))
     .map((s) => ({ keys: keyLabels(s.keys, system), action: texts.keys.actions[s.action] }));
   const command = keyLabels(system === "macos" ? "Super" : "Control", system)[0];
-  const minimal = { keys: [command, "E"], action: texts.keys.minimalView };
-  return [...global, ...(mode === "muted" ? [] : [texts.keys.ptt]), texts.keys.type, minimal, texts.keys.reduce];
+  const minimal = { keys: [command, "E"], action: texts.keys.minimalView, move: "minimal" as const };
+  const reduce = { keys: texts.keys.reduce.keys, action: texts.keys.reduce.action, move: "reduce" as const };
+  return [...global, ...(mode === "muted" ? [] : [texts.keys.ptt]), texts.keys.type, reduce, minimal];
 }

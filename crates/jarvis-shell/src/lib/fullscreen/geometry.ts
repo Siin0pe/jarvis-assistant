@@ -44,6 +44,10 @@ export interface Places {
   unit: number;
   /** The inset of the side columns from the window's sides, past the bar of functions. */
   side: number;
+  /** The widest the top right column may be. */
+  info: number;
+  /** Its inset from the window's margin, past a bar of functions on the right. */
+  infoInset: number;
   /** The core's centre, top and scale. */
   core: { x: number; top: number; scale: number };
   /** The request and the answer, under the core. */
@@ -71,6 +75,8 @@ const MID_WIDTH = 1400;
 
 /** The core's sizes at scale 1: the height it is given and its top margin. */
 const CORE = { zone: 668, top: 100 } as const;
+/** The top right column: its width, its floor, and the core's radius it keeps clear of. */
+const INFO = { width: 270, min: 150, clear: 0.78 } as const;
 /** The side columns' top at the core's scale 1. */
 const SIDE_TOP = 196;
 /** Messages shown when nothing narrows their room. */
@@ -92,6 +98,7 @@ export function places(around: Around): Places {
   const edge = { x: 56 * u, y: 36 * u };
   const foot = edge.y + hit + gap;
   const side = edge.x - (hit - icon) / 2 + 4 * u + hit + gap;
+  const infoInset = around.bar === "right" ? side - edge.x : 0;
   const cardWidth = size(384, 348);
   const windowWidth = size(width < MID_WIDTH ? 360 : 400, 320);
   const sideWidth = size(276, 228);
@@ -172,6 +179,8 @@ export function places(around: Around): Places {
   return {
     unit: u,
     side,
+    info: Math.min(INFO.width * u, Math.max(INFO.min, width - x - INFO.clear * radius - edge.x - infoInset - gap)),
+    infoInset,
     core: { x, top: coreTop, scale },
     talk: { left: x - talkWidth / 2, top: talkTop, width: talkWidth, bottom: foot },
     sources,

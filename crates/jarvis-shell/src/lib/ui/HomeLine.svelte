@@ -61,7 +61,7 @@
     border: 0;
     background: none;
     color: inherit;
-    text-align: left;
+    text-align: inherit;
     text-decoration: none;
     cursor: pointer;
   }

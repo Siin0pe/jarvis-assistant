@@ -28,17 +28,16 @@ function header(props: Partial<ComponentProps<typeof Header>> = {}): HTMLElement
 }
 
 describe("Header", () => {
-  it("holds the clock in the top left corner and the corner actions with the model's state in the top right", () => {
+  it("holds the corner actions in the top left corner and the clock with the model's state in the top right", () => {
     const root = header();
     // The brand is the hidden heading a screen reader lands on.
     expect(find(root, "h1").classList).toContain("visually-hidden");
-    // The clock opens the header on the left; the actions and the model's state close it on the right.
+    // The actions open the header on the left; the clock and the model's state close it on the right.
     const [start, end] = [...find(root, "header").children];
-    expect(start.querySelectorAll("button")).toHaveLength(0);
-    expect(start.querySelector("time")).not.toBeNull();
-    expect(end.querySelector("time")).toBeNull();
-    expect(end.querySelectorAll("button")).toHaveLength(3);
-    expect(end.children[0]?.classList).toContain("actions");
+    expect(start.querySelectorAll("button")).toHaveLength(2);
+    expect(start.querySelector("time")).toBeNull();
+    expect(end.querySelector("time")).not.toBeNull();
+    expect(end.querySelectorAll("button")).toHaveLength(0);
     expect(end.children[1]?.getAttribute("role")).toBe("status");
     // The live region is there, empty, so a later state is announced.
     expect(find(root, "[role=status]").textContent?.trim()).toBe("");
@@ -50,31 +49,51 @@ describe("Header", () => {
   it("shows the model starting, and a failure with what to do", () => {
     const starting = header({ model: { state: "starting" } });
     expect(find(starting, "[role=status]").textContent?.trim()).toBe("Le modèle démarre");
-    // Under the corner actions on the right.
-    expect(find(starting, ".actions + [role=status] .model")).toBeDefined();
+    // Under the date.
+    expect(find(starting, ".clock + [role=status] .model")).toBeDefined();
     const down = header({ model: { state: "down", reason: "llama-server exited" } });
     expect(find(down, "[role=status] .model").classList).toContain("danger");
     expect(find(down, ".reason").textContent).toBe(texts.modelState.downHint);
   });
 
-  it("writes the clock in the title's role on the left and aligns the corner actions, tooltips and help to the right", () => {
+  it("writes the clock in the title's role, flush right, and opens the help past the bar of functions", () => {
     const styleOf = (source: string) => (source.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
     const headerStyle = styleOf(HeaderSource);
     const root = header();
     expect(find(root, ".time").classList).toContain("text-title");
-    expect(find(root, ".date").classList).toContain("text-caption");
-    expect(headerStyle).toMatch(/\.clock\s*\{[^}]*align-items:\s*flex-start/);
-    expect(headerStyle).toMatch(/\.actions\s*\{[^}]*margin-right:/);
-    expect(headerStyle).not.toMatch(/\.actions\s*\{[^}]*margin-left:/);
+    expect(find(root, ".end").classList).toContain("text-caption");
+    expect(headerStyle).toMatch(/\.clock\s*\{[^}]*align-items:\s*flex-end/);
+    expect(headerStyle).toMatch(/\.start\s*\{[^}]*margin-left:/);
     const cornerStyle = styleOf(CornerActionsSource);
-    expect(cornerStyle).toMatch(/\.help\s*\{[^}]*right:\s*0/);
-    expect(cornerStyle).not.toMatch(/\.help\s*\{[^}]*left:\s*0/);
+    expect(cornerStyle).toMatch(/\.help\s*\{[^}]*left:\s*calc\(var\(--target-min\)/);
+    expect(cornerStyle).not.toMatch(/\.help\s*\{[^}]*right:/);
   });
 
-  it("holds exactly the settings, history and reduce actions", () => {
-    const root = header();
+  it("keeps the right column within the width it is given", () => {
+    expect(find<HTMLElement>(header({ infoWidth: 150 }), ".end").style.maxWidth).toBe("150px");
+  });
+
+  it("sets the right column in past a bar, and lets the pointer through its empty room", () => {
+    expect(find<HTMLElement>(header({ infoInset: 45 }), ".end").style.marginRight).toBe("45px");
+    const style = (HeaderSource.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(style).toMatch(/header\s*\{[^}]*pointer-events:\s*none/);
+    expect(style).toMatch(/\.start,\s*\.end\s*\{[^}]*pointer-events:\s*auto/);
+  });
+
+  it("holds exactly the settings and history actions, no icon for the orb nor the view", () => {
+    const root = header({ onminimal: () => {} });
     const buttons = [...root.querySelectorAll("button")];
-    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Réglages", "Historique", "Réduire en orbe"]);
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Réglages", "Historique"]);
+  });
+
+  it("keeps only « Tout afficher » in the minimal view", () => {
+    const onminimal = vi.fn();
+    const root = header({ onminimal, minimal: true });
+    const buttons = [...root.querySelectorAll("button")];
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Vue épurée"]);
+    expect(buttons[0].querySelector(".tooltip")?.textContent).toBe("Tout afficher");
+    buttons[0].click();
+    expect(onminimal).toHaveBeenCalledTimes(1);
   });
 
   it("opens the settings and the history from its corner", () => {
@@ -95,8 +114,8 @@ describe("Header", () => {
       "Réglages",
       "Historique",
     ]);
-    // In the top right corner, each opens toward the screen.
-    expect([settings, history].every((b) => b.querySelector(".tooltip")?.classList.contains("below-end"))).toBe(true);
+    // In the top left corner, each opens toward the screen.
+    expect([settings, history].every((b) => b.querySelector(".tooltip")?.classList.contains("below-start"))).toBe(true);
     settings.focus();
     expect(document.activeElement).toBe(settings);
     history.focus();
@@ -241,7 +260,7 @@ describe("Header's help", () => {
   const hints = [
     { keys: ["Ctrl", "Maj", "Espace"], action: "M'appeler" },
     { keys: ["A…Z"], action: "Écrire une demande" },
-    { keys: ["Échap"], action: "Passer en mode orbe" },
+    { keys: ["Échap"], action: "Réduire en orbe", move: "reduce" as const },
   ];
 
   it("keeps the keys behind a corner button, hidden until asked", () => {
@@ -323,6 +342,69 @@ describe("Header's help", () => {
     const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
     help.dispatchEvent(escape);
     expect(escape.defaultPrevented).toBe(false);
+  });
+
+  it("does from a line what its key does, and closes", async () => {
+    const onreduce = vi.fn();
+    const onminimal = vi.fn();
+    const root = header({
+      hints: [...hints, { keys: ["Ctrl", "E"], action: "Vue épurée", move: "minimal" as const }],
+      onreduce,
+      onminimal,
+    });
+    const help = find<HTMLButtonElement>(root, 'button[aria-label="Aide"]');
+    const panel = find<HTMLElement>(root, `#${help.getAttribute("aria-controls")}`);
+    const lines = [...panel.querySelectorAll<HTMLButtonElement>("dd button")];
+    expect(lines.map((b) => b.textContent)).toEqual(["Réduire en orbe", "Vue épurée"]);
+    for (const line of lines) {
+      help.click();
+      await Promise.resolve();
+      line.click();
+      await Promise.resolve();
+      expect(panel.hidden).toBe(true);
+    }
+    expect(onreduce).toHaveBeenCalledTimes(1);
+    expect(onminimal).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the focus where it is on a press inside, and gives it back to its button after a line", async () => {
+    const root = header({ hints });
+    const help = find<HTMLButtonElement>(root, 'button[aria-label="Aide"]');
+    help.click();
+    await Promise.resolve();
+    const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    find(root, "dl").dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+    const line = [...root.querySelectorAll<HTMLButtonElement>("dd button")].at(-1);
+    line?.focus();
+    line?.click();
+    await Promise.resolve();
+    expect(document.activeElement).toBe(help);
+  });
+
+  it("closes on a press outside, not inside", async () => {
+    const root = header({ hints });
+    const help = find<HTMLButtonElement>(root, 'button[aria-label="Aide"]');
+    help.click();
+    await Promise.resolve();
+    find(root, "dl").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    await Promise.resolve();
+    expect(help.getAttribute("aria-expanded")).toBe("true");
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    await Promise.resolve();
+    expect(help.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("closes on Escape with the focus outside the corner", async () => {
+    const root = header({ hints });
+    const help = find<HTMLButtonElement>(root, 'button[aria-label="Aide"]');
+    help.click();
+    await Promise.resolve();
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    document.body.dispatchEvent(escape);
+    await Promise.resolve();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(help.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("shows no help button without keys to list", () => {

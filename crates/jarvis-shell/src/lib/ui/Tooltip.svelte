@@ -1,6 +1,6 @@
 <script lang="ts" module>
   /** Where the bubble opens from its host, and which edges it keeps. */
-  export type TooltipSide = "below-end" | "above" | "above-start" | "above-end" | "left" | "right" | "below";
+  export type TooltipSide = "below-start" | "below-end" | "above" | "above-start" | "above-end" | "left" | "right" | "below";
 </script>
 
 <script lang="ts">
@@ -91,6 +91,11 @@
     top: 100%;
     left: 50%;
     transform: translateX(-50%);
+  }
+
+  .below-start {
+    top: 100%;
+    left: 0;
   }
 
   .below-end {

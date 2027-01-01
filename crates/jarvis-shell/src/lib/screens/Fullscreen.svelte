@@ -426,6 +426,8 @@
     hidden={hiddenHomeLines}
     credits={homeCredits}
     onopenline={openLine}
+    infoWidth={at.info}
+    infoInset={at.infoInset}
     bind:cornerHeight
     bind:startHeight
   />

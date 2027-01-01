@@ -136,6 +136,13 @@
     }
   });
 
+  // No fixture downloads a model: `&model=downloading` sets that state.
+  $effect(() => {
+    if (search.get("model") === "downloading" && replay !== null && replay.store.state.model?.state !== "downloading") {
+      replay.store.state.model = { state: "downloading", file: "model.gguf", doneBytes: 42, totalBytes: 100 };
+    }
+  });
+
   $effect(() => {
     if (search.get("demo") === "home" && replay !== null && replay.store.state.notices.length === 0) {
       replay.store.state.notices = [HOME_NOTICE];

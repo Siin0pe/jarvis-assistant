@@ -244,13 +244,11 @@
    * or two. None is sent to a function's page, so some follow the viewport.
    */
   /* The full screen: the core (`stage.ts` scales it whole), its centre and
-     words, the header's two ends and the telemetry's figures. */
+     words and the telemetry's figures. */
   --size-core: 560px;
   --size-core-inset: 150px;
   --size-core-center: 260px;
   --size-core-words: 210px;
-  --size-header-start: 320px;
-  --size-header-end: 280px;
   --size-figure-gap: 0.3em;
   --size-load-figure: 5ch;
   --size-speed-figure: 7ch;

@@ -64,9 +64,7 @@ export const chrome = {
     /** The gear while a downloaded update waits: it opens « Mises à jour ». */
     get settingsUpdate() { return msg("chrome-nav-settingsUpdate"); },
     get history() { return msg("chrome-nav-history"); },
-    /** The corner's way to the orb, as Escape does. */
-    get reduce() { return msg("chrome-nav-reduce"); },
-    /** The full screen's corner button: only the orb and the words, and back. */
+    /** The view with only the orb and the words; names the button that leaves it. */
     get minimalView() { return msg("chrome-nav-minimalView"); },
     get showAll() { return msg("chrome-nav-showAll"); },
     /** The full screen's help: the keys, behind a small corner button. */
