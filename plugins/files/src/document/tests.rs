@@ -136,12 +136,12 @@ fn a_presentation_gives_its_slides() {
 }
 
 #[test]
-fn a_workbook_never_drops_a_formula_saved_with_an_empty_result() {
+fn a_workbook_gives_a_formula_with_no_saved_result_as_written() {
     let dir = tempfile::tempdir().expect("a folder");
     let path = dir.path().join("budget.xlsx");
     let mut workbook = Workbook::new();
     let sheet = workbook.add_worksheet();
-    // An empty saved result: the library writes « 0 » otherwise.
+    // No saved result: the library writes « 0 » otherwise.
     sheet.set_formula_result_default("");
     sheet.write(0, 0, "Loyer").expect("written");
     sheet.write(0, 1, 700).expect("written");
@@ -158,8 +158,8 @@ fn a_workbook_never_drops_a_formula_saved_with_an_empty_result() {
     assert_eq!(
         read_text(&path),
         "[Sheet \"Sheet1\"]\n1: Loyer\t700\n\
-         3: Total\t=SUM(B1:B2) (empty result, or not computed yet)\n\
-         4: \t\t\t=B3*2 (empty result, or not computed yet)\n"
+         3: Total\t=SUM(B1:B2) (not computed yet)\n\
+         4: \t\t\t=B3*2 (not computed yet)\n"
     );
 }
 

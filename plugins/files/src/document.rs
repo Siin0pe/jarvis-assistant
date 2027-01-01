@@ -290,16 +290,11 @@ fn sheet(
             break;
         };
         let value = values.next_if(|(place, _)| *place == at);
-        let value = value.map(|(_, value)| cell_text(value));
+        let value = value.map_or_default(|(_, value)| cell_text(value));
         let formula = formulas.next_if(|(place, _)| *place == at);
-        let cell = match (formula, value) {
-            (Some((_, formula)), value) if old_results || value.is_none() => not_computed(formula),
-            // Saved both by a spreadsheet for an empty result and by a
-            // library that computes nothing.
-            (Some((_, formula)), Some(value)) if value.is_empty() => {
-                format!("{} (empty result, or not computed yet)", written(formula))
-            }
-            (_, value) => value.unwrap_or_default(),
+        let cell = match formula {
+            Some((_, formula)) if old_results || value.is_empty() => not_computed(formula),
+            _ => value,
         };
         if cell.is_empty() {
             continue;
@@ -328,15 +323,10 @@ fn sheet(
 /// A formula in place of a result the file does not hold, or may hold old: a
 /// total never goes missing, and an old one never passes for the new one.
 fn not_computed(formula: &str) -> String {
-    format!("{} (not computed yet)", written(formula))
-}
-
-/// The formula as a spreadsheet shows it.
-fn written(formula: &str) -> String {
     // An OpenDocument formula starts with its namespace.
     let formula = formula.strip_prefix("of:").unwrap_or(formula);
     let formula = formula.strip_prefix('=').unwrap_or(formula);
-    format!("={formula}")
+    format!("={formula} (not computed yet)")
 }
 
 #[cfg(test)]
