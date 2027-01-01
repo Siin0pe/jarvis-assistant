@@ -69,13 +69,8 @@ fn tool(name: &'static str, description: &'static str, properties: &Value) -> To
 /// What `system.duration` does and what it takes, as the model reads it.
 fn duration_as_read() -> (&'static str, Value) {
     (
-        "Give the time between two times of day, nights included, once and for \
-         several days, and what they pay. Call it whenever a request gives a start and an \
-         end. \
-         Example: \"2 nuits de 20h45 à 5h ?\" → \
-         {\"start\":\"20:45\",\"end\":\"05:00\",\"times\":2}; \
-         \"je gagne combien, 3 jours de 9h à 17h à 20 € de l'heure ?\" → \
-         {\"start\":\"09:00\",\"end\":\"17:00\",\"times\":3,\"perHour\":20}.",
+        "Give the time between two times of day, nights included, once and for several \
+        days, and what they pay.",
         json!({
             "start": { "type": "string", "pattern": TIME },
             "end": { "type": "string", "pattern": TIME },
@@ -102,13 +97,8 @@ fn duration_as_read() -> (&'static str, Value) {
 /// start of the night.
 fn when_as_read() -> (&'static str, Value) {
     (
-        "Give the time something begins, or the time it ends, from the other one and how long \
-         it lasts, past midnight too. When the user gives both times, call \
-         system.duration instead. \
-         Example: \"ça commence à 16h45 et dure 3h10, ça finit quand ?\" → \
-         {\"asked\":\"end\",\"known\":\"16:45\",\"lasts\":\"03:10\"}; \
-         \"debout à 7h, je veux 9 heures de sommeil, au lit quand ?\" → \
-         {\"asked\":\"start\",\"known\":\"07:00\",\"lasts\":\"09:00\"}.",
+        "Give the time something begins, or the time it ends, from the other one and how \
+        long it lasts, past midnight too.",
         json!({
             "asked": {
                 "type": "string",
@@ -134,10 +124,7 @@ fn when_as_read() -> (&'static str, Value) {
 fn place_window_as_read() -> (&'static str, Value) {
     (
         "Move, minimize, maximize or restore the open window of another application, never \
-         Jarvis's own, chosen by its id from system.programs. Call system.programs first to get the id; never guess one. \
-         Example: \"mets Word à gauche\" → {\"id\":\"w1234\",\"place\":\"left\"}; \
-         \"passe le navigateur sur l'autre écran\" → \
-         {\"id\":\"w5678\",\"place\":\"other_screen\"}.",
+        Jarvis's own, chosen by its id. The id comes from system.programs.",
         json!({
             "id": {
                 "type": "string",
@@ -162,11 +149,9 @@ fn place_window_as_read() -> (&'static str, Value) {
 /// What `system.close_window` does and what it takes, as the model reads it.
 fn close_window_as_read() -> (&'static str, Value) {
     (
-        "Ask the open window of another application, never Jarvis's own, to close, chosen by \
-         its id from system.programs. It \
-         never kills the application, which may still ask to save unsaved work. Call \
-         system.programs first to get the id; never guess one. \
-         Example: \"ferme le navigateur\" → {\"id\":\"w5678\"}.",
+        "Ask the open window of another application, never Jarvis's own, to close, chosen \
+        by its id. It never kills the application, which may still ask to save unsaved \
+        work. The id comes from system.programs.",
         json!({
             "id": {
                 "type": "string",
@@ -183,24 +168,15 @@ pub(super) fn tools() -> Vec<Tool> {
         .map(|each| {
             let (description, properties) = match each {
                 SystemTool::Time => (
-                    "Give the date, time and weekday, here or in another city or country. \
-                     Never work out a time difference yourself. \
-                     Example: \"quel jour sommes-nous ?\" → {}; \
-                     \"quelle heure est-il à Tokyo ?\" → {\"timeZone\":\"Asia/Tokyo\"}.",
+                    "Give the date, time and weekday, here or in another city or country.",
                     json!({ "timeZone": {
                         "type": "string",
                         "description": "Only for another place: its IANA time zone.",
                     } }),
                 ),
                 SystemTool::Calculate => (
-                    "Work out a calculation exactly: arithmetic, a percentage, a conversion of \
-                     units, cups and spoons included. Call it for every calculation, even an \
-                     easy one, and never count yourself. It knows no currency rate; from one time of day to another, call \
-                     system.duration. \
-                     Example: \"combien font 17,5 % de 2 349,90 ?\" → \
-                     {\"expression\":\"17.5% * 2349.90\"}; \
-                     \"80 kilos en livres ?\" → {\"expression\":\"80 kg → lb\"}; \
-                     \"combien de Go dans 3 To ?\" → {\"expression\":\"3 TB → GB\"}.",
+                    "Work out a calculation exactly: arithmetic, a percentage, a conversion \
+                    of units, cups and spoons included. It knows no currency rate.",
                     json!({ "expression": {
                         "type": "string",
                         "description": "Numbers with a point and no space, signs and unit symbols only, \
@@ -218,51 +194,40 @@ pub(super) fn tools() -> Vec<Tool> {
                 SystemTool::Duration => duration_as_read(),
                 SystemTool::When => when_as_read(),
                 SystemTool::Disks => (
-                    "Give each disk's free and total space. \
-                     Example: \"combien de place reste-t-il sur mon disque ?\" → {}.",
+                    "Give each disk's free and total space.",
                     json!({}),
                 ),
                 SystemTool::Machine => (
-                    "Give the system, the processor, the memory used and free, and the battery. \
-                     Example: \"il me reste combien de batterie ?\" → {}.",
+                    "Give the system, the processor, the memory used and free, and the \
+                    battery.",
                     json!({}),
                 ),
                 SystemTool::Programs => (
-                    "List the open windows, each with its id, application and title, then the \
-                     programs running, the largest in memory first. Call it to know whether an \
-                     application is open, and before placing or closing a window: looking at the \
-                     screen misses a window behind another. \
-                     Example: \"quels programmes sont ouverts ?\" → {}; \
-                     \"tu vois ma calculatrice ouverte ?\" → {}.",
+                    "List the open windows, each with its id, application and title, then \
+                    the programs running, the largest in memory first. A window behind \
+                    another is listed too.",
                     json!({}),
                 ),
                 SystemTool::Volume => (
-                    "Give the sound's volume in percent and whether it is muted. \
-                     Example: \"le son est à combien ?\" → {}.",
+                    "Give the sound's volume in percent and whether it is muted.",
                     json!({}),
                 ),
                 SystemTool::SetVolume => (
-                    "Set the sound's volume, from 0 to 100 percent. \
-                     Example: \"mets le son à 30\" → {\"level\":30}.",
+                    "Set the sound's volume, from 0 to 100 percent.",
                     json!({ "level": { "type": "integer", "minimum": 0, "maximum": 100 } }),
                 ),
                 SystemTool::OpenApp => (
                     "Open an application by its name, or bring it to the front when it is \
-                     already open. \
-                     Example: \"ouvre la calculatrice\" → {\"name\":\"calculatrice\"}; \
-                     \"lance Word\" → {\"name\":\"Word\"}.",
+                    already open.",
                     json!({ "name": { "type": "string" } }),
                 ),
                 SystemTool::OpenFolder => (
-                    "Open a folder in the file manager. \
-                     Example: \"ouvre ce dossier\" → {\"path\":\"C:\\\\Users\\\\me\\\\Documents\"}.",
+                    "Open a folder in the file manager.",
                     json!({ "path": { "type": "string", "description": PATH } }),
                 ),
                 SystemTool::PlaceWindow => place_window_as_read(),
                 SystemTool::MinimizeAll => (
-                    "Minimize every open window except Jarvis's own. \
-                     Example: \"réduis tout\" → {}; \
-                     \"montre le bureau\" → {}.",
+                    "Minimize every open window except Jarvis's own.",
                     json!({}),
                 ),
                 SystemTool::CloseWindow => close_window_as_read(),
