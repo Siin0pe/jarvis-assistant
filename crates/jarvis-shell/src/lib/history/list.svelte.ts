@@ -24,6 +24,9 @@ export type ListFailure =
   /** Any other refusal, or no core to ask. */
   | "failed";
 
+/** Why the screen has nothing to list nor to search: no conversation at all, or none readable. */
+export type Blank = "empty" | ListFailure;
+
 /** The page of an outcome, or why there is none. */
 function pageOf(outcome: CommandOutcome): { sessions: SessionSummary[]; next: HistoryCursor | null } | ListFailure {
   if (outcome.status === "sessions") return { sessions: outcome.sessions, next: outcome.next };
@@ -54,6 +57,11 @@ export class HistoryList {
   /** Why the last following page could not be read; `null` when it was. */
   moreFailure: ListFailure | null = $state(null);
   /**
+   * Set once the whole history answered with nothing to show. It stays while
+   * the same listing is asked again, and a search never sets it.
+   */
+  blank: Blank | null = $state(null);
+  /**
    * Now, read when the last page came: the days are named against it, so a
    * search after midnight names them again.
    */
@@ -73,6 +81,7 @@ export class HistoryList {
     const search = ++this.#search;
     const query = queryOf(text);
     this.query = query;
+    if (query !== null) this.blank = null;
     this.loading = true;
     this.loadingMore = false;
     this.moreFailure = null;
@@ -83,9 +92,11 @@ export class HistoryList {
       this.failure = page;
       this.sessions = [];
       this.next = null;
+      if (query === null) this.blank = page;
       return;
     }
     this.failure = null;
+    this.blank = query === null && page.sessions.length === 0 ? "empty" : null;
     this.nowMs = this.clock.now();
     this.sessions = page.sessions;
     this.next = page.next;
@@ -121,6 +132,7 @@ export class HistoryList {
     const at = this.sessions.findIndex((s) => s.id === id);
     if (at < 0) return null;
     this.sessions = this.sessions.filter((s) => s.id !== id);
+    if (this.query === null && this.sessions.length === 0 && this.next === null) this.blank = "empty";
     return this.sessions[at] ?? this.sessions[at - 1] ?? null;
   }
 

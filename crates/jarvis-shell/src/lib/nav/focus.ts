@@ -6,6 +6,14 @@ export function focusOnMount(node: HTMLElement): void {
   node.focus({ preventScroll: true });
 }
 
+/**
+ * `focusOnMount` for a node that may arrive once an approval card has: the
+ * card, a dialog, keeps the focus.
+ */
+export function focusOnMountOutsideDialog(node: HTMLElement): void {
+  if (document.activeElement?.closest("[role=dialog]") == null) focusOnMount(node);
+}
+
 const TEXT_FIELD_TYPES = new Set(["text", "password", "search", "number"]);
 
 /**

@@ -165,4 +165,20 @@ describe("HistoryList", () => {
     await list.more();
     expect([list.moreFailure, list.sessions.map((s) => s.id)]).toEqual([null, ["a", "b"]]);
   });
+
+  it("is blank when the whole history has nothing to show, never for a search", async () => {
+    const list = listOn(answers(page([], null), page([], null)));
+    await list.search("");
+    expect(list.blank).toBe("empty");
+    await list.search("build");
+    expect(list.blank).toBeNull();
+  });
+
+  it("stays blank while the history that could not be read is asked again", async () => {
+    const list = listOn(async () => ({ status: "rejected", error: { code: "history_unavailable" } }));
+    await list.search("");
+    const again = list.search("");
+    expect(list.blank).toBe("unavailable");
+    await again;
+  });
 });

@@ -8,7 +8,7 @@ export const history = {
   history: {
     get search() { return msg("past-history-search"); },
     /** What the search covers: `history.list`'s preview, nothing more. */
-    get searchPlaceholder() { return msg("past-history-searchPlaceholder"); },
+    get searchHint() { return msg("past-history-searchHint"); },
     get today() { return msg("past-history-today"); },
     get yesterday() { return msg("past-history-yesterday"); },
     /** A day of the month as French writes it: « 1er », then « 2 ». */

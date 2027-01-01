@@ -2,7 +2,7 @@
   // The history's left column (mockup `Historique`): the search, then the
   // conversations by day with their time; the next page loads when the end
   // of the list comes into view.
-  import { focusOnMount } from "../nav/focus";
+  import { focusOnMountOutsideDialog } from "../nav/focus";
   import type { SessionId } from "../protocol/SessionId";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
@@ -23,6 +23,7 @@
     onselect: (id: SessionId) => void;
   } = $props();
 
+  const listId = $props.id();
   let text = $state("");
   let scroller: HTMLElement | undefined = $state();
   let end: HTMLElement | undefined = $state();
@@ -59,14 +60,16 @@
   <TextField
     type="search"
     label={texts.history.search}
-    placeholder={texts.history.searchPlaceholder}
+    placeholder={texts.history.search}
     autocomplete="off"
     spellcheck="false"
     bind:value={text}
     oninput={() => void list.search(text)}
-    {@attach focusOnMount}
+    {@attach focusOnMountOutsideDialog}
+    aria-describedby="{listId}-hint"
   />
 </div>
+<p class="hint text-caption" id="{listId}-hint">{texts.history.searchHint}</p>
 
 <div class="conversations" bind:this={scroller} aria-busy={busy} data-history-list>
   {#if list.loading}
@@ -78,13 +81,11 @@
     <Message as="div" class="history-failure text-body" role="alert" action={retry}>
       <p>{message(list.failure)}</p>
     </Message>
-  {:else if list.sessions.length === 0}
-    <p class="note text-body" role="status">
-      {list.query === null ? texts.history.empty : texts.history.noMatch(list.query)}
-    </p>
+  {:else if list.sessions.length === 0 && list.query !== null}
+    <p class="note text-body" role="status">{texts.history.noMatch(list.query)}</p>
   {:else}
     {#each groups as group (group.key)}
-      <h2 class="text-caption weight-medium">{group.label}</h2>
+      <h2 class="text-body weight-medium">{group.label}</h2>
       <ul>
         {#each group.items as session (session.id)}
           <li data-session-id={session.id}>
@@ -95,7 +96,7 @@
               onclick={() => onselect(session.id)}
             >
               <span class="preview">{session.preview || texts.history.untitled}</span>
-              <span class="time text-caption weight-regular">{timeLabel(session.updatedAtMs)}</span>
+              <span class="time text-body">{timeLabel(session.updatedAtMs)}</span>
             </ListItem>
           </li>
         {/each}
@@ -119,35 +120,41 @@
   .search {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    margin-bottom: var(--space-12);
+  }
+
+  .hint {
+    margin: 0;
+    padding: var(--space-8) var(--space-12);
+    color: var(--color-text-muted);
   }
 
   .conversations {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    /* Room for the focus ring of the entries, and under the last one for the
-       fade, so an entry at the list's end is never faded. */
-    padding: var(--space-4) var(--space-4) var(--space-32);
-    margin: 0 calc(-1 * var(--space-4));
-    scroll-padding-bottom: var(--space-32);
-    mask-image: linear-gradient(to bottom, var(--color-mask) calc(100% - var(--space-32)), transparent);
+    /* Room for the focus ring of the entries. */
+    padding: 0 var(--space-4);
+    margin: var(--space-8) calc(-1 * var(--space-4));
   }
 
   h2 {
-    margin: var(--space-12) var(--space-12) var(--space-4);
+    margin: var(--space-16) 0 var(--space-8);
+    padding: 0 var(--space-12);
     color: var(--color-text-muted);
   }
 
   h2:first-child {
-    margin-top: var(--space-4);
+    margin-top: 0;
   }
 
   ul {
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  .conversations :global(.conversation) {
+    gap: 0;
   }
 
   .preview {
@@ -161,7 +168,8 @@
   }
 
   .note {
-    margin: var(--space-12);
+    margin: 0;
+    padding: 0 var(--space-12);
     color: var(--color-text-muted);
   }
 

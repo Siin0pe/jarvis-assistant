@@ -47,9 +47,9 @@
           {
             "id": "demo-session-00",
             "preview": "Cherche les derniers résultats du build et résume-moi les erreurs.",
-            "turnCount": 1,
+            "turnCount": 2,
             "createdAtMs": 1796632920000,
-            "updatedAtMs": 1796632924000
+            "updatedAtMs": 1796632944000
           },
           {
             "id": "demo-session-01",
@@ -396,9 +396,9 @@
           {
             "id": "demo-session-00",
             "preview": "Cherche les derniers résultats du build et résume-moi les erreurs.",
-            "turnCount": 1,
+            "turnCount": 2,
             "createdAtMs": 1796632920000,
-            "updatedAtMs": 1796632924000
+            "updatedAtMs": 1796632944000
           },
           {
             "id": "demo-session-05",
@@ -466,9 +466,9 @@
           {
             "id": "demo-session-00",
             "preview": "Cherche les derniers résultats du build et résume-moi les erreurs.",
-            "turnCount": 1,
+            "turnCount": 2,
             "createdAtMs": 1796632920000,
-            "updatedAtMs": 1796632924000
+            "updatedAtMs": 1796632944000
           },
           {
             "id": "demo-session-05",
@@ -508,9 +508,9 @@
           {
             "id": "demo-session-00",
             "preview": "Cherche les derniers résultats du build et résume-moi les erreurs.",
-            "turnCount": 1,
+            "turnCount": 2,
             "createdAtMs": 1796632920000,
-            "updatedAtMs": 1796632924000
+            "updatedAtMs": 1796632944000
           },
           {
             "id": "demo-session-05",
@@ -550,9 +550,9 @@
           {
             "id": "demo-session-00",
             "preview": "Cherche les derniers résultats du build et résume-moi les erreurs.",
-            "turnCount": 1,
+            "turnCount": 2,
             "createdAtMs": 1796632920000,
-            "updatedAtMs": 1796632924000
+            "updatedAtMs": 1796632944000
           },
           {
             "id": "demo-session-05",
@@ -592,9 +592,9 @@
           {
             "id": "demo-session-00",
             "preview": "Cherche les derniers résultats du build et résume-moi les erreurs.",
-            "turnCount": 1,
+            "turnCount": 2,
             "createdAtMs": 1796632920000,
-            "updatedAtMs": 1796632924000
+            "updatedAtMs": 1796632944000
           },
           {
             "id": "demo-session-05",
@@ -661,7 +661,7 @@
                 "text": "Cherche les derniers résultats du build et résume-moi les erreurs."
               },
               "lang": "fr",
-              "output": "Le dernier build a échoué sur deux tests d'intégration, tous deux sur le délai de connexion à la base. Relancés avec 20 secondes de délai, ils passent.",
+              "output": "Le dernier build a échoué sur deux tests, tous deux sur le délai de connexion à la base. Relancés avec 20 secondes de délai, ils passent.",
               "status": "done",
               "toolCalls": [
                 {
@@ -728,11 +728,27 @@
               "latency": null,
               "startedAtMs": 1796632920000,
               "endedAtMs": 1796632924000
+            },
+            {
+              "id": "demo-turn-00-follow-up",
+              "sessionId": "demo-session-00",
+              "input": {
+                "source": "text",
+                "text": "Détaille les erreurs du build"
+              },
+              "lang": "fr",
+              "output": "Voici les erreurs du build :\n\n- test_db_connect : délai dépassé après 5 secondes.\n- test_db_pool : même délai, sur la deuxième connexion.\n\nLes deux viennent de db.connect, qui attend la base sans relancer. La base démarre en 8 secondes sur le runner, plus que le délai des tests. Je propose de passer le délai à 20 secondes et de relancer la suite.\n\nRien d'autre ne change entre les exécutions : même commit, même image, mêmes variables. Le premier test échoue toujours, le second seulement quand le premier a pris toute la réserve de connexions.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1796632940000,
+              "endedAtMs": 1796632944000
             }
           ],
           "profile": "standard",
           "createdAtMs": 1796632920000,
-          "updatedAtMs": 1796632924000
+          "updatedAtMs": 1796632944000
         }
       }
     },

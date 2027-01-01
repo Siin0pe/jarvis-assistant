@@ -178,6 +178,8 @@ describe("the language of each passage", () => {
       reader: { loading: false, failure: null, session } as unknown as SessionReader,
       actions: { busy: false, confirming: null, failure: null } as unknown as SessionActions,
       nowMs: 1,
+      blank: null,
+      onretry: () => {},
       listed: true,
     });
     for (const selector of ["h1", ".request", ".answer"]) expect(lang(root, selector)).toBe("en");

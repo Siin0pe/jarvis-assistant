@@ -125,13 +125,30 @@ pub fn demo_store() -> Result<MockSessionStore, StoreError> {
             started_at_ms: crate::Timestamp::new(at),
             ended_at_ms: Some(crate::Timestamp::new(at + 4_000)),
         };
-        let head = SessionHead {
+        let mut head = SessionHead {
             id: session_id,
             profile: ModelProfileId::new("standard"),
             created_at_ms: crate::Timestamp::new(at),
             updated_at_ms: crate::Timestamp::new(at + 4_000),
         };
         store.save_turn(&head, &turn)?;
+        if let Some((request, answer)) = past.follow_up {
+            let turn = Turn {
+                id: TurnId::new(format!("demo-turn-{index:02}-follow-up")),
+                input: UserInput::Text {
+                    attachments: None,
+                    text: request.into(),
+                },
+                output: answer.into(),
+                tool_calls: Vec::new(),
+                tool_results: Vec::new(),
+                started_at_ms: crate::Timestamp::new(at + 20_000),
+                ended_at_ms: Some(crate::Timestamp::new(at + 24_000)),
+                ..turn
+            };
+            head.updated_at_ms = crate::Timestamp::new(at + 24_000);
+            store.save_turn(&head, &turn)?;
+        }
     }
     Ok(store)
 }

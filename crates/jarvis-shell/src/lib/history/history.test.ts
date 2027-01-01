@@ -85,7 +85,7 @@ describe("History", () => {
   it("gives each message its time, and names no day in a conversation of one day", async () => {
     const { root } = await withTurns(([turn]) => [{ ...turn, startedAtMs: at(7, 9, 5), endedAtMs: at(7, 9, 7) }]);
     expect(find(root, "article .asked time").textContent).toBe("9 h 05");
-    expect(find(root, "article .answer + time").textContent).toBe("9 h 07");
+    expect(find(root, "article .answered time").textContent).toBe("9 h 07");
     expect(root.querySelectorAll("article h2")).toHaveLength(0);
   });
 
@@ -164,8 +164,10 @@ describe("History", () => {
   it("searches what is typed, and says the search covers the first request only", async () => {
     const { root, sent } = await screen("history");
     const input = find<HTMLInputElement>(root, "input[type=search]");
-    expect(input.placeholder).toBe("Chercher une demande");
-    expect(input.hasAttribute("aria-describedby")).toBe(false);
+    expect(input.placeholder).toBe("Chercher dans l'historique");
+    expect(document.getElementById(input.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "Cherche dans le début de la première demande de chaque conversation.",
+    );
     await type(root, "build");
     expect(sent.at(-1)).toMatchObject({ type: "history.list", query: "build", after: null });
     const previews = [...root.querySelectorAll("[data-history-list] .preview")].map((p) => p.textContent);
@@ -220,21 +222,51 @@ describe("History", () => {
     );
   });
 
-  it("says when there is no conversation yet", async () => {
+  it("says there is no conversation yet in place of the search and the list", async () => {
     const { root } = await screen("history_empty");
-    expect(find(root, "[data-history-list] [role=status]").textContent?.trim()).toMatch(/^Aucune conversation/);
+    expect(find(root, "main h1").textContent).toBe("Historique");
+    expect(find(root, "main [role=status]").textContent?.trim()).toBe("Aucune conversation pour l'instant.");
+    expect(root.querySelector("input[type=search]")).toBeNull();
+    expect(root.querySelector("[data-history-list]")).toBeNull();
+    expect(document.activeElement).toBe(find(root, "main h1"));
     expect(root.querySelector("article")).toBeNull();
-    expect(root.textContent).not.toContain("Choisis une conversation");
   });
 
   it("says when the history cannot be read, and tries again on demand", async () => {
     const { root, sent } = await screen("history_unavailable");
-    const alert = find(root, "[data-history-list] [role=alert]");
-    expect(alert.textContent).toContain("Jarvis ne peut pas lire l'historique pour l'instant.");
+    const alert = find(root, "main [role=alert]");
+    expect(alert.textContent?.trim()).toBe("Jarvis ne peut pas lire l'historique pour l'instant.");
+    expect(root.querySelector("input[type=search]")).toBeNull();
     const count = sent.filter((c) => c.type === "history.list").length;
-    find<HTMLButtonElement>(alert, "button").click();
+    find<HTMLButtonElement>(root, "main .retry").click();
     await settle();
     expect(sent.filter((c) => c.type === "history.list")).toHaveLength(count + 1);
+  });
+
+  it("opens the newest conversation once « Réessayer » reads the history", async () => {
+    let refused = false;
+    const { root } = await screen("history", (recorded) => async (command) => {
+      if (command.type === "history.list" && !refused) {
+        refused = true;
+        return { status: "rejected", error: { code: "history_unavailable" } };
+      }
+      return await recorded(command);
+    });
+    find<HTMLButtonElement>(root, "main .retry").click();
+    await settle();
+    expect(find(root, "article h1").textContent).toContain("Cherche les derniers résultats du build");
+    expect(root.querySelector("input[type=search]")).not.toBeNull();
+  });
+
+  it("says there is no conversation left once the last one is deleted", async () => {
+    const { root } = await screen("history", (recorded) => async (command) => {
+      const outcome = await recorded(command);
+      return outcome.status === "sessions" ? { ...outcome, sessions: outcome.sessions.slice(0, 1), next: null } : outcome;
+    });
+    await deleteOpen(root);
+    expect(find(root, "main [role=status]").textContent?.trim()).toBe("Aucune conversation pour l'instant.");
+    expect(root.querySelector("footer")).toBeNull();
+    expect(document.activeElement).toBe(find(root, ".detail"));
   });
 
   /** The buttons under the open conversation, by their text. */
@@ -284,7 +316,7 @@ describe("History", () => {
     button(root, "Supprimer").click();
     await settle();
     expect(find(root, "footer [role=group] p").textContent).toBe(
-      "Supprimer cette conversation et son échange ? C'est irréversible.",
+      "Supprimer cette conversation et ses 2 échanges ? C'est irréversible.",
     );
     expect(document.activeElement?.textContent?.trim()).toBe("Annuler");
     button(root, "Annuler").click();
