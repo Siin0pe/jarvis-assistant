@@ -90,6 +90,16 @@ fn a_pdf_is_read_page_by_page_and_a_page_without_text_is_said() {
         text.contains("[Page 2]\n[no text on this page: it may be a picture]"),
         "{text}"
     );
+
+    // The same file, said encrypted: one refusal, not one note per page.
+    let lock = document.add_object(dictionary! { "Filter" => "Standard" });
+    document.trailer.set("Encrypt", lock);
+    document.save(&path).expect("saved");
+    let refused = read(&path.to_string_lossy(), &CancellationToken::new());
+    assert!(
+        matches!(&refused, Err(FilesError::Document { reason, .. }) if reason == "it is encrypted"),
+        "{refused:?}"
+    );
 }
 
 #[test]
