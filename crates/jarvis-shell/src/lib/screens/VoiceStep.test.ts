@@ -498,6 +498,21 @@ describe("the language and voice step", () => {
     expect(held(root)).toBe("Estelle");
   });
 
+  it("puts the list back on the core's voice when one is picked during a change", async () => {
+    const { send, release } = holdingCore();
+    const root = render(VoiceStep, { settings: SETTINGS, send });
+    await settled();
+
+    named<HTMLButtonElement>(root, ".language", "Anglais").click();
+    flushSync();
+    pick(root, "claire");
+    await settled();
+
+    expect(held(root)).toBe("Estelle");
+    release();
+    await settled();
+  });
+
   it("says why the core refused the test listen", async () => {
     const send: Send = async (command) => {
       if (command.type === "voice.list") return { status: "voices", voices: VOICES };
