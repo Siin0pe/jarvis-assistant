@@ -241,7 +241,7 @@ describe("the update's notice", () => {
     expect(root.querySelector(".update")).toBeNull();
   });
 
-  it("is not shown by the orb, which may not install, nor before the download ends", () => {
+  it("is not shown by the orb, nor before the download ends", () => {
     const { send } = fakeSend();
     const orb = render(NoticeStack, { notices: [], send, update: ready, closedUpdate: closedAt(null) });
     expect(orb.querySelector(".update")).toBeNull();

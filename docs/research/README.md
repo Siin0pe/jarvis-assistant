@@ -13,7 +13,7 @@ Each lead was checked against primary sources (official docs, repository READMEs
 
 | File | Tickets |
 |---|---|
-| [core-and-model.md](core-and-model.md) | JAR-5 to JAR-11 |
+| [core-and-model.md](core-and-model.md) | JAR-5 to JAR-10 |
 | [multi-os-port.md](multi-os-port.md) | JAR-39 |
 | [voice.md](voice.md) | JAR-12 to JAR-16 |
 | [clock.md](clock.md) | JAR-129: a manual clock that steps the voice and bench threads, the crates checked, the prototype |

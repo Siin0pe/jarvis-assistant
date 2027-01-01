@@ -38,7 +38,7 @@ Design principles (spec §5):
 
 ## Crates
 
-16 crates in `crates/`, and the plugins under `plugins/` (`echo` is the test plugin, `files` is `jarvis.files`, `google` reaches the user's Google services, `music` drives the player already open, `office` drives Word, PowerPoint and Excel, `reminders` keeps and rings reminders, `screen` looks at the screen, `study` lays out revision sheets and exercises, `weather` reads the weather of the user's city, `websearch` searches the Web, `writing` rewrites the selected text, `outlook` reaches the user's Outlook mailbox and calendar):
+15 crates in `crates/`, and the plugins under `plugins/` (`echo` is the test plugin, `files` is `jarvis.files`, `google` reaches the user's Google services, `music` drives the player already open, `office` drives Word, PowerPoint and Excel, `reminders` keeps and rings reminders, `screen` looks at the screen, `study` lays out revision sheets and exercises, `weather` reads the weather of the user's city, `websearch` searches the Web, `writing` rewrites the selected text, `outlook` reaches the user's Outlook mailbox and calendar):
 
 | Crate | Kind | Role | Status |
 |---|---|---|---|
