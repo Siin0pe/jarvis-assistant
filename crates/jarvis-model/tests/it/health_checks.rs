@@ -30,6 +30,21 @@ async fn a_degraded_state_carries_the_check_reason() {
     assert!(s.manager.endpoint().await.is_some());
 }
 
+/// The task ends on a kill that fails: `degraded` would stay for ever, with
+/// an endpoint a silent request would then withdraw for nobody to restart.
+#[tokio::test]
+async fn a_failed_server_that_cannot_be_killed_is_down() {
+    let s = setup(timings());
+    s.manager.start(&s.profile).await.unwrap();
+    let mut updates = s.manager.health_updates();
+
+    s.fake.state().kill_fails = true;
+    s.fake.state().answer = Answer::Broken;
+    wait_for(&mut updates, |h| matches!(h, ModelHealth::Down { .. })).await;
+
+    assert_eq!(s.manager.endpoint().await, None);
+}
+
 /// Three failed checks in a row restart the server. A check that answers
 /// again in between starts the count over: two failures, a success, then two
 /// more must not count as four.

@@ -161,10 +161,11 @@ async fn monitor(
                         failures += 1;
                         inner.publish(ModelHealth::Degraded { reason: reason.clone() });
                         if failures >= timings.max_health_failures {
-                            try_kill(&mut *running.process).await?;
-                            return Ok(Some(Failure::new(format!(
+                            let reason = format!(
                                 "llama-server stopped answering ({failures} failed checks): {reason}"
-                            ))));
+                            );
+                            kill_given_up(inner, running, &reason).await?;
+                            return Ok(Some(Failure::new(reason)));
                         }
                     }
                 }
@@ -173,20 +174,31 @@ async fn monitor(
     }
 }
 
-/// Kills a server that stayed silent on a request. Its endpoint is already
-/// withdrawn, so a failed kill is published as `down`, which the user can
-/// leave, rather than left as `starting`.
+/// Kills a server that stayed silent on a request, its endpoint already
+/// withdrawn.
 async fn restart_silent(
     inner: &Inner,
     running: &mut Running,
 ) -> Result<Option<Failure>, ModelError> {
+    let reason = "llama-server gave nothing to a request".to_owned();
+    kill_given_up(inner, running, &reason).await?;
+    Ok(Some(Failure::new(reason)))
+}
+
+/// Kills a server given up on for `reason`, to launch it again. A failed kill
+/// ends the task, so it is published as `down`, which the user can leave:
+/// nothing else would end `degraded` or `starting`.
+async fn kill_given_up(
+    inner: &Inner,
+    running: &mut Running,
+    reason: &str,
+) -> Result<(), ModelError> {
     if let Err(error) = try_kill(&mut *running.process).await {
+        tracing::warn!(%reason, %error, "llama-server failed and cannot be killed");
         inner.publish(ModelHealth::Down {
             reason: error.to_string(),
         });
         return Err(error);
     }
-    Ok(Some(Failure::new(
-        "llama-server gave nothing to a request".to_owned(),
-    )))
+    Ok(())
 }
