@@ -239,6 +239,11 @@
     box-shadow: none;
   }
 
+  /* Beside its sources, the request takes the reading column. */
+  .main :global(.title) {
+    flex: 1;
+  }
+
   /* The pages' title sits under the line of the cross, which keeps its corner. */
   .aside :global(.heading) {
     padding-top: var(--space-16);

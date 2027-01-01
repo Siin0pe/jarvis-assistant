@@ -186,7 +186,7 @@ The app writes its logs to `logs/jarvis.log` in the data folder (`%LOCALAPPDATA%
 
 ## HUD mockups
 
-The reference boards are in [`docs/design/mockups/`](design/README.md). Their HTML and CSS sources (`*.dc.html`, `canvas.json`) are not versioned: anyone reading a value takes them from the folder named by `JARVIS_MOCKUPS_DIR`, which holds `png/` and `sources/` (on the shared Linux server, `/root/.local/share/jarvis-bench/maquettes`). Read the sources as text, never run them.
+The HUD follows the validated mockup ([HUD comparison](#hud-comparison)). The boards of [`docs/design/mockups/`](design/README.md) are historical. Their HTML and CSS sources (`*.dc.html`, `canvas.json`) are not versioned: anyone reading a value takes them from the folder named by `JARVIS_MOCKUPS_DIR`, which holds `png/` and `sources/` (on the shared Linux server, `/root/.local/share/jarvis-bench/maquettes`). Read the sources as text, never run them.
 
 ```sh
 export JARVIS_MOCKUPS_DIR=/root/.local/share/jarvis-bench/maquettes
