@@ -227,7 +227,7 @@ async fn a_call_the_gate_did_not_review_never_runs() {
 }
 
 #[tokio::test]
-async fn a_malformed_call_gets_one_new_try() {
+async fn a_malformed_call_is_answered_with_its_reason() {
     let model = fakes::model(vec![
         calls(&[("files.search", "{not json"), ("files.delete", "{}")]),
         calls(&[("files.search", r#"{"query":"x"}"#)]),
@@ -254,21 +254,57 @@ async fn a_malformed_call_gets_one_new_try() {
 }
 
 #[tokio::test]
-async fn a_second_malformed_call_fails_the_turn() {
+async fn every_malformed_call_is_answered_and_none_runs() {
     let model = fakes::model(vec![
         calls(&[("files.unknown", "{}")]),
         calls(&[("files.search", "[1, 2]")]),
+        calls(&[("files.search", "{not json")]),
+        says(&["Je n'ai pas pu chercher."]),
     ]);
     let tools = FakeTools::new(&[("jarvis.files", "files.search", returns("ok"))]);
     let gate = FakeGate::allowing();
     let events = run(&agent(&model, &tools, &gate), context("x", vec![])).await;
 
-    let (status, error) = status(&events);
-    assert_eq!(status, TurnStatus::Failed);
-    assert!(error.unwrap().contains("not a JSON object"));
-    assert_eq!(model.requests().len(), 2);
+    assert_eq!(status(&events).0, TurnStatus::Done);
     assert_eq!(gate.plans(), Vec::<Vec<String>>::new());
     assert_eq!(tools.called(), Vec::<String>::new());
+    let requests = model.requests();
+    assert_eq!(requests.len(), 4);
+    let reasons = ["unknown tool", "not a JSON object", "not valid JSON"];
+    for (request, reason) in requests[1..].iter().zip(reasons) {
+        let told = text_of(request.messages.last().unwrap());
+        assert!(told.contains(reason), "{told}");
+    }
+    // The server's template reads the arguments of the calls sent back.
+    let sent: Vec<&str> = requests[3]
+        .messages
+        .iter()
+        .filter_map(|message| match message {
+            ChatMessage::Assistant { tool_calls, .. } => Some(tool_calls),
+            _ => None,
+        })
+        .flatten()
+        .map(|call| call.arguments.as_str())
+        .collect();
+    assert_eq!(sent, ["{}", "{}", "{}"]);
+}
+
+#[tokio::test]
+async fn malformed_calls_stop_at_the_12_step_limit() {
+    let mut answers: Vec<Answer> = (0..12)
+        .map(|_| calls(&[("files.search", "{not json")]))
+        .collect();
+    answers.push(says(&["Je n'ai pas pu chercher."]));
+    let model = fakes::model(answers);
+    let tools = FakeTools::new(&[("jarvis.files", "files.search", returns("ok"))]);
+    let gate = FakeGate::allowing();
+    let events = run(&agent(&model, &tools, &gate), context("x", vec![])).await;
+
+    assert_eq!(status(&events).0, TurnStatus::Done);
+    assert_eq!(tools.called(), Vec::<String>::new());
+    let requests = model.requests();
+    assert_eq!(requests.len(), 13);
+    assert_eq!(requests[12].tools, []);
 }
 
 #[tokio::test]

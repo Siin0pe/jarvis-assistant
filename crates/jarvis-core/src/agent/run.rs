@@ -8,7 +8,7 @@ use jarvis_protocol::{
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use super::calls::CallReader;
+use super::calls::{self, CallReader};
 use super::given;
 use super::prompt;
 use super::tool_ids;
@@ -109,33 +109,6 @@ fn failed(error: String, usage: Option<TokenUsage>) -> EngineEvent {
     }
 }
 
-/// One new try per turn for an answer with a malformed call (spec §6.2), then
-/// the turn fails.
-fn retry_malformed(
-    retried: &mut bool,
-    request: &mut ChatRequest,
-    model_ids: Vec<String>,
-    read: Vec<Result<tool_ids::CheckedCall, String>>,
-) -> Result<(), Stop> {
-    if std::mem::replace(retried, true) {
-        return Err(malformed_twice(&read));
-    }
-    request.messages.extend(not_run(model_ids, read));
-    Ok(())
-}
-
-/// The turn's failure when the model's tool calls are malformed again.
-fn malformed_twice(read: &[Result<tool_ids::CheckedCall, String>]) -> Stop {
-    let problems: Vec<&str> = read
-        .iter()
-        .filter_map(|call| call.as_ref().err().map(String::as_str))
-        .collect();
-    Stop::Failed(format!(
-        "the model sent malformed tool calls twice: {}",
-        problems.join("; ")
-    ))
-}
-
 async fn turn(
     parts: &Parts,
     context: &TurnContext,
@@ -155,8 +128,6 @@ async fn turn(
         mut retry,
         mut reading,
     } = prepare(parts, context, cancel).await?;
-    // Whether an answer was asked again.
-    let mut retried = false;
     let mut reader = CallReader::new(owners, &context.turn.id);
     let mut seen = Seen::default();
     seen.names.set_earlier(earlier_names);
@@ -192,7 +163,8 @@ async fn turn(
         let model_ids: Vec<String> = requested.iter().map(|call| call.id.clone()).collect();
         // Plugins' words said in the step's place leave `text` empty.
         let wrote = said || !text.trim().is_empty();
-        written.push_calls(text, said, requested, &mut request.messages);
+        let sent = requested.into_iter().map(calls::for_history).collect();
+        written.push_calls(text, said, sent, &mut request.messages);
 
         if read.iter().all(Result::is_ok) {
             let (calls, earlier_ids) = paired(model_ids, read);
@@ -225,7 +197,7 @@ async fn turn(
             }
             continue;
         }
-        retry_malformed(&mut retried, &mut request, model_ids, read)?;
+        request.messages.extend(not_run(model_ids, read));
         if wrote {
             end_line(cancel, events).await?;
         }
