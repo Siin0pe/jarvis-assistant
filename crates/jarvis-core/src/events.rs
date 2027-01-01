@@ -1,5 +1,5 @@
-//! [`EventBus`]: the core publishes typed events, the HUD, the CLI and the
-//! plugins subscribe (spec §5, principle 6; §6.7).
+//! [`EventBus`]: the core publishes typed events, the HUD and the plugins
+//! subscribe (spec §5, principle 6; §6.7).
 
 use std::sync::Arc;
 use std::time::Instant;

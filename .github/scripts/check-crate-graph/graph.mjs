@@ -30,7 +30,6 @@ export const ALLOWED = [
   { from: "jarvis-plugins", to: "jarvis-process", reason: "starts a plugin's MCP server as a child process" },
   { from: "jarvis-models", to: "jarvis-protocol", reason: "adapter: implements `ModelStore` and `VoiceModels`" },
   { from: "jarvis-voice", to: "jarvis-protocol", reason: "adapter: implements `VoiceLink` and consumes `VoiceModels`" },
-  { from: "jarvis-cli", to: "jarvis-protocol", reason: "the wire types of the local pipe" },
   { from: "jarvis-bench", to: "jarvis-protocol", reason: "the languages and engine types it measures" },
   { from: "jarvis-bench", to: "jarvis-voice", reason: "development composition root that measures the real voice chain (agreed 2026-12-20)" },
   { from: "jarvis-bench", to: "jarvis-models", reason: "development composition root that wires `ManifestVoiceModels` and speaks `models.lock` samples (agreed 2026-12-20)" },

@@ -3,10 +3,10 @@
   // the newest first, then a count of the older ones. A notice leaves when the
   // core closes it (`notice.closed`); « Fermer » only asks the core
   // (`notice.dismiss`). A plugin's buttons run its tool (`tool.run`) where
-  // `actions` allows it: the full screen, not the orb (`hud_windows.rs`,
-  // `may_send`). There too, a downloaded update has its notice, first and one
-  // of the few, with « Redémarrer et installer » (`update.install`); closed,
-  // it stays closed for that version (`update.ts`). The live region reads each
+  // `actions` allows it: the full screen, not the orb. There too, a downloaded
+  // update has its notice, first and one of the few, with « Redémarrer et
+  // installer » (`update.install`); closed, it stays closed for that version
+  // (`update.ts`). The live region reads each
   // new notice aloud; nothing here takes the focus. As a `line` (the
   // settings and the history), only the newest shows, on one row, its level
   // read by a screen reader only.

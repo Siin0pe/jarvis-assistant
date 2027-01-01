@@ -1,5 +1,5 @@
-//! Scripted event streams, as the core would publish them, for the HUD and
-//! the CLI to work without the core. `cargo test` writes them as JSON
+//! Scripted event streams, as the core would publish them, for the HUD to
+//! work without the core. `cargo test` writes them as JSON
 //! fixtures next to the TypeScript bindings.
 
 use crate::event::EventEnvelope;

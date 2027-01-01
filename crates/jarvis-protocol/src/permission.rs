@@ -162,7 +162,7 @@ impl ToolPlan {
 /// A validation card: the turn is suspended until the user answers.
 ///
 /// It carries the whole plan, so the HUD can rebuild it after a reload
-/// (`status`) and the CLI can show it. The user answers with the card's buttons
+/// (`status`). The user answers with the card's buttons
 /// or aloud: "oui" is `allow_once`, "non" is `deny`; any other request, a typed one
 /// included, interrupts the turn and starts a new one. A spoken "non" always
 /// answers; a spoken "oui" only when `spokenYes` says so.

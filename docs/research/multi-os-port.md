@@ -27,7 +27,6 @@ lives in `jarvis-process` (`crates/jarvis-process/src/windows.rs`, `unix.rs`,
 
 | Part | Windows today | Linux / macOS replacement | Cost | Sources |
 |---|---|---|---|---|
-| CLI channel (JAR-11) | Named pipe | Unix domain socket (`std::os::unix::net`) | S | Confirmed: [std docs](https://doc.rust-lang.org/std/os/unix/net/struct.UnixListener.html) |
 | Secrets (JAR-4) | Credential Manager (`windows-native-keyring-store`) | Done by JAR-39: `Secrets::system()` picks the Secret Service (Linux) or the Keychain (macOS); nothing constructs it at startup yet | S | Confirmed: [keyring on docs.rs](https://docs.rs/keyring-lib/latest/keyring/) |
 | Data folder (JAR-4) | `%LOCALAPPDATA%\Jarvis` | Already portable: `dirs::data_local_dir()` gives the XDG folder and `~/Library/Application Support` | S | Confirmed: [XDG spec](https://specifications.freedesktop.org/basedir-spec/latest/), [Apple FNS](https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/MacOSXDirectories/MacOSXDirectories.html) |
 | Protected folders (JAR-8) | `C:\Windows`, `Program Files`… | Done by JAR-122: lists for Linux (FHS) and macOS (System Integrity Protection), [ADR-0240](../decisions/ADR-0240-untrusted-data.md) | S | Confirmed: [FHS 3.0](https://refspecs.linuxfoundation.org/FHS_3.0/fhs/index.html), [Apple SIP](https://support.apple.com/102149) |

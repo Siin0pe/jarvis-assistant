@@ -1,4 +1,4 @@
-# Core and model (JAR-5 to JAR-11)
+# Core and model (JAR-5 to JAR-10)
 
 ## JAR-5 · LlamaServerManager
 
@@ -69,7 +69,3 @@ The chat client is built (JAR-44, `LlamaClient`). Checked in the [server README]
 - Confirmed: [`sqlite-vec`](https://github.com/asg017/sqlite-vec): vector search in SQLite, Rust crate available. Caution: pre-v1, breaking changes expected.
 - Confirmed: [`fastembed-rs`](https://github.com/Anush008/fastembed-rs) supports `intfloat/multilingual-e5-small` (French and English).
 - To prototype: Lead: SQLite FTS5 + sqlite-vec, merged with Reciprocal Rank Fusion. Nothing to reuse as is: to prototype.
-
-## JAR-11 · CLI over named pipe
-
-- Confirmed: [`tokio::net::windows::named_pipe`](https://docs.rs/tokio/latest/tokio/net/windows/named_pipe/index.html), part of tokio.

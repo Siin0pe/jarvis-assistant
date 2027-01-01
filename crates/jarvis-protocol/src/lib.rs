@@ -1,4 +1,4 @@
-//! Contracts shared between the core, voice, shell and CLI.
+//! Contracts shared between the core, voice and shell.
 //!
 //! Only types, traits and the validation of those types live here. Every type that crosses the
 //! HUD boundary derives [`ts_rs::TS`]: `cargo test` regenerates the TypeScript
@@ -14,7 +14,7 @@
 //!
 //! # Example
 //!
-//! The HUD and the CLI send [`Command`]s as JSON; the core parses them:
+//! The HUD sends [`Command`]s as JSON; the core parses them:
 //!
 //! ```
 //! use jarvis_protocol::Command;
@@ -54,7 +54,6 @@ pub mod models_folder;
 pub mod notice;
 pub mod onboarding;
 pub mod permission;
-pub mod pipe;
 pub mod plugin;
 pub mod process;
 mod required;
@@ -156,7 +155,6 @@ pub use permission::{
     AlwaysOffer, Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings,
     PlannedCall, RuleError, ToolPlan, UserDecision,
 };
-pub use pipe::{Hello, PipeFrame, check_version};
 pub use plugin::{
     AccountDecl, CORE_PLUGIN, CORE_TOOLS, CardField, CardFieldKind, CoreToolName, DuplicateKind,
     EngineSurface, FileOpener, FrontSurface, HomeCredit, HomeRead, HomeSurface, ManifestError,
@@ -197,4 +195,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 109;
+pub const PROTOCOL_VERSION: u32 = 110;

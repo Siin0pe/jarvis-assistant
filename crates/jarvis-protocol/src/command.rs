@@ -1,5 +1,4 @@
-//! Commands sent to the core by the HUD (Tauri IPC) and the CLI (named pipe,
-//! framed by [`PipeFrame`](crate::PipeFrame)), and their answers.
+//! Commands sent to the core by the HUD (Tauri IPC), and their answers.
 
 use std::collections::BTreeMap;
 
@@ -48,7 +47,7 @@ pub use status::CoreStatus;
 #[serde(tag = "type", rename_all_fields = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub enum Command {
-    /// Current state of the core (EF-16 `jarvis status`, HUD reload).
+    /// Current state of the core (HUD reload).
     #[serde(rename = "status")]
     Status,
     /// Start a turn (EF-02, EF-16). While a turn runs, it is interrupted first and the new one
@@ -58,7 +57,7 @@ pub enum Command {
     ///
     /// Only typed text and the paths of files: the core builds the other
     /// [`UserInput`](crate::UserInput) sources itself (voice from `voice.final`, action from
-    /// `tool.run`, notice from a plugin), so the HUD or the CLI can never pass a request off as a
+    /// `tool.run`, notice from a plugin), so the HUD can never pass a request off as a
     /// plugin's or as Jarvis's own words (ADR-0239).
     #[serde(rename = "turn.submit")]
     TurnSubmit {

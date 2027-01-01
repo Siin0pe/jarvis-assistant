@@ -3,8 +3,7 @@
 //! in `contract_command_names.rs`.
 
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Decision, PipeFrame, PlanId, PluginId, UserDecision,
-    UserInput,
+    Command, CommandError, CommandOutcome, Decision, PlanId, PluginId, UserDecision, UserInput,
 };
 use jarvis_protocol::{
     HudScreen, HudView, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PermissionRule,
@@ -117,7 +116,7 @@ fn unknown_command_fields_are_refused() {
 
 #[test]
 fn turn_submit_carries_only_typed_text() {
-    // ADR-0239: the HUD or the CLI never passes a request off as a
+    // ADR-0239: the HUD never passes a request off as a
     // spoken notice (read back to the model as Jarvis's own words), a
     // plugin's action or a transcript; the core builds those itself.
     let sources = [
@@ -149,34 +148,6 @@ fn unknown_user_input_fields_are_refused() {
         UserInput::Voice {
             text: "hi".into(),
             lang: Lang::En
-        }
-    );
-}
-
-#[test]
-fn unknown_pipe_frame_fields_are_refused() {
-    let hello = json!({ "kind": "hello", "protocolVersion": 3, "x": 1 });
-    assert!(serde_json::from_value::<PipeFrame>(hello).is_err());
-    let request = json!({
-        "kind": "request",
-        "id": 1,
-        "command": { "type": "status" },
-        "priority": "high",
-    });
-    assert!(serde_json::from_value::<PipeFrame>(request).is_err());
-    // A field unknown inside the command is refused too.
-    let nested = json!({
-        "kind": "request",
-        "id": 1,
-        "command": { "type": "turn.interrupt", "turnId": "t1", "x": 1 },
-    });
-    assert!(serde_json::from_value::<PipeFrame>(nested).is_err());
-    let ok = json!({ "kind": "request", "id": 1, "command": { "type": "turn.submit", "text": "hi", "attachments": null } });
-    assert_eq!(
-        serde_json::from_value::<PipeFrame>(ok).unwrap(),
-        PipeFrame::Request {
-            id: 1,
-            command: Command::typed("hi".into()),
         }
     );
 }

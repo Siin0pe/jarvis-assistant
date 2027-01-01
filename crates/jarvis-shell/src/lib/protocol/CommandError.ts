@@ -137,12 +137,4 @@ failure: ModelsFolderFailure, } | { "code": "unavailable",
 /**
  * The command's `type`, as `plugin.list`.
  */
-command: string, } | { "code": "version_mismatch", 
-/**
- * Version of the core.
- */
-expected: number, 
-/**
- * Version of the client.
- */
-got: number, };
+command: string, };

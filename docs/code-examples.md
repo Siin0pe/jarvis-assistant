@@ -75,13 +75,12 @@ pub enum RuleError {
 Every public function returning `Result` has an `# Errors` section, every one that can panic a `# Panics` section (C-FAILURE, enforced by clippy):
 
 ```rust
-/// Checks a peer's [`Hello`] against this build.
+/// Opens the database in memory.
 ///
 /// # Errors
 ///
-/// [`CommandError::VersionMismatch`] when the peer speaks another
-/// [`PROTOCOL_VERSION`].
-pub fn check_version(peer: Hello) -> Result<(), CommandError> { /* … */ }
+/// Same as [`Database::open`].
+pub fn open_in_memory() -> Result<Self> { /* … */ }
 ```
 
 ## Silencing a lint
@@ -102,7 +101,7 @@ Only with `#[expect]` and a reason, as an attribute, never a comment and never `
 Defined once in `jarvis-protocol`; `cargo test --workspace --all-features` writes its TypeScript to `crates/jarvis-shell/src/lib/protocol/`. Commit the generated files with the Rust change ([ADR-0247](decisions/ADR-0247-hud.md)).
 
 ```rust
-/// Events published by the core to the HUD, the CLI and the plugins.
+/// Events published by the core to the HUD and the plugins.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all_fields = "camelCase")] // tag = discriminated union in TS
 #[ts(export)]

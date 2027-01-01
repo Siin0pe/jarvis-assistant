@@ -30,7 +30,6 @@ members = [
     "plugins/outlook",
     "plugins/google",
     "crates/jarvis-models",
-    "crates/jarvis-cli",
     "crates/jarvis-bench",
     "crates/jarvis-shell/src-tauri",
 ]
