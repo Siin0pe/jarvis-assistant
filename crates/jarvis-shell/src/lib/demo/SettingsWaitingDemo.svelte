@@ -1,7 +1,8 @@
 <script lang="ts">
   // `?demo=settings_waiting[&theme=light][&t=<ms>]`: the settings while
   // Jarvis asks for approval, sends a notice with a plugin button and
-  // answers a turn, so the waiting layer is captured in both themes. Dev only.
+  // answers a turn: the card alone shows, and is captured in both themes.
+  // `?demo=settings_notice` sends the mockup's notice alone. Dev only.
   import { onDestroy } from "svelte";
   import type { Clock } from "../clock";
   import type { EventEnvelope } from "../protocol/EventEnvelope";
@@ -35,7 +36,25 @@
     if (started === undefined || request === undefined || notice === undefined) return;
 
     const base = 10_000;
-    const events: EventEnvelope[] = [
+    // The comparison bench measures this notice against the mockup's: its words.
+    const failure: EventEnvelope = {
+      seq: 3,
+      tsMs: base,
+      turnId: null,
+      event: {
+        type: "notice",
+        notice: {
+          id: "notice-agenda",
+          pluginId: null,
+          level: "error",
+          text: "La fonction Agenda est coupée : elle a planté trois fois de suite.",
+          spoken: false,
+          actions: [],
+        },
+      },
+    };
+
+    let events: EventEnvelope[] = [
       {
         seq: 1,
         tsMs: base,
@@ -53,6 +72,7 @@
       },
       { ...request, seq: 6, tsMs: base },
     ];
+    if (params.name === "settings_notice") events = [...events.slice(0, 2), failure];
 
     const replayClock = new ReplayClock(base, params.atMs, params.speed);
     const replay = new HudStore(replayClock);

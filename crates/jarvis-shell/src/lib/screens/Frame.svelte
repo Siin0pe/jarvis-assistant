@@ -80,7 +80,7 @@
   .panel {
     --side-width: var(--width-nav);
     width: min(var(--width-page), calc(100% - 2 * var(--edge-x)));
-    height: min(var(--size-frame-height), calc(100% - 2 * var(--space-32)));
+    height: min(var(--height-page), calc(100% - 2 * var(--edge-y)));
     display: grid;
     grid-template-columns: var(--side-width) minmax(0, 1fr);
     /* The row keeps the panel's height: a long section scrolls inside
@@ -111,13 +111,25 @@
     display: flex;
     flex-direction: column;
     padding: var(--space-24) var(--space-16) var(--space-16);
-    background: var(--color-bg-glow-mid);
+    background: var(--color-nav);
     border-right: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
   main {
-    padding: var(--space-32) var(--space-48);
+    padding: var(--space-32) var(--space-48) var(--space-48);
     overflow: auto;
+  }
+
+  @media (max-width: 1199px) {
+    main {
+      padding: var(--space-24) var(--space-32) var(--space-32);
+    }
+  }
+
+  @media (max-height: 759px) {
+    nav {
+      padding-top: var(--space-16);
+    }
   }
 
   /* « Revenir à Jarvis » is a link at the foot, as wide as its words. */
@@ -135,7 +147,7 @@
   }
 
   h1 {
-    margin: 0 0 var(--space-24);
+    margin: 0 0 var(--space-16);
   }
 
   .side-title {

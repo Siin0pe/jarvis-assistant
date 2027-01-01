@@ -779,18 +779,33 @@ export default [
   // the waiting layer over the screen, in both themes.
   {
     name: "settings-waiting",
-    title: "Réglages : carte d'accord, message et réponse en attente (?demo=settings_waiting)",
+    title: "Réglages : carte d'accord en attente, seule en bas à droite (?demo=settings_waiting)",
     demo: "settings_waiting",
     t: 500,
     tickets: ["JAR-624"],
   },
   {
     name: "settings-waiting-light",
-    title: "Réglages en thème clair : carte d'accord, message et réponse en attente (?demo=settings_waiting&theme=light)",
+    title: "Réglages en thème clair : carte d'accord en attente (?demo=settings_waiting&theme=light)",
     demo: "settings_waiting",
     query: { theme: "light" },
     t: 500,
     tickets: ["JAR-624"],
+  },
+  {
+    name: "settings-notice",
+    title: "Réglages : message en attente, sur une ligne en bas à droite (?demo=settings_notice)",
+    demo: "settings_notice",
+    t: 500,
+    tickets: ["JAR-868"],
+  },
+  {
+    name: "settings-notice-light",
+    title: "Réglages en thème clair : message en attente (?demo=settings_notice&theme=light)",
+    demo: "settings_notice",
+    query: { theme: "light" },
+    t: 500,
+    tickets: ["JAR-868"],
   },
   ...[
     ["", "plein écran sur l'écran principal"],

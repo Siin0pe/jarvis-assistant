@@ -575,6 +575,64 @@ describe("Waiting layer on settings and history", () => {
     expect(root.textContent).not.toContain("Rappel : sortir le linge.");
   });
 
+  it("shows one thing at a time at the bottom right: the card, else the newest notice, else the answer", async () => {
+    const store = new HudStore({ now: () => 0 });
+    store.state.settings = settings({ reducedMotion: true });
+    const { send } = waitingSender();
+    const root = render(MainWindow, { store, send, windows, screen: { name: "settings", section: "general" } });
+    const info = (id: string, text: string): EventEnvelope["event"] => ({
+      type: "notice",
+      notice: { id, pluginId: null, level: "info", text, spoken: false, actions: [] },
+    });
+    const status = find(root, '.waiting [role="status"]');
+
+    emit(store, 1, "turn-1", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Note", lang: "fr" } });
+    emit(store, 2, "turn-1", { type: "turn.delta", text: "Je note." });
+    emit(store, 3, null, info("n-1", "Premier."));
+    emit(store, 4, null, info("n-2", "Second."));
+    expect(root.textContent).toContain("Second.");
+    expect(root.textContent).not.toContain("Premier.");
+    expect(status.textContent).not.toContain(texts.answer.answering);
+
+    emit(store, 5, "turn-1", { type: "permission.request", request: safeRequest("plan-one") });
+    expect(find(root, "[role=dialog]")).not.toBeNull();
+    expect(root.textContent).not.toContain("Second.");
+    expect(status.textContent).not.toContain(texts.answer.answering);
+
+    emit(store, 6, "turn-1", { type: "permission.decision", planId: "plan-one", decision: "deny", rejected: [] });
+    await settled();
+    expect(root.textContent).toContain("Second.");
+
+    emit(store, 7, null, { type: "notice.closed", id: "n-2" });
+    emit(store, 8, null, { type: "notice.closed", id: "n-1" });
+    expect(status.textContent).toContain(texts.answer.answering);
+  });
+
+  it("gives the focus back to the button the card covered", async () => {
+    const store = new HudStore({ now: () => 0 });
+    store.state.settings = settings({ reducedMotion: true });
+    const { send } = waitingSender();
+    const root = render(MainWindow, { store, send, windows, screen: { name: "settings", section: "general" } });
+    emit(store, 1, "turn-1", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Note", lang: "fr" } });
+    emit(store, 2, null, {
+      type: "notice",
+      notice: { id: "n-1", pluginId: null, level: "info", text: "Rappel.", spoken: false, actions: [] },
+    });
+    find(root, ".waiting .notice button").focus();
+
+    emit(store, 3, "turn-1", { type: "permission.request", request: safeRequest("plan-one") });
+    expect(root.querySelector(".waiting .notice")).toBeNull();
+    emit(store, 4, "turn-1", { type: "permission.decision", planId: "plan-one", decision: "deny", rejected: [] });
+    await settled();
+
+    const back = find(root, ".waiting .notice button");
+    expect(document.activeElement).toBe(back);
+    // The Enter that answered the card, still held, presses nothing.
+    const repeated = new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true, cancelable: true });
+    back.dispatchEvent(repeated);
+    expect(repeated.defaultPrevented).toBe(true);
+  });
+
   it("shows the right answer line for running, finished, failed, and empty turns", () => {
     const store = new HudStore({ now: () => 0 });
     const { send } = waitingSender();
