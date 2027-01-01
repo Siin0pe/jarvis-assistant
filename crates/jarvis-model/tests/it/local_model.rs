@@ -77,7 +77,7 @@ async fn served(answer: Answer) -> Served {
         manager,
         fake,
         profile,
-        _models,
+        _models: models,
     } = setup(timings);
     if let Err(error) = manager.start(&profile).await {
         panic!("the fake server did not start: {error}");
@@ -92,7 +92,7 @@ async fn served(answer: Answer) -> Served {
         model: LocalModel::new(client, server),
         manager,
         fake,
-        _models,
+        _models: models,
     }
 }
 
