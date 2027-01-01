@@ -5,8 +5,9 @@
   // `settings.update` at the revision read last, shown until the core reports
   // a newer one, and the settings are read again after it; a refusal puts the
   // choice back where the core says it is. The core starts the model again,
-  // and the section's line says so. In a list, arrow keys only move the
-  // choice: Enter or the button applies it.
+  // and the section's line says so. In a list, the keys that move a closed
+  // one (arrows, Home, End, Page, a letter) only move the choice: Enter or the
+  // button applies it.
   import type { Send } from "../bridge/send";
   import type { CoreSettings } from "../protocol/CoreSettings";
   import Button from "../ui/Button.svelte";
@@ -62,8 +63,10 @@
     return shown === null ? null : (shown[field] as Value);
   });
   let chosen = $derived(current ?? undefined);
-  /** The last change of the list came from an arrow key: it only moves the choice. */
-  let arrowed = false;
+  /** The last key moved the closed list: its change only moves the choice. */
+  let moved = false;
+  const uid = $props.id();
+  const linesId = `${uid}-lines`;
   const problem = $derived(choice.problem?.field === field ? choice.problem.text : null);
   const options = $derived(values.map((value) => ({ value, label: words.choices[value].title })));
 
@@ -73,9 +76,14 @@
     chosen = current ?? undefined;
   }
 
+  /** A closed list changes its value on these keys, and on a letter typed. */
+  function movesList(key: string): boolean {
+    return /^(Arrow|Home$|End$|Page)/.test(key) || (key.length === 1 && key !== " ");
+  }
+
   function onkeydown(event: KeyboardEvent): void {
     // With Alt, the arrow opens the list: what is picked there is meant.
-    arrowed = event.key.startsWith("Arrow") && !event.altKey;
+    moved = !event.altKey && movesList(event.key);
     if (event.key === "Enter" && chosen !== undefined && chosen !== current) {
       event.preventDefault();
       void choose(chosen as Value);
@@ -83,8 +91,9 @@
   }
 
   function onchange(value: Value): void {
-    if (choice.busy) chosen = current ?? undefined;
-    else if (!arrowed) void choose(value);
+    // Held from the element too: not every DOM lets `bind:value` read it.
+    chosen = choice.busy ? (current ?? undefined) : value;
+    if (!choice.busy && !moved) void choose(value);
   }
 
   void choice.load();
@@ -93,13 +102,13 @@
 {#snippet list(id: string, helpId: string | undefined)}
   <Select
     {id}
-    aria-describedby={helpId}
+    aria-describedby={[helpId, lines ? linesId : undefined].filter(Boolean).join(" ") || undefined}
     {options}
     bind:value={chosen}
     invalid={problem !== null}
     aria-disabled={choice.busy || undefined}
     {onkeydown}
-    onpointerdown={() => (arrowed = false)}
+    onpointerdown={() => (moved = false)}
     onchange={(event) => onchange(event.currentTarget.value as Value)}
   />
   {#if !choice.busy && chosen !== undefined && chosen !== current}
@@ -107,8 +116,8 @@
   {/if}
 {/snippet}
 
-{#snippet side(titleId: string)}
-  <Segmented {options} value={current} labelledby={titleId} disabled={choice.busy} onchoose={(value) => void choose(value)} />
+{#snippet side(titleId: string, helpId: string | undefined)}
+  <Segmented {options} value={current} labelledby={titleId} describedby={helpId} disabled={choice.busy} onchoose={(value) => void choose(value)} />
 {/snippet}
 
 {#if current !== null}
@@ -119,9 +128,13 @@
     control={segmented ? undefined : list}
     actions={segmented ? side : undefined}
   >
-    {#each lines?.(current) ?? [] as line (line)}
-      <Message>{line}</Message>
-    {/each}
+    {#if lines}
+      <div id={linesId}>
+        {#each lines(current) as line (line)}
+          <Message>{line}</Message>
+        {/each}
+      </div>
+    {/if}
     {#if problem !== null}
       <Message tone="error" role="alert">{problem}</Message>
     {/if}

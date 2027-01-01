@@ -120,6 +120,7 @@
     outline: none;
   }
 
+  input:disabled,
   input[aria-disabled="true"] {
     opacity: var(--opacity-disabled);
   }
