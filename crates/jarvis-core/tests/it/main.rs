@@ -72,6 +72,7 @@ mod orchestrator_listen_timers;
 mod orchestrator_microphone;
 mod orchestrator_next_sentence;
 mod orchestrator_non_blocking_stop;
+mod orchestrator_pause;
 mod orchestrator_push_to_talk;
 mod orchestrator_question_heard;
 mod orchestrator_quiet;

@@ -409,6 +409,7 @@ impl Orchestrator {
             turn_id: turn_id.clone(),
             started: Instant::now(),
             listen: Arc::clone(&self.listen),
+            muted: CancellationToken::new(),
         };
         let relay = turn::Relay {
             log: log.clone(),

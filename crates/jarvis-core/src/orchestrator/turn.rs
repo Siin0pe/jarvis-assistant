@@ -216,8 +216,9 @@ impl Relay {
                 }
             }
             EngineEvent::ToolUse(call) => {
-                // Words before a stop are not handed to the voice it cuts.
-                if quiet_tool::quiet(&call) != Some(Quiet::Stop) {
+                // Words before a stop or a pause are not handed to the voice
+                // it cuts.
+                if quiet_tool::quiet(&call).is_none() {
                     self.speak_held(text, speech).await;
                 }
                 // Kept to dismiss a ToolAwaitsUser notice on ToolResult; `call` moves into `on_tool_use`.
@@ -323,9 +324,9 @@ impl Relay {
     }
 
     /// Shows and records a call the engine runs: `ui.show` opens its view,
-    /// `listen.pause` pauses listening as the short intent request's `pause`
-    /// does, the turn left to end, and `turn.stop` cuts the voice as « stop »
-    /// does.
+    /// `listen.pause` silences the voice and pauses listening as the short
+    /// intent request's `pause` does, the turn left to end, and `turn.stop`
+    /// cuts the voice as « stop » does.
     async fn on_tool_use(&self, wait: &mut WaitAnnouncer, call: ToolCall) {
         let log = &self.log;
         if self.cancel.is_cancelled() {
@@ -345,9 +346,7 @@ impl Relay {
             return;
         }
         match quiet {
-            Some(Quiet::Pause) => {
-                log.listen.pause().await;
-            }
+            Some(Quiet::Pause) => log.silence_and_pause(&*self.voice).await,
             Some(Quiet::Stop) => self.voice.stop().await,
             None => {}
         }
@@ -408,7 +407,8 @@ impl Relay {
         if !wait.speak_now() || self.cancel.is_cancelled() || self.hush.is_cancelled() {
             return None;
         }
-        let delivery = Delivery::as_answers(self.log.shared.lock().config.settings.voice_output);
+        let voice_output = self.log.shared.lock().config.settings.voice_output;
+        let delivery = Delivery::as_answers(voice_output && !self.log.muted.is_cancelled());
         tracing::debug!(turn_id = %self.log.turn_id.as_str(), "the wait is announced");
         let notice = self.log.notify_wait(text.to_owned(), delivery)?;
         let still_relevant = CancellationToken::new();

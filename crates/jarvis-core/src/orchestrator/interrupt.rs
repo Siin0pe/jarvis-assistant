@@ -90,6 +90,29 @@ impl Orchestrator {
         true
     }
 
+    /// A pause the short intent request judged, its speech ended at
+    /// `said_at_ms`, numbered `order`: Jarvis falls silent, then listening
+    /// pauses. The turn it is said over goes on in writing, so an action under
+    /// way is not cut (ADR-0245). As a stop, nothing happens over a turn asked
+    /// for later, the sentences up to `order` are dropped, and the user
+    /// leaves what a plugin waited for.
+    pub(super) async fn pause_said(&self, said_at_ms: jarvis_protocol::Timestamp, order: u64) {
+        let running = self.running.lock().await;
+        if matches!(&*running, Slot::Turn(current) if current.asked_at_ms > said_at_ms) {
+            tracing::debug!("pause said ahead of the running turn, ignored");
+            return;
+        }
+        self.drop_judged(Some(order));
+        if let Some(current) = running.live_turn() {
+            current.log.silence_and_pause(&*self.voice).await;
+        } else {
+            // The end of an answer may still be playing.
+            self.cut_voice().await;
+            self.listen.pause().await;
+        }
+        self.forget_awaited();
+    }
+
     /// `voice.stop_heard`: a stop begun at `speech_start_ms`, Jarvis silent
     /// while `turn_id` ran, cuts it as by hand, ahead of its transcript
     /// (ADR-0244). Nothing happens once that turn ended or was replaced, when

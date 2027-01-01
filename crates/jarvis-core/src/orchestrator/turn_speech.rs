@@ -69,7 +69,10 @@ impl TurnSpeech {
         cancel: &CancellationToken,
         plan: &ToolPlan,
     ) -> bool {
-        if cancel.is_cancelled() || !log.shared.lock().config.settings.voice_output {
+        if cancel.is_cancelled()
+            || log.muted.is_cancelled()
+            || !log.shared.lock().config.settings.voice_output
+        {
             return false;
         }
         let text = spoken_question::question(&plan.announcement, self.lang);
@@ -92,11 +95,17 @@ impl TurnSpeech {
         // Refused, now or before: the turn's earlier words may still sound,
         // and the voice tells when they are over, by the end of a question it
         // says nothing of. Cut, as a voice that is gone tells nothing.
-        if self.voice_failed {
+        // A pause may have cut the voice while the question was still on its
+        // way to it (ADR-0245).
+        let muted = log.muted.is_cancelled();
+        if muted {
+            self.voice.stop_turn(speech_id.clone()).await;
+        }
+        if muted || self.voice_failed {
             log.shared.lock().question_cut();
         }
         self.voice.end_turn(speech_id).await;
-        !self.voice_failed
+        !muted && !self.voice_failed
     }
 
     /// Speaks a sentence of Jarvis's own (a wait announcement) through a
@@ -123,8 +132,14 @@ impl TurnSpeech {
     /// Tells the voice that the turn has no more sentences, once, when it
     /// took one: its `tts.ended` then follows the turn's last sound. When
     /// the voice is on and took none (the answer had nothing to read), the
-    /// HUD is told it reads none of it, so the answer shows whole.
+    /// HUD is told it reads none of it, so the answer shows whole. A turn a
+    /// pause muted is only released: the voice keeps it silent until then,
+    /// and an `end_turn` is not owed by a task that says no more.
     pub(super) async fn end(&self, log: &TurnLog) {
+        if log.muted.is_cancelled() {
+            self.voice.release_turn(log.turn_id.clone()).await;
+            return;
+        }
         if self.spoke {
             self.voice.end_turn(log.turn_id.clone()).await;
             return;
@@ -137,10 +152,10 @@ impl TurnSpeech {
     }
 
     /// Whether a sentence of this turn may be spoken: the turn is still open
-    /// and uncancelled, the voice is on, and it has not refused a sentence
-    /// already.
+    /// and uncancelled, no pause muted it, the voice is on, and it has not
+    /// refused a sentence already.
     fn can_speak(&self, log: &TurnLog, cancel: &CancellationToken) -> bool {
-        if cancel.is_cancelled() || self.voice_failed {
+        if cancel.is_cancelled() || log.muted.is_cancelled() || self.voice_failed {
             return false;
         }
         let shared = log.shared.lock();

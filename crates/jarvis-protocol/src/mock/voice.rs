@@ -24,6 +24,8 @@ pub struct MockVoiceLink {
     defer_cancellable: Mutex<bool>,
     pending: Mutex<Vec<(TurnId, String, Lang, CancellationToken)>>,
     refused: Mutex<Option<u32>>,
+    /// While true, `speak` waits before it takes its sentence.
+    held: watch::Sender<bool>,
     stops: Mutex<u32>,
     /// Turns silenced by [`VoiceLink::stop_turn`] until their [`VoiceLink::end_turn`].
     stopped_turns: Mutex<HashSet<TurnId>>,
@@ -52,6 +54,7 @@ impl Default for MockVoiceLink {
             defer_cancellable: Mutex::default(),
             pending: Mutex::default(),
             refused: Mutex::default(),
+            held: watch::Sender::new(false),
             stops: Mutex::default(),
             stopped_turns: Mutex::default(),
             ended: Mutex::default(),
@@ -111,6 +114,23 @@ impl MockVoiceLink {
     #[must_use]
     pub fn refused(&self) -> u32 {
         self.refused.lock().unwrap_or(0)
+    }
+
+    /// Makes `speak` wait until [`release_speech`](Self::release_speech), as
+    /// a sentence still on its way to the voice.
+    pub fn hold_speech(&self) {
+        self.held.send_replace(true);
+    }
+
+    /// Whether a sentence waits to be taken.
+    #[must_use]
+    pub fn speech_held(&self) -> bool {
+        self.held.receiver_count() > 0
+    }
+
+    /// Takes the sentences held by [`hold_speech`](Self::hold_speech).
+    pub fn release_speech(&self) {
+        self.held.send_replace(false);
     }
 
     /// Settings last applied by the core.
@@ -176,6 +196,12 @@ impl MockVoiceLink {
 #[async_trait]
 impl VoiceLink for MockVoiceLink {
     async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError> {
+        if *self.held.borrow() {
+            let mut held = self.held.subscribe();
+            held.wait_for(|held| !held)
+                .await
+                .map_err(|error| VoiceError::Device(error.to_string()))?;
+        }
         if let Some(refused) = self.refused.lock().as_mut() {
             *refused += 1;
             return Err(VoiceError::Device("the mock refuses to speak".to_owned()));
