@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use futures::future::try_join_all;
 use jarvis_protocol::{
-    CONNECTION_OWNER_PREFIX, CORE_PLUGIN, ChatMessage, EngineEvent, Lang, ToolCall, ToolCallId,
-    ToolContent, ToolOutcome, ToolResult, Turn, connection::cleaned,
+    CONNECTION_OWNER_PREFIX, CORE_PLUGIN, ChangedLines, ChatMessage, EngineEvent, Lang, Recorded,
+    ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolResult, Turn, connection::cleaned,
 };
 use tokio::sync::mpsc;
 use tokio::time::Instant;
@@ -337,28 +337,34 @@ impl<'a> PlanState<'a> {
 }
 
 /// Takes out of `result` what `call` recorded, as its receipt shows it
-/// (ADR-0236): from a built-in plugin with trusted output only, as an outside
-/// server writes nothing in a receipt.
+/// (ADR-0236): from a built-in plugin only, as an outside server writes
+/// nothing in a receipt. Words need a trusted output too; numbers hold no text
+/// from outside.
 fn recorded(
     gate: &dyn PlanGate,
     call: &ToolCall,
     result: &mut ToolResult,
     lang: Lang,
 ) -> Option<String> {
-    let recorded = result.recorded.take()?;
-    if !trusted_plugin_output(gate, call) {
-        return None;
+    match result.recorded.take()? {
+        Recorded::Lines(ChangedLines { added, removed }) => of_built_in_plugin(call)
+            .then(|| messages::lines_changed(lang, i64::from(added), i64::from(removed))),
+        Recorded::Date(date) => trusted_plugin_output(gate, call)
+            .then(|| cleaned(date.get(lang)))
+            .flatten(),
     }
-    cleaned(recorded.get(lang))
 }
 
 /// Whether `call` is from a built-in plugin with trusted output, whose
 /// `{id: name}` pairs may be replayed in later turns (ADR-0239).
 fn trusted_plugin_output(gate: &dyn PlanGate, call: &ToolCall) -> bool {
+    of_built_in_plugin(call) && !gate.untrusted_output(call)
+}
+
+/// Whether `call` is to a built-in plugin: neither the core nor a connection.
+fn of_built_in_plugin(call: &ToolCall) -> bool {
     let owner = call.plugin_id.as_str();
-    owner != CORE_PLUGIN
-        && !owner.starts_with(CONNECTION_OWNER_PREFIX)
-        && !gate.untrusted_output(call)
+    owner != CORE_PLUGIN && !owner.starts_with(CONNECTION_OWNER_PREFIX)
 }
 
 /// Publishes that `call` starts (`ToolUse`) and its slow-tool notice when its

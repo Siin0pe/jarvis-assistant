@@ -161,6 +161,7 @@ messages! {
     summary_holds_several(summary: &str, folders: &str) => "summary-holds-several";
     with_content(step: &str) => "with-content";
     with_recorded(receipt: &str, recorded: &str) => "with-recorded";
+    lines_changed(added: i64, removed: i64) => "lines-changed";
     lost_without_bin() => "lost-without-bin";
     delete_folder() => "delete-folder";
     folder_deletion_switch() => "folder-deletion-switch";

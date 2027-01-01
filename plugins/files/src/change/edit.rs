@@ -3,13 +3,13 @@
 
 use std::path::Path;
 
-use super::{Current, save};
 use crate::bin::{self, Recycled};
 use crate::error::FilesError;
 use crate::path::{TEXT_MAX_BYTES, absolute, found};
+use crate::save::{Current, Edited, save};
 
-/// Replaces the passage `old` of the file by `new` and returns the unified
-/// diff of the change. The passage must be in the file once: nothing is
+/// Replaces the passage `old` of the file by `new` and returns what
+/// changed. The passage must be in the file once: nothing is
 /// guessed. Line breaks are compared and written as the file has them. The
 /// previous version goes to the recycle bin, as in [`write`](super::write).
 ///
@@ -18,7 +18,7 @@ use crate::path::{TEXT_MAX_BYTES, absolute, found};
 /// The path is refused, the passage is empty, absent or there more than once,
 /// the recycle bin does not keep the previous version (the file is then left
 /// as it was), or the system fails.
-pub fn edit(path: &str, old: &str, new: &str) -> Result<String, FilesError> {
+pub fn edit(path: &str, old: &str, new: &str) -> Result<Edited, FilesError> {
     edit_keeping(path, old, new, bin::recycle)
 }
 
@@ -28,7 +28,7 @@ pub(super) fn edit_keeping(
     old: &str,
     new: &str,
     recycle: impl FnOnce(&Path) -> Result<Recycled, FilesError>,
-) -> Result<String, FilesError> {
+) -> Result<Edited, FilesError> {
     let target = absolute(path)?;
     if old.is_empty() {
         return Err(FilesError::Empty("the passage to replace"));

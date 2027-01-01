@@ -17,6 +17,7 @@ mod journal;
 mod look;
 mod path;
 mod picture;
+mod save;
 mod server;
 
 pub use change::{Rename, delete, edit, move_to, rename, write};
@@ -25,4 +26,5 @@ pub use journal::{Action, Change, JOURNAL_MAX};
 pub use look::{Content, SEARCH_MAX_RESULTS, SEARCH_MAX_VISITED, list, read, search};
 pub use path::{LIST_MAX, READ_MAX_BYTES, TEXT_MAX_BYTES};
 pub use picture::Picture;
+pub use save::{ChangedLines, Edited};
 pub use server::FilesServer;

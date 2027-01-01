@@ -3,6 +3,7 @@ use super::{
     rename, rename_exclusive, write, write_keeping,
 };
 use crate::change::edit::edit_keeping;
+use crate::save::Edited;
 use serde_json::{Value, json};
 
 fn facts(told: &str) -> Value {
@@ -43,7 +44,7 @@ fn into(bin: &tempfile::TempDir) -> impl FnOnce(&Path) -> Result<Recycled, Files
 fn replaced(dir: &tempfile::TempDir, name: &str, content: &str) -> (String, Option<String>) {
     let bin = tempfile::tempdir().expect("a bin");
     let told = write_keeping(&at(dir, name), content, into(&bin)).expect("written");
-    (told, fs::read_to_string(bin.path().join("$R0")).ok())
+    (told.diff, fs::read_to_string(bin.path().join("$R0")).ok())
 }
 
 #[test]
@@ -67,7 +68,8 @@ fn an_edit_replaces_one_passage_and_keeps_the_previous_version() {
     let dir = folder_with(&[("a.txt", "milk\nbread\neggs\n"), ("long.txt", &long)]);
     let path = at(&dir, "a.txt");
     let bin = tempfile::tempdir().expect("a bin");
-    let diff = edit_keeping(&path, "bread", "rice", into(&bin)).expect("edited");
+    let Edited { diff, lines } = edit_keeping(&path, "bread", "rice", into(&bin)).expect("edited");
+    assert_eq!((lines.added, lines.removed), (1, 1));
     assert!(diff.contains("-bread\n+rice\n"), "{diff}");
     assert_eq!(
         fs::read_to_string(&path).expect("read"),

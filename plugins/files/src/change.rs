@@ -1,32 +1,19 @@
 //! What changes: write, edit, rename in a batch, move, delete. Nothing but
-//! `write` and `edit` replaces a file: each returns what it changed, and the previous version goes
-//! to the recycle bin.
+//! `write` and `edit` replaces a file: each returns what it changed, and the
+//! previous version goes to the recycle bin.
 
 use std::collections::HashSet;
-use std::fs::{self, Metadata, Permissions};
-use std::io::Write as _;
+use std::fs;
 use std::path::Path;
 
 use renamore::rename_exclusive;
 use serde::Deserialize;
 use serde_json::json;
-use similar::TextDiff;
-use tempfile::NamedTempFile;
 
 use crate::bin::{self, Recycled};
 use crate::error::FilesError;
-use crate::path::{TEXT_MAX_BYTES, absolute, found, free_for, name, text};
-
-// One module per system (ADR-0234): the rights a new file gets.
-#[cfg(unix)]
-mod unix;
-#[cfg(unix)]
-use self::unix as system;
-
-#[cfg(not(unix))]
-mod other;
-#[cfg(not(unix))]
-use self::other as system;
+use crate::path::{TEXT_MAX_BYTES, absolute, found, free_for, name};
+use crate::save::{Current, Edited, save};
 
 mod edit;
 pub use edit::edit;
@@ -45,18 +32,18 @@ pub struct Rename {
 /// text at least (proposed): a list or a short note is rewritten freely.
 const LONG_BYTES: usize = 2_000;
 
-/// Writes `content` to the file and returns the unified diff of the change.
-/// The previous version goes to the recycle bin, under its own name: a text
-/// replaced can always be found again. A file that is not small UTF-8 text is left alone: its change could not
-/// be shown, nor undone. So is a long one that would lose more than half of
-/// its text: a model given a part of a file, or a few sentences of it, writes
+/// Writes `content` to the file and returns what changed. The previous
+/// version goes to the recycle bin, under its own name: a text replaced can
+/// always be found again. A file that is not small UTF-8 text is left alone:
+/// its change could not be shown, nor undone. So is a long one that would lose
+/// more than half of its text: a model given a part of a file, or a few sentences of it, writes
 /// that part back as the whole (ADR-0236).
 ///
 /// # Errors
 ///
 /// The path or the content is refused, the recycle bin does not keep the
 /// previous version (the file is then left as it was), or the system fails.
-pub fn write(path: &str, content: &str) -> Result<String, FilesError> {
+pub fn write(path: &str, content: &str) -> Result<Edited, FilesError> {
     write_keeping(path, content, bin::recycle)
 }
 
@@ -65,7 +52,7 @@ fn write_keeping(
     path: &str,
     content: &str,
     recycle: impl FnOnce(&Path) -> Result<Recycled, FilesError>,
-) -> Result<String, FilesError> {
+) -> Result<Edited, FilesError> {
     let target = absolute(path)?;
     if content.len() as u64 > TEXT_MAX_BYTES {
         return Err(FilesError::TooLarge {
@@ -83,104 +70,6 @@ fn write_keeping(
         return Err(FilesError::LosesText(target.to_owned()));
     }
     save(target, old, content, recycle)
-}
-
-/// A text file as it is, before it is replaced.
-struct Current {
-    text: String,
-    mode: Permissions,
-}
-
-impl Current {
-    /// The file at `target`, whose metadata is `metadata`; refused when it is
-    /// read-only or not small UTF-8 text.
-    fn of(target: &Path, metadata: &Metadata) -> Result<Self, FilesError> {
-        let text = text(target)?;
-        let mode = metadata.permissions();
-        if mode.readonly() {
-            return Err(FilesError::ReadOnly(target.to_owned()));
-        }
-        Ok(Self { text, mode })
-    }
-}
-
-/// Puts `content` at `target`, where `old` is, given to `recycle` first;
-/// returns the unified diff.
-fn save(
-    target: &Path,
-    old: Option<Current>,
-    content: &str,
-    recycle: impl FnOnce(&Path) -> Result<Recycled, FilesError>,
-) -> Result<String, FilesError> {
-    let label = target.to_string_lossy();
-    let (before, mode) = old.map(|old| (old.text, old.mode)).unzip();
-    if before.as_deref() == Some(content) {
-        return Ok(format!("{label} is unchanged."));
-    }
-    let file = ready(target, content, mode.as_ref())?;
-    match before.as_deref() {
-        None => put(file, target)?,
-        // No text to lose.
-        Some("") => {
-            file.persist(target)
-                .map_err(|err| FilesError::io(target)(err.error))?;
-        }
-        Some(before) => match recycle(target)? {
-            Recycled::InBin(binned) => put(file, target).map_err(|refused| {
-                // Back in its place, unless something else took it: it is
-                // then still in the bin.
-                match rename_exclusive(&binned, target) {
-                    Ok(()) => refused,
-                    Err(_taken) => FilesError::LeftInBin {
-                        path: target.to_owned(),
-                        source: Box::new(refused),
-                    },
-                }
-            })?,
-            Recycled::Unseen => {
-                put(ready(target, before, mode.as_ref())?, target)?;
-                return Err(FilesError::NotKept {
-                    path: target.to_owned(),
-                    reason: "it was not seen there".to_owned(),
-                });
-            }
-        },
-    }
-    Ok(
-        TextDiff::from_lines(before.as_deref().unwrap_or_default(), content)
-            .unified_diff()
-            .header(&label, &label)
-            .to_string(),
-    )
-}
-
-/// A temporary file beside `target` that holds `content`, synced, with the
-/// rights `mode`: renamed into place, it is never half written.
-fn ready(
-    target: &Path,
-    content: &str,
-    mode: Option<&Permissions>,
-) -> Result<NamedTempFile, FilesError> {
-    let Some(folder) = target.parent() else {
-        return Err(FilesError::NotAFile(target.to_owned()));
-    };
-    let mut file = system::temporary(folder).map_err(FilesError::io(folder))?;
-    file.write_all(content.as_bytes())
-        .map_err(FilesError::io(target))?;
-    if let Some(mode) = mode {
-        file.as_file()
-            .set_permissions(mode.clone())
-            .map_err(FilesError::io(target))?;
-    }
-    file.as_file().sync_all().map_err(FilesError::io(target))?;
-    Ok(file)
-}
-
-/// Gives `file` the name `target`, where nothing is.
-fn put(file: NamedTempFile, target: &Path) -> Result<(), FilesError> {
-    file.persist_noclobber(target)
-        .map(drop)
-        .map_err(|err| FilesError::io(target)(err.error))
 }
 
 /// Renames files of one folder. The whole batch is checked first; no file is

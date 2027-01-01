@@ -4,9 +4,9 @@
 use std::collections::BTreeMap;
 
 use jarvis_protocol::{
-    AccountToken, Decision, Lang, Localized, MCP_META_ACCOUNTS, MCP_META_ASKED, MCP_META_LANG,
-    MCP_META_NAMES, MCP_META_RECORDED, MCP_META_TURN_ID, ToolCall, ToolCallId, ToolContent,
-    ToolOutcome, ToolResult, ToolSpec, TurnId,
+    AccountToken, Decision, Lang, MCP_META_ACCOUNTS, MCP_META_ASKED, MCP_META_LANG, MCP_META_NAMES,
+    MCP_META_RECORDED, MCP_META_TURN_ID, Recorded, ToolCall, ToolCallId, ToolContent, ToolOutcome,
+    ToolResult, ToolSpec, TurnId,
 };
 use rmcp::model::{
     CallToolRequestParams, CallToolResult, ContentBlock, MetaObject, RequestMetaObject, Tool,
@@ -159,9 +159,9 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
     }
 }
 
-/// The recorded date the result's `_meta` holds, `None` for none or one the
+/// What the result's `_meta` says was recorded, `None` for none or one the
 /// protocol cannot read: the receipt then shows none.
-fn recorded(meta: &mut MetaObject) -> Option<Localized> {
+fn recorded(meta: &mut MetaObject) -> Option<Recorded> {
     let value = meta.0.remove(MCP_META_RECORDED)?;
     let recorded = serde_json::from_value(value).ok();
     if recorded.is_none() {
@@ -209,6 +209,7 @@ fn unsupported(kind: &str) -> ToolContent {
 #[cfg(test)]
 mod tests {
     use jarvis_protocol::{AccountId, AccountToken, MCP_META_ACCOUNTS, PluginId};
+    use jarvis_protocol::{ChangedLines, Localized, Recorded};
     use serde_json::json;
 
     use super::{
@@ -337,7 +338,7 @@ mod tests {
     }
 
     #[test]
-    fn the_recorded_date_is_read_from_a_successful_result() {
+    fn what_was_recorded_is_read_from_a_successful_result() {
         let read = |recorded: Value, is_error: bool| {
             let result: CallToolResult = serde_json::from_value(json!({
                 "content": [{ "type": "text", "text": "ok" }],
@@ -348,16 +349,28 @@ mod tests {
             tool_result(&ToolCallId::new("c1"), result).recorded
         };
         let written = json!({ "en": "Today.", "fr": "Aujourd'hui." });
-        let recorded = read(written.clone(), false).expect("written");
-        assert_eq!(recorded.get(Lang::En), "Today.");
-        assert_eq!(recorded.get(Lang::Fr), "Aujourd'hui.");
+        assert_eq!(
+            read(written.clone(), false),
+            Some(Recorded::Date(Localized::en_fr("Today.", "Aujourd'hui.")))
+        );
         assert_eq!(read(written, true), None);
-        let english_only = read(json!({ "en": "Today." }), false).expect("English only");
-        assert_eq!(english_only.get(Lang::Fr), "Today.");
+        assert_eq!(
+            read(json!({ "en": "Today." }), false),
+            Some(Recorded::Date(Localized::new("Today.")))
+        );
+        assert_eq!(
+            read(json!({ "added": 1, "removed": 4 }), false),
+            Some(Recorded::Lines(ChangedLines {
+                added: 1,
+                removed: 4
+            }))
+        );
         for bad in [
             json!("Today."),
             json!({ "fr": "Aujourd'hui" }),
             json!({ "en": "a", "fr": "b", "de": "c" }),
+            json!({ "added": "1", "removed": 4 }),
+            json!({ "added": 1, "removed": 4, "en": "a" }),
         ] {
             assert_eq!(read(bad, false), None);
         }
