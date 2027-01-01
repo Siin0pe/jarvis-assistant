@@ -144,7 +144,7 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
     } else {
         ToolOutcome::Done
     };
-    // A failed call waits for nothing, records nothing and names nothing.
+    // A failed call records nothing and names nothing.
     let mut meta = result.meta.filter(|_| outcome == ToolOutcome::Done);
     let recorded = meta.as_mut().and_then(recorded);
     let names = meta.as_mut().and_then(names);
