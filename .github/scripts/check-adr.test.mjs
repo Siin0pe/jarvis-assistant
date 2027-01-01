@@ -58,7 +58,7 @@ test("a cited number that no decision has fails, with the file and line", () => 
 });
 
 test("each number of a list or a range is a citation", () => {
-  const lists = ["/", ", ", " and ", " to ", "–"].map((separator) => `${cite(1000)}${separator}0999`);
+  const lists = ["/", ", ", " and ", ", and ", " & ", " to ", "–"].map((separator) => `${cite(1000)}${separator}0999`);
   const files = new Map([[record(1000), "text"], ["notes.md", lists.join("\n")]]);
   assert.deepEqual(
     decisionProblems(files),

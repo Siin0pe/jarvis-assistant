@@ -25,7 +25,7 @@ const INDEX = `${FOLDER}README.md`;
  * A citation of a decision: « ADR-N », also written with a space, and the
  * four-digit numbers a list or a range adds to it.
  */
-const CITATION = /\bADRs?[- ](\d+(?:(?: ?[/,–-] ?| (?:and|or|to|et|ou|à) )(?:ADR[- ])?0\d{3}\b)*)/g;
+const CITATION = /\bADRs?[- ](\d+(?:(?:,? (?:and|or|to|et|ou|à) | ?[/,&–-] ?)(?:ADR[- ])?0\d{3}\b)*)/g;
 
 /** The number a decision's file name gives it, or `undefined`. */
 function numberOf(path) {
@@ -73,7 +73,7 @@ export function decisionProblems(files) {
 
 /**
  * The files git tracks or would add, by path. A file holding a NUL byte is binary
- * and cites nothing; in the decisions folder it still counts as a file.
+ * and is left out, except in the decisions folder, where every file is one.
  */
 function repositoryFiles() {
   const paths = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
