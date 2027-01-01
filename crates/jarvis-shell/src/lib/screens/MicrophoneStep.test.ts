@@ -104,7 +104,7 @@ describe("the microphone step", () => {
     const root = render(MicrophoneFixture, { send });
     await settle();
 
-    const select = find<HTMLSelectElement>(root, "#journey-microphone");
+    const select = find<HTMLSelectElement>(root, 'select[name="journey-microphone"]');
     expect([...select.options].map((one) => one.textContent)).toEqual([
       "Micro du système",
       "Micro interne (par défaut)",
@@ -135,7 +135,7 @@ describe("the microphone step", () => {
     expect(sent.filter((command) => command.type === "settings.update")).toEqual([
       { type: "settings.update", settings: { ...SETTINGS, inputDevice: "mic-a" } },
     ]);
-    expect(find<HTMLSelectElement>(root, "#journey-microphone").value).toBe("mic-a");
+    expect(find<HTMLSelectElement>(root, 'select[name="journey-microphone"]').value).toBe("mic-a");
     expect(root.textContent).not.toContain(texts.voice.processed);
   });
 
@@ -144,7 +144,7 @@ describe("the microphone step", () => {
     const root = render(MicrophoneFixture, { send });
     await settle();
 
-    const select = find<HTMLSelectElement>(root, "#journey-microphone");
+    const select = find<HTMLSelectElement>(root, 'select[name="journey-microphone"]');
     select.value = "";
     select.dispatchEvent(new Event("change", { bubbles: true }));
     await settle();
@@ -159,7 +159,7 @@ describe("the microphone step", () => {
     const root = render(MicrophoneFixture, { send });
     await settle();
 
-    const select = find<HTMLSelectElement>(root, "#journey-microphone");
+    const select = find<HTMLSelectElement>(root, 'select[name="journey-microphone"]');
     select.value = "mic-b";
     select.dispatchEvent(new Event("change", { bubbles: true }));
     await settle();
@@ -167,7 +167,7 @@ describe("the microphone step", () => {
     expect(sent.filter((command) => command.type === "settings.update")).toEqual([
       { type: "settings.update", settings: { ...SETTINGS, inputDevice: "mic-b" } },
     ]);
-    expect(find<HTMLSelectElement>(root, "#journey-microphone").value).toBe("mic-b");
+    expect(find<HTMLSelectElement>(root, 'select[name="journey-microphone"]').value).toBe("mic-b");
   });
 
   it("says what to do when the system lists no microphone, and reads the list again", async () => {
@@ -177,12 +177,12 @@ describe("the microphone step", () => {
     await settle();
 
     expect(find(root, '[role="alert"]').textContent).toBe(texts.journey.microphone.noMicrophone);
-    expect(find<HTMLSelectElement>(root, "#journey-microphone").disabled).toBe(true);
+    expect(find<HTMLSelectElement>(root, 'select[name="journey-microphone"]').disabled).toBe(true);
 
     setDevices(DEVICES);
     click(root, texts.journey.microphone.retry);
     await settle();
-    expect(find<HTMLSelectElement>(root, "#journey-microphone").disabled).toBe(false);
+    expect(find<HTMLSelectElement>(root, 'select[name="journey-microphone"]').disabled).toBe(false);
     expect(root.textContent).not.toContain(texts.journey.microphone.noMicrophone);
   });
 
@@ -361,7 +361,7 @@ describe("the microphone step", () => {
     flushSync();
     expect(target.textContent).toContain(texts.journey.microphone.heard);
 
-    const select = find<HTMLSelectElement>(target, "#journey-microphone");
+    const select = find<HTMLSelectElement>(target, 'select[name="journey-microphone"]');
     select.value = "mic-b";
     select.dispatchEvent(new Event("change", { bubbles: true }));
     await settle();

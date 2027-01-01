@@ -218,10 +218,10 @@
   {:else}
     <div class="field">
       <Row title={texts.journey.microphone.choose}>
-        {#snippet actions(titleId)}
+        {#snippet control(id)}
           <Select
-            id="journey-microphone"
-            aria-labelledby={titleId}
+            {id}
+            name="journey-microphone"
             options={microphones}
             value={shownDevice}
             disabled={settings === null || listed === null || listed.length === 0}

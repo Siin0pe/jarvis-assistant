@@ -766,7 +766,7 @@ describe("the journey's frame", () => {
     await settled();
 
     expect(find(target, "h1").textContent).toBe("Le micro");
-    expect(find(target, "#journey-microphone")).not.toBeNull();
+    expect(find(target, 'select[name="journey-microphone"]')).not.toBeNull();
     expect(find(target, '[role="meter"]').getAttribute("aria-valuenow")).toBe("40");
     expect(button(target, texts.journey.pass)).not.toBeNull();
     expect(target.textContent).toContain(texts.journey.microphone.waiting);
