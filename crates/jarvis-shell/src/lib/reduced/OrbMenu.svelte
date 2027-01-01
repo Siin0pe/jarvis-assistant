@@ -98,7 +98,8 @@
   bind:this={menu}
   {onkeydown}
 >
-  {#each menuItems(core) as item (item)}
+  <!-- Stop and listen share a slot: one button, so the focus stays when Jarvis ends. -->
+  {#each menuItems(core) as item (item === "stop" ? "listen" : item)}
     <ListItem role="menuitem" tabindex={-1} onclick={() => onchoose(item)}>
       {label(item)}
     </ListItem>

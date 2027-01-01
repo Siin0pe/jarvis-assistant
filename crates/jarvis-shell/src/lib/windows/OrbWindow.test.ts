@@ -47,6 +47,43 @@ function setSpeaking(store: HudStore): void {
   flushSync();
 }
 
+/** A permission card open, as the core's event says. */
+function askPermission(store: HudStore): void {
+  const receive = (event: Event) => {
+    lastSeq += 1;
+    store.receive({ seq: lastSeq, tsMs: 0, turnId: "turn-1", event });
+  };
+  receive({ type: "turn.started", lang: "fr", input: { source: "text", text: "Note" } });
+  receive({
+    type: "permission.request",
+    request: {
+      plan: {
+        id: "plan-1",
+        calls: [
+          {
+            call: { id: "call-1", pluginId: "x.notes", tool: "notes.add", arguments: {}, decision: null, summary: "Ajouter une note" },
+            summary: "ajouter une note",
+            readOnly: false,
+            reason: null,
+            effect: { changes: true, reversible: true, leaves: false, ask: "never" },
+            needsValidation: true,
+            value: null,
+            folder: null,
+            always: "tool",
+            connection: null,
+          },
+        ],
+        announcement: "",
+        untrustedSources: [],
+      },
+      always: "tool",
+      spokenYes: true,
+      links: null,
+    },
+  });
+  flushSync();
+}
+
 /** A `send` that accepts everything and logs the commands. */
 function fakeSend(): { send: Send; sent: Command[] } {
   const sent: Command[] = [];
@@ -322,6 +359,36 @@ describe("the orb's menu", () => {
       feedFailed: true,
     });
     expect(find(failing, '[role="alert"]').textContent).toBe(texts.bridge.feedFailed);
+  });
+
+  it("still offers stop while a card's question is read aloud", () => {
+    const store = storeWith("active");
+    setSpeaking(store);
+    askPermission(store);
+    const root = render(OrbWindow, { store, send: fakeSend().send, onopen: () => {} });
+    rightClick(root);
+    expect(items(root).map((each) => each.textContent?.trim())).toContain("Arrêter la voix");
+  });
+
+  it("keeps the focus in the menu when Jarvis stops speaking", () => {
+    const store = storeWith("active");
+    setSpeaking(store);
+    const root = render(OrbWindow, { store, send: fakeSend().send, onopen: () => {} });
+    rightClick(root);
+    item(root, "Arrêter la voix").focus();
+    lastSeq += 1;
+    store.receive({ seq: lastSeq, tsMs: 0, turnId: null, event: { type: "speech.state", speaking: false } });
+    flushSync();
+    expect(document.activeElement).toBe(item(root, "Mettre l'écoute en pause"));
+  });
+
+  it("bounds what it shows by the screen it is on, read again at a resize", () => {
+    const root = render(OrbWindow, { store: storeWith("idle"), send: fakeSend().send, onopen: () => {} });
+    const height = vi.spyOn(window.screen, "availHeight", "get").mockReturnValue(700);
+    window.dispatchEvent(new Event("resize"));
+    flushSync();
+    expect(find(root, ".content").style.getPropertyValue("--room")).toBe("700px");
+    height.mockRestore();
   });
 
   it("keeps the empty notices live region in the accessibility tree", () => {

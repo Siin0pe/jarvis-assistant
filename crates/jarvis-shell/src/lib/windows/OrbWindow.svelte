@@ -66,8 +66,9 @@
   const core = $derived<OrbMenuState>({
     listen: store?.state.listen?.value ?? null,
     voiceOutput: store?.state.voiceOutput ?? null,
-    // Thinking with the voice off, there is no speech to stop.
-    busy: mode === "speaking" || (mode === "thinking" && store?.state.voiceOutput !== false),
+    // Speech outlasts the state drawn: a card's question is read while the orb
+    // waits. Thinking with the voice off, there is no speech to stop.
+    busy: store?.state.speaking.value === true || (mode === "thinking" && store?.state.voiceOutput !== false),
   });
 
   /** The state in the central core's words; none at rest, Jarvis hearing its name. */
@@ -76,6 +77,9 @@
     const quiet = mode === "rest" && deafness(store.state) === null && (store.state.voiceMode ?? "listen") === "listen";
     return quiet ? null : coreCenter(store.state, mode).title;
   });
+  /** The screen's height, read again at each resize: the orb may change screens. */
+  let room = $state(window.screen.availHeight);
+
   let content: HTMLElement | undefined = $state();
   let orbButton: HTMLButtonElement | undefined = $state();
   let menuRoot: HTMLElement | undefined = $state();
@@ -180,14 +184,14 @@
 
 <!-- A press on the desktop or another application never reaches this page:
      the window losing the focus closes the menu too. -->
-<svelte:window {onpointerdown} onblur={() => void closeMenu()} />
+<svelte:window {onpointerdown} onblur={() => void closeMenu()} onresize={() => (room = window.screen.availHeight)} />
 
 <div class="orb-window">
   <!-- Never the webview's own context menu, on the menu either. -->
   <div
     class="content"
     role="presentation"
-    style:--room="{window.screen.availHeight}px"
+    style:--room="{room}px"
     bind:this={content}
     oncontextmenu={(event) => event.preventDefault()}
   >
