@@ -1,7 +1,7 @@
 <script lang="ts">
   // `?demo=settings_waiting[&theme=light][&t=<ms>]`: the settings while
   // Jarvis asks for approval, sends a notice with a plugin button and
-  // answers a turn, so the waiting layer is captured in both themes.
+  // answers a turn: the card alone shows, and is captured in both themes.
   // `?demo=settings_notice` sends the mockup's notice alone. Dev only.
   import { onDestroy } from "svelte";
   import type { Clock } from "../clock";
