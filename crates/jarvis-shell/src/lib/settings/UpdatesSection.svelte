@@ -140,7 +140,7 @@
     try {
       const outcome = await send({ type: "settings.update", settings: { ...base, autoUpdateCheck: on } });
       text = outcome.status === "rejected" ? () => settingsRefusal(outcome.error) : null;
-      if (outcome.status === "rejected" && outcome.error.code === "conflict") void loadSettings();
+      if (outcome.status === "rejected" && outcome.error.code === "conflict") await loadSettings();
     } catch {
       text = () => texts.updates.refused.unreachable;
     }
