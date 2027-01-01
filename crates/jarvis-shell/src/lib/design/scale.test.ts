@@ -298,8 +298,11 @@ describe("the design scale", () => {
   it("has a named width for a card, a message, reading, a page and the columns, narrow ones too", () => {
     const sized = (n: number) => `calc(${n} * var(--p))`;
     expect(Object.fromEntries([...tokens.matchAll(/--width-([a-z-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]))).toEqual({
-      card: "max(348px, 384 * var(--p))",
-      notice: "max(300px, 340 * var(--p))",
+      // The orb's window takes the unit's widths, without the floors.
+      "card-unit": sized(384),
+      "notice-unit": sized(340),
+      card: "max(348px, var(--width-card-unit))",
+      notice: "max(300px, var(--width-notice-unit))",
       prose: sized(640),
       page: sized(1200),
       nav: sized(240),
