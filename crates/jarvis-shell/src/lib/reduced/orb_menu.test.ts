@@ -2,11 +2,11 @@
 // voice, cut or restored, each one a protocol command, and « Quitter » through the same exit.
 import { describe, expect, it } from "vitest";
 import type { Command } from "../protocol/Command";
-import { choose, type OrbMenuState } from "./orb_menu";
+import { choose, menuItems, type OrbMenuState } from "./orb_menu";
 
 /** The command an item sends; a quit names it, which the test rejects. */
 function command(item: Parameters<typeof choose>[0], state: Partial<OrbMenuState> = {}): Command {
-  const choice = choose(item, { listen: "idle", voiceOutput: true, ...state });
+  const choice = choose(item, { listen: "idle", voiceOutput: true, busy: false, ...state });
   if (choice.kind !== "send") throw new Error(`${item} does not send a command`);
   return choice.command;
 }
@@ -15,6 +15,12 @@ describe("the orb's menu", () => {
   it("opens the full screen and the settings through hud.show", () => {
     expect(command("open")).toEqual({ type: "hud.show", screen: "fullscreen", page: null });
     expect(command("settings")).toEqual({ type: "hud.show", screen: "settings", page: null });
+  });
+
+  it("offers stop while Jarvis is busy, in the listening item's place", () => {
+    const items = (busy: boolean) => menuItems({ listen: "active", voiceOutput: true, busy });
+    expect(items(false)).toEqual(["open", "listen", "voice", "settings", "quit"]);
+    expect(items(true)).toEqual(["open", "stop", "voice", "settings", "quit"]);
   });
 
   it("stops the voice without stopping the turn", () => {
@@ -39,7 +45,7 @@ describe("the orb's menu", () => {
 
   it("quits Jarvis as the tray icon's item does", () => {
     for (const listen of ["idle", "active", "paused", null] as const) {
-      expect(choose("quit", { listen, voiceOutput: true })).toEqual({ kind: "quit" });
+      expect(choose("quit", { listen, voiceOutput: true, busy: false })).toEqual({ kind: "quit" });
     }
   });
 });

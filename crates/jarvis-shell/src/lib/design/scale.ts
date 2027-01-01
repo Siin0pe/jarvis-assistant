@@ -35,10 +35,20 @@ export function sized(token: keyof typeof SIZES, p: number): number {
   return Math.max(floor, size * p);
 }
 
-/** Writes the unit on the window's root, and again at each resize. */
-export function followUnit(view: Window): void {
+/** What the unit is read from: the window's inner size, or the screen's. */
+export type Area = () => { width: number; height: number };
+
+/**
+ * Writes the unit on the window's root, and again at each resize: from the
+ * window's size, else from `area`'s.
+ */
+export function followUnit(
+  view: Window,
+  area: Area = () => ({ width: view.innerWidth, height: view.innerHeight }),
+): void {
   const write = (): void => {
-    view.document.documentElement.style.setProperty("--p", `${unit(view.innerWidth, view.innerHeight)}px`);
+    const { width, height } = area();
+    view.document.documentElement.style.setProperty("--p", `${unit(width, height)}px`);
   };
   write();
   view.addEventListener("resize", write);

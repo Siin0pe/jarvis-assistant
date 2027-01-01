@@ -1,10 +1,11 @@
 <script lang="ts">
-  // `?demo=reduced_notices|reduced_answer|notices_fullscreen[&t=<ms>]`: the
-  // notices or the reply, replayed from a stream of
+  // `?demo=reduced_orb|reduced_menu|reduced_notices|reduced_answer|
+  // notices_fullscreen[&t=<ms>]`: the orb alone, its menu, the notices or the
+  // reply, replayed from a stream of
   // `jarvis-protocol`, by the reduced window on a desktop like mockup 02, or
   // on the full screen. The demo's `send` accepts `notice.dismiss` as the
   // core does; the stream's own `notice.closed` closes the notices. Dev only.
-  import { onDestroy } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import { HudStore } from "../stores/hud.svelte";
   import MainWindow from "../windows/MainWindow.svelte";
   import OrbWindow from "../windows/OrbWindow.svelte";
@@ -15,7 +16,9 @@
   import { ReplayClock, ReplaySource } from "./replay";
 
   /** Each page: its stream and the window it is shown in. */
-  const pages: Record<string, { fixture: string; fullscreen: boolean }> = {
+  const pages: Record<string, { fixture: string; fullscreen: boolean; menu?: boolean }> = {
+    reduced_orb: { fixture: "rest", fullscreen: false },
+    reduced_menu: { fixture: "rest", fullscreen: false, menu: true },
     reduced_notices: { fixture: "notice_stack", fullscreen: false },
     reduced_answer: { fixture: "answer_stream", fullscreen: false },
     notices_fullscreen: { fixture: "notice_stack", fullscreen: true },
@@ -38,6 +41,11 @@
     const replay = new HudStore(clock);
     stop = replay.connect(new ReplaySource(events, clock));
     store = replay;
+    if (page.menu !== true) return;
+    // The stream says nothing of the voice, whose item the menu offers once it did.
+    replay.state.voiceOutput = true;
+    await tick();
+    document.querySelector(".orb-window button.orb")?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
   })().catch((e: unknown) => {
     // The capture bench reads this rather than waiting for its timeout.
     failure = e instanceof Error ? e.message : String(e);

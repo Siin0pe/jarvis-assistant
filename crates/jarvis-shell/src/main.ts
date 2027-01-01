@@ -10,8 +10,8 @@ import { ORB_WINDOW, currentWindowLabel } from "./lib/windows/switch";
 // Every window of Jarvis loads this page (`tauri.conf.json`).
 withoutBrowserMenu(window);
 // Before the mount: a component that hears a resize reads the new sizes. The
-// orb's window is the size of what it shows, so its unit stays 1 px.
-if (currentWindowLabel() !== ORB_WINDOW) followUnit(window);
+// orb's window is the size of what it shows, so its unit follows the screen.
+followUnit(window, currentWindowLabel() === ORB_WINDOW ? () => window.screen : undefined);
 
 const target = document.getElementById("app");
 if (!target) {
