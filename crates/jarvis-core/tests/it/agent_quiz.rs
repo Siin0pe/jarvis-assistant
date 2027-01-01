@@ -40,7 +40,7 @@ async fn another_request_in_the_middle_of_a_quiz_gets_its_answer() {
         outcome: ToolOutcome::Done,
         undo: None,
         receipt: None,
-        answer: None,
+        recorded: None,
         names: None,
     });
     let tools = FakeTools::new(&[
