@@ -139,7 +139,7 @@ async fn an_existing_correction_is_never_replaced() {
     )
     .await;
     assert_eq!(result.outcome, ToolOutcome::Failed, "{result:?}");
-    assert!(text(&result).contains("already exists"), "{result:?}");
+    assert!(text(&result).contains("correction_exists"), "{result:?}");
     assert_eq!(
         std::fs::read(&correction).expect("the correction reads"),
         b"written by hand"

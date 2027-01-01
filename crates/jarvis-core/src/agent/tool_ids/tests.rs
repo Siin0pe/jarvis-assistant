@@ -38,7 +38,10 @@ fn an_id_the_model_made_up_is_not_run_and_the_model_is_told_to_list_first() {
     let messages = [listed(LIST)];
     let refused = by_pointers(cancel(&json!("r1")), &ids(), false, &messages).unwrap_err();
     assert!(!refused.contains("r1"), "{refused}");
-    assert!(refused.contains("lists them first"), "{refused}");
+    assert!(
+        refused.contains("from the tool that lists them"),
+        "{refused}"
+    );
 }
 
 #[test]

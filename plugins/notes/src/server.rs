@@ -129,7 +129,7 @@ impl NotesServer {
             format!("{total} note{plural}")
         };
         let mut text = if count > MAX_LISTED {
-            format!("{counted}; the {MAX_LISTED} newest, search with `query` for the others:")
+            format!("{counted}; only the {MAX_LISTED} newest are listed:")
         } else {
             format!("{counted}, the newest first:")
         };
@@ -371,7 +371,10 @@ mod tests {
             server.add(add(&format!("note {n}"))).await.unwrap();
         }
         let text = listed(&server).await;
-        assert!(text.starts_with("52 notes; the 50 newest"), "{text}");
+        assert!(
+            text.starts_with("52 notes; only the 50 newest are listed:"),
+            "{text}"
+        );
         assert_eq!(text.lines().count(), MAX_LISTED + 1);
         assert!(text.contains("\n- n52: « note 52 »"), "{text}");
         assert!(!text.contains("- n2: "), "{text}");

@@ -197,7 +197,7 @@ fn read_range(worksheet: &Dispatch, range: &str) -> Result<Vec<Cell>, OfficeErro
     // Each cell is a `COM` call.
     if i64::from(rows) * i64::from(columns) > i64::try_from(MAX_CELLS).unwrap_or(i64::MAX) {
         return Err(OfficeError::Invalid(format!(
-            "the range holds more than {MAX_CELLS} cells: read a smaller one"
+            "the range holds more than {MAX_CELLS} cells"
         )));
     }
     let collection = selected.get("Cells")?.object()?;

@@ -52,12 +52,12 @@ async fn off_the_result_names_the_switch_and_nothing_opens_is_asked_or_run() {
     .expect("refused at once, no card waits");
     assert_eq!(ran(&s.tools), Vec::<String>::new());
     let result = text_of(s.model.requests()[1].messages.last().unwrap());
-    assert!(result.contains("Nothing was deleted"), "{result}");
+    assert!(result.contains(r#""deleted":false"#), "{result}");
     assert!(
-        result.contains("« Supprimer les dossiers remplis »"),
+        result.contains("Supprimer les dossiers remplis"),
         "{result}"
     );
-    assert!(result.contains("settings page privacy"), "{result}");
+    assert!(result.contains(r#""page":"privacy""#), "{result}");
     while let Ok(envelope) = s.events.try_recv() {
         assert!(
             !matches!(
@@ -83,7 +83,7 @@ async fn off_after_text_from_outside_the_switch_is_not_named() {
     run(&s.engine, context("lis mes notes", vec![])).await;
     assert_eq!(ran(&s.tools), ["/real/notes.txt"]);
     let result = text_of(s.model.requests()[2].messages.last().unwrap());
-    assert!(result.contains("Nothing was deleted"), "{result}");
+    assert!(result.contains(r#""deleted":false"#), "{result}");
     assert!(
         !result.contains("Supprimer les dossiers remplis"),
         "{result}"

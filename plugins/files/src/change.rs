@@ -8,6 +8,7 @@ use std::path::Path;
 
 use renamore::rename_exclusive;
 use serde::Deserialize;
+use serde_json::json;
 use similar::TextDiff;
 
 use crate::bin::{self, Recycled};
@@ -178,18 +179,12 @@ enum Removed {
 impl Removed {
     /// What the model reads of it, for `path`.
     fn told(&self, path: &str) -> String {
-        match self {
-            Self::ForGood => format!("Deleted {path}."),
-            Self::Recycled(Recycled::InBin(_)) => format!(
-                "Moved {path} and everything in it to the recycle bin, where the user can \
-                 restore it."
-            ),
-            Self::Recycled(Recycled::Unseen) => format!(
-                "{path} and everything in it are no longer there, but they were not seen in the \
-                 recycle bin: they may be deleted for good. Tell the user so, and to look in the \
-                 recycle bin. Never say that they can be restored."
-            ),
-        }
+        let bin = match self {
+            Self::ForGood => "not_used",
+            Self::Recycled(Recycled::InBin(_)) => "seen",
+            Self::Recycled(Recycled::Unseen) => "not_seen",
+        };
+        json!({ "deleted": true, "recycle_bin": bin, "path": path }).to_string()
     }
 }
 

@@ -27,7 +27,7 @@ pub(crate) const TURN_STOP: &str = CoreToolName::TurnStop.as_str();
 pub(crate) const PAUSED: &str = "Listening is paused: the user wakes you with « Jarvis ».";
 
 /// What the model reads back once the answer is stopped.
-pub(crate) const STOPPED: &str = "Stopped: say nothing more.";
+pub(crate) const STOPPED: &str = "Stopped.";
 
 /// How a call of these tools ends the turn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

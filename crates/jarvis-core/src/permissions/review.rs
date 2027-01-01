@@ -11,6 +11,7 @@ use jarvis_protocol::{
     Event, Lang, McpSession, ObjectKind, ObjectTool, PlanId, PlannedCall, PluginId, Prepared,
     ToolCall, ToolCallId, ToolEffect, ToolOutcome, ToolPlan, ToolPolicy, ToolRules, TurnId,
 };
+use serde_json::json;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -41,20 +42,15 @@ fn keeps_recipients(state: &State, call: &ToolCall) -> bool {
 /// outside, which may be what asks for the deletion: Jarvis does not push the
 /// user to the switch.
 fn folder_deletion_off_reason(switch: Option<&str>) -> String {
-    let next = switch.map_or_else(
-        || {
-            "Tell them so in one sentence, and that they can ask again if they want to delete it. \
-             Do not ask them to change a setting"
-                .to_owned()
-        },
-        |switch| {
-            format!("The setting that blocks it is « {switch} », off, on the settings page privacy")
-        },
-    );
-    format!(
-        "the folder is not empty, and the user has not allowed deleting a folder with its \
-         content. Nothing was deleted. {next}. Do not delete what the folder holds one by one"
-    )
+    let mut facts = json!({
+        "deleted": false,
+        "reason": "the folder is not empty, and the user has not allowed deleting a folder with \
+                   its content",
+    });
+    if let Some(switch) = switch {
+        facts["setting"] = json!({ "name": switch, "value": "off", "page": "privacy" });
+    }
+    facts.to_string()
 }
 
 impl PermissionGate {
@@ -658,11 +654,14 @@ fn unnamed(kind: ObjectKind) -> String {
             "the file could not be named before asking the user, so the action was refused"
                 .to_owned()
         }
-        ObjectKind::Spreadsheet | ObjectKind::Document | ObjectKind::Presentation => format!(
-            "the {} could not be named before asking the user, so nothing was done. Ask the \
-             user for its link, or to link the account that finds it by name",
-            noun(kind)
-        ),
+        ObjectKind::Spreadsheet | ObjectKind::Document | ObjectKind::Presentation => json!({
+            "reason": format!(
+                "the {} could not be named before asking the user, so nothing was done",
+                noun(kind)
+            ),
+            "missing": "its link, or a linked account that finds it by name",
+        })
+        .to_string(),
     }
 }
 

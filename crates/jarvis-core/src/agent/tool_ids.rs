@@ -116,9 +116,8 @@ fn by_pointers(
         // Never the id itself: the model reads this among the tool
         // results, and the same call would find it there.
         return Err(format!(
-            "the id at {pointer} of {} is in no tool result of this request: call the \
-             tool that lists them first (tools.load gives it when it is not offered), then \
-             use an id it gave",
+            "the id at {pointer} of {} is in no tool result of this request; missing: an id \
+             from the tool that lists them",
             call.tool
         ));
     }

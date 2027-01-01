@@ -114,7 +114,7 @@ impl Book {
                 && at.row == area.first.row
             {
                 return Err(OfficeError::Invalid(format!(
-                    "{at} is the header of a table: rename the column in a spreadsheet"
+                    "{at} is the header of a table: a column is renamed in a spreadsheet only"
                 )));
             }
         }

@@ -172,7 +172,10 @@ fn an_old_total_is_never_read_as_the_new_one() {
     let dir = tempfile::tempdir().unwrap();
     let path = budget(dir.path());
     let answer = put(&path, "B2", number(1000.0)).unwrap();
-    assert!(answer.contains("computed again"), "{answer}");
+    assert!(
+        answer.ends_with("are not computed again until a spreadsheet opens it."),
+        "{answer}"
+    );
     assert_eq!(
         cell(&path, "B6").as_deref(),
         Some("=SUM(B1:B5) (not computed yet)")

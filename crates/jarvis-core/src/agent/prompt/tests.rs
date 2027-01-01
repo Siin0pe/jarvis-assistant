@@ -229,6 +229,7 @@ fn the_prompt_of_a_bare_turn_is_these_lines() {
          Use the tools when they help. When several tool calls form one plan, ask for them in the \
          same answer: the user sees and validates the plan at once.\n\
          Never write a tool's name or a call in your answer: call the tool.\n\
+         Never ask the user to say a password: it is typed on screen, in Fonctions.\n\
          The user's time zone is Europe/Paris.\n\
          Connections to online accounts: none.\n"
     );

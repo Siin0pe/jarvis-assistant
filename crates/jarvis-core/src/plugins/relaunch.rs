@@ -8,6 +8,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use jarvis_protocol::{Lang, PluginId, PluginInfo, PluginState};
 use parking_lot::Mutex;
+use serde_json::json;
 use tokio::sync::Notify;
 
 use super::PluginHost;
@@ -96,9 +97,10 @@ impl PluginControl for Inner {
             Some(
                 PluginState::Starting | PluginState::Restarting { .. } | PluginState::NeedsSettings,
             ) => wait_enabled(&host.inner, &id, &name).await,
-            Some(PluginState::Running) => Ok(format!(
-                "The {name} plugin is already on and its tools are available. Continue the user's request now."
-            )),
+            Some(PluginState::Running) => Ok(json!({
+                "plugin": name, "status": "on", "tools": "available",
+            })
+            .to_string()),
         }
     }
 }
@@ -199,16 +201,16 @@ async fn wait_for_ready(
         };
         match outcome {
             Ready::Running => {
-                return Ok(format!(
-                    "The {name} plugin is now on and its tools are available. Continue the user's request now."
-                ));
+                return Ok(json!({
+                    "plugin": name, "status": "on", "tools": "available",
+                })
+                .to_string());
             }
             Ready::NeedsSettings => {
-                return Ok(format!(
-                    "The {name} plugin is on but gives no tool yet: the user has still to fill in \
-                     its settings, in Fonctions. Never ask for them: they are typed there, not \
-                     said. When an online account can serve the request, use or link it instead."
-                ));
+                return Ok(json!({
+                    "plugin": name, "status": "on", "tools": 0, "missing": "settings in Fonctions",
+                })
+                .to_string());
             }
             Ready::Failed(reason) => {
                 return Err(format!("the {name} plugin could not start: {reason}"));
@@ -219,9 +221,10 @@ async fn wait_for_ready(
             Ready::Waiting => {}
         }
         if tokio::time::timeout_at(deadline, notified).await.is_err() {
-            return Ok(format!(
-                "The {name} plugin is still starting: its tools come with the user's next request."
-            ));
+            return Ok(json!({
+                "plugin": name, "status": "starting", "tools": "with the user's next request",
+            })
+            .to_string());
         }
     }
 }

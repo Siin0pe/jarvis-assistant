@@ -63,8 +63,11 @@ async fn a_refusal_is_the_players() {
     let desk = Desk::playing(&[song("One"), song("Two")], 0).that(Takes::Refuses);
     let refused = act(&desk, Action::Next, None).await.expect_err("refused");
     assert_eq!(
-        refused.to_string(),
-        "Spotify does not allow to skip to the next song now"
+        serde_json::from_str::<serde_json::Value>(&refused.to_string()).expect("fields"),
+        serde_json::json!({
+            "done": false, "reason": "not_allowed", "player": "Spotify",
+            "action": "skip to the next song",
+        })
     );
 }
 
@@ -165,7 +168,13 @@ async fn a_player_that_does_not_pause_is_said_beside_those_that_do() {
         .that(Takes::Refuses);
     assert_eq!(
         act(&desk, Action::Pause, None).await,
-        Ok("Chrome is paused. But Spotify does not allow to pause now.".to_owned())
+        Ok(format!(
+            "Chrome is paused. Not paused: {}",
+            MusicError::NotAllowed {
+                player: "Spotify".to_owned(),
+                action: Action::Pause,
+            }
+        ))
     );
 }
 
@@ -384,5 +393,30 @@ async fn the_players_past_the_most_are_said_left_out() {
     assert!(
         paused.ends_with("1 more not asked, they may still play."),
         "{paused}"
+    );
+}
+
+#[test]
+fn a_command_that_did_nothing_is_told_in_fields() {
+    let facts = |error: MusicError| {
+        serde_json::from_str::<serde_json::Value>(&error.to_string()).expect("fields")
+    };
+    assert_eq!(
+        facts(MusicError::NoPlayer),
+        serde_json::json!({ "done": false, "reason": "no_player" })
+    );
+    assert_eq!(
+        facts(MusicError::NoAnswer),
+        serde_json::json!({ "done": "unknown", "reason": "no_answer" })
+    );
+    assert_eq!(
+        facts(MusicError::AlreadyPlaying {
+            playing: vec!["Chrome".to_owned()],
+            paused: vec!["Spotify".to_owned()],
+        }),
+        serde_json::json!({
+            "done": false, "reason": "already_playing",
+            "playing": ["Chrome"], "paused": ["Spotify"],
+        })
     );
 }

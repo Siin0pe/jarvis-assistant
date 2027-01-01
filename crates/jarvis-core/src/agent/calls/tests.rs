@@ -4,7 +4,7 @@ use proptest::prelude::{
 };
 
 use super::{
-    CallReader, FAILED, HashMap, PluginId, RequestedToolCall, ToolCallId, ToolContent, ToolOutcome,
+    CallReader, HashMap, PluginId, RequestedToolCall, ToolCallId, ToolContent, ToolOutcome,
     ToolResult, TurnId, Value, error_result, result_text, text_result,
 };
 
@@ -82,10 +82,7 @@ fn says_what_is_wrong() {
 #[test]
 fn writes_results_for_the_model() {
     let id = ToolCallId::new("t1.1");
-    assert_eq!(
-        result_text(&error_result(&id, "refused")),
-        format!("Error: refused{FAILED}")
-    );
+    assert_eq!(result_text(&error_result(&id, "refused")), "Error: refused");
     let with_image = ToolResult {
         call_id: id,
         content: vec![

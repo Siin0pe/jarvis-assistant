@@ -420,7 +420,7 @@ describe("the notes' window", () => {
     const hud = port();
     start(document, hud.port);
     hud.hear({ type: "hello", api: 1, lang: "fr", theme: {} });
-    hud.hear(answer(1, LIST.replace("3 notes, the newest first:", "60 notes; the 50 newest, search with `query` for the others:")));
+    hud.hear(answer(1, LIST.replace("3 notes, the newest first:", "60 notes; only the 50 newest are listed:")));
     await settle();
     expect(element("more").textContent).toContain("Seules les 50 notes");
     hud.hear({ type: "changed" });

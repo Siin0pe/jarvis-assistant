@@ -2,6 +2,11 @@ use super::{
     FilesError, Path, Recycled, Removed, Rename, TEXT_MAX_BYTES, bin, delete, fs, move_to, remove,
     rename, write,
 };
+use serde_json::{Value, json};
+
+fn facts(told: &str) -> Value {
+    serde_json::from_str(told).expect("fields")
+}
 
 fn folder_with(files: &[(&str, &str)]) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a folder");
@@ -44,7 +49,14 @@ fn a_write_never_drops_most_of_a_long_file() {
     let some = "une ligne\n".repeat(199);
     let refused = write(path, &some).expect_err("most of the text lost");
     assert!(matches!(refused, FilesError::LosesText(_)), "{refused}");
-    assert!(refused.to_string().contains("Do not delete it"));
+    assert_eq!(
+        facts(&refused.to_string()),
+        json!({
+            "written": false,
+            "reason": "the file is long, and would lose more than half of its text",
+            "path": file.to_string_lossy(),
+        })
+    );
     assert_eq!(fs::read_to_string(&file).expect("read"), long);
 
     // Half of it stays, and a short file is rewritten as the user wants.
@@ -160,7 +172,7 @@ fn a_file_or_an_empty_folder_is_deleted_for_good() {
     fs::create_dir(dir.path().join("empty")).expect("a folder");
     for name in ["a", "empty"] {
         let deleted = delete(&at(&dir, name), false).expect("deleted");
-        assert!(deleted.starts_with("Deleted "), "{deleted}");
+        assert_eq!(facts(&deleted)["recycle_bin"], "not_used", "{deleted}");
         assert!(!dir.path().join(name).exists(), "{name}");
     }
     assert!(dir.path().join("b").exists());
@@ -252,14 +264,20 @@ fn what_became_of_a_folder_is_read_on_the_disk_not_in_the_bins_answer() {
 }
 
 #[test]
-fn only_a_folder_seen_in_the_bin_is_said_to_be_restored() {
-    let restored = "the user can restore it";
-    let binned = Removed::Recycled(Recycled::InBin(Path::new("/bin/a").to_owned()));
-    assert!(binned.told("/a").contains(restored));
-    assert!(!Removed::ForGood.told("/a").contains(restored));
-    let unseen = Removed::Recycled(Recycled::Unseen).told("/a");
-    assert!(!unseen.contains(restored), "{unseen}");
-    assert!(unseen.contains("may be deleted for good"), "{unseen}");
+fn a_deletion_says_whether_its_object_was_seen_in_the_bin() {
+    for (removed, bin) in [
+        (
+            Removed::Recycled(Recycled::InBin(Path::new("/bin/a").to_owned())),
+            "seen",
+        ),
+        (Removed::Recycled(Recycled::Unseen), "not_seen"),
+        (Removed::ForGood, "not_used"),
+    ] {
+        assert_eq!(
+            facts(&removed.told("/a")),
+            json!({ "deleted": true, "recycle_bin": bin, "path": "/a" })
+        );
+    }
 }
 
 #[test]

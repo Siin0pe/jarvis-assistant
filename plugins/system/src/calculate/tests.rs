@@ -71,7 +71,7 @@ fn what_has_no_sure_result_says_why() {
         ("100 / 5 kg", "two ways"),
         (
             "7:15 - 23:40",
-            "write 23:40/07:15 (= 7 h 35 min) or 07:15/23:40 (= 16 h 25 min)",
+            "it reads in two ways: 23:40/07:15 (= 7 h 35 min) or 07:15/23:40 (= 16 h 25 min)",
         ),
         ("8:40 * 2", "21:00 → 05:30"),
         ("5 kg → 3", "sign"),
@@ -84,4 +84,16 @@ fn what_has_no_sure_result_says_why() {
         let error = calculate(expression).expect_err(expression).to_string();
         assert!(error.contains(why), "{expression}: {error}");
     }
+}
+
+#[test]
+fn a_refused_calculation_is_a_reason_and_its_detail() {
+    let error = calculate("1 / 0").expect_err("no result").to_string();
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&error).expect("fields"),
+        serde_json::json!({
+            "reason": "not_calculated",
+            "detail": "it has no result: a division by zero",
+        })
+    );
 }

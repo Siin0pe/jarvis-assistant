@@ -472,7 +472,7 @@ fn cell_value_write(
     check_shown(&value, "value")?;
     if value.trim_start().starts_with('=') {
         return Err(OfficeError::Invalid(format!(
-            "a value cannot start with '=': write a formula with {formula_tool}"
+            "a value cannot start with '=': formulas are written by {formula_tool}"
         )));
     }
     let value = match kind {

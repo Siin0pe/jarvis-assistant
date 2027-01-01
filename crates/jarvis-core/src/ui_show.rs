@@ -113,27 +113,20 @@ pub(crate) fn spec() -> ToolSpec {
 
 /// What the model reads once `view` is open: for the settings, the page
 /// opened and what the user sets there; for the large view, the `mode` the
-/// window is in, so that Jarvis claims neither a full screen nor a change that
-/// did not happen, and a request for full screen goes on.
+/// window is in, and whether it is full screen.
 pub(crate) fn result(view: &HudView, mode: Option<DisplayMode>) -> String {
     match view {
         HudView::Fullscreen => {
-            let shown_as = |mode: &str| {
-                format!(
-                    "Shown: Jarvis's own window, in {mode} mode, not full screen. If it was \
-                     already shown, nothing changed: never say it grew. If the user asked for \
-                     full screen, set displayMode to \"fullscreen\" with settings.set; if only \
-                     for bigger, offer it."
-                )
-            };
-            match mode {
-                Some(DisplayMode::Borderless) => shown_as("borderless"),
-                Some(DisplayMode::Windowed) => shown_as("windowed"),
-                Some(DisplayMode::Fullscreen) => "Shown: Jarvis's own window, in full screen. If \
-                                                  it was already shown, nothing changed."
-                    .to_owned(),
-                None => "Shown: Jarvis's own window.".to_owned(),
+            let mut facts = json!({ "shown": "window" });
+            if let Some(mode) = mode {
+                facts["mode"] = json!(match mode {
+                    DisplayMode::Borderless => "borderless",
+                    DisplayMode::Windowed => "windowed",
+                    DisplayMode::Fullscreen => "fullscreen",
+                });
+                facts["fullScreen"] = json!(mode == DisplayMode::Fullscreen);
             }
+            facts.to_string()
         }
         HudView::Settings { page: asked } => {
             let (name, holds) = page(asked.as_deref());
@@ -258,26 +251,19 @@ mod tests {
 
     #[test]
     fn a_window_that_is_not_full_screen_is_told_to_the_model() {
-        assert_eq!(
-            result(&HudView::Fullscreen, None),
-            "Shown: Jarvis's own window."
-        );
-        assert_eq!(
-            result(&HudView::Fullscreen, Some(DisplayMode::Fullscreen)),
-            "Shown: Jarvis's own window, in full screen. If it was already shown, nothing changed."
-        );
+        let facts = |mode| {
+            serde_json::from_str::<Value>(&result(&HudView::Fullscreen, mode)).expect("fields")
+        };
+        assert_eq!(facts(None), json!({ "shown": "window" }));
         for (mode, name) in [
             (DisplayMode::Borderless, "borderless"),
             (DisplayMode::Windowed, "windowed"),
+            (DisplayMode::Fullscreen, "fullscreen"),
         ] {
-            let told = result(&HudView::Fullscreen, Some(mode));
-            assert!(
-                told.contains(&format!("in {name} mode, not full screen")),
-                "{told}"
+            assert_eq!(
+                facts(Some(mode)),
+                json!({ "shown": "window", "mode": name, "fullScreen": name == "fullscreen" })
             );
-            assert!(told.contains("never say it grew"), "{told}");
-            assert!(told.contains("if only for bigger, offer it"), "{told}");
-            assert!(told.contains("set displayMode to \"fullscreen\""), "{told}");
         }
     }
 

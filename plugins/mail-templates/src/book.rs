@@ -22,7 +22,7 @@ impl Book {
     pub(crate) fn add(&mut self, template: Template) -> Result<&Template, TemplatesError> {
         if self.templates.len() >= MAX_TEMPLATES {
             return Err(TemplatesError::Invalid(format!(
-                "{MAX_TEMPLATES} templates are kept at most: remove one first"
+                "{MAX_TEMPLATES} templates are kept at most"
             )));
         }
         if self

@@ -344,7 +344,7 @@ mod tests {
         };
         let heic = refused(b"\0\0\0\x18ftypheic\0\0\0\0mif1heic\xff");
         assert!(heic.contains("image/heif"), "{heic}");
-        assert!(heic.contains("PNG, JPEG, WebP and BMP"), "{heic}");
+        assert!(heic.contains("openedKinds"), "{heic}");
         let gif = refused(b"GIF89a\x01\0\x01\0\0\0\0;");
         assert!(gif.contains("image/gif"), "{gif}");
         let cut = refused(b"RIFF\xff\0\0\0WEBPVP8 ");

@@ -73,8 +73,7 @@ Never answer the request, and write nothing else.";
 
 /// Before the start of a file whose rest is not read.
 const BEGINNING: &str = "[This file is too long: Jarvis read only what follows, its beginning, and \
-told the user so. Say that you did not read the rest, never that the file does not hold \
-something. Never write the file back from this.]\n";
+told the user so. The rest was not read.]\n";
 
 /// Reads the long files of one turn.
 pub(super) struct Reading {
@@ -463,19 +462,16 @@ enum Extent {
 /// was read in `count` parts that gave `kept`.
 fn told(lines: &str, count: usize, read: Extent, kept: &str) -> String {
     let how = match read {
-        Extent::File => format!(
-            "[Jarvis read this whole file for you, {lines} lines, in {count} parts. Never say that \
-             it is too long, nor that you did not read it. Never write the file back."
-        ),
+        Extent::File => {
+            format!("[Jarvis read this whole file for you, {lines} lines, in {count} parts.")
+        }
         Extent::Asked => format!(
             "[Jarvis read all that this call asked for, {lines} lines, in {count} parts. The file \
-             holds more than this call asked for: never say that the file does not hold \
-             something. Never write the file back."
+             holds more than this call asked for."
         ),
         Extent::Beginning => format!(
             "[This file of {lines} lines is too long: Jarvis read its beginning only, in {count} \
-             parts, and told the user so. What is not below may be in the rest: say that you did \
-             not read the end, never that the file does not hold it. Never write the file back."
+             parts, and told the user so. What is not below may be in the rest, which was not read."
         ),
     };
     let found = if kept.is_empty() {

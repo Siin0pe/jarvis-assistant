@@ -27,9 +27,7 @@ pub const PLUGIN_EXIT_GRACE: std::time::Duration = std::time::Duration::from_sec
 
 /// What the model reads when a server asked for something only the user can
 /// answer and no card answered it.
-const NOT_CONFIRMED: &str = "Nothing was done: the service wants the user's confirmation for this \
-    action, and the user was not asked. Tell the user to set this tool to « Demander » in \
-    Fonctions, then ask again.";
+const NOT_CONFIRMED: &str = r#"{"done":false,"reason":"the service wants the user's confirmation for this action, and the user was not asked","missing":"this tool set to « Demander » in Fonctions"}"#;
 
 /// Why a call is refused when the plugin's prepared answer is missing.
 const UNPREPARED: &str = "the plugin did not prepare this action's card, so it was refused";
@@ -530,8 +528,7 @@ impl McpSession for RmcpSession {
                 };
                 if let Some(unshown) = self.offered.unshown(&call.tool, &call.arguments) {
                     let reason = format!(
-                        "Nothing was done: `{unshown}` is not an argument of this tool here. Call \
-                         it again with its other arguments."
+                        "Nothing was done: `{unshown}` is not an argument of this tool here."
                     );
                     return convert::error_result(&call.id, reason);
                 }

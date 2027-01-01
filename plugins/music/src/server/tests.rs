@@ -65,7 +65,7 @@ async fn a_player_that_is_not_open_is_an_error_the_model_reads() {
         .await
         .expect("a result");
     assert!(failed);
-    assert!(text.contains("Open players: Spotify"), "{text}");
+    assert!(text.contains(r#""players":["Spotify"]"#), "{text}");
     assert_eq!(desk.asked(), []);
 }
 

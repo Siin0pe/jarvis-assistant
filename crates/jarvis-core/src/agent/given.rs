@@ -32,29 +32,21 @@ use named::names_whole;
 
 /// What the model reads for an address the user did not give. It never
 /// repeats the address.
-const NOT_GIVEN: &str = "Not run: the user gave no such address, and one is never guessed. \
-     Nothing was added. To link an account listed as not connected, call connections.link when \
-     offered, else the user opens Fonctions and clicks Lier; for any other server, ask the user \
-     for its address.";
+const NOT_GIVEN: &str = r#"{"ran":false,"reason":"the user gave no such address, and one is never guessed","missing":"the server's address from the user, or a link of an account listed as not connected, by connections.link or in Fonctions"}"#;
 
 /// What the model reads for a search after text from outside in the same
 /// request. It never runs.
-pub(crate) const FIND_AFTER_UNTRUSTED: &str = "Not run: text from outside was read earlier in \
-     this request, and a search cannot start from it. Tell the user and ask them for the \
-     server's address.";
+pub(crate) const FIND_AFTER_UNTRUSTED: &str = r#"{"ran":false,"reason":"text from outside was read earlier in this request, and a search cannot start from it","missing":"the server's address from the user"}"#;
 
 /// What the model reads for a person's address nobody gave.
-const NOBODY_GAVE: &str = "Not run: an e-mail address in the arguments was given by nobody, and one \
-     is never guessed. Nothing was written or sent. Ask the user for the address, or call a \
-     tool that can find it and use its result.";
+const NOBODY_GAVE: &str = r#"{"ran":false,"reason":"an e-mail address in the arguments was given by nobody, and one is never guessed","missing":"the address, from the user or a tool result"}"#;
 
 /// What the model reads for a people field missing, empty or unreadable.
-const UNREADABLE_PEOPLE: &str = "Not run: a recipients field is missing, empty or unreadable. \
-     Nothing was done. Ask the user who it is for, or call the tool again with the addresses.";
+const UNREADABLE_PEOPLE: &str = r#"{"ran":false,"reason":"a recipients field is missing, empty or unreadable","missing":"the recipients' addresses"}"#;
 
 /// What the model reads for a call whose text holds its own markup.
-const MARKUP_LEAKED: &str = "Not run: a text of the arguments goes on with internal model \
-     markup. Nothing was done. Call the tool again with the text alone.";
+const MARKUP_LEAKED: &str =
+    r#"{"ran":false,"reason":"a text of the arguments goes on with internal model markup"}"#;
 
 /// The calls of one answer, each with the model's id for it.
 type Calls = Vec<(String, ToolCall)>;
@@ -240,7 +232,10 @@ mod tests {
             unreachable!("one answer to one call: {refused:?}");
         };
         assert_eq!(call_id, "m0");
-        assert!(text.contains("clicks Lier"), "{text}");
+        assert!(
+            text.contains("by connections.link or in Fonctions"),
+            "{text}"
+        );
         assert!(!text.contains("mail-interface"), "{text}");
     }
 
@@ -265,7 +260,7 @@ mod tests {
             unreachable!("one answer to one call: {refused:?}");
         };
         assert_eq!(call_id, "m0");
-        assert!(text.contains("Ask the user"), "{text}");
+        assert!(text.contains("from the user or a tool result"), "{text}");
         assert!(!text.contains("test@"), "{text}");
     }
 

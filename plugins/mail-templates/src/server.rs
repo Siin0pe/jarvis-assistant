@@ -16,7 +16,7 @@ use rmcp::model::{
 use rmcp::service::{RequestContext, RoleServer};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use tokio::sync::Mutex;
 
 use crate::book::Book;
@@ -165,20 +165,14 @@ impl TemplatesServer {
         let book = self.inner.book.lock().await;
         let template = book.template(&arguments.name)?;
         Ok(match template.fill(&arguments.fields)? {
-            Filled::Missing(fields) => format!(
-                "The template « {} » still needs a value for: {}. Ask the user for them in one \
-                 short question, then call mail_templates.fill again with every field.",
-                template.name,
-                fields.join(", ")
-            ),
-            Filled::Mail { subject, body } => format!(
-                "Template « {} » filled; nothing is sent.\nSubject: {subject}\nText:\n{body}\n\n\
-                 To send it, call the send tool of the user's mail (mail.send, or a Gmail or \
-                 Outlook connection's) with exactly this subject and this text, to the recipient the user named; the \
-                 user approves the mail on its card. When no tool that sends mail is offered, \
-                 say that the user must first turn on the Mail plugin or connect Gmail or Outlook.",
-                template.name
-            ),
+            Filled::Missing(fields) => json!({
+                "template": template.name, "sent": false, "missing": fields,
+            })
+            .to_string(),
+            Filled::Mail { subject, body } => json!({
+                "template": template.name, "sent": false, "subject": subject, "body": body,
+            })
+            .to_string(),
         })
     }
 

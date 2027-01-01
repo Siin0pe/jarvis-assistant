@@ -162,6 +162,6 @@ mod tests {
         };
         assert!(!text.contains("think"), "{text}");
         assert!(!text.contains("tool_call"), "{text}");
-        assert!(text.contains("text alone"), "{text}");
+        assert!(text.contains("internal model markup"), "{text}");
     }
 }

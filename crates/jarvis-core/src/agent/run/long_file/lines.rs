@@ -48,15 +48,7 @@ pub(super) const ANSWER_MAX_BYTES: usize = 40;
 
 /// Said when not one of the lines fits, after the notes on the whole file.
 pub(super) const TOO_LONG: &str = "[The request also names lines of the file by their place: they \
-are too long to be given. Say so, and never give anything above as those lines.]\n";
-
-/// Ends the note before the lines when the model has them alone.
-const ALONE: &str = "Give or write them word for word, all of them, unless the request asks \
-otherwise. There are more lines than these: never say that the file holds only this.";
-
-/// The same, after the notes on the whole file: told only to give the lines,
-/// the 9B model forgot the summary asked for with them.
-const AFTER_NOTES: &str = "Answer the rest of the request first, then give these word for word.";
+are too long to be given. Nothing above is those lines.]\n";
 
 /// Whether `request` holds a number that can be read two ways: « 1 200 » is
 /// one thousand two hundred or 1, then 200. No line is taken from a guess.
@@ -167,7 +159,7 @@ impl Named {
         let Some(named) = lines.get(from - 1..to).filter(|named| !named.is_empty()) else {
             let told = format!(
                 "[Jarvis read this for you: it has {total} lines, and none of those the request \
-                 names. Tell the user so.]\n"
+                 names.]\n"
             );
             return Some(Given { told, cut: None });
         };
@@ -187,13 +179,8 @@ impl Named {
             return None;
         }
         let cut = (given < named.len()).then_some((given, self.count()));
-        let then = match beside {
-            Beside::Nothing => ALONE,
-            Beside::Notes => AFTER_NOTES,
-        };
         let past = if given < self.count() {
-            ", up to the end of the file: the request names lines past it, which do not exist. \
-             Tell the user so"
+            ", up to the end of the file: the request names lines past it, which do not exist"
         } else {
             ""
         };
@@ -201,18 +188,16 @@ impl Named {
             format!(
                 "[This file has {total} lines. The request asks for {asked}, too many at once: \
                  Jarvis took {given}, from line {from} to line {to}, below as they are, and told \
-                 the user so. Say that you have {given} lines, never {asked}, nor that the file \
-                 holds only these. {then}]\n"
+                 the user so.]\n"
             )
         } else if beside == Beside::Notes {
             format!(
                 "[The request also names lines of the file: lines {from} to {to} of {total}, as \
-                 they are{past}. {then}]\n"
+                 they are{past}.]\n"
             )
         } else {
             format!(
-                "[Lines {from} to {to} of {total}, as they are{which}. Jarvis read them for you. \
-                 {then}]\n",
+                "[Lines {from} to {to} of {total}, as they are{which}. Jarvis read them for you.]\n",
                 which = if past.is_empty() {
                     ": all those the request names"
                 } else {
@@ -230,7 +215,7 @@ impl Named {
 
 #[cfg(test)]
 mod tests {
-    use super::{AFTER_NOTES, Beside, Named, is_ambiguous};
+    use super::{Beside, Named, is_ambiguous};
 
     fn given(answered: &str, text: &str, most: usize) -> Option<(String, Option<(usize, usize)>)> {
         let given = Named::parse(answered, answered).expect("lines").of(
@@ -363,7 +348,6 @@ mod tests {
             "has 4 lines",
             "asks for 3,",
             "took 2, from line 2 to line 3",
-            AFTER_NOTES,
         ] {
             assert!(given.told.contains(said), "{}", given.told);
         }

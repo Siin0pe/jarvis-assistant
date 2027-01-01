@@ -38,7 +38,7 @@ impl Format {
             && self.size.is_none();
         if empty {
             return Err(OfficeError::Invalid(
-                "give at least one formatting value".to_owned(),
+                "no formatting value was given".to_owned(),
             ));
         }
         if let Some(font) = &self.font

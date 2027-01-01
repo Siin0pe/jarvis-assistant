@@ -217,7 +217,7 @@ mod tests {
     };
 
     #[test]
-    fn unknown_stale_and_jarvis_ids_are_refused_with_a_relist_hint() {
+    fn unknown_stale_and_jarvis_ids_are_refused() {
         let windows = || {
             Ok(vec![
                 window(10, "jarvis-shell", ON_SCREEN),
@@ -229,7 +229,7 @@ mod tests {
             let err = place_with(bad, WindowPlace::Left, windows, |_, _| Ok(())).unwrap_err();
             assert!(matches!(err, SystemError::UnknownWindow), "{bad:?}: {err}");
             let text = err.to_string();
-            assert!(text.contains("system.programs"), "{text}");
+            assert!(text.contains("not among the open windows"), "{text}");
             assert!(!text.contains(SECRET_TITLE), "{text}");
             assert!(!text.contains(SECRET_APP), "{text}");
 
@@ -247,7 +247,10 @@ mod tests {
         // An error: a success would have a receipt (ADR-0239).
         let blocked = close_with("w20", list, |_| Ok(CloseOutcome::Blocked)).unwrap_err();
         let answer = blocked.to_string();
-        assert!(answer.starts_with("Nothing was sent"), "{answer}");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&answer).expect("fields"),
+            serde_json::json!({ "sent": false, "reason": "the window has a dialog of its own open" })
+        );
         assert!(!answer.contains(SECRET_TITLE), "{answer}");
     }
 

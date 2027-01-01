@@ -11,13 +11,13 @@ pub(super) fn sentence(error: &Error) -> String {
         Error::Number(written) => format!("{written} is no number"),
         Error::Ambiguous(one, other) => {
             format!(
-                "it reads in two ways: write {} or {}",
+                "it reads in two ways: {} or {}",
                 worked(one),
                 worked(other)
             )
         }
         Error::Unknown(word) => format!(
-            "unknown word: {word}; write figures, signs and unit symbols only, → for a conversion"
+            "unknown word: {word}; only figures, signs, unit symbols and → are read"
         ),
         Error::Unexpected(sign) => format!("unexpected {sign}"),
         Error::UnexpectedNumber => "a number is there with no sign before it".into(),
@@ -31,14 +31,14 @@ pub(super) fn sentence(error: &Error) -> String {
             measured(other)
         ),
         Error::ExchangeRate => "there is no exchange rate here".into(),
-        Error::Angle => "say the angle's unit: sin(30°) or sin(30 rad)".into(),
+        Error::Angle => "the angle has no unit: sin(30°) and sin(30 rad) are read".into(),
         Error::MissingSign(before) => format!("a sign is missing before {before}"),
         Error::Temperature => {
-            "a temperature is a reading or a difference: work out the difference without its unit"
+            "a temperature is a reading or a difference: a difference is worked out without its unit"
                 .into()
         }
         Error::AlreadyDegrees => "it is in degrees already".into(),
-        Error::Arguments(name, example) => format!("write {name} like {example}"),
+        Error::Arguments(name, example) => format!("{name} is written like {example}"),
         Error::Date => "dates are not worked out here".into(),
         Error::Undefined(why) => format!("it has no result: {}", reason(*why)),
         Error::Imprecise => "too few of its digits are certain".into(),
