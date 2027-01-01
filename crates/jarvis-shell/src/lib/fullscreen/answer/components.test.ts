@@ -130,6 +130,8 @@ describe("the answer", () => {
     expect(lineChars(1.2)).toBe(60);
     // Under its floor of 18 px, the text stops shrinking and its width does not.
     expect(lineChars(0.8)).toBe(56);
+    // A box half the reading width, beside a card, holds lines half as long.
+    expect(lineChars(1, 320)).toBe(30);
     const { state, clock } = await replay("answer_stream", 10_000);
     const root = render(Answer, { turn: turnOf(state), clock, perLine: 1 });
     expect(find(root, ".answer").classList.contains("compact")).toBe(true);

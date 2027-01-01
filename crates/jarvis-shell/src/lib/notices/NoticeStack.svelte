@@ -30,6 +30,8 @@
     actions = false,
     update = null,
     closedUpdate = storedClosedVersion,
+    room = NOTICES_SHOWN,
+    onopen,
   }: {
     /** The open notices, oldest first, as the store keeps them. */
     notices: readonly Notice[];
@@ -41,6 +43,10 @@
     update?: UpdateState | null;
     /** Where the version whose update notice was closed is kept. */
     closedUpdate?: ClosedVersion;
+    /** How many messages are shown, the update's among them; the newest notice always is. */
+    room?: number;
+    /** Told whether any message is open, for the screen to make room. */
+    onopen?: (open: boolean) => void;
   } = $props();
 
   /** The version whose notice the user closed, read once at the start. */
@@ -73,7 +79,31 @@
     }
   }
 
-  const stack = $derived(stackOf(notices, NOTICES_SHOWN - (updateVersion === null ? 0 : 1)));
+  const stack = $derived(stackOf(notices, Math.max(1, room - (updateVersion === null ? 0 : 1))));
+  const open = $derived(notices.length > 0 || updateVersion !== null);
+  const newest = $derived(stack.shown[0]?.id);
+  let section: HTMLElement | undefined = $state();
+  // In a column past its room, the update's notice comes into sight, then the
+  // newest message, which wins, a tall one from its first line: again when
+  // one arrives and when the column shows again or changes height.
+  $effect(() => {
+    void newest;
+    void updateVersion;
+    const region = section;
+    const column = region?.parentElement;
+    if (!region || !column) return;
+    const reveal = (): void => {
+      const messages = region.querySelectorAll(".notice:not(.update)");
+      for (const card of [region.querySelector(".update"), messages[0]]) {
+        card?.scrollIntoView?.({ block: "nearest" });
+      }
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(column);
+    return () => observer.disconnect();
+  });
+  $effect(() => onopen?.(open));
 
   /** The level's word, for a warning or an error only. */
   function levelWord(level: NoticeLevel): string | undefined {
@@ -120,7 +150,7 @@
   }
 </script>
 
-<section class="notices" aria-label={texts.notices.region} aria-live="polite">
+<section bind:this={section} class="notices" aria-label={texts.notices.region} aria-live="polite">
   {#if updateVersion !== null}
     {@const version = updateVersion}
     {@const title = texts.updates.readyTitle(version)}

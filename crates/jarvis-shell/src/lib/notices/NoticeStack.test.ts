@@ -168,6 +168,26 @@ describe("the update's notice", () => {
     return memory;
   }
 
+  it("brings its card into sight, then the newest message's", () => {
+    const seen: (string | undefined)[] = [];
+    const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (this: HTMLElement) {
+      seen.push(this.querySelector(".text")?.textContent ?? undefined);
+    });
+    const { send } = fakeSend();
+    render(NoticeStack, { notices: [notice("a"), notice("b")], send, actions: true, update: ready, closedUpdate: closedAt(null) });
+    flushSync();
+    expect(seen.slice(0, 2)).toEqual(["Version 0.2.0 prête", "texte b"]);
+    scroll.mockRestore();
+  });
+
+  it("keeps the newest message beside it where there is room for one", () => {
+    const { send } = fakeSend();
+    const notices = [notice("a"), notice("b")];
+    const root = render(NoticeStack, { notices, send, actions: true, update: ready, closedUpdate: closedAt(null), room: 1 });
+    expect([...root.querySelectorAll(".notice:not(.update) .text")].map((p) => p.textContent)).toEqual(["texte b"]);
+    expect(root.querySelector(".update")).not.toBeNull();
+  });
+
   it("names the version and installs on a click only", async () => {
     const { send, sent } = fakeSend();
     const root = render(NoticeStack, { notices: [], send, actions: true, update: ready, closedUpdate: closedAt(null) });

@@ -1,32 +1,5 @@
-// The full screen's layout at the mockup's 1440 px (`Main.dc.html`), and the
-// links from the central core to its panels: from a dot on the core's arcs,
-// 60 px level, 40 px up at 45°, then level to the panel's edge. The panels
-// keep to the sides and the core to the centre, so only the last segment
-// grows with the window. `FullScreen.svelte` places the core and the panels
-// from the same numbers.
-
-import { SIZE } from "./core/paint";
-
-/** Where the core and the panels sit, in px. */
-export const LAYOUT = {
-  /** The core's top; it is centred across. */
-  coreTop: 100,
-  /** The core's side. */
-  coreSize: SIZE,
-  /** The panels' top, their distance from the window's sides, and their width. */
-  panelTop: 196,
-  panelMargin: 48,
-  panelWidth: 320,
-} as const;
-
-/** The dot's height and its distance from the core's centre, in px. */
-const DOT = { y: 300, dx: 208 } as const;
-
-/** How far below a panel's top its link meets its edge, in px (`196 + 64 = 260`). */
-export const LINK_DROP = 64;
-
-/** The horizontal run leaving the dot at the mockup's width, in px. */
-const LEAD = 60;
+// The line from the central core to the panel beside it: from a dot on the
+// core's arcs, a level run, a 45° slope, then level to the panel's edge.
 
 /** One link: its polyline's points, as SVG writes them, and its dot. */
 export interface Link {
@@ -34,28 +7,42 @@ export interface Link {
   dot: { x: number; y: number };
 }
 
-/**
- * The link to the panel on `side`, for a window `width` px wide and a panel
- * starting at `panelTop` px in the layer. `null` when the panel's inner edge
- * reaches past the dot on the core (`width / 2 - 368 < 208`).
- */
-export function linkPoints(side: "left" | "right", width: number, panelTop: number = LAYOUT.panelTop): Link | null {
-  const centre = width / 2;
-  const edgeDx = centre - LAYOUT.panelMargin - LAYOUT.panelWidth;
-  if (edgeDx < DOT.dx) return null;
-  const sign = side === "left" ? -1 : 1;
-  const x = (dx: number) => centre + sign * dx;
-  const dot = { x: x(DOT.dx), y: DOT.y };
-  const endY = panelTop + LINK_DROP;
-  const span = edgeDx - DOT.dx;
-  const diag = Math.min(Math.abs(endY - DOT.y), span);
-  const horizontal = span - diag;
-  const lead = horizontal >= LEAD ? LEAD : horizontal / 2;
+/** The dot from the core's top and centre, and the first run, at the core's scale 1. */
+const DOT = { dx: 208, dy: 200, run: 60 } as const;
+/** How far below a panel's top its link meets it, at the unit 1. */
+const DROP = 24;
+/** The shortest link worth drawing, in px. */
+const SHORTEST = 12;
+
+export interface LinkPlace {
+  core: { x: number; top: number; scale: number };
+  /** The window's width. */
+  width: number;
+  /** The panel's distance from the window's side, its width and its top. */
+  side: number;
+  sideWidth: number;
+  top: number;
+  unit: number;
+}
+
+/** The link to the panel on `to`; `null` when the panel reaches the core. */
+export function linkLine(to: "left" | "right", place: LinkPlace): Link | null {
+  const sign = to === "left" ? -1 : 1;
+  const { core, width, side, sideWidth, top, unit } = place;
+  const end = to === "left" ? side + sideWidth : width - side - sideWidth;
+  const x = core.x + sign * DOT.dx * core.scale;
+  const y = core.top + DOT.dy * core.scale;
+  const endY = top + DROP * unit;
+  const span = (end - x) * sign;
+  if (span < SHORTEST) return null;
+  const rise = Math.abs(endY - y);
+  const turn = x + sign * Math.max(0, Math.min(DOT.run * core.scale, span - rise));
+  const level = turn + sign * Math.min(rise, span);
   const points: [number, number][] = [
-    [dot.x, DOT.y],
-    [x(DOT.dx + lead), DOT.y],
-    [x(DOT.dx + lead + diag), endY],
-    [x(edgeDx), endY],
+    [x, y],
+    [turn, y],
+    [level, endY],
+    [end, endY],
   ];
-  return { points: points.map(([px, py]) => `${px},${py}`).join(" "), dot };
+  return { points: points.map(([px, py]) => `${px},${py}`).join(" "), dot: { x, y } };
 }

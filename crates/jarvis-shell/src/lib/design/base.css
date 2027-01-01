@@ -211,8 +211,6 @@ textarea {
   background: var(--color-panel-glass);
 }
 
-/* The central core reaches behind this glass: its lines would cross the text. */
-.over-core .frame-glass,
 .frame-window,
 .frame-line {
   background: var(--panel-solid);

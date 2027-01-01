@@ -5,7 +5,22 @@
 // out no text.
 import { describe, expect, it } from "vitest";
 import screen from "../../screens/Fullscreen.svelte?raw";
+import { places } from "../geometry";
 import source from "./Answer.svelte?raw";
+
+/** A screen with nothing open beside the core. */
+const REST = {
+  minimal: false,
+  bar: "left",
+  card: false,
+  notices: false,
+  window: "none",
+  activity: false,
+  startHeight: 0,
+  cornerHeight: 0,
+  noticesHeight: 0,
+  cardHeight: 0,
+} as const;
 
 const css = (source.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
 
@@ -28,13 +43,15 @@ describe("the answer's style", () => {
     expect(declarations(".scroll > p").overflow).toBe("clip");
   });
 
-  // `lineChars` counts on that width: a narrower bottom would wrap an answer
-  // kept at its full size past its box, on a large window.
-  it("leaves the answer its reading width on any window", () => {
+  // `lineChars` counts the lines on the box's width: a box narrower than the
+  // reading width, beside a card, holds shorter lines.
+  it("counts the answer's lines on the width it is given, the reading width at rest", () => {
     expect(declarations(".answer-frame")["max-width"]).toBe("var(--width-prose)");
-    const inset = "max(var(--edge-x), calc(50% - max(var(--size-answer-half), var(--width-prose) / 2)))";
-    expect(screen).toContain(`left: ${inset};`);
-    expect(screen).toContain(`right: ${inset};`);
+    expect(screen).toContain("perLine={lineChars(at.unit, at.talk.width)}");
+    for (const [width, height] of [[1440, 900], [1920, 1080], [1280, 800], [960, 600]]) {
+      const at = places({ ...REST, width, height });
+      expect(at.talk.width).toBeGreaterThanOrEqual(640 * at.unit);
+    }
   });
 
   it("fades the top line only once the box scrolled", () => {

@@ -89,7 +89,7 @@
       if (params === null) return;
       const [{ startDemo }, { default: Screen }] = await Promise.all([
         import("./lib/demo/start"),
-        params.asText ? import("./lib/demo/StateView.svelte") : import("./lib/fullscreen/FullScreen.svelte"),
+        params.asText ? import("./lib/demo/StateView.svelte") : import("./lib/fullscreen/Stage.svelte"),
       ]);
       const started = await startDemo(params);
       if (started.kind === "replay") stop = started.stop;

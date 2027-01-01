@@ -331,8 +331,7 @@
   }
 
   /* The request and the answer each scroll in a box of whole lines, the
-     heights `stage.ts` keeps room for, so neither runs into the
-     other nor under the footer. No scroll bar: a short fade at the edge
+     heights `geometry.ts` keeps room for under the core. No scroll bar: a short fade at the edge
      says there is more, and the wheel and the keyboard still scroll. */
   .scroll {
     max-height: calc(var(--lines) * var(--line));
@@ -398,8 +397,7 @@
 
   .answer {
     --line: calc(var(--leading-list) * var(--text-subtitle));
-    /* At the full size's height, whatever the size: it never grows over the
-       footer (`stage.ts`'s `chipsFromBottom`); written smaller, more
+    /* At the full size's height, whatever the size; written smaller, more
        lines show in the same box. */
     --lines: var(--answer-lines);
     max-height: calc(var(--lines) * var(--leading-list) * var(--text-subtitle));
@@ -453,7 +451,7 @@
 
   /* Close under the box whose answer they open. */
   .links {
-    margin-top: calc(var(--space-4) - var(--space-12));
+    margin-top: calc(var(--space-4) - var(--space-8));
     display: flex;
     justify-content: center;
     gap: var(--space-16);
