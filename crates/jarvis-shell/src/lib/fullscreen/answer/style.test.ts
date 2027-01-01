@@ -76,10 +76,8 @@ describe("the answer's style", () => {
     expect(declarations(".request.live").color).toBe("var(--color-text-soft)");
   });
 
-  it("gives a long answer the whole lines left under the request, two at least", () => {
-    const bounded = declarations(".answer.compact.bounded")["max-height"].replace(/\s+/g, " ");
-    expect(bounded).toContain("round( down, var(--under) - var(--request-height)");
-    expect(bounded).toContain("2 * var(--line)");
+  it("bounds a long answer to the whole lines left under the core", () => {
+    expect(declarations(".answer.compact.bounded")["max-height"]).toBe("calc(var(--long-lines) * var(--line))");
     expect(screen).toContain("under={height - at.talk.top - at.talk.bottom}");
   });
 });

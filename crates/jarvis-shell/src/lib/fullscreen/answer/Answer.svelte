@@ -34,7 +34,7 @@
   import Message from "../../ui/Message.svelte";
   import { Reveal, WORD_FADE_MS, WORD_STEP_MS, opacityAt, shownCount } from "./reveal";
   import { filesOf, requestOf } from "./request";
-  import { ANSWER_LINES, REQUEST_LINES, answerSize } from "./size";
+  import { ANSWER_LINES, REQUEST_LINES, answerSize, longLines } from "./size";
 
   let {
     turn,
@@ -44,6 +44,7 @@
     lines = ANSWER_LINES,
     perLine = undefined,
     under = undefined,
+    unit = 1,
   }: {
     turn: TurnView | null;
     clock: Clock;
@@ -57,6 +58,8 @@
     perLine?: number;
     /** The height under the core in px, which a long answer may fill. */
     under?: number;
+    /** The HUD's unit in px, which sizes that answer's lines. */
+    unit?: number;
   } = $props();
 
   // The clock of a window does not change: read once.
@@ -147,6 +150,7 @@
   // would cost a long answer its last line.
   let requestSize: readonly ResizeObserverSize[] | undefined = $state();
   const requestHeight = $derived(requestSize?.[0]?.blockSize ?? 0);
+  const bound = $derived(under === undefined ? null : longLines(under, requesting ? requestHeight : 0, unit));
 
   // The request: its first lines, then a fade where more is below.
   let requestBox: HTMLElement | null | undefined = $state();
@@ -218,8 +222,7 @@
     class="conversation"
     style:--request-lines={REQUEST_LINES}
     style:--answer-lines={lines}
-    style:--under={under === undefined ? null : `${under}px`}
-    style:--request-height="{requesting ? requestHeight : 0}px"
+    style:--long-lines={bound}
   >
     {#if requesting}
       <div class="frame request-frame" bind:borderBoxSize={requestSize}>
@@ -255,7 +258,7 @@
           class:scrolled
           class:below={!following}
           class:compact={size === "compact"}
-          class:bounded={size === "compact" && under !== undefined}
+          class:bounded={size === "compact" && bound !== null}
           class:openable
           bind:this={box}
           {onscroll}
@@ -445,17 +448,9 @@
     text-align: left;
   }
 
-  /* The whole lines left under the request, above a row of links; two at
-     least, and a line short by less than a hairline counts. */
+  /* The whole lines left under the request (`size.ts`'s `longLines`). */
   .answer.compact.bounded {
-    max-height: max(
-      2 * var(--line),
-      round(
-        down,
-        var(--under) - var(--request-height) - 2 * var(--space-8) - var(--target-inline) + var(--stroke-hairline),
-        var(--line)
-      )
-    );
+    max-height: calc(var(--long-lines) * var(--line));
   }
 
   /* How it ended, on its own line under the words. */

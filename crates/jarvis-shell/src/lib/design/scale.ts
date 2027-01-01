@@ -21,6 +21,7 @@ export interface Size {
 }
 
 export const SIZES = {
+  "--space-8": { size: 8, floor: 0 },
   "--space-12": { size: 12, floor: 0 },
   "--text-body": { size: 14, floor: 13 },
   "--text-subtitle": { size: 21, floor: 18 },

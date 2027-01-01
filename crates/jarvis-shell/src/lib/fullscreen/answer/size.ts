@@ -25,6 +25,20 @@ export function answerLines(height: number): number {
   return height > 0 && height < SHORT_WINDOW ? 2 : ANSWER_LINES;
 }
 
+/** `--leading-body` and `--target-inline` (px): the long answer's line and its row of links. */
+export const LEADING_BODY = 1.5;
+export const TARGET_INLINE = 24;
+
+/**
+ * The lines of a long answer that `under`, the height under the core, holds at
+ * the unit `p`: the request, its files included, the two gaps and the row of
+ * links take the rest. Two at least, and a line short by less than a px counts.
+ */
+export function longLines(under: number, request: number, p: number): number {
+  const taken = request + 2 * sized("--space-8", p) + TARGET_INLINE;
+  return Math.max(2, Math.floor((under - taken + 1) / (LEADING_BODY * sized("--text-body", p))));
+}
+
 /** `--width-prose` at the unit 1, in px. */
 export const READING_WIDTH = 640;
 

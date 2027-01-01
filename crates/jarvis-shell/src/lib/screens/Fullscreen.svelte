@@ -489,6 +489,7 @@
         lines={answerLines(height)}
         perLine={lineChars(at.unit, at.talk.width)}
         under={height - at.talk.top - at.talk.bottom}
+        unit={at.unit}
       />
       {#if chooseModel}
         <Button
