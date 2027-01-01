@@ -513,6 +513,11 @@ pub trait ModelServer: Send + Sync {
     /// Where to send chat requests, while the server is ready or degraded;
     /// `None` otherwise. The key changes at every launch.
     async fn endpoint(&self) -> Option<ModelEndpoint>;
+    /// The server at `silent` gave nothing to a request for too long: it is
+    /// launched again, even if `/health` still answers. Its endpoint is gone
+    /// when this returns, so the next request does not reach it. Nothing
+    /// happens when `silent` is no longer the endpoint served.
+    fn restart_silent(&self, silent: &ModelEndpoint);
     /// The settings of the next launches. A running server keeps its own
     /// until it starts again.
     fn launch_with(&self, settings: LaunchSettings);

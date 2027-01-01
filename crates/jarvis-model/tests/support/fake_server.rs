@@ -24,6 +24,10 @@ use tokio::task::JoinHandle;
 /// it must reach the `down` reason but never a log line.
 pub(crate) const ERROR_LINE: &str = "stderr-marker-7f3a: the user's prompt";
 
+/// The start of a streamed answer: one piece of text, and no end.
+const STALLED_ANSWER: &str = "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\n\r\n\
+    data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Bon\"},\"finish_reason\":null}]}\n\n";
+
 /// The id every fake process gives.
 pub(crate) const FAKE_PROCESS: u32 = 4_242;
 
@@ -38,6 +42,12 @@ pub(crate) enum Answer {
     /// Accepts the connection and closes it without answering, as a process
     /// that stopped listening would.
     Refuse,
+    /// Answers `/health`, never a chat request, like a server whose
+    /// inference is stuck.
+    Mute,
+    /// Answers `/health`, and a chat request with one piece of answer, then
+    /// nothing.
+    Stall,
 }
 
 #[derive(Debug)]
@@ -64,6 +74,8 @@ pub(crate) struct FakeState {
     /// opens.
     kill_gate: Option<oneshot::Receiver<()>>,
     pub(crate) kills: u32,
+    /// Chat requests taken and left without an end.
+    pub(crate) unanswered: u32,
     crash: Option<oneshot::Sender<()>>,
     /// 503 answers left before `answer`, for the running launch.
     pub(crate) polls_left: u32,
@@ -87,6 +99,7 @@ impl FakeLauncher {
             kill_fails: false,
             kill_gate: None,
             kills: 0,
+            unanswered: 0,
             crash: None,
             polls_left: 0,
         })))
@@ -160,18 +173,29 @@ impl Launcher for FakeLauncher {
                 // The request only has to arrive: its content and length
                 // do not change the answer.
                 let _arrived = stream.read(&mut request).await;
-                let (status, refuse) = {
+                let health = request.starts_with(b"GET /health");
+                let (status, refuse, piece) = {
                     let mut state = state.lock();
                     if state.polls_left > 0 {
                         state.polls_left -= 1;
-                        (Some("503 Service Unavailable"), false)
+                        (Some("503 Service Unavailable"), false, None)
                     } else {
-                        match state.answer {
-                            Answer::Ok => (Some("200 OK"), false),
-                            Answer::Loading => (Some("503 Service Unavailable"), false),
-                            Answer::Broken => (Some("500 Internal Server Error"), false),
-                            Answer::Hang => (None, false),
-                            Answer::Refuse => (None, true),
+                        let answer = state.answer;
+                        match answer {
+                            Answer::Mute | Answer::Stall if health => (Some("200 OK"), false, None),
+                            Answer::Mute => {
+                                state.unanswered += 1;
+                                (None, false, None)
+                            }
+                            Answer::Stall => {
+                                state.unanswered += 1;
+                                (None, false, Some(STALLED_ANSWER))
+                            }
+                            Answer::Ok => (Some("200 OK"), false, None),
+                            Answer::Loading => (Some("503 Service Unavailable"), false, None),
+                            Answer::Broken => (Some("500 Internal Server Error"), false, None),
+                            Answer::Hang => (None, false, None),
+                            Answer::Refuse => (None, true, None),
                         }
                     }
                 };
@@ -180,8 +204,12 @@ impl Launcher for FakeLauncher {
                     continue;
                 }
                 let Some(status) = status else {
-                    // Keeps the connection open without answering.
+                    // Keeps the connection open without ending an answer.
                     tokio::spawn(async move {
+                        if let Some(piece) = piece {
+                            // The client may have gone: nothing to answer then.
+                            stream.write_all(piece.as_bytes()).await.ok();
+                        }
                         let _stream = stream;
                         std::future::pending::<()>().await;
                     });

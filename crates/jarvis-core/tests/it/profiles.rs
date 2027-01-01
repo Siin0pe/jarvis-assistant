@@ -441,6 +441,9 @@ impl ModelServer for HeldServer {
     async fn endpoint(&self) -> Option<ModelEndpoint> {
         self.inner.endpoint().await
     }
+    fn restart_silent(&self, silent: &ModelEndpoint) {
+        self.inner.restart_silent(silent);
+    }
     fn launch_with(&self, settings: LaunchSettings) {
         self.inner.launch_with(settings);
     }

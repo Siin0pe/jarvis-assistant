@@ -89,6 +89,8 @@ impl ModelServer for Card {
         None
     }
 
+    fn restart_silent(&self, _silent: &ModelEndpoint) {}
+
     fn launch_with(&self, _settings: LaunchSettings) {}
 
     fn launched_with_other_settings(&self) -> bool {

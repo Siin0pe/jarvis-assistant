@@ -6,6 +6,7 @@ use jarvis_protocol::{GraphicsChoice, LaunchSettings, ModelEndpoint, ModelHealth
 use parking_lot::Mutex;
 use reqwest::Client;
 use tokio::sync::{OnceCell, watch};
+use tokio_util::sync::CancellationToken;
 
 use super::config::LlamaServerConfig;
 use crate::devices::{Devices, Placement};
@@ -20,6 +21,9 @@ pub(super) struct Serving {
     pub(super) process_id: Option<u32>,
     /// What it was told to compute on; `None` when that was left to it.
     pub(super) placement: Option<Placement>,
+    /// Cancelled once the server stayed silent on a request: this launch is
+    /// to be restarted.
+    pub(super) silent: CancellationToken,
 }
 
 /// State shared with the supervision task.
@@ -41,11 +45,22 @@ pub(super) struct Inner {
 
 impl Inner {
     /// Publishes a new state. The endpoint stays while the server is ready or
-    /// degraded, and is dropped otherwise.
+    /// degraded, and is dropped otherwise. `ready` and `degraded` are
+    /// dropped once the endpoint is gone: a server withdrawn meanwhile is
+    /// not served again.
     pub(super) fn publish(&self, health: ModelHealth) {
+        let mut serving = self.serving.lock();
         if !matches!(health, ModelHealth::Ready | ModelHealth::Degraded { .. }) {
-            *self.serving.lock() = None;
+            *serving = None;
+        } else if serving.is_none() {
+            return;
         }
+        self.send(health);
+    }
+
+    /// Logs and sends `health`. Called under the lock of `serving`, so the
+    /// states follow the endpoint's changes in their order.
+    fn send(&self, health: ModelHealth) {
         // A `down` reason may end with llama-server's last error line, which
         // never goes to a log (ADR-0242): its cause was logged without it
         // where it happened. A `degraded` reason comes from the health check
@@ -62,6 +77,17 @@ impl Inner {
     pub(super) fn ready(&self, serving: Serving) {
         *self.serving.lock() = Some(serving);
         self.publish(ModelHealth::Ready);
+    }
+
+    /// Takes the server at `endpoint` out of service, if it is still the one
+    /// served, for the supervision task to restart it.
+    pub(super) fn withdraw_silent(&self, endpoint: &ModelEndpoint) {
+        let mut serving = self.serving.lock();
+        let Some(withdrawn) = serving.take_if(|serving| serving.endpoint == *endpoint) else {
+            return;
+        };
+        withdrawn.silent.cancel();
+        self.send(ModelHealth::Starting);
     }
 
     /// The user's settings, read for a launch that starts now.
@@ -121,5 +147,45 @@ impl Inner {
             "model device chosen"
         );
         placement
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::process::SystemLauncher;
+
+    /// The supervision task may publish what it saw of a server just after a
+    /// request withdrew it.
+    #[test]
+    fn a_withdrawn_server_is_not_published_as_serving_again() {
+        let inner = Inner {
+            config: LlamaServerConfig::new("llama-server", "models"),
+            launcher: Arc::new(SystemLauncher),
+            client: Client::new(),
+            health: watch::Sender::new(ModelHealth::Stopped),
+            serving: Mutex::new(None),
+            launch: Mutex::new(LaunchSettings::default()),
+            launched: Mutex::new(None),
+            devices: OnceCell::new(),
+        };
+        let endpoint = ModelEndpoint {
+            base_url: "http://127.0.0.1:1".to_owned(),
+            api_key: None,
+        };
+        inner.ready(Serving {
+            endpoint: endpoint.clone(),
+            process_id: None,
+            placement: None,
+            silent: CancellationToken::new(),
+        });
+
+        inner.withdraw_silent(&endpoint);
+        inner.publish(ModelHealth::Ready);
+        inner.publish(ModelHealth::Degraded {
+            reason: "no answer".to_owned(),
+        });
+
+        assert_eq!(*inner.health.borrow(), ModelHealth::Starting);
     }
 }
