@@ -106,6 +106,8 @@ describe("the revision cards' window", () => {
     await settle();
     expect(all("#due .front")).toEqual(["Prise de la Bastille ?", "Sacre de Napoléon ?"]);
     expect(all("#due .back")).toEqual([]);
+    const kinds = [...document.querySelectorAll("#due button")].map((button) => button.className);
+    expect(new Set(kinds)).toEqual(new Set(["quiet"]));
     expect(all("#decks .name")).toEqual(["Histoire", "Chimie"]);
     expect(all("#decks .muted")).toEqual(["12 fiches · 2 à revoir", "1 fiche"]);
     expect([...document.querySelectorAll<HTMLOptionElement>("#deck-names option")].map((o) => o.value)).toEqual([
