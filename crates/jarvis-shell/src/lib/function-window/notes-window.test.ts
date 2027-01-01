@@ -133,6 +133,8 @@ describe("the notes' window", () => {
       "Modifier la note « Le code du local est 4821 »",
       "Effacer la note « Le code du local est 4821 »",
     ]);
+    const kinds = [...document.querySelectorAll("#list button")].map((button) => button.className);
+    expect(new Set(kinds)).toEqual(new Set(["quiet"]));
     // The page sets no order of its own: Tab follows the page.
     expect(document.querySelector("[tabindex]")).toBeNull();
   });

@@ -8,7 +8,6 @@ window-update = Change the note "{ $text }"
 window-remove = Delete the note "{ $text }"
 window-new-title = New note
 window-edit-title = Edit the note
-window-body = Text
 window-search-label = Search the notes
 window-list-title = My notes
 window-add-button = Add

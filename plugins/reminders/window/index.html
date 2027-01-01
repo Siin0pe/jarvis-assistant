@@ -8,20 +8,24 @@
   </head>
   <body>
     <main>
-      <div id="add" class="add">
-        <label class="field">
-          <span id="what-label">Rappel</span>
-          <input id="what" type="text" maxlength="200" autocomplete="off" />
-        </label>
-        <label class="field">
-          <span id="when-label">Quand</span>
-          <input id="when" type="datetime-local" />
-        </label>
-        <button id="add-button" type="button" class="primary">Ajouter</button>
-      </div>
+      <h2 id="list-title" class="visually-hidden">Rappels à venir</h2>
       <p id="status" class="status" role="status" aria-live="polite"></p>
       <ul id="list" class="list" aria-labelledby="list-title"></ul>
-      <h2 id="list-title" class="visually-hidden">Rappels à venir</h2>
+      <section aria-labelledby="add-title">
+        <h3 id="add-title">Nouveau rappel</h3>
+        <p id="form-status" class="status" role="status" aria-live="polite"></p>
+        <div class="form">
+          <label class="field">
+            <span id="what-label">Rappel</span>
+            <input id="what" type="text" maxlength="200" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span id="when-label">Quand</span>
+            <input id="when" type="datetime-local" />
+          </label>
+          <button id="add-button" type="button" class="primary">Ajouter</button>
+        </div>
+      </section>
     </main>
   </body>
 </html>

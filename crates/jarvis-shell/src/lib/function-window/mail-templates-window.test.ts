@@ -101,6 +101,8 @@ describe("the mail templates' window", () => {
       "Champs : numéro, prénom",
       "Aucun champ",
     ]);
+    const kinds = [...document.querySelectorAll("#list button")].map((button) => button.className);
+    expect(new Set(kinds)).toEqual(new Set(["quiet"]));
     expect(status()).toBe("");
   });
 

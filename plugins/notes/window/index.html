@@ -9,17 +9,18 @@
   <body>
     <main>
       <section class="editor" aria-labelledby="editor-title">
-        <h3 id="editor-title">Nouvelle note</h3>
-        <label class="field">
-          <span id="body-label">Texte</span>
-          <textarea id="body" rows="2" maxlength="4000"></textarea>
-        </label>
-        <div class="actions">
-          <button id="save" type="button" class="primary">Ajouter</button>
-          <button id="cancel" type="button" hidden>Annuler</button>
+        <div class="form">
+          <label class="field">
+            <span id="editor-title">Nouvelle note</span>
+            <textarea id="body" rows="2" maxlength="4000"></textarea>
+          </label>
+          <div class="actions">
+            <button id="save" type="button" class="primary">Ajouter</button>
+            <button id="cancel" type="button" hidden>Annuler</button>
+          </div>
         </div>
       </section>
-      <label class="field">
+      <label class="field search">
         <span id="search-label">Chercher dans les notes</span>
         <input id="search" type="search" autocomplete="off" />
       </label>

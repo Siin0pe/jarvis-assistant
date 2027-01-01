@@ -5,12 +5,14 @@
  * puts it in a `<style>`: a page writes plain HTML and looks like Jarvis.
  *
  * - `button`: the HUD's outlined button, its two corners cut; `.primary`
- *   the accent, `.danger` the danger; `aria-disabled="true"` or `disabled`
- *   dims it.
+ *   the accent, `.danger` the danger, `.quiet` a word in the accent, the
+ *   action under a row; `aria-disabled="true"` or `disabled` dims it.
  * - `.field`: a `<label>` holding its text and its `input`, `select` or
  *   `textarea`.
- * - `.list`: a `<ul>` of rows split by a faint line; `.muted` a line of
- *   detail; `.status` the line that says what happens.
+ * - `.list`: a `<ul>` of rows split by a faint line, each row's text above
+ *   its `.actions`; `.muted` a line of detail; `.status` the line that says
+ *   what happens.
+ * - `.form`: the fields to add or change one thing, then its button.
  * - `.panel`: a group on the HUD's surface, an accent hairline, the glow.
  */
 
@@ -62,12 +64,16 @@ body {
 h1,
 h2,
 h3 {
-  margin: 0;
-  color: var(--color-accent);
-  font-family: var(--font-condensed);
+  margin: var(--space-16) 0 var(--space-8);
+  color: var(--color-text-muted);
   font-size: var(--text-body);
   font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-condensed);
+}
+
+/* The page's first heading sits against the window's title. */
+main > :is(h1, h2, h3):first-child,
+main > :first-child > :is(h1, h2, h3):first-child {
+  margin-top: 0;
 }
 
 p {
@@ -95,6 +101,7 @@ button {
   font-family: var(--font-condensed);
   font-size: var(--text-body);
   font-weight: var(--weight-medium);
+  line-height: var(--leading-title);
   letter-spacing: var(--tracking-button);
   white-space: nowrap;
   cursor: pointer;
@@ -141,15 +148,9 @@ button:focus-visible {
 }
 
 button.primary {
-  min-height: var(--target-min);
-  padding: 0 var(--space-16);
-  color: var(--color-on-accent);
-  font-size: var(--text-body);
-  font-weight: var(--weight-semibold);
-}
-
-button.primary {
   --button-edge: transparent;
+  color: var(--color-on-accent);
+  font-weight: var(--weight-semibold);
 }
 
 button.primary::before {
@@ -158,6 +159,28 @@ button.primary::before {
 
 button.primary:hover::before {
   background: var(--color-text);
+}
+
+button.quiet {
+  justify-content: flex-start;
+  min-width: var(--target-inline);
+  min-height: var(--target-inline);
+  padding: 0;
+  color: var(--color-accent);
+  font-family: var(--font-sans);
+  font-size: var(--text-small);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
+  letter-spacing: normal;
+}
+
+button.quiet::before,
+button.quiet::after {
+  display: none;
+}
+
+button.quiet:hover:not(:disabled, [aria-disabled="true"]) {
+  text-decoration: underline;
 }
 
 button.danger {
@@ -201,6 +224,7 @@ textarea {
   background: var(--color-surface-raised);
   color: var(--color-text);
   font: var(--weight-regular) var(--text-body) var(--font-sans);
+  line-height: var(--leading-body);
   transition: border-color var(--duration-switch) var(--ease-fade);
 }
 
@@ -243,24 +267,37 @@ textarea:disabled {
 }
 
 .list > li {
+  display: grid;
+  gap: var(--space-8);
   padding: var(--space-12) 0;
   border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
-  line-height: var(--leading-list);
+  overflow-wrap: anywhere;
 }
 
-.list > li:first-child {
-  border-top: var(--stroke-hairline) solid var(--color-line-faint);
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-12);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-8);
+  padding-bottom: var(--space-12);
+}
+
+.form > button {
+  justify-self: start;
 }
 
 .muted {
   color: var(--color-text-muted);
-  font-size: var(--text-small);
 }
 
 .status {
-  min-height: calc(var(--text-small) * var(--leading-body));
+  margin-top: var(--space-12);
   color: var(--color-text-muted);
-  font-size: var(--text-small);
 }
 
 .status:empty {

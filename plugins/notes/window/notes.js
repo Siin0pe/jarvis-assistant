@@ -18,7 +18,7 @@ const NO_NOTE = "The user has no note.";
  * @typedef {(text: string) => string} Phrase
  * @typedef {{ lang: string, locale: string, list: string, search: string, read: string,
  *   add: Phrase, update: Phrase, remove: Phrase,
- *   newTitle: string, editTitle: string, body: string, searchLabel: string, listTitle: string,
+ *   newTitle: string, editTitle: string, searchLabel: string, listTitle: string,
  *   addButton: string, saveButton: string, cancelButton: string,
  *   editButton: string, removeButton: string, confirmButton: string, keepButton: string,
  *   editFor: Phrase, removeFor: Phrase, confirmFor: Phrase, keepFor: Phrase, question: string,
@@ -91,7 +91,6 @@ export function words(lang) {
     remove: (text) => t("window-remove", { text }),
     newTitle: t("window-new-title"),
     editTitle: t("window-edit-title"),
-    body: t("window-body"),
     searchLabel: t("window-search-label"),
     listTitle: t("window-list-title"),
     addButton: t("window-add-button"),

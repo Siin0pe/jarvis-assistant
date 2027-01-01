@@ -142,7 +142,7 @@ export function start(doc, port) {
     element.dataset.action = action;
     element.textContent = text;
     element.setAttribute("aria-label", label);
-    if (kind !== undefined) element.className = kind;
+    element.className = kind === undefined ? "quiet" : `quiet ${kind}`;
     mark(element);
     element.addEventListener("click", () => {
       if (!busy) onclick();
@@ -311,7 +311,6 @@ export function start(doc, port) {
 
   function retitle() {
     doc.documentElement.lang = w.lang;
-    $("body-label").textContent = w.body;
     $("search-label").textContent = w.searchLabel;
     $("list-title").textContent = w.listTitle;
     $("editor-title").textContent = editing === null ? w.newTitle : w.editTitle;

@@ -3,26 +3,3 @@
 :root {
   color-scheme: dark;
 }
-
-main {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-12);
-}
-
-.folders {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-}
-
-.change {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.what,
-.where {
-  overflow-wrap: anywhere;
-}

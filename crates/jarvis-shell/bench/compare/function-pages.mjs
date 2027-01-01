@@ -34,14 +34,14 @@ const PRIMARY_FILL = pair(
 const FILES_PRIMARY = pair(
   "page.primary",
   "#panel .scroll .btn",
-  inFrame("button.primary"),
+  inFrame("#folders"),
   ["left", "top", "width", "height", "font-size", "font-weight", "color"],
   { anchor: ANCHOR },
 );
 const FILES_PRIMARY_FILL = pair(
   "page.primary.fill",
   { selector: "#panel .scroll .btn", pseudo: "::before" },
-  inFrame("button.primary", { pseudo: "::before" }),
+  inFrame("#folders", { pseudo: "::before" }),
   ["background-color", "border-top-color"],
 );
 const ROW = pair(
