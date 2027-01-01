@@ -24,6 +24,11 @@ use super::request::request_parts;
 /// (ADR-0239).
 pub(super) const RAN: &str = "Done.";
 
+/// What a past call that only read answered: its result is not in the
+/// conversation. With [`RAN`] the model took the reading for an empty one, and
+/// said it could not see the file instead of reading it again.
+pub(super) const READ: &str = r#"{"ran":true,"result":"not kept"}"#;
+
 /// The longest arguments of a past call given again, and the longest ids or
 /// `{id: name}` pairs it gave, in bytes of JSON
 /// (`docs/rules/numbers.md`): those of a document written are read again at
@@ -95,7 +100,8 @@ fn push_calls(
 
 /// What `call` answered, as the model reads it again: the ids an online
 /// account gave (ADR-0239), the `{id: name}` pairs a built-in plugin's trusted
-/// call gave (ADR-0239), else [`RAN`].
+/// call gave (ADR-0239), else [`READ`] for a call that only read, [`RAN`] for
+/// any other.
 fn answered(
     call: &ToolCall,
     turn: &Turn,
@@ -123,7 +129,17 @@ fn answered(
         }
         return text;
     }
-    RAN.to_owned()
+    if only_read(call, turn) { READ } else { RAN }.to_owned()
+}
+
+/// Whether `call`, of a built-in tool, changed nothing: a change has a receipt
+/// (ADR-0239). `tools.load` gives no result to read again.
+fn only_read(call: &ToolCall, turn: &Turn) -> bool {
+    !loads_tools(&call.tool)
+        && turn
+            .tool_results
+            .iter()
+            .any(|result| result.call_id == call.id && result.receipt.is_none())
 }
 
 /// Whether the tool `name` puts others in the request.

@@ -9,7 +9,7 @@ use jarvis_protocol::{
 };
 use serde_json::json;
 
-use super::super::past_turn::RAN;
+use super::super::past_turn::READ;
 use super::super::request::ATTACHED;
 use super::{
     ChatMessage, HashMap, ReplayedNames, Turn, UserInput, assistant, context, conversation,
@@ -129,7 +129,7 @@ fn a_past_request_has_its_files_and_the_call_that_read_them() {
             },
             ChatMessage::Tool {
                 call_id: "t1.1".to_owned(),
-                text: RAN.to_owned(),
+                text: READ.to_owned(),
             },
             assistant("Voilà."),
         ]
