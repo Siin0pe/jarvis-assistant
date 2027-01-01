@@ -32,6 +32,8 @@
     control?: Snippet<Ids>;
     /** Receives the title's id, and the help's id. */
     actions?: Snippet<Ids>;
+    /** Drawn before the text: an icon. */
+    lead?: Snippet;
     /** More lines under the help. */
     children?: Snippet;
     onchoose?: () => void;
@@ -56,6 +58,7 @@
     problem = false,
     control,
     actions,
+    lead,
     children,
     onchoose,
     current = false,
@@ -89,6 +92,7 @@
   </div>
 {:else}
   <svelte:element this={as} class={["row text-body", extra]} {...rest}>
+    {@render lead?.()}
     <div class="text">
       {#if onchoose && expanded !== undefined}
         <ListItem bare class="choose disclosure" aria-expanded={expanded} aria-controls={expanded ? controls : undefined} aria-describedby={describedby} onclick={onchoose}>

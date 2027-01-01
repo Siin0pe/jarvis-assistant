@@ -72,7 +72,7 @@ async function opened(
 /** The choice of the list named `name`. */
 function choice(root: ParentNode, name: string): HTMLElement {
   const found = [...root.querySelectorAll<HTMLElement>('[role="option"]')].find(
-    (one) => one.querySelector(".name")?.textContent === name,
+    (one) => one.querySelector(".title")?.textContent === name,
   );
   if (found === undefined) throw new Error(`no choice ${name}`);
   return found;

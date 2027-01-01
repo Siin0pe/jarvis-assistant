@@ -275,6 +275,7 @@
   --size-popup-main: 3fr;
   --size-popup-aside: 2fr;
   --size-dialog: 520px;
+  --size-dialog-height: calc(640 * var(--p));
   --size-question: 360px;
   --size-question-margin: 192px;
   --size-question-top: calc(120 * var(--p));

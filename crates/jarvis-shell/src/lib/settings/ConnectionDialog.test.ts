@@ -140,7 +140,7 @@ async function enter(dialog: HTMLElement, value: string): Promise<void> {
 }
 
 const options = (dialog: HTMLElement) =>
-  [...dialog.querySelectorAll('[role="option"] .name')].map((name) => name.textContent);
+  [...dialog.querySelectorAll('[role="option"] .title')].map((name) => name.textContent);
 
 const connectionCommands = (sent: Command[]) =>
   sent
@@ -209,21 +209,21 @@ describe("the window that adds a connection", () => {
       "connection.catalogue": { status: "connection_catalogue", entries: [custom] },
     });
     const option = [...dialog().querySelectorAll('[role="option"]')].find(
-      (one) => one.querySelector(".name")?.textContent === "Service de test",
+      (one) => one.querySelector(".title")?.textContent === "Service de test",
     );
-    expect(option?.querySelector(".what")?.textContent).toBe("Un service de test");
+    expect(option?.querySelector(".help")?.textContent).toBe("Un service de test");
     expect(option?.querySelector("svg path")?.getAttribute("d")).toBe("M1 2h3v4H1z");
   });
 
   it("tells under Gmail that a Gmail mailbox is required, before linking", async () => {
     const { dialog } = await open();
     const gmail = [...dialog().querySelectorAll('[role="option"]')].find(
-      (option) => option.querySelector(".name")?.textContent === "Gmail",
+      (option) => option.querySelector(".title")?.textContent === "Gmail",
     );
-    expect(gmail?.querySelector(".what")?.textContent).toBe(
+    expect(gmail?.querySelector(".help")?.textContent).toBe(
       "Tes mails et tes brouillons. Il faut une boîte Gmail.",
     );
-    expect(gmail?.querySelector(".what")?.textContent).toContain("Il faut une boîte Gmail.");
+    expect(gmail?.querySelector(".help")?.textContent).toContain("Il faut une boîte Gmail.");
   });
 
   it("scrolls the list to the choice the arrows reach", async () => {

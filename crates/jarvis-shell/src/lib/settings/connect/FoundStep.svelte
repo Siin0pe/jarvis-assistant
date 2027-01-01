@@ -33,10 +33,10 @@
   <Facts {...factsOf(service, name)} foundIn={dialog.origins.catalogue} />
 {:else if service.kind === "found"}
   <ServiceHeader {...foundHeader(service.server, name)} />
+  {#if !official}
+    <Message boxed tone="wait" role="alert" advice={dialog.unofficialAdvice}>{dialog.beforeContinuing}</Message>
+  {/if}
   <Facts {...factsOf(service, name)} />
-{/if}
-{#if !official}
-  <Message boxed tone="wait" role="alert" advice={dialog.unofficialAdvice}>{dialog.beforeContinuing}</Message>
 {/if}
 <Actions>
   <Button variant={official ? "primary" : "warning"} onclick={onproceed}>
