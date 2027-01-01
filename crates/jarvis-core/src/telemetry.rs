@@ -12,8 +12,9 @@
 //!   [`Orchestrator`] ([`TurnMeasures`](crate::TurnMeasures));
 //! - the context used, from the open session's last model request, and its
 //!   size, from the active profile;
-//! - the graphics card and the processor, from the system ([`GpuProbe`] and
-//!   [`CpuProbe`], adapters of the application).
+//! - the graphics card, the processor and the network, from the system
+//!   ([`GpuProbe`], [`CpuProbe`] and [`NetworkProbe`], adapters of the
+//!   application).
 //!
 //! The levels come from the voice's `watch` channel, which keeps the latest
 //! value only: a HUD slower than the voice skips levels, nothing queues.
@@ -21,7 +22,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use jarvis_protocol::{Command, CommandOutcome, CpuProbe, Event, GpuProbe, GpuSample, VoiceLink};
+use jarvis_protocol::{
+    Command, CommandOutcome, CpuProbe, Event, GpuProbe, GpuSample, NetworkProbe, VoiceLink,
+};
 use tokio::task::JoinHandle;
 use tokio::time::MissedTickBehavior;
 use tokio_util::sync::{CancellationToken, DropGuard};
@@ -49,6 +52,7 @@ struct Sources {
     voice: Arc<dyn VoiceLink>,
     gpu: Arc<dyn GpuProbe>,
     cpu: Arc<dyn CpuProbe>,
+    network: Arc<dyn NetworkProbe>,
 }
 
 /// The tasks that run while the HUD is visible. Dropped (the telemetry
@@ -69,7 +73,7 @@ impl std::fmt::Debug for Telemetry {
 
 impl Telemetry {
     /// The telemetry of `orchestrator`'s turns, with `voice`'s levels and
-    /// `gpu`'s and `cpu`'s measures, published on `bus`. The HUD counts as hidden until
+    /// `gpu`'s, `cpu`'s and `network`'s measures, published on `bus`. The HUD counts as hidden until
     /// it says otherwise.
     #[must_use]
     pub fn new(
@@ -78,6 +82,7 @@ impl Telemetry {
         voice: Arc<dyn VoiceLink>,
         gpu: Arc<dyn GpuProbe>,
         cpu: Arc<dyn CpuProbe>,
+        network: Arc<dyn NetworkProbe>,
     ) -> Self {
         Self {
             sources: Arc::new(Sources {
@@ -86,6 +91,7 @@ impl Telemetry {
                 voice,
                 gpu,
                 cpu,
+                network,
             }),
             feed: tokio::sync::Mutex::new(None),
         }
@@ -172,17 +178,19 @@ impl Sources {
                 () = stop.cancelled() => return,
                 _ = interval.tick() => {}
             }
-            let (gpu, cpu) = tokio::select! {
+            let (gpu, cpu, online) = tokio::select! {
                 () = stop.cancelled() => return,
-                read = async { tokio::join!(self.gpu.sample(), self.cpu.sample()) } => read,
+                read = async {
+                    tokio::join!(self.gpu.sample(), self.cpu.sample(), self.network.online())
+                } => read,
             };
             self.bus
-                .publish(None, self.tick(gpu, cpu.filter(|_| primed)));
+                .publish(None, self.tick(gpu, cpu.filter(|_| primed), online));
             primed = true;
         }
     }
 
-    fn tick(&self, gpu: GpuSample, cpu_percent: Option<f32>) -> Event {
+    fn tick(&self, gpu: GpuSample, cpu_percent: Option<f32>, online: Option<bool>) -> Event {
         let measures = self.orchestrator.measures();
         Event::TelemetryTick {
             vram_used_mib: gpu.vram_used_mib,
@@ -190,6 +198,7 @@ impl Sources {
             gpu_percent: gpu.gpu_percent,
             gpu_name: gpu.name,
             cpu_percent,
+            online,
             tokens_per_second: measures.tokens_per_second,
             last_first_token_ms: measures.first_token_ms,
             last_first_word_ms: measures.first_word_ms,

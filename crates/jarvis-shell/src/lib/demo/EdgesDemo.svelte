@@ -13,7 +13,7 @@
   // `&accounts=1` adds a connected Google Agenda and Gmail, for the account
   // suggestions at rest (`?demo=edges&fixture=long_answer&accounts=1`).
   // `&mic=none|failed` takes the microphone or the voice away, `&sound=off`
-  // cuts Jarvis's voice.
+  // cuts Jarvis's voice, `&net=off` the internet.
   // The header's clock reads the mockup's Tuesday, 1 December 2026, 09:42,
   // moved by the demo clock. Dev only.
   import { onDestroy } from "svelte";
@@ -25,6 +25,7 @@
   import type { FunctionBar } from "../protocol/FunctionBar";
   import type { Notice } from "../protocol/Notice";
   import Fullscreen from "../screens/Fullscreen.svelte";
+  import type { Telemetry } from "../stores/hud";
   import { HudStore } from "../stores/hud.svelte";
   import { showHomeLines } from "./home-lines";
   import { loadFixture } from "./fixtures";
@@ -43,6 +44,20 @@
     text: "Rappel : appeler Alex.",
     spoken: false,
     actions: [],
+  };
+
+  const NO_MEASURE: Telemetry = {
+    vramUsedMib: null,
+    vramTotalMib: null,
+    gpuPercent: null,
+    gpuName: null,
+    cpuPercent: null,
+    online: null,
+    tokensPerSecond: null,
+    lastFirstTokenMs: null,
+    lastFirstWordMs: null,
+    contextUsedTokens: 0,
+    contextMaxTokens: 0,
   };
 
   let replay: { store: HudStore; wallClock: Clock } | null = $state(null);
@@ -157,6 +172,12 @@
     if (replay.store.state.voice?.state !== health) {
       replay.store.state.voice = mic === "none" ? { state: "no_device" } : { state: "failed", reason: "demo" };
     }
+  });
+
+  // No fixture loses the internet: `&net=off` sets that state.
+  $effect(() => {
+    if (search.get("net") !== "off" || replay === null || replay.store.state.telemetry?.online === false) return;
+    replay.store.state.telemetry = { ...(replay.store.state.telemetry ?? NO_MEASURE), online: false };
   });
 
   $effect(() => {

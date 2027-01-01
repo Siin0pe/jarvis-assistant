@@ -33,6 +33,7 @@ pub fn idle_events() -> Vec<EventEnvelope> {
                 gpu_percent: Some(1.5),
                 gpu_name: None,
                 cpu_percent: Some(2.0),
+                online: Some(true),
                 tokens_per_second: Some(32.0),
                 last_first_token_ms: Some(crate::Millis::new(420)),
                 last_first_word_ms: Some(crate::Millis::new(780)),

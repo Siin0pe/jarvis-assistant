@@ -50,7 +50,7 @@ export default {
     { name: "answer", mockup: "answer", demo: full("activity_turn", 14000), pairs: ANSWER },
     { name: "long", mockup: "long", demo: full("long_answer", 9000), pairs: [...LONG, READ_ALL] },
     { name: "failed", mockup: "failed", demo: full("failed_turn", 1500), pairs: [REQUEST, ENDING] },
-    { name: "offline", mockup: "offline", demo: null, pairs: [SUGGESTIONS, SUGGESTION] },
+    { name: "offline", mockup: "offline", demo: full("rest", 2000, { net: "off" }), pairs: [SUGGESTIONS, SUGGESTION] },
     { name: "file-change", mockup: "file-change", demo: null, pairs: [AFTER_LINK] },
     { name: "down", mockup: "down", demo: full("model_down", 2500), pairs: [AFTER_LINK] },
   ],

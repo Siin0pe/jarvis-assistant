@@ -37,6 +37,7 @@
     pluginPage,
     connectionPage,
     accountPage,
+    offline = false,
   }: {
     /** Every plugin installed. */
     plugins: readonly PluginInfo[];
@@ -66,6 +67,8 @@
     pluginPage: Snippet<[PluginInfo]>;
     connectionPage: Snippet<[ConnectionInfo]>;
     accountPage: Snippet<[AccountInfo, AccountState]>;
+    /** No internet: a linked service online says it will be read again. */
+    offline?: boolean;
   } = $props();
 </script>
 
@@ -96,9 +99,14 @@
       {@const id = info.connection.id}
       {@const line = connectionLine(info.state, info.connection.kind === "local")}
       {@const tools = isConnected(info.state) ? ` · ${texts.functions.tools(connectionTools(info.state).length)}` : ""}
+      {@const waits = offline && info.connection.kind === "online" && isConnected(info.state)}
       <FunctionRow
         name={info.connection.name}
-        line={line.problem ? `${texts.connections.tag} · ${line.text}` : `${texts.connections.tag}${tools}`}
+        line={line.problem
+          ? `${texts.connections.tag} · ${line.text}`
+          : waits
+            ? texts.connections.offline
+            : `${texts.connections.tag}${tools}`}
         problem={line.problem}
         status={line.problem ? null : { text: line.text, ok: isConnected(info.state) }}
         open={id === open}
@@ -114,7 +122,11 @@
       {@const line = accountLine(accountState)}
       <FunctionRow
         name={localized(info.name, language)}
-        line={line.problem ? `${texts.connections.accountTag} · ${line.text}` : texts.connections.accountTag}
+        line={line.problem
+          ? `${texts.connections.accountTag} · ${line.text}`
+          : offline && accountState.status === "linked"
+            ? texts.connections.offline
+            : texts.connections.accountTag}
         problem={line.problem}
         status={line.problem ? null : { text: line.text, ok: accountState.status === "linked" }}
         open={key === open}

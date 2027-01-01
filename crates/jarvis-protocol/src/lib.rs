@@ -51,6 +51,7 @@ pub mod model;
 pub mod model_file;
 pub mod model_install;
 pub mod models_folder;
+pub mod network;
 pub mod notice;
 pub mod onboarding;
 pub mod permission;
@@ -143,6 +144,7 @@ pub use models_folder::{
     ModelsFolderProblem, ModelsFolderProgress, ModelsFolderReport, ModelsFolderState,
     ModelsLocation, ModelsPath, ModelsRelocation, PreviousModelsFolder, WantedModels,
 };
+pub use network::NetworkProbe;
 pub use notice::{
     Notice, NoticeAction, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
     PluginNotice, PluginNoticeAction, PluginNoticeClear,

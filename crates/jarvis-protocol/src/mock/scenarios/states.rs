@@ -445,6 +445,7 @@ pub fn telemetry() -> Vec<EventEnvelope> {
                 gpu_percent: Some(gpu_percent),
                 gpu_name: None,
                 cpu_percent: Some(if busy { 46.0 } else { 3.0 }),
+                online: Some(true),
                 tokens_per_second: Some(31.5),
                 last_first_token_ms: Some(crate::Millis::new(420)),
                 last_first_word_ms: Some(crate::Millis::new(780)),

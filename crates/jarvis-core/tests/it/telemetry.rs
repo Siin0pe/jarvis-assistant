@@ -19,7 +19,7 @@ use jarvis_protocol::{
     Command, CommandOutcome, EngineEvent, Event, EventEnvelope, GpuProbe, ModelProfileId,
     TokenUsage, TurnStatus, VoiceEvent, VoiceLevels,
 };
-use probes::{CountingCpu, FixedGpu, HeldVoice, NoCpu, NoGpu};
+use probes::{CountingCpu, FixedGpu, HeldVoice, Network, NoCpu, NoGpu};
 use support::{DrivenEngine, FakeCards, ManualClock, ask, eventually, until, until_ended};
 use tokio::sync::broadcast;
 
@@ -30,6 +30,7 @@ struct Feed {
     engine: Arc<DrivenEngine>,
     voice: Arc<MockVoiceLink>,
     clock: Arc<ManualClock>,
+    network: Arc<Network>,
     events: broadcast::Receiver<EventEnvelope>,
 }
 
@@ -49,6 +50,7 @@ fn feed(gpu: Arc<dyn GpuProbe>) -> Feed {
     let voice = Arc::new(MockVoiceLink::default());
     let clock = Arc::new(ManualClock::new());
     let bus = EventBus::new();
+    let network = Arc::new(Network::default());
     let events = bus.subscribe();
     let orchestrator = support::setup_engine_clocked(
         engine.clone(),
@@ -65,6 +67,7 @@ fn feed(gpu: Arc<dyn GpuProbe>) -> Feed {
         voice.clone(),
         gpu,
         Arc::new(CountingCpu::default()),
+        network.clone(),
     );
     Feed {
         bus,
@@ -73,6 +76,7 @@ fn feed(gpu: Arc<dyn GpuProbe>) -> Feed {
         engine,
         voice,
         clock,
+        network,
         events,
     }
 }
@@ -227,6 +231,7 @@ async fn a_tick_reads_each_value_where_it_is_measured() {
             gpu_percent: Some(37.5),
             gpu_name: Some("NVIDIA GeForce RTX 4060".to_owned()),
             cpu_percent: None,
+            online: Some(true),
             tokens_per_second: Some(18.5),
             last_first_token_ms: first_token,
             last_first_word_ms: Some(jarvis_protocol::Millis::new(700)),
@@ -253,6 +258,25 @@ async fn the_first_load_after_each_show_is_dropped() {
     run_for(Duration::from_millis(1_500)).await;
     // Hidden, nothing was read (ENF-02); shown again, 13 is dropped too.
     assert_eq!(loads(&published(&mut f.events)), [None, Some(14.0)]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn each_tick_says_whether_the_network_is_there() {
+    let mut f = feed(Arc::new(NoGpu));
+    f.telemetry.try_handle(shown()).await.unwrap();
+    run_for(Duration::from_millis(10)).await;
+    *f.network.0.lock() = Some(false);
+    run_for(TELEMETRY_TICK).await;
+    *f.network.0.lock() = Some(true);
+    run_for(TELEMETRY_TICK).await;
+    let seen: Vec<Option<bool>> = published(&mut f.events)
+        .iter()
+        .filter_map(|event| match event {
+            Event::TelemetryTick { online, .. } => Some(*online),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(seen, [Some(true), Some(false), Some(true)]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -314,6 +338,7 @@ async fn the_first_token_is_known_while_the_answer_is_written() {
 #[tokio::test(start_paused = true)]
 async fn an_unknown_value_stays_unknown() {
     let mut f = feed(Arc::new(NoGpu));
+    *f.network.0.lock() = None;
     f.telemetry.try_handle(shown()).await.unwrap();
     run_for(Duration::from_millis(10)).await;
     assert_eq!(
@@ -324,6 +349,7 @@ async fn an_unknown_value_stays_unknown() {
             gpu_percent: None,
             gpu_name: None,
             cpu_percent: None,
+            online: None,
             tokens_per_second: None,
             last_first_token_ms: None,
             last_first_word_ms: None,
@@ -423,6 +449,7 @@ async fn a_show_dropped_while_the_voice_is_told_is_set_right_by_the_hide() {
         Arc::new(HeldVoice(f.voice.clone())),
         Arc::new(NoGpu),
         Arc::new(NoCpu),
+        Arc::new(Network::default()),
     );
     let shown = tokio::time::timeout(Duration::from_millis(10), telemetry.set_visible(true)).await;
     assert!(shown.is_err(), "dropped while the voice holds the call");

@@ -7,14 +7,14 @@ import type { HudStore } from "../stores/hud.svelte";
 
 const LINES: HomeEntry[] = [
   {
-    source: "demo.weather",
+    source: "jarvis.weather",
     lead: null,
     text: { en: "4 °C, cloudy", fr: "4 °C, nuageux" },
     untilMs: null,
     open: null,
   },
   {
-    source: "demo.reminder",
+    source: "jarvis.reminders",
     lead: { en: "10:29", fr: "10:29" },
     text: { en: "Call Alex for dinner", fr: "Appeler Alex pour le dîner" },
     untilMs: null,

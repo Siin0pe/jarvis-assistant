@@ -45,6 +45,8 @@ export default {
   name: "corners",
   states: [
     { name: "rest", mockup: "rest", demo: full("rest", 2000), pairs: [...BASE, ...LINES] },
+    // Offline, the reminder's line alone is left.
+    { name: "offline", mockup: "offline", demo: { demo: "edges", query: { fixture: "rest", net: "off" }, t: 2000 }, pairs: [...BASE, LINE_FIRST] },
     { name: "help", mockup: "help", demo: { ...full("rest", 2000), click: 'header .corner button[aria-label="Aide"]' }, pairs: [...BASE, HELP] },
     { name: "update", mockup: "update", demo: full("updates", 5000), pairs: [...BASE, MARK] },
     { name: "starting", mockup: "starting", demo: full("model_starting", 2000), pairs: [...BASE, STATE] },

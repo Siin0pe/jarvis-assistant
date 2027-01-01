@@ -16,6 +16,12 @@ pub(crate) trait BatteryReader {
     fn read(&self) -> Option<Battery>;
 }
 
+/// Reads whether the computer reaches the internet, sending nothing.
+pub(crate) trait NetworkReader {
+    /// What the system says, `None` when it does not say.
+    fn online(&self) -> Option<bool>;
+}
+
 /// Reads and sets the volume of the default output.
 pub(crate) trait VolumeControl {
     /// The default output's volume.

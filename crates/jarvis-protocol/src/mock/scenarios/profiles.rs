@@ -25,6 +25,7 @@ pub fn profile_switch() -> Vec<EventEnvelope> {
         gpu_percent: Some(1.0),
         gpu_name: None,
         cpu_percent: None,
+        online: Some(true),
         tokens_per_second: None,
         last_first_token_ms: None,
         last_first_word_ms: None,

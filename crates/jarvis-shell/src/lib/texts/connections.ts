@@ -20,6 +20,7 @@ export const connectionTexts = {
     get authorizing() { return msg("functions-connections-authorizing"); },
     get connecting() { return msg("functions-connections-connecting"); },
     get connected() { return msg("functions-connections-connected"); },
+    get offline() { return msg("functions-connections-offline"); },
     /** What a plugin account is, first on its line in the list and on its page. */
     get accountTag() { return msg("functions-connections-accountTag"); },
     get accountUnlinked() { return msg("functions-connections-accountUnlinked"); },
