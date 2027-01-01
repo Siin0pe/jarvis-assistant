@@ -18,7 +18,6 @@ use jarvis_protocol::{Lang, TurnId, VoiceEvent};
 
 use super::config::detector_settings;
 use super::hearing::{Hearing, Read};
-use super::ports::VoiceStartError;
 use crate::speech::{SpeechDetector, SpeechEvent};
 use crate::stt::SttEngine;
 use crate::vad::Vad;
@@ -57,25 +56,15 @@ impl std::fmt::Debug for OfflineListening {
 impl OfflineListening {
     /// The chain on `vad` and `engine`, as [`ListeningParts`](crate::ListeningParts)
     /// gives them, transcribing in `lang`.
-    ///
-    /// # Errors
-    ///
-    /// [`VoiceStartError::Thread`] when the hearing refuses the listening
-    /// thread's settings.
-    pub fn new(
-        vad: Box<dyn Vad>,
-        engine: Box<dyn SttEngine>,
-        lang: Lang,
-    ) -> Result<Self, VoiceStartError> {
+    #[must_use]
+    pub fn new(vad: Box<dyn Vad>, engine: Box<dyn SttEngine>, lang: Lang) -> Self {
         let detector = SpeechDetector::new(vad, &detector_settings());
-        let hearing = Hearing::on(engine, lang)
-            .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
-        Ok(Self {
+        Self {
             detector,
-            hearing,
+            hearing: Hearing::on(engine, lang),
             found: Vec::new(),
             listen: None,
-        })
+        }
     }
 
     /// Jarvis's voice for `turn` sounds: the voice's `tts.started` and the
@@ -168,8 +157,7 @@ mod tests {
             Duration::from_millis(200),
             Duration::from_millis(600),
         );
-        let mut listening = OfflineListening::new(Box::new(Loud), Box::new(stt), Lang::Fr)
-            .expect("the thread's settings");
+        let mut listening = OfflineListening::new(Box::new(Loud), Box::new(stt), Lang::Fr);
         let loud = vec![0.3_f32; FRAME_SAMPLES];
         let quiet = vec![0.0_f32; FRAME_SAMPLES];
         let mut out = Vec::new();

@@ -35,7 +35,7 @@ use super::config::{quiet_limit, vad_settings};
 use crate::answer::JarvisVoice;
 use crate::echo::{EchoFilter, Heard};
 use crate::speech::{SpeechDetector, SpeechEvent};
-use crate::stt::{Block, EndpointSettings, Endpointer, ShortWord, SttEngine, SttError};
+use crate::stt::{Block, EndpointSettings, Endpointer, ShortWord, SttEngine};
 use crate::vad::{SAMPLE_RATE, Vad, samples_in};
 use crate::wake::names_jarvis;
 use one_speech::OneSpeech;
@@ -121,22 +121,14 @@ impl std::fmt::Debug for Hearing {
 impl Hearing {
     /// Hears through `engine`, ending utterances with `settings`,
     /// transcribing in `lang`, the user's language setting.
-    ///
-    /// # Errors
-    ///
-    /// As [`Endpointer::new`].
-    pub(super) fn new(
-        engine: Box<dyn SttEngine>,
-        settings: &EndpointSettings,
-        lang: Lang,
-    ) -> Result<Self, SttError> {
-        let endpointer = Endpointer::new(engine, settings, lang)?;
+    pub(super) fn new(engine: Box<dyn SttEngine>, settings: &EndpointSettings, lang: Lang) -> Self {
+        let endpointer = Endpointer::new(engine, settings, lang);
         // The endpointer ends an utterance with text `end_silence` and the
         // detector's start delay after its speech, and drops one without
         // text `silence_without_text` after it; the detector itself reports
         // the end `detector_silence` late. One more frame, and it is over.
         let longest = quiet_limit(settings);
-        Ok(Self {
+        Self {
             endpointer,
             filter: EchoFilter::new(),
             sounding: None,
@@ -155,12 +147,12 @@ impl Hearing {
             audio: Vec::new(),
             whole: Whole::new(),
             partial: None,
-        })
+        }
     }
 
     /// The listening thread's hearing on `engine`, with its end of
     /// utterance, transcribing in `lang`.
-    pub(super) fn on(engine: Box<dyn SttEngine>, lang: Lang) -> Result<Self, SttError> {
+    pub(super) fn on(engine: Box<dyn SttEngine>, lang: Lang) -> Self {
         let settings = EndpointSettings::with_detector(&vad_settings());
         Self::new(engine, &settings, lang)
     }

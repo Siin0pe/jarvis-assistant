@@ -147,7 +147,7 @@ fn run_model(
     let loading = Instant::now();
     let engine = load().context("loading the speech recognizer")?;
     let load_s = loading.elapsed().as_secs_f64();
-    let mut listening = OfflineListening::new(parts.vad, engine, Lang::Fr)?;
+    let mut listening = OfflineListening::new(parts.vad, engine, Lang::Fr);
     let mut player = Player::default();
     let voice = match voice_over {
         Some(path) => {

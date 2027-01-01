@@ -59,8 +59,7 @@ impl SttEngine for WholeChunks {
 fn a_released_key_keeps_the_words_of_the_chunk_it_cuts() {
     // Cut just after a chunk's start, and just before its end.
     for samples in [CHUNK + 160, 2 * CHUNK - 160] {
-        let mut endpointer =
-            Endpointer::new(WholeChunks::default(), &settings(), Lang::Fr).unwrap();
+        let mut endpointer = Endpointer::new(WholeChunks::default(), &settings(), Lang::Fr);
         let block = Block {
             samples: &vec![0.1; samples],
             speech: &[start(0).1],

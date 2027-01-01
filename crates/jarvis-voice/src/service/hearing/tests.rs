@@ -153,7 +153,7 @@ fn rig_again(inner: ScriptedStt, again: Option<&'static str>) -> Rig {
         },
     );
     let settings = EndpointSettings::with_detector(&vad_settings());
-    let hearing = Hearing::new(Box::new(engine), &settings, Lang::Fr).unwrap();
+    let hearing = Hearing::new(Box::new(engine), &settings, Lang::Fr);
     Rig {
         detector,
         hearing,
