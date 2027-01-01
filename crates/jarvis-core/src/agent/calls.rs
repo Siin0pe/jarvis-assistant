@@ -8,7 +8,7 @@ use jarvis_protocol::{
     PluginId, RequestedToolCall, ToolCall, ToolCallId, ToolContent, ToolResult, TurnId,
 };
 use jarvis_protocol::{ToolOutcome, link_line};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::ports::PlanGate;
 
@@ -93,6 +93,16 @@ impl<'a> CallReader<'a> {
             label: None,
         }
     }
+}
+
+/// `call` as the next requests show it. The model server's template reads the
+/// arguments as JSON: those that are no object become an empty one, and the
+/// call's result says what was wrong with them.
+pub(crate) fn for_history(mut call: RequestedToolCall) -> RequestedToolCall {
+    if serde_json::from_str::<Map<String, Value>>(&call.arguments).is_err() {
+        "{}".clone_into(&mut call.arguments);
+    }
+    call
 }
 
 /// A successful result made of one text.

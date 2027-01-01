@@ -1,6 +1,6 @@
 # ADR-0003: Custom agent loop in Rust
 
-- Status: Accepted
+- Status: Accepted; the one retry on a malformed call superseded by [ADR-0232](ADR-0232-a-malformed-call-is-answered-like-any-other.md)
 - Date: 2026-12-03
 - Tickets: JAR-6
 

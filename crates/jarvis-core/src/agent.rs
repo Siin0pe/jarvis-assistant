@@ -47,9 +47,10 @@ pub use ports::{PlanFacts, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Ver
 /// Guards (spec §6.2): 12 tool steps at most, then the model says what it
 /// did and what is left, without tools; 30 s per tool call; an answer cut by
 /// the model's length limit keeps its text, is said incomplete and runs none
-/// of its tool calls; one new try per turn after a malformed call
-/// (unknown tool, arguments that are not a JSON object), then the turn
-/// fails; the calls of one answer are reviewed together and run in order.
+/// of its tool calls; an answer with a malformed call (unknown tool,
+/// arguments that are not a JSON object) runs none of them and gives the
+/// model the reason, within the 12 steps; the calls of one answer are
+/// reviewed together and run in order.
 /// Cancelling stops the model request, the gate and the running tool, and
 /// ends the stream with `Done { Interrupted }`.
 pub struct AgentLoop {

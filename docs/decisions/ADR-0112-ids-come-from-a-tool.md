@@ -1,6 +1,6 @@
 # ADR-0112: An identifier the model passes comes from a tool result of the turn
 
-- Status: Accepted; confirmed by [ADR-0159](ADR-0159-no-ceiling-on-listening-delays.md) (JAR-615 point 24); point 3 amended by [ADR-0180](ADR-0180-earlier-ids-to-read-again.md) and [ADR-0184](ADR-0184-earlier-plugin-ids-confirmed-on-card.md)
+- Status: Accepted; confirmed by [ADR-0159](ADR-0159-no-ceiling-on-listening-delays.md) (JAR-615 point 24); point 3 amended by [ADR-0180](ADR-0180-earlier-ids-to-read-again.md) and [ADR-0184](ADR-0184-earlier-plugin-ids-confirmed-on-card.md); the single new try of point 2 superseded by [ADR-0232](ADR-0232-a-malformed-call-is-answered-like-any-other.md)
 - Date: 2026-12-17
 - Ticket: JAR-428
 

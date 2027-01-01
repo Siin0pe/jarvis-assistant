@@ -22,7 +22,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | A yes that may be a card's question heard back (`RINGS_FOR`, `NEW_PHRASES`) | ignored until 500 ms after the question; two accepting phrases he did not say count at once | living-room reverberation 0.5 s, unmeasured, ADR-0157 | proposed |
 | Back to rest without an exchange | 1 min (`autoPauseMs`) | EF-28 | confirmed |
 | Conversation closed without an exchange | 5 min (`SESSION_END`), not a setting | ADR-0083 | confirmed |
-| Agent loop | 12 steps max, 30 s per tool, one retry on a malformed call | §6.2 | confirmed |
+| Agent loop | 12 steps max, 30 s per tool, a malformed call answered within those steps | §6.2, ADR-0232 | confirmed |
 | Same call with the same result | 4 times in a row, then one last request without tools (`SAME_RESULT`) | [OpenHands stuck detector](https://docs.openhands.dev/sdk/guides/agent-stuck-detector), `action_observation = 4` | proposed |
 | Same call failing | 3 times in a row, then the same (`SAME_FAILURE`) | OpenHands stuck detector, `action_error = 3` | proposed |
 | Second try of an answer that did not call the tool a plugin waits for | once per turn, thinking capped at 32 tokens (`thinking_budget_tokens`) | tools bench on Qwen3.5-9B: 32 tokens as right as 64, first token ~245 ms median, [core-and-model.md](../research/core-and-model.md); ADR-0155 | confirmed |
