@@ -76,6 +76,7 @@
   let focused = $state(false);
   let lineHeight = $state(0);
   let trayHeight = $state(0);
+  let line: HTMLDivElement | undefined = $state();
   let field: HTMLInputElement | HTMLTextAreaElement | undefined = $state();
 
   /** Whether there is an answer to cut. */
@@ -129,6 +130,12 @@
   /** The focus left the line: moving between its field and its buttons keeps it. */
   function onfocusout(event: FocusEvent & { currentTarget: HTMLElement }): void {
     if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) focused = false;
+  }
+
+  /** A click elsewhere puts away what was refused, with nothing waiting to be sent. */
+  function onwindowclick(event: MouseEvent): void {
+    if (busy || !empty || (line && event.composedPath().includes(line))) return;
+    error = null;
   }
 
   function onwindowpaste(event: ClipboardEvent): void {
@@ -217,8 +224,10 @@
       return;
     }
     if (event.key !== "Escape") return;
-    // Leaves the field only: the next Escape reduces the window.
+    // Leaves the field only, and puts away what was refused: the next Escape
+    // reduces the window.
     event.preventDefault();
+    error = null;
     field?.blur();
   }
 
@@ -268,9 +277,10 @@
   }
 </script>
 
-<svelte:window onkeydown={(event) => void onwindowkey(event)} onpaste={onwindowpaste} />
+<svelte:window onkeydown={(event) => void onwindowkey(event)} onpaste={onwindowpaste} onclick={onwindowclick} />
 
 <div
+  bind:this={line}
   class="composer text-body"
   class:hidden={!shown}
   class:multiline

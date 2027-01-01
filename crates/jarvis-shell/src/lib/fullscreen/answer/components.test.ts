@@ -508,6 +508,31 @@ describe("the entry", () => {
     }
   });
 
+  it("puts a refusal away on Escape, and on a click elsewhere with nothing to send", async () => {
+    const refused = { status: "rejected", error: { code: "model_unavailable" } } as const;
+    const { root, field, primary, write } = entry({}, refused);
+    const alert = () => root.querySelector("[role=alert]");
+    const elsewhere = () => {
+      document.body.click();
+      flushSync();
+    };
+    write("a");
+    enter(field());
+    await vi.waitFor(() => expect(alert()).not.toBeNull());
+    // The text still waits: its refusal stays with it.
+    elsewhere();
+    expect(alert()).not.toBeNull();
+    key(field(), { key: "Escape" });
+    flushSync();
+    expect(alert()).toBeNull();
+    expect(field().value).toBe("a");
+    write("");
+    primary().click();
+    await vi.waitFor(() => expect(alert()).not.toBeNull());
+    elsewhere();
+    expect(alert()).toBeNull();
+  });
+
   it("marks the button pending with aria-disabled, and sends once", async () => {
     let answer: (outcome: CommandOutcome) => void = () => {};
     const sent: Command[] = [];
