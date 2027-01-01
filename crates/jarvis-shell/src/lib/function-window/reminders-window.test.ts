@@ -86,6 +86,20 @@ describe("the reminders' window", () => {
     expect(when[1]).toBe("mardi 15 décembre, 19:30 · chaque lundi, jeudi");
   });
 
+  it("puts the form under the list, and quiet actions under each reminder", async () => {
+    const hud = port();
+    start(document, hud.port, () => new Date(2026, 11, 13, 18, 0));
+    hud.hear({ type: "hello", api: 1, lang: "fr", theme: {} });
+    hud.hear(answer(1, LIST));
+    await settle();
+    const list = document.getElementById("list")!;
+    const add = document.getElementById("add-button")!;
+    expect(list.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.getElementById("add-title")!.textContent).toBe("Nouveau rappel");
+    const kinds = [...list.querySelectorAll("button")].map((button) => button.className);
+    expect(kinds).toEqual(Array(6).fill("quiet"));
+  });
+
   it("takes the HUD's colour scheme, sheet and fonts, then says it is ready", () => {
     const hud = port();
     // happy-dom has no fonts: a `FontFace` that keeps its family, and a set that keeps them.
