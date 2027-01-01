@@ -599,6 +599,13 @@
     position: absolute;
   }
 
+  /* While an icon's tooltip shows, over the windows: it takes the first
+     Escape, so it must be seen. */
+  .side:has(:global(button:hover)),
+  .side:has(:global(button:focus-visible)) {
+    z-index: calc(var(--layer-dialog) - 1);
+  }
+
   .side.left,
   .side.right {
     top: 50%;

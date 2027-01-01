@@ -18,6 +18,7 @@ import { HudStore } from "../stores/hud.svelte";
 import { settings } from "../stores/test/settings";
 import { find, render } from "../ui/test/mount";
 import Fullscreen from "./Fullscreen.svelte";
+import SOURCE from "./Fullscreen.svelte?raw";
 
 type HappyDomWindow = Window & {
   happyDOM?: { settings: { disableIframePageLoading: boolean; enableIframePageLoading: boolean } };
@@ -261,6 +262,10 @@ describe("a function's window", () => {
     press(true);
     flushSync();
     expect(windowOf(root)).not.toBeNull();
+  });
+
+  it("raises the bar over the windows while one of its tooltips shows", () => {
+    expect(SOURCE).toMatch(/\.side:has\(:global\(button:focus-visible\)\) \{\s*z-index: calc\(var\(--layer-dialog\) - 1\);/);
   });
 
   it("stops above the bottom bar when dragged down", async () => {
