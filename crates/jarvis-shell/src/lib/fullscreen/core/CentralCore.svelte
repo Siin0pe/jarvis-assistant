@@ -174,7 +174,7 @@
     text-align: center;
   }
   .title {
-    max-width: 80%;
+    max-width: var(--size-core-word-width);
     color: var(--color-text);
   }
   .mode-waiting .title,
@@ -188,7 +188,7 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
-    max-width: 92%;
+    max-width: var(--size-core-hint-width);
     color: var(--color-text-muted);
   }
 </style>

@@ -253,6 +253,9 @@
      which `Stage.svelte` sets on the core's place. */
   --size-core-word: 21px;
   --size-core-hint: 13px;
+  /* Their share of the disc's width, which narrows away from its middle. */
+  --size-core-word-width: 80%;
+  --size-core-hint-width: 92%;
   --core-scale: 1;
   --size-meter: calc(44 * var(--p));
   --size-meter-height: calc(12 * var(--p));
