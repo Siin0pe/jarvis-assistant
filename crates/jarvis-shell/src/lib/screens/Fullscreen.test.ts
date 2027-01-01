@@ -105,6 +105,18 @@ describe("the full screen's corner actions", () => {
     expect(windows.restore).not.toHaveBeenCalled();
     expect(nav.screen).toEqual({ name: "fullscreen" });
   });
+
+  it("sets the top right column in when the bar of functions is on the right", () => {
+    const margin = (functionBar: "left" | "right") => {
+      const store = new HudStore({ now: () => 0 });
+      const snapshot = startSnapshot();
+      store.reload({ ...snapshot, status: { ...snapshot.status, settings: { ...snapshot.status.settings, functionBar } } });
+      const root = render(Fullscreen, { nav: navigator(), store, send: async () => noPlugins() });
+      return find<HTMLElement>(root, "header .end").style.marginRight;
+    };
+    expect(margin("left")).toBe("");
+    expect(margin("right")).toMatch(/^[\d.]+px$/);
+  });
 });
 
 describe("a downloaded update", () => {
