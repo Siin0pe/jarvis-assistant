@@ -12,10 +12,10 @@ fn a_one_time_reminder_in_the_past_is_refused_with_the_present_date() {
         .expect_err("past")
         .to_string();
     assert!(
-        error.contains("2025-01-03 09:00 (UTC+01:00), Friday is past"),
+        error.contains("2025-01-03 09:00 (UTC+01:00), Friday, which is past"),
         "{error}"
     );
-    assert!(error.contains("today is 2026-12-22 20:03 (UTC+01:00), Tuesday"));
+    assert!(error.contains("it is now 2026-12-22 20:03 (UTC+01:00), Tuesday"));
     assert_eq!(store, Store::default());
 
     // The present minute is not past; a repeat may have started long ago.

@@ -1,13 +1,12 @@
 //! The MCP face: the notice a reminder rings, the arguments it takes, and the
 //! notification it sends.
 
-use jarvis_protocol::Lang;
 use serde_json::{Value, json};
 
 use super::{
-    Arc, COUNTED_FROM_ITS_END, COUNTED_FROM_NOW, CallToolResponse, CancellationToken, ContentBlock,
-    CreateArgs, MCP_META_ANSWER, MCP_META_NAMES, Map, NOTICES_KEPT, Reminders, RemindersServer,
-    SnoozeArgs, created_answer, mpsc, parse_json_object, ring, tools,
+    Arc, CallToolResponse, CancellationToken, ContentBlock, CreateArgs, MCP_META_NAMES,
+    MCP_META_RECORDED, Map, NOTICES_KEPT, Reminders, RemindersServer, SnoozeArgs, mpsc,
+    parse_json_object, ring, tools,
 };
 
 mod day;
@@ -83,9 +82,9 @@ async fn create_refuses_an_empty_time_or_day_and_creates_nothing() {
     let dir = tempfile::tempdir().expect("tempdir");
     let server = afternoon(&dir);
     for ([day, time, repeat], expected) in [
-        (["tomorrow", "", "once"], "the user gave no time"),
-        (["", "09:00", "monthly"], "the user gave no day."),
-        (["", "", "yearly"], "the user gave no day and no time"),
+        (["tomorrow", "", "once"], "no time was given"),
+        (["", "09:00", "monthly"], "no day was given"),
+        (["", "", "yearly"], "no day and no time were given"),
     ] {
         let call = json!({ "day": day, "time": time, "repeat": repeat, "text": "x" });
         let done = server
@@ -148,27 +147,9 @@ async fn a_duration_rings_that_long_after_now() {
     let (refused, told) = made(&server, ["", "PT10M", "Minuteur"]).await;
     assert!(!refused, "{told}");
     assert!(told.contains("rings today, 2026-12-24 13:17"), "{told}");
-    assert!(told.ends_with(COUNTED_FROM_NOW), "{told}");
-    assert!(!told.contains("there are two"), "{told}");
+    assert!(!told.contains("Another reminder"), "{told}");
     let (_, told) = made(&server, ["", "PT10M", "minuteur"]).await;
-    assert!(told.contains("there are two"), "{told}");
-}
-
-/// The model wrote these confirmations, and could copy a time wrong.
-#[tokio::test]
-async fn a_new_reminder_is_told_with_its_twin() {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let server = afternoon(&dir);
-    made(&server, ["", "PT10M", "Minuteur"]).await;
-    made(&server, ["", "PT10M", "Minuteur"]).await;
-    let state = server.reminders.state.lock().await;
-    let last = state.reminders.last().expect("a timer").id.clone();
-    let now = server.reminders.clock.now_ms();
-    let told = created_answer(&state, &last, now).expect("an answer");
-    assert_eq!(
-        told.get(Lang::Fr),
-        "C'est noté : Minuteur, 13:17.\nIl y a aussi : Minuteur, 13:17."
-    );
+    assert!(told.contains("Another reminder"), "{told}");
 }
 
 /// Jarvis announced the first line of the list, another reminder's.
@@ -182,16 +163,10 @@ async fn the_next_to_ring_is_listed_first() {
         .list(arguments(&json!({})), &CancellationToken::new())
         .await;
     let listed = listed.expect("listed");
-    // What Jarvis says keeps the order (ADR-0166).
     let CallToolResponse::Complete(result) = &listed else {
         panic!("a result at once");
     };
-    let meta = result.meta.as_ref().expect("an answer");
-    let said = meta.0[MCP_META_ANSWER]["fr"].as_str();
-    assert_eq!(
-        said.and_then(|said| said.lines().next()),
-        Some("Minuteur, 13:17.")
-    );
+    let meta = result.meta.as_ref().expect("the names");
     let names = meta.0[MCP_META_NAMES].as_object().expect("the names");
     assert_eq!(names.len(), 2);
     assert!(names.values().any(|name| name == "le garage"), "{names:?}");
@@ -199,6 +174,41 @@ async fn the_next_to_ring_is_listed_first() {
     let (_, listed) = response_text(&listed);
     let first = listed.lines().next().unwrap_or_default();
     assert!(first.contains("13:17"), "{listed}");
+}
+
+/// A listing with days says them and counts what rings on the others, so days
+/// understood wrong never hide a reminder.
+#[tokio::test]
+async fn a_list_of_some_days_says_them_and_counts_the_others() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let server = afternoon(&dir);
+    made(&server, ["tomorrow", "18:00", "le garage"]).await;
+    let call = arguments(&json!({ "from": "today" }));
+    let listed = server.list(call, &CancellationToken::new()).await;
+    let (_, told) = response_text(&listed.expect("listed"));
+    assert_eq!(
+        told,
+        "No reminder.\nDays looked at: 2026-12-24 to 2026-12-24. On other days: 1."
+    );
+}
+
+/// The core adds this date to the receipt (ADR-0230).
+#[tokio::test]
+async fn a_new_reminder_gives_its_date_for_the_receipt() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let server = afternoon(&dir);
+    let call = arguments(&json!({
+        "day": "tomorrow", "time": "18:00", "text": "le garage", "timeZone": "Europe/Paris"
+    }));
+    let created = server.create(call, &CancellationToken::new()).await;
+    let Ok(CallToolResponse::Complete(result)) = created else {
+        panic!("a result at once");
+    };
+    let meta = result.meta.expect("a meta");
+    assert_eq!(
+        meta.0[MCP_META_RECORDED]["fr"],
+        "vendredi 25 décembre à 18:00"
+    );
 }
 
 /// Creating, changing or postponing a reminder names it in `_meta["jarvis/names"]`
@@ -238,7 +248,6 @@ async fn create_update_and_snooze_name_the_reminder_in_meta() {
                 "id": id,
                 "text": "Appeler le garage Renault"
             })),
-            None,
             &cancel,
         )
         .await
@@ -250,6 +259,8 @@ async fn create_update_and_snooze_name_the_reminder_in_meta() {
         .as_object()
         .expect("names object");
     assert_eq!(names.get(&id), Some(&json!("Appeler le garage Renault")));
+    let meta = result.meta.as_ref().expect("meta");
+    assert!(meta.0.contains_key(MCP_META_RECORDED), "an update's date");
 
     // Only a reminder that has already rung can be snoozed from now.
     {
@@ -269,4 +280,6 @@ async fn create_update_and_snooze_name_the_reminder_in_meta() {
         .as_object()
         .expect("names object");
     assert_eq!(names.get(&id), Some(&json!("Appeler le garage Renault")));
+    let meta = result.meta.as_ref().expect("meta");
+    assert!(meta.0.contains_key(MCP_META_RECORDED), "a snooze's date");
 }

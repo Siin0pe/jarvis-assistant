@@ -46,7 +46,8 @@ pub(super) async fn run(parts: &Parts, action: &RequestedAction, lang: Lang) -> 
             &format!("the tool did not answer within {} s", TOOL_TIMEOUT.as_secs()),
         ),
     };
-    // No turn or permission card reads them, and the HUD holds none.
+    // No turn, permission card or receipt reads them, and the HUD holds none.
     result.names = None;
+    result.recorded = None;
     Some(result)
 }

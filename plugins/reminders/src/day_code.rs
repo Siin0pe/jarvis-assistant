@@ -41,7 +41,7 @@ pub(crate) fn shift(code: &str) -> Result<Option<Shift>, RemindersError> {
         return Ok(None);
     };
     let length = duration(rest)
-        .ok_or_else(|| invalid("\"time\" adds no duration: write it as \"+PT5M\" or \"-PT5M\""))?;
+        .ok_or_else(|| invalid("\"time\" adds no duration like \"+PT5M\" or \"-PT5M\""))?;
     Ok(Some(Shift { less, length }))
 }
 
@@ -161,7 +161,7 @@ pub(crate) fn moment(
     if time_code.starts_with(['P', 'p']) {
         if !day_code.is_empty() && read(today)? != today {
             return Err(invalid(
-                "a duration in \"time\" counts from now: write an hour as \"15:00\" for another day",
+                "a duration in \"time\" counts from now and takes no other day: an hour is \"15:00\"",
             ));
         }
         return duration(time_code)
@@ -171,12 +171,12 @@ pub(crate) fn moment(
     }
     if time_code.starts_with(['+', '-']) {
         return Err(invalid(
-            "only reminders.update adds or takes off time, with \"day\" empty",
+            "time is added or taken off a reminder that exists, never when one is created",
         ));
     }
     let time = if time_code.is_empty() {
         kept.map(DateTime::time)
-            .ok_or_else(|| invalid("\"time\" is missing: write it as \"15:00\" or \"PT10M\""))?
+            .ok_or_else(|| invalid("\"time\" is missing: it takes \"15:00\" or \"PT10M\""))?
     } else {
         time_code
             .parse::<Time>()
@@ -216,9 +216,7 @@ pub(crate) fn moment(
 
 /// A code the model wrote wrong.
 fn invalid(why: &str) -> RemindersError {
-    RemindersError::Invalid(format!(
-        "nothing was changed: {why}. Call the tool again now."
-    ))
+    RemindersError::Invalid(format!("nothing was changed: {why}"))
 }
 
 #[cfg(test)]

@@ -34,17 +34,6 @@ window-day-friday = Friday
 window-day-saturday = Saturday
 window-day-sunday = Sunday
 
-other-days = Other days:
-noted = Noted:
-also = There is also:
-none = No reminder.
-none-on = No reminder, { $date }.
-none-between = No reminder, { $first } – { $last }.
-already-rung = already rung
-every-day = (every day)
-every-month = (every month)
-every-year = (every year)
-every-weekdays = (every { $days })
 rings = Reminder: { $text }
 done = Done
 later = Later

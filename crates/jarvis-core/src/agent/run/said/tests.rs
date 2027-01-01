@@ -48,9 +48,3 @@ fn the_second_try_says_its_text_once_it_ends() {
         assert_eq!(play(StepText::until_ended(), &deltas, calls), deltas[0]);
     }
 }
-
-#[test]
-fn a_step_replaced_by_a_plugins_words_still_says_its_text_ahead_of_a_call() {
-    let step = StepText::replaced_by("le garage, 23:14.".to_owned());
-    assert_eq!(play(step, &["Je décale."], true), "Je décale.");
-}

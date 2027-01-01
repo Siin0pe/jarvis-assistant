@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use futures::future::try_join_all;
 use jarvis_protocol::{
-    CONNECTION_OWNER_PREFIX, CORE_PLUGIN, ChatMessage, Decision, EngineEvent, ToolCall, ToolCallId,
-    ToolContent, ToolOutcome, ToolResult, Turn,
+    CONNECTION_OWNER_PREFIX, CORE_PLUGIN, ChatMessage, Decision, EngineEvent, Lang, ToolCall,
+    ToolCallId, ToolContent, ToolOutcome, ToolResult, Turn, connection::cleaned,
 };
 use tokio::sync::mpsc;
 use tokio::time::Instant;
@@ -22,7 +22,6 @@ use super::super::ports::{PlanFacts, PlanGate, Reviewed, Verdict};
 use super::super::prompt::tool_images;
 use super::super::tool_ids;
 use super::deferred::Deferred;
-use super::exact::PlanWords;
 use super::execute::execute;
 use super::long_file::Reading;
 use super::parts::Parts;
@@ -31,6 +30,7 @@ use super::seen::Seen;
 use super::stop::{Stop, emit, race};
 use crate::account_tool;
 use crate::connections_tool;
+use crate::messages;
 use crate::plugins_tool;
 use crate::quiet_tool::{self, Quiet};
 use crate::settings_tool;
@@ -94,33 +94,9 @@ pub(super) enum PlanEnd {
     Ran,
 }
 
-/// How the calls of the turn went: the worst of them.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) enum Calls {
-    /// None ran yet.
-    #[default]
-    NoneRan,
-    /// Each one succeeded.
-    AllDone,
-    /// One failed, or was refused or set aside.
-    NotAllDone,
-}
-
-impl Calls {
-    /// How one call with `outcome` went.
-    fn of(outcome: ToolOutcome) -> Self {
-        if outcome == ToolOutcome::Done {
-            Self::AllDone
-        } else {
-            Self::NotAllDone
-        }
-    }
-}
-
 /// What running one plan changes for the rest of the turn.
 pub(super) struct PlanOutcome {
     pub(super) end: PlanEnd,
-    pub(super) calls: Calls,
     pub(super) quiet: Option<Quiet>,
     /// Whether the plugins or the connections give new tools: the loop reads
     /// them again.
@@ -128,8 +104,6 @@ pub(super) struct PlanOutcome {
     /// The calls that succeeded, by the model's id, each with the digest of
     /// its result (`repeat.rs`).
     pub(super) done: Vec<(String, u64)>,
-    /// What the plugins wrote for the user (ADR-0166).
-    pub(super) words: PlanWords,
 }
 
 impl PlanOutcome {
@@ -137,11 +111,9 @@ impl PlanOutcome {
     fn empty() -> Self {
         Self {
             end: PlanEnd::Empty,
-            calls: Calls::NoneRan,
             quiet: None,
             tools_joined: false,
             done: Vec::new(),
-            words: PlanWords::default(),
         }
     }
 }
@@ -257,12 +229,10 @@ fn partition(
 /// State accumulated as a plan's steps complete, in call order.
 struct PlanState<'a> {
     end: PlanEnd,
-    ran: Calls,
     quiet: Option<Quiet>,
     tools_joined: bool,
     answers: Vec<CallAnswer>,
     done: Vec<(String, u64)>,
-    words: PlanWords,
     seen: &'a mut Seen,
     reading: Option<&'a mut Reading>,
 }
@@ -271,12 +241,10 @@ impl<'a> PlanState<'a> {
     fn new(seen: &'a mut Seen, reading: Option<&'a mut Reading>) -> Self {
         Self {
             end: PlanEnd::Empty,
-            ran: Calls::NoneRan,
             quiet: None,
             tools_joined: false,
             answers: Vec::new(),
             done: Vec::new(),
-            words: PlanWords::default(),
             seen,
             reading,
         }
@@ -373,15 +341,17 @@ impl<'a> PlanState<'a> {
         let name = ctx.named.get(&call.id);
         let name = name.or_else(|| ctx.plugins_off.get(&call.id));
         // The model never reads it: it is the user's, whatever the answer says.
-        result.receipt = ctx.parts.gate.receipt(
+        let receipt = ctx.parts.gate.receipt(
             call,
             result.outcome,
             name.map(String::as_str),
             ctx.turn.lang,
         );
-        self.ran = self.ran.max(Calls::of(result.outcome));
-        self.words
-            .take(&*ctx.parts.gate, call, &mut result, ctx.turn.lang);
+        let recorded = recorded(&*ctx.parts.gate, call, &mut result, ctx.turn.lang);
+        result.receipt = receipt.map(|said| match recorded {
+            Some(recorded) => messages::with_recorded(ctx.turn.lang, &said, &recorded),
+            None => said,
+        });
         let answer = CallAnswer::of(model_id, &result);
         self.done
             .extend(repeat::succeeded(&answer.call_id, &result, &answer.text));
@@ -398,18 +368,32 @@ impl<'a> PlanState<'a> {
     fn finish(self) -> (PlanOutcome, Vec<CallAnswer>) {
         let outcome = PlanOutcome {
             end: self.end,
-            calls: self.ran,
             quiet: self.quiet,
             tools_joined: self.tools_joined,
             done: self.done,
-            words: self.words,
         };
         (outcome, self.answers)
     }
 }
 
+/// Takes out of `result` what `call` recorded, as its receipt shows it
+/// (ADR-0230): from a built-in plugin with trusted output only, as an outside
+/// server writes nothing in a receipt.
+fn recorded(
+    gate: &dyn PlanGate,
+    call: &ToolCall,
+    result: &mut ToolResult,
+    lang: Lang,
+) -> Option<String> {
+    let recorded = result.recorded.take()?;
+    if !trusted_plugin_output(gate, call) {
+        return None;
+    }
+    cleaned(recorded.get(lang))
+}
+
 /// Whether `call` is from a built-in plugin with trusted output, whose
-/// `{id: name}` pairs may be replayed in later turns (ADR-0166, ADR-0184).
+/// `{id: name}` pairs may be replayed in later turns (ADR-0184).
 fn trusted_plugin_output(gate: &dyn PlanGate, call: &ToolCall) -> bool {
     let owner = call.plugin_id.as_str();
     owner != CORE_PLUGIN

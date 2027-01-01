@@ -380,7 +380,7 @@ async fn late_text_tool_result_and_measures_from_closed_turn_are_ignored() {
         undo: None,
         awaits: None,
         receipt: None,
-        answer: None,
+        recorded: None,
         names: None,
     };
     engine.send(0, EngineEvent::TextDelta(" En retard.".to_owned()));
@@ -453,7 +453,7 @@ fn with_receipt(id: &str, receipt: &str) -> EngineEvent {
             undo: None,
             receipt: Some(receipt.to_owned()),
             awaits: None,
-            answer: None,
+            recorded: None,
             names: None,
         },
         duration: None,

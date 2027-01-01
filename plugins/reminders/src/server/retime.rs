@@ -18,10 +18,9 @@ pub(super) enum NewDate {
     Kept,
     /// At this local date and time.
     At(DateTime),
-    /// This delay after now.
-    Counted(ZonedDateTime),
-    /// The time it had, moved by what is added or taken off.
-    Shifted(ZonedDateTime),
+    /// At this instant: a delay after now, or the time it had, moved by what
+    /// is added or taken off.
+    Instant(ZonedDateTime),
 }
 
 /// The date `arguments` give `reminder` at `now_ms`, keeping the day or the
@@ -44,9 +43,7 @@ pub(super) fn new_date(
     if let Some(shift) = day_code::shift(&arguments.time)? {
         if !arguments.day.trim().is_empty() {
             return Err(RemindersError::Invalid(
-                "nothing was changed: time added or taken off takes no \"day\". Call the tool \
-                 again now, with \"day\" empty."
-                    .into(),
+                "nothing was changed: time added or taken off takes an empty \"day\"".into(),
             ));
         }
         if repeat != Repeat::Once {
@@ -100,7 +97,7 @@ pub(super) fn new_date(
     };
     Ok(match day_code::moment(day, &time, &now, Some(kept))? {
         None => return written(),
-        Some(Moment::After(ends)) if repeat == Repeat::Once => NewDate::Counted(ends),
+        Some(Moment::After(ends)) if repeat == Repeat::Once => NewDate::Instant(ends),
         Some(Moment::After(ends)) => {
             NewDate::At(day_code::on_repeat(ends.datetime(), repeat, days))
         }
@@ -134,6 +131,6 @@ fn shifted(
     moved
         .ok()
         .filter(|moved| moved > now)
-        .map(NewDate::Shifted)
+        .map(NewDate::Instant)
         .ok_or(RemindersError::NothingLeft)
 }

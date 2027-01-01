@@ -42,11 +42,12 @@ receipt?: string,
  */
 awaits?: Awaits, 
 /**
- * The answer to the user, written by the plugin: Jarvis says it as it
- * is, and the model, which could copy a date wrong, says nothing. Taken
- * from a built-in plugin only (ADR-0166).
+ * The date the call recorded, as a plugin words it in each language
+ * (`_meta["jarvis/recorded"]`, ADR-0230). The core adds it to the
+ * receipt of a built-in plugin and empties it before publishing the
+ * result.
  */
-answer?: Localized, 
+recorded?: Localized, 
 /**
  * Names of the objects a successful result lists, by identifier
  * (`_meta["jarvis/names"]`, ADR-0112). The core keeps them for the turn

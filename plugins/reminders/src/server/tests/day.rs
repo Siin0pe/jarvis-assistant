@@ -50,7 +50,7 @@ async fn a_change_counts_its_codes_and_keeps_what_they_leave_empty() {
         ("tomorrow", "", "2026-12-25T20:00:00"),
     ] {
         let change = json!({ "id": id, "day": day, "time": time });
-        let done = server.update(arguments(&change), None, &cancel).await;
+        let done = server.update(arguments(&change), &cancel).await;
         let (is_error, text) = response_text(&done.expect("answered"));
         assert!(!is_error, "{day} {time}: {text}");
         assert_eq!(stored(&server).await, [expected], "{day} {time}");
@@ -153,7 +153,7 @@ async fn a_changed_repeat_keeps_its_hour_and_skips_no_day() {
         }
         let mut change = change;
         change["id"] = json!(id);
-        let done = server.update(arguments(&change), None, &cancel).await;
+        let done = server.update(arguments(&change), &cancel).await;
         let (is_error, text) = response_text(&done.expect("answered"));
         assert!(!is_error, "{text}");
         assert_eq!(stored(&server).await, ["2026-12-25T19:00:00"], "{change}");

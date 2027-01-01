@@ -83,8 +83,8 @@ pub(crate) enum Behavior {
     Fails(String),
     /// Succeeds, and waits for the user's answer.
     Asks(Awaits),
-    /// Succeeds, with the answer to say to the user.
-    Writes(Localized),
+    /// Succeeds, with the date it recorded.
+    Records(Localized),
     /// Never answers.
     Hangs,
 }
@@ -194,7 +194,7 @@ impl ToolExecutor for FakeTools {
                 undo: None,
                 receipt: None,
                 awaits: None,
-                answer: None,
+                recorded: None,
                 names: None,
             },
             Behavior::Named(content, names) => ToolResult {
@@ -204,7 +204,7 @@ impl ToolExecutor for FakeTools {
                 undo: None,
                 receipt: None,
                 awaits: None,
-                answer: None,
+                recorded: None,
                 names: Some(names),
             },
             Behavior::Takes(duration, content) => {
@@ -216,7 +216,7 @@ impl ToolExecutor for FakeTools {
                     undo: None,
                     receipt: None,
                     awaits: None,
-                    answer: None,
+                    recorded: None,
                     names: None,
                 }
             }
@@ -229,10 +229,10 @@ impl ToolExecutor for FakeTools {
                 undo: None,
                 awaits: Some(awaits),
                 receipt: None,
-                answer: None,
+                recorded: None,
                 names: None,
             },
-            Behavior::Writes(answer) => ToolResult {
+            Behavior::Records(recorded) => ToolResult {
                 call_id: call.id.clone(),
                 content: vec![ToolContent::Text {
                     text: "for the model".to_owned(),
@@ -240,7 +240,7 @@ impl ToolExecutor for FakeTools {
                 outcome: ToolOutcome::Done,
                 undo: None,
                 awaits: None,
-                answer: Some(answer),
+                recorded: Some(recorded),
                 receipt: None,
                 names: None,
             },
@@ -251,7 +251,7 @@ impl ToolExecutor for FakeTools {
                 undo: None,
                 receipt: None,
                 awaits: None,
-                answer: None,
+                recorded: None,
                 names: None,
             },
             Behavior::Hangs => std::future::pending().await,

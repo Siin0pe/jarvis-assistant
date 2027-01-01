@@ -160,7 +160,7 @@ fn tool_result(id: &str) -> EngineEvent {
             outcome: ToolOutcome::Done,
             undo: None,
             awaits: None,
-            answer: None,
+            recorded: None,
             receipt: None,
             names: None,
         },

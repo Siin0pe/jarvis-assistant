@@ -7,64 +7,40 @@ use std::path::PathBuf;
 #[derive(Debug, thiserror::Error)]
 pub enum RemindersError {
     /// `reminders.create` gives no `time`.
-    #[error("Not created: the user gave no time. Ask the user for it, and propose none.")]
+    #[error("not created: no time was given")]
     NoTime,
     /// A monthly or yearly reminder gives no `day`.
-    #[error("Not created: the user gave no day. Ask the user for it, and propose none.")]
+    #[error("not created: no day was given")]
     NoDay,
     /// A monthly or yearly reminder gives neither.
-    #[error(
-        "Not created: the user gave no day and no time. Ask the user for it, and propose none."
-    )]
+    #[error("not created: no day and no time were given")]
     NoDayNorTime,
-    /// The same time added or taken off the same reminder twice for one
-    /// request: it would count twice.
-    #[error(
-        "nothing was changed: you already made this same change in this turn, and its result is \
-         above. Do not add the time again: answer the user from that result."
-    )]
-    AlreadyAdded,
     /// Time added to a reminder that repeats: it may be for the next time or
     /// for all of them.
     #[error(
-        "nothing was changed: this reminder repeats. Ask the user, in one short sentence, at what \
-         hour it should ring from now on."
+        "nothing was changed: this reminder repeats, and time is added to or taken off a \
+         one-time reminder only"
     )]
     Repeats,
     /// More time taken off than what is left before the reminder rings.
-    #[error(
-        "nothing was changed: there is less time left than what the user takes off. Tell the user \
-         so, and ask what they want."
-    )]
+    #[error("nothing was changed: less time is left than what is taken off")]
     NothingLeft,
-    /// Time added to a reminder that has rung: the model took it for the one
-    /// that runs (JAR-526).
-    #[error(
-        "nothing was changed: this has already rung. Call reminders.list: if another one is still \
-         to come, change that one instead. If none is, and the user wants this one to ring \
-         again, call reminders.snooze with the minutes they gave."
-    )]
+    /// Time added to a reminder that has rung.
+    #[error("nothing was changed: this has already rung")]
     Rung,
     /// A timer or a one-time reminder still to come is postponed: counted from
     /// now, it would ring earlier (JAR-526, JAR-660).
     #[error(
-        "nothing was changed: this has not rung yet. To add time, call reminders.update with \
-         the same id and time \"+PT5M\", with the number the user gave. If they gave none, ask \
-         them how many minutes."
+        "nothing was changed: this has not rung yet, and postponing counts from now; time can \
+         still be added to its end"
     )]
     NotRung,
     /// An argument that names no usable date or time zone.
     #[error("{0}")]
     Invalid(String),
     /// A one-time reminder whose moment has passed: it would never ring as
-    /// asked. The model gives a wrong year now and then; told that the mistake
-    /// is its own, it calls again with the right date (11 of 12, against 1 of
-    /// 12 when only told the date is past).
-    #[error(
-        "nothing was changed: you wrote a wrong \"day\" or \"time\": {at} is past, today is \
-         {now}. The user made no mistake: write them again and call the tool again now, without \
-         asking."
-    )]
+    /// asked.
+    #[error("nothing was changed: \"day\" and \"time\" give {at}, which is past; it is now {now}")]
     Past {
         /// The moment asked for, in the reminder's time zone.
         at: String,

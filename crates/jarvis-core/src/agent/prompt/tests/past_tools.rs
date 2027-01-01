@@ -50,7 +50,7 @@ fn after_calls(calls: &[(&str, Value, ToolOutcome)]) -> Vec<ChatMessage> {
                 undo: None,
                 receipt: None,
                 awaits: None,
-                answer: None,
+                recorded: None,
                 names: None,
             })
             .collect(),
@@ -84,7 +84,7 @@ fn an_online_accounts_result_keeps_its_ids_and_a_plugins_none() {
                 undo: None,
                 receipt: None,
                 awaits: None,
-                answer: None,
+                recorded: None,
                 names: None,
             }],
             ..context().turn
@@ -140,7 +140,7 @@ fn a_builtin_plugins_remembered_names_replay_compactly_and_keep_the_latest() {
                 undo: None,
                 receipt: None,
                 awaits: None,
-                answer: None,
+                recorded: None,
                 names: None,
             },
             ToolResult {
@@ -150,7 +150,7 @@ fn a_builtin_plugins_remembered_names_replay_compactly_and_keep_the_latest() {
                 undo: None,
                 receipt: None,
                 awaits: None,
-                answer: None,
+                recorded: None,
                 names: None,
             },
         ],

@@ -93,7 +93,7 @@ fn quiz_question() -> Vec<EngineEvent> {
                 content: Vec::new(),
                 outcome: ToolOutcome::Done,
                 undo: None,
-                answer: None,
+                recorded: None,
                 awaits: Some(Awaits {
                     tool: "study.quiz_answer".into(),
                     arguments: json!({ "quizId": "q1" }),

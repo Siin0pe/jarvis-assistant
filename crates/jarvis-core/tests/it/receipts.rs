@@ -18,8 +18,8 @@ use jarvis_core::{
     AgentLoop, EventBus, OwnFolders, PermissionGate, PlanFacts, PlanGate as _, Verdict,
 };
 use jarvis_protocol::{
-    Engine as _, EngineEvent, Lang, PluginEngineSpec, PluginManifest, ToolCall, ToolCallId,
-    ToolOutcome, TurnId, UserDecision,
+    Engine as _, EngineEvent, Lang, Localized, PluginEngineSpec, PluginManifest, ToolCall,
+    ToolCallId, ToolOutcome, TurnId, UserDecision,
 };
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -34,6 +34,24 @@ async fn receipts(
     answers: Vec<Answer>,
     decision: Option<UserDecision>,
 ) -> Vec<(ToolOutcome, Option<String>)> {
+    let events = events(behaviors, answers, decision, false).await;
+    events
+        .into_iter()
+        .filter_map(|event| match event {
+            EngineEvent::ToolResult { result, .. } => Some((result.outcome, result.receipt)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The events of the turn of `receipts`, every tool's output taken as text
+/// from outside when `outside`.
+async fn events(
+    behaviors: &[(&str, Behavior)],
+    answers: Vec<Answer>,
+    decision: Option<UserDecision>,
+    outside: bool,
+) -> Vec<EngineEvent> {
     let manifest = PluginManifest::from_toml(include_str!(
         "../../../../plugins/reminders/jarvis-plugin.toml"
     ))
@@ -65,12 +83,16 @@ async fn receipts(
         FakeTools::new(&tools),
         Arc::new(gate.clone()),
     );
+    let mut policies = manifest.engine.expect("an engine").tools;
+    for policy in &mut policies {
+        policy.untrusted_output |= outside;
+    }
     engine
         .register(PluginEngineSpec {
             plugin_id: plugin.clone(),
             servers: Vec::new(),
             skills: Vec::new(),
-            tools: manifest.engine.expect("an engine").tools,
+            tools: policies,
         })
         .await
         .unwrap();
@@ -83,12 +105,6 @@ async fn receipts(
     };
     let (events, ()) = tokio::join!(turn, answer);
     events
-        .into_iter()
-        .filter_map(|event| match event {
-            EngineEvent::ToolResult { result, .. } => Some((result.outcome, result.receipt)),
-            _ => None,
-        })
-        .collect()
 }
 
 fn said(outcome: ToolOutcome, receipt: &str) -> (ToolOutcome, Option<String>) {
@@ -128,6 +144,45 @@ async fn a_reminder_created_has_its_receipt() {
     )
     .await;
     assert_eq!(made, [said(Done, "Rappel créé : « appeler le garage »")]);
+}
+
+/// The model may copy a date wrong: its answer is said as written, and the
+/// receipt shows the date the plugin recorded (ADR-0230).
+#[tokio::test]
+async fn the_receipt_shows_the_recorded_date_and_the_answer_stays_the_models() {
+    const WRONG: &str = "C'est noté pour samedi.";
+    let recorded = Localized::en_fr("Friday, December 25", "vendredi 25 décembre");
+    for (outside, receipt) in [
+        (
+            false,
+            "Rappel créé : « appeler le garage », vendredi 25 décembre",
+        ),
+        // Text from outside writes nothing in a receipt.
+        (true, "Rappel créé : « appeler le garage »"),
+    ] {
+        let events = events(
+            &[("reminders.create", Behavior::Records(recorded.clone()))],
+            vec![
+                calls(&[("reminders.create", r#"{"text":"appeler le garage"}"#)]),
+                says(&[WRONG]),
+            ],
+            None,
+            outside,
+        )
+        .await;
+        let mut answer = String::new();
+        for event in events {
+            match event {
+                EngineEvent::TextDelta(text) => answer.push_str(&text),
+                EngineEvent::ToolResult { result, .. } => {
+                    assert_eq!(result.receipt.as_deref(), Some(receipt), "{outside}");
+                    assert_eq!(result.recorded, None);
+                }
+                _ => {}
+            }
+        }
+        assert_eq!(answer, WRONG, "{outside}");
+    }
 }
 
 #[tokio::test]
