@@ -329,7 +329,7 @@
     return { width, height: drawn[open.id] || height };
   }
   /** Where a window may be moved: the full screen down to the bottom bar. */
-  const above = $derived({ width, height: height - at.talk.bottom + GAP });
+  const above = $derived({ width, height: height - at.foot + GAP });
   const atPoint = (open: { id: PluginId; moved: Point | null; height?: number }): Point =>
     open.moved === null ? at.window.at : inside(open.moved, boxOf(open), above);
 

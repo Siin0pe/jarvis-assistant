@@ -54,6 +54,8 @@ export interface Places {
   core: { x: number; top: number; scale: number };
   /** The request and the answer, under the core. */
   talk: { left: number; top: number; width: number; bottom: number };
+  /** The height the bottom bar takes, whatever shows over the entry. */
+  foot: number;
   sources: Column;
   activity: Column;
   links: { left: Link | null; right: Link | null };
@@ -184,6 +186,7 @@ export function places(around: Around): Places {
     info: Math.min(INFO.width * u, Math.max(INFO.min, width - x - INFO.clear * radius - edge.x - infoInset - gap)),
     infoInset,
     core: { x, top: coreTop, scale },
+    foot,
     talk: { left: x - talkWidth / 2, top: talkTop, width: talkWidth, bottom: foot + Math.max(0, around.raised - hit) },
     sources,
     activity,
