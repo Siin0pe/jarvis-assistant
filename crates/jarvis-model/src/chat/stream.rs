@@ -10,8 +10,10 @@ use jarvis_protocol::{
 };
 use reqwest::{Body, Response};
 use sse_stream::{Sse, SseStream};
+use tokio::time::{Instant, timeout_at};
 
 use super::wire::{Chunk, Timings, ToolCallDelta, Usage};
+use super::{SILENCE_LIMIT, silent};
 
 /// The server-sent events of a response body.
 type Events = BoxStream<'static, Result<Sse, sse_stream::Error>>;
@@ -74,11 +76,15 @@ impl ChatStream {
     ///
     /// # Errors
     ///
-    /// [`ChatError::Connection`] when the connection breaks, and
+    /// [`ChatError::Connection`] when the connection breaks or gives no
+    /// payload within the silence limit, and
     /// [`ChatError::Protocol`] when a chunk cannot be read or the stream
     /// ends before the model finished. An error the server sends inside the
     /// stream gives [`ChatError::ContextFull`] or [`ChatError::Status`].
     pub async fn next(&mut self) -> Result<Option<ChatEvent>, ChatError> {
+        // Counted while the next event is awaited only, not while the reader
+        // is busy with the last one.
+        let mut deadline = Instant::now() + SILENCE_LIMIT;
         loop {
             if let Some(event) = self.ready.pop_front() {
                 return Ok(Some(event));
@@ -86,11 +92,15 @@ impl ChatStream {
             if self.finished {
                 return Ok(None);
             }
-            match self.events.next().await {
+            let event = timeout_at(deadline, self.events.next())
+                .await
+                .map_err(|_elapsed| silent())?;
+            match event {
                 // An event without data (`event:`, `id:` alone) says nothing.
                 Some(Ok(event)) => {
                     if let Some(payload) = event.data {
                         self.read(&payload)?;
+                        deadline = Instant::now() + SILENCE_LIMIT;
                     }
                 }
                 Some(Err(sse_stream::Error::Body(err))) => {

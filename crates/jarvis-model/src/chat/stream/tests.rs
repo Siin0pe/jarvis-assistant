@@ -3,6 +3,7 @@
 
 use std::convert::Infallible;
 use std::io::Cursor;
+use std::time::Duration;
 
 use proptest::prelude::{
     Just, Strategy, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest,
@@ -10,6 +11,7 @@ use proptest::prelude::{
 use proptest::sample::select;
 use serde_json::{Value, json};
 use sse_stream::SseByteStream;
+use tokio::time::Instant;
 
 use super::{
     ChatError, ChatEvent, ChatFinish, ChatStream, FinishReason, RequestedToolCall, StreamExt,
@@ -39,13 +41,22 @@ fn broken_stream(error: std::io::Error) -> ChatStream {
 
 /// Every event of `stream`, or its first error.
 fn drain(stream: &mut ChatStream) -> Result<Vec<ChatEvent>, ChatError> {
-    futures::executor::block_on(async {
+    block_on(async {
         let mut events = Vec::new();
         while let Some(event) = stream.next().await? {
             events.push(event);
         }
         Ok(events)
     })
+}
+
+/// Runs `future` with the timer the silence limit needs.
+fn block_on<T>(future: impl Future<Output = T>) -> T {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build()
+        .unwrap()
+        .block_on(future)
 }
 
 /// Every event of `stream`, or its first error.
@@ -286,7 +297,7 @@ fn a_finished_stream_answers_none_again() {
     let payloads = [chunk(&json!({ "content": "Bonjour" }), Some("stop"))];
     let mut stream = stream_of(&sse_body(&payloads, &["\n"], true), &[]);
     assert_eq!(drain(&mut stream).unwrap().len(), 2);
-    assert_eq!(futures::executor::block_on(stream.next()).unwrap(), None);
+    assert_eq!(block_on(stream.next()).unwrap(), None);
 }
 
 #[test]
@@ -385,4 +396,59 @@ fn timings_from_an_earlier_chunk_reach_the_final_usage() {
         Some(20.0),
         "{events:?}"
     );
+}
+
+/// A stream that gives each piece of `body` after its wait, then stays open
+/// and only pings, every 30 s as llama-server does by default.
+fn paced_stream(body: Vec<(Duration, String)>) -> ChatStream {
+    let pings = futures::stream::repeat((Duration::from_secs(30), ":\n\n".to_owned()));
+    let pieces = futures::stream::iter(body)
+        .chain(pings)
+        .then(|(wait, piece)| async move {
+            tokio::time::sleep(wait).await;
+            Ok::<_, Infallible>(Cursor::new(piece.into_bytes()))
+        });
+    ChatStream::from_events(SseByteStream::new(pieces.boxed()).boxed())
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_slow_answer_is_never_cut() {
+    let wait = Duration::from_secs(599);
+    let progress = json!({
+        "choices": [{ "index": 0, "delta": { "role": "assistant", "content": null },
+            "finish_reason": null }],
+        "prompt_progress": { "total": 4096, "cache": 0, "processed": 2048, "time_ms": 599_000 },
+    });
+    let text = chunk(&json!({ "content": "Oui" }), None);
+    let end = chunk(&json!({}), Some("stop"));
+    let mut stream = paced_stream(
+        [progress.to_string(), progress.to_string(), text, end]
+            .into_iter()
+            .map(|payload| (wait, format!("data: {payload}\n\n")))
+            .collect(),
+    );
+    assert_eq!(stream.next().await, Ok(Some(ChatEvent::Text("Oui".into()))));
+    // The reader's own time between two events is not the server's silence.
+    tokio::time::sleep(Duration::from_secs(3600)).await;
+    assert!(matches!(
+        stream.next().await,
+        Ok(Some(ChatEvent::Finished(_)))
+    ));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_server_that_only_pings_ends_in_an_error() {
+    let text = chunk(&json!({ "content": "Bon" }), None);
+    let mut stream = paced_stream(vec![(Duration::ZERO, format!("data: {text}\n\n"))]);
+    assert_eq!(stream.next().await, Ok(Some(ChatEvent::Text("Bon".into()))));
+    let asked = Instant::now();
+    let error = tokio::time::timeout(Duration::from_secs(1200), stream.next())
+        .await
+        .expect("still waiting on a silent server")
+        .unwrap_err();
+    assert_eq!(
+        error,
+        ChatError::Connection("the model server gave nothing for 600 s".into())
+    );
+    assert!(asked.elapsed() >= Duration::from_secs(600), "cut too early");
 }

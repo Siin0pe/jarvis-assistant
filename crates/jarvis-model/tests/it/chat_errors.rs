@@ -1,11 +1,14 @@
 //! `LlamaClient`'s other outcomes: a status message that is not JSON, a
 //! request past the context, a request that carries no key, and an endpoint
-//! nobody listens on.
+//! nobody listens on or that takes a request and stays silent.
 
-use crate::support::fake_http::{collect, finish, request, serve, sse};
+use std::time::Duration;
+
+use crate::support::fake_http::{collect, finish, read_request, request, serve, sse};
 
 use jarvis_model::LlamaClient;
 use jarvis_protocol::{ChatError, ModelEndpoint};
+use tokio::net::TcpListener;
 
 #[tokio::test]
 async fn a_status_message_that_is_not_json_is_the_body() {
@@ -79,4 +82,28 @@ async fn an_endpoint_nobody_listens_on_is_a_connection_error() {
         .await
         .unwrap_err();
     assert!(matches!(error, ChatError::Connection(_)), "{error}");
+}
+
+// Paused time: the silence limit passes at once.
+#[tokio::test(start_paused = true)]
+async fn a_server_that_takes_the_request_and_says_nothing_ends_in_an_error() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        read_request(&mut stream).await;
+        std::future::pending::<()>().await;
+    });
+    let endpoint = ModelEndpoint {
+        base_url: format!("http://127.0.0.1:{port}"),
+        api_key: None,
+    };
+    let error = tokio::time::timeout(Duration::from_secs(1200), collect(&endpoint, &request()))
+        .await
+        .expect("still waiting on a silent server")
+        .unwrap_err();
+    assert_eq!(
+        error,
+        ChatError::Connection("the model server gave nothing for 600 s".into())
+    );
 }

@@ -4,6 +4,7 @@
 
 use std::fmt;
 use std::sync::Arc;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
@@ -17,6 +18,22 @@ mod stream;
 mod wire;
 
 pub use stream::ChatStream;
+
+/// How long llama-server may give nothing, before its headers or between two
+/// payloads of its answer, until it is taken as frozen: the default timeout of
+/// OpenAI's own client (`DEFAULT_TIMEOUT` in openai-python). Its SSE pings do
+/// not count, since they go on while its inference is stuck; the progress it
+/// gives of a long prompt does (`return_progress`). Never a limit on a whole
+/// answer.
+const SILENCE_LIMIT: Duration = Duration::from_secs(600);
+
+/// The error of a server that gave nothing for [`SILENCE_LIMIT`].
+fn silent() -> ChatError {
+    ChatError::Connection(format!(
+        "the model server gave nothing for {} s",
+        SILENCE_LIMIT.as_secs()
+    ))
+}
 
 /// Sends chat requests to llama-server.
 #[derive(Debug, Clone)]
@@ -45,7 +62,8 @@ impl LlamaClient {
     ///
     /// # Errors
     ///
-    /// [`ChatError::Connection`] when the server cannot be reached,
+    /// [`ChatError::Connection`] when the server cannot be reached or does
+    /// not answer within the silence limit,
     /// [`ChatError::Unauthorized`] when it refuses the key,
     /// [`ChatError::ContextFull`] when the request does not fit the context,
     /// and [`ChatError::Status`] for any other error status.
@@ -54,19 +72,8 @@ impl LlamaClient {
         endpoint: &ModelEndpoint,
         request: &ChatRequest,
     ) -> Result<ChatStream, ChatError> {
-        let mut builder = self
-            .client
-            .post(format!("{}/v1/chat/completions", endpoint.base_url))
-            .header(CONTENT_TYPE, "application/json")
-            .body(wire::request_body(request).to_string());
-        if let Some(key) = &endpoint.api_key {
-            builder = builder.bearer_auth(key);
-        }
-        let response = builder
-            .send()
+        self.post(endpoint, wire::request_body(request).to_string())
             .await
-            .map_err(|err| ChatError::Connection(err.to_string()))?;
-        Self::read_response(response).await
     }
 
     /// Sends `request` whose answer must be one JSON object holding one of
@@ -82,19 +89,32 @@ impl LlamaClient {
         request: &ChatRequest,
         choices: &[&str],
     ) -> Result<ChatStream, ChatError> {
+        self.post(
+            endpoint,
+            wire::request_body_choices(request, choices).to_string(),
+        )
+        .await
+    }
+
+    /// Posts `body` to the chat endpoint and reads the start of the answer.
+    async fn post(&self, endpoint: &ModelEndpoint, body: String) -> Result<ChatStream, ChatError> {
         let mut builder = self
             .client
             .post(format!("{}/v1/chat/completions", endpoint.base_url))
             .header(CONTENT_TYPE, "application/json")
-            .body(wire::request_body_choices(request, choices).to_string());
+            .body(body);
         if let Some(key) = &endpoint.api_key {
             builder = builder.bearer_auth(key);
         }
-        let response = builder
-            .send()
-            .await
-            .map_err(|err| ChatError::Connection(err.to_string()))?;
-        Self::read_response(response).await
+        tokio::time::timeout(SILENCE_LIMIT, async {
+            let response = builder
+                .send()
+                .await
+                .map_err(|err| ChatError::Connection(err.to_string()))?;
+            Self::read_response(response).await
+        })
+        .await
+        .map_err(|_elapsed| silent())?
     }
 
     async fn read_response(response: reqwest::Response) -> Result<ChatStream, ChatError> {
