@@ -1,5 +1,7 @@
 <script lang="ts">
   // A service's icon and name, and how far to trust its server.
+  import Message from "../../ui/Message.svelte";
+  import Row from "../../ui/Row.svelte";
   import ServiceIcon from "./ServiceIcon.svelte";
 
   let {
@@ -19,41 +21,12 @@
   } = $props();
 </script>
 
-<div class="who">
+{#snippet drawn()}
   <ServiceIcon {icon} {letter} />
-  <div class="about">
-    <p class="name text-body weight-semibold leading-title">{name}</p>
-    {#if tag !== null}
-      <p class="tag text-caption" class:trusted class:warned>{tag}</p>
-    {/if}
-  </div>
-</div>
+{/snippet}
 
-<style>
-  .who {
-    display: flex;
-    align-items: center;
-    gap: var(--space-12);
-  }
-
-  .about {
-    min-width: 0;
-  }
-
-  p {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .tag {
-    color: var(--color-text-soft);
-  }
-
-  .trusted {
-    color: var(--color-success);
-  }
-
-  .warned {
-    color: var(--color-warning);
-  }
-</style>
+<Row title={name} lead={drawn}>
+  {#if tag !== null}
+    <Message as="span" tone={warned ? "wait" : trusted ? "ok" : "neutral"} class="tag">{tag}</Message>
+  {/if}
+</Row>

@@ -16,6 +16,7 @@ import { FULLSCREEN } from "../nav/screen";
 import { HudStore } from "../stores/hud.svelte";
 import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
+import sheet from "./ConnectionDialog.svelte?raw";
 import FunctionsSection from "./FunctionsSection.svelte";
 
 const entry = (id: CatalogueEntry["id"], name: string, url: string): CatalogueEntry => ({
@@ -140,7 +141,7 @@ async function enter(dialog: HTMLElement, value: string): Promise<void> {
 }
 
 const options = (dialog: HTMLElement) =>
-  [...dialog.querySelectorAll('[role="option"] .name')].map((name) => name.textContent);
+  [...dialog.querySelectorAll('[role="option"] .title')].map((name) => name.textContent);
 
 const connectionCommands = (sent: Command[]) =>
   sent
@@ -209,21 +210,21 @@ describe("the window that adds a connection", () => {
       "connection.catalogue": { status: "connection_catalogue", entries: [custom] },
     });
     const option = [...dialog().querySelectorAll('[role="option"]')].find(
-      (one) => one.querySelector(".name")?.textContent === "Service de test",
+      (one) => one.querySelector(".title")?.textContent === "Service de test",
     );
-    expect(option?.querySelector(".what")?.textContent).toBe("Un service de test");
+    expect(option?.querySelector(".help")?.textContent).toBe("Un service de test");
     expect(option?.querySelector("svg path")?.getAttribute("d")).toBe("M1 2h3v4H1z");
   });
 
   it("tells under Gmail that a Gmail mailbox is required, before linking", async () => {
     const { dialog } = await open();
     const gmail = [...dialog().querySelectorAll('[role="option"]')].find(
-      (option) => option.querySelector(".name")?.textContent === "Gmail",
+      (option) => option.querySelector(".title")?.textContent === "Gmail",
     );
-    expect(gmail?.querySelector(".what")?.textContent).toBe(
+    expect(gmail?.querySelector(".help")?.textContent).toBe(
       "Tes mails et tes brouillons. Il faut une boîte Gmail.",
     );
-    expect(gmail?.querySelector(".what")?.textContent).toContain("Il faut une boîte Gmail.");
+    expect(gmail?.querySelector(".help")?.textContent).toContain("Il faut une boîte Gmail.");
   });
 
   it("scrolls the list to the choice the arrows reach", async () => {
@@ -262,6 +263,29 @@ describe("the window that adds a connection", () => {
     button(dialog(), "Terminer").click();
     flushSync();
     expect(root.querySelector("dialog")).toBeNull();
+  });
+
+  it("keeps the title and the actions out of what a step scrolls past", async () => {
+    const { dialog } = await open();
+    await enter(dialog(), "gmail");
+    const foot = find<HTMLElement>(dialog(), ".content > .foot:last-child");
+    expect([...foot.querySelectorAll("button")].map((one) => one.textContent?.trim())).toEqual(["Se connecter", "Retour"]);
+    expect(dialog().querySelector(".content h2")).toBeNull();
+  });
+
+  it("starts each step at its top, whatever the last one had scrolled", async () => {
+    const { dialog } = await open();
+    const content = find<HTMLElement>(dialog(), ".content");
+    // jsdom lays nothing out: the offset is held by hand.
+    Object.defineProperty(content, "scrollTop", { value: 120, writable: true });
+    await enter(dialog(), "gmail");
+    expect(content.scrollTop).toBe(0);
+  });
+
+  // No layout here: the two rules are held as written.
+  it("gives the actions none of the room kept above them, so focusing one scrolls nothing", () => {
+    expect(sheet).toContain("scroll-padding-bottom: var(--foot-room);");
+    expect(sheet).toContain("scroll-margin-bottom: calc(-1 * var(--foot-room));");
   });
 
   it("reads a pasted address: sign-in service, rights asked, a name to change, no publisher", async () => {

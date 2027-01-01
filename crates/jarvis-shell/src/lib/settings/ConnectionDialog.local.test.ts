@@ -72,7 +72,7 @@ async function opened(
 /** The choice of the list named `name`. */
 function choice(root: ParentNode, name: string): HTMLElement {
   const found = [...root.querySelectorAll<HTMLElement>('[role="option"]')].find(
-    (one) => one.querySelector(".name")?.textContent === name,
+    (one) => one.querySelector(".title")?.textContent === name,
   );
   if (found === undefined) throw new Error(`no choice ${name}`);
   return found;
@@ -147,6 +147,18 @@ describe("a program installed on the computer", () => {
     await add(dialog);
     expect(dialog.textContent).toContain(texts.connections.local.notConfirmed);
     expect(sent.at(-1)?.type).toBe("connection.add_local");
+  });
+
+  it("brings a refusal into view, above the actions, each time", async () => {
+    const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
+    const { dialog } = await filled({
+      "connection.add_local": { status: "rejected", error: { code: "unavailable", command: "connection.add_local" } },
+    });
+    await add(dialog);
+    const shown = () => scroll.mock.contexts.filter((one) => (one as HTMLElement).querySelector('[role="alert"]'));
+    expect(shown()).toHaveLength(1);
+    await add(dialog);
+    expect(shown()).toHaveLength(2);
   });
 
   it("says the program is already added, with the way to its page", async () => {

@@ -21,6 +21,7 @@
   // The choices of the window's field: the known services (ADR-0238) or the
   // servers a search found (ADR-0238). The field keeps the focus and names
   // the selected one.
+  import Row from "../ui/Row.svelte";
   import ServiceIcon from "./connect/ServiceIcon.svelte";
 
   let {
@@ -53,21 +54,26 @@
 <p id="{id}-title" class="title text-caption">{title}</p>
 <ul bind:this={list} {id} role="listbox" aria-labelledby="{id}-title">
   {#each choices as choice, index (choice.key)}
-    <li
+    {#snippet drawn()}
+      <ServiceIcon icon={choice.icon} letter={choice.letter} />
+    {/snippet}
+    {#snippet state()}
+      <span class:done={choice.done} class="go text-caption">{choice.go}</span>
+    {/snippet}
+    <Row
+      as="li"
       id="{id}-{choice.key}"
       role="option"
-      tabindex="-1"
+      tabindex={-1}
       aria-selected={index === selected}
       onclick={() => onpick(index)}
       onkeydown={(event) => onkeydown(event, index)}
-    >
-      <ServiceIcon icon={choice.icon} letter={choice.letter} />
-      <div class="about">
-        <p class="name weight-semibold">{choice.name}</p>
-        <p class="what text-caption" class:warned={choice.warned}>{choice.what}</p>
-      </div>
-      <span class:done={choice.done} class="go text-caption">{choice.go}</span>
-    </li>
+      lead={drawn}
+      title={choice.name}
+      help={choice.what}
+      tone={choice.warned ? "warning" : null}
+      actions={state}
+    />
   {/each}
 </ul>
 
@@ -78,52 +84,31 @@
   }
 
   .title {
-    font-family: var(--font-condensed);
     color: var(--color-text-muted);
   }
 
   ul {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
     padding: 0;
     list-style: none;
   }
 
-  li {
-    display: flex;
-    align-items: center;
+  /* The HUD's lines, lit as a list's entries are. */
+  ul > :global(.row) {
     gap: var(--space-12);
-    padding: var(--space-8);
-    border: var(--stroke-hairline) solid transparent;
+    padding: var(--space-8) var(--space-12);
     cursor: pointer;
   }
 
-  li:hover {
+  ul > :global(.row:hover) {
     background: var(--color-accent-fill);
   }
 
-  li[aria-selected="true"] {
-    border-color: var(--color-line);
-    background: var(--color-accent-fill);
-  }
-
-  .about {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .what {
-    color: var(--color-text-soft);
-    overflow-wrap: anywhere;
-  }
-
-  .warned {
-    color: var(--color-warning);
+  ul > :global(.row[aria-selected="true"]) {
+    background: var(--color-surface-raised);
+    box-shadow: inset var(--stroke-mark) 0 0 var(--color-accent);
   }
 
   .go {
-    font-family: var(--font-condensed);
     color: var(--color-accent);
   }
 

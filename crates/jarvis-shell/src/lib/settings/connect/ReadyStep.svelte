@@ -8,6 +8,7 @@
   import Button from "../../ui/Button.svelte";
   import Actions from "./Actions.svelte";
   import Message from "../../ui/Message.svelte";
+  import { reveal } from "./reveal";
 
   let {
     example: entryExample,
@@ -42,7 +43,7 @@
   }
 </script>
 
-<p class="ready text-title" role="status" id="{id}-ready">{dialog.ready}</p>
+<Message boxed tone="ok" id="{id}-ready"><span role="status">{dialog.ready}</span></Message>
 <div {id}>
   {#if example !== null}
     <p class="note text-caption">{dialog.forExample}</p>
@@ -52,8 +53,9 @@
   {/if}
 </div>
 {#if problem !== null}
-  <Message boxed tone="error" role="alert">{problem()}</Message>
+  <div use:reveal={problem}><Message boxed tone="error" role="alert">{problem()}</Message></div>
 {/if}
+<p class="later text-caption">{dialog.rightsLater}</p>
 <Actions>
   {#if example !== null}
     <Button variant="primary" aria-describedby="{id}-ready {id}" aria-disabled={working} onclick={() => void send(example)}>
@@ -64,16 +66,11 @@
     <Button variant="primary" aria-describedby="{id}-ready {id}" onclick={onfinish}>{dialog.finish}</Button>
   {/if}
 </Actions>
-<p class="later text-caption">{dialog.rightsLater}</p>
 
 <style>
   p {
     margin: 0;
     overflow-wrap: anywhere;
-  }
-
-  .ready {
-    color: var(--color-success);
   }
 
   .note {
@@ -82,7 +79,7 @@
 
   .example {
     margin-top: var(--space-8);
-    padding: var(--space-12) var(--space-16);
+    padding: var(--space-8) var(--space-12);
     background: var(--color-accent-fill);
   }
 

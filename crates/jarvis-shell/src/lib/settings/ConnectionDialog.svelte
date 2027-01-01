@@ -105,6 +105,8 @@
   /** The failure kept on screen while its program is removed. */
   let held = $state.raw<Following | null>(null);
   let box: HTMLDialogElement | undefined = $state();
+  /** What scrolls between the header and the actions. */
+  let content: HTMLElement | undefined = $state();
   const id = $props.id();
 
   // The connect or reopen under way, which a cancel waits for.
@@ -126,12 +128,14 @@
   const adding = $derived((view.kind === "rights" || view.kind === "local") && working);
   const screen = $derived(`${view.kind} ${refusal === null ? (shown?.kind ?? "") : "refused"}`);
 
-  // Each new screen takes the focus: its field, else its main button. The
-  // wait takes it on the title: a second Enter after « Se connecter » must
+  // Each new screen starts at its top and takes the focus: its field, else its
+  // main button. The wait takes it on the title: a second Enter after « Se connecter » must
   // not press « Annuler ».
   $effect(() => {
     const waiting = screen === "follow waiting";
     void tick().then(() => {
+      // One area scrolls every step: the last one's offset would hide a header.
+      if (content) content.scrollTop = 0;
       // A card that waits keeps the focus it took.
       if (document.activeElement?.closest("[data-approval-card]")) return;
       const next =
@@ -396,15 +400,17 @@
   }
 </script>
 
-<Dialog modal bind:element={box} class="window frame-window" aria-labelledby="{id}-title" onclose={dismiss}>
-  <div class="content">
+<Dialog modal bind:element={box} class="window frame-window bracketed" aria-labelledby="{id}-title" onclose={dismiss}>
+  <div class="head">
     <WindowHeader
       title={dialog.title}
       titleId="{id}-title"
-      eyebrow={texts.connections.dialog.eyebrow}
+      eyebrow={dialog.eyebrow}
       close={{ label: dialog.close, onclick: dismiss, disabled: adding }}
     />
     <Trail {step} />
+  </div>
+  <div class="content" bind:this={content}>
 
     {#if view.kind === "rights"}
       {@const service = view.service}
@@ -530,18 +536,50 @@
 {/snippet}
 
 <style>
-  /* The frame stays still: what it holds scrolls inside it. */
+  /* One size for every step, so neither the title nor the actions move:
+     what a step holds scrolls between them. */
   :global(dialog.window) {
     width: min(var(--size-dialog), calc(100vw - 2 * var(--space-24)));
-    max-height: calc(100vh - 2 * var(--space-24));
+    height: min(var(--size-dialog-height), calc(100vh - 2 * var(--space-24)));
   }
 
+  .head,
   .content {
     display: flex;
     flex-direction: column;
     gap: var(--space-16);
+    padding: var(--space-24) var(--space-24) 0;
+  }
+
+  /* The foot is the actions' padding: they stay at the bottom while a step
+     scrolls, and a focused field stops above them. */
+  .content {
+    --foot-room: calc(var(--target-compact) + var(--space-48));
+    flex: 1;
     min-height: 0;
     overflow: auto;
-    padding: var(--space-24);
+    padding-top: var(--space-16);
+    scroll-padding-bottom: var(--foot-room);
+  }
+
+  /* The actions are always in view: that room must not apply to them, or
+     focusing one scrolls the step past its header. */
+  .content > :global(.foot > *) {
+    scroll-margin-bottom: calc(-1 * var(--foot-room));
+  }
+
+  /* A step with no actions yet keeps the same foot. */
+  .content::after {
+    content: "";
+    flex: none;
+    height: var(--space-8);
+  }
+
+  .content:has(> :global(.foot))::after {
+    display: none;
+  }
+
+  .content > :global(*) {
+    flex-shrink: 0;
   }
 </style>

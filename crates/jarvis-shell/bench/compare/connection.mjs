@@ -1,41 +1,36 @@
 import { pair } from "../compare-rules.mjs";
 
-const RECT = ["left", "top", "width", "height"];
-const TEXT = ["font-size", "font-weight", "color"];
-const CARD = "#card-settings:not([hidden])";
+// The mockup draws no window that adds a connection, and its approval card is
+// `card.mjs`'s: this window is measured against the style of the mockup's
+// windows, on « Mes notes ».
+const WINDOW = "#panel";
 const DIALOG = "dialog.window";
-
-const PAIRS = [
-  pair("connection.box", CARD, DIALOG, [...RECT, "background-color"]),
-  pair("connection.title", `${CARD} .title`, `${DIALOG} h2`, [...RECT, ...TEXT]),
-  pair(
-    "connection.value",
-    `${CARD} .value`,
-    `${DIALOG} input[role='combobox'], ${DIALOG} input`,
-    [...RECT, "font-size", "color", "background-color"],
-  ),
-  pair(
-    "connection.primary",
-    `${CARD} .acts .btn[data-kind='primary']`,
-    `${DIALOG} .content > div:last-child .button:first-child`,
-    [...RECT, ...TEXT],
-  ),
-  pair(
-    "connection.secondary",
-    `${CARD} .acts .btn:not([data-kind='primary'])`,
-    `${DIALOG} .content > div:last-child .button:last-child`,
-    [...RECT, ...TEXT],
-  ),
-];
+const TEXT = ["font-size", "font-weight", "color"];
 
 export default {
   name: "connection",
   states: [
     {
       name: "settings-connect",
-      mockup: "settings-connect",
-      demo: null,
-      pairs: PAIRS,
+      mockup: "fn-notes",
+      demo: { demo: "settings_connection", t: 2000 },
+      pairs: [
+        pair("connection.box", WINDOW, DIALOG, ["background-color"]),
+        pair("connection.title", `${WINDOW} header h2`, `${DIALOG} h2`, TEXT),
+        pair("connection.eyebrow", `${WINDOW} header .eyebrow`, `${DIALOG} header .eyebrow`, TEXT),
+        pair("connection.value", `${WINDOW} #n-q`, `${DIALOG} input`, ["height", "font-size", "color", "background-color"]),
+      ],
+    },
+    {
+      name: "settings-connect-rights",
+      mockup: "fn-notes",
+      demo: { demo: "settings_connection_rights", t: 2000 },
+      pairs: [
+        pair("connection.primary", `${WINDOW} .btn[data-kind='primary']`, `${DIALOG} .foot .button.primary`, [
+          "height",
+          ...TEXT,
+        ]),
+      ],
     },
   ],
 };

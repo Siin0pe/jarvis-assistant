@@ -275,6 +275,7 @@
   --size-popup-main: 3fr;
   --size-popup-aside: 2fr;
   --size-dialog: 520px;
+  --size-dialog-height: calc(640 * var(--p));
   --size-question: 360px;
   --size-question-margin: 192px;
   --size-question-top: calc(120 * var(--p));
@@ -308,7 +309,6 @@
   --duration-fade: 0.6s;
   --duration-enter: 0.4s;
   --duration-caret: 1s;
-  --duration-turn: 1s;
   --duration-beat: 1.6s;
   --duration-shine: 1.8s;
 

@@ -8,6 +8,7 @@
   import TextField from "../../ui/TextField.svelte";
   import { NAME_MAX, type Service } from "../connections";
   import Actions from "./Actions.svelte";
+  import { reveal } from "./reveal";
   import Message from "../../ui/Message.svelte";
   import Facts from "./Facts.svelte";
   import { factsOf, foundHeader, knownHeader } from "./server";
@@ -80,7 +81,7 @@
 {/if}
 <Facts {...factsOf(service, name)} />
 {#if problem !== null}
-  <Message boxed tone="error" role="alert">{problem}</Message>
+  <div use:reveal={problem}><Message boxed tone="error" role="alert">{problem}</Message></div>
 {/if}
 <Actions>
   <Button variant="primary" aria-disabled={blocked} onclick={() => !blocked && onconnect()}>
@@ -100,15 +101,14 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(var(--size-right-min), 1fr));
     gap: var(--space-16);
-    padding: var(--space-12) 0;
-    border-block: var(--stroke-hairline) solid var(--color-line-faint);
+    padding-bottom: var(--space-12);
+    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
     color: var(--color-text-soft);
   }
 
   h3 {
     margin-bottom: var(--space-4);
-    font-family: var(--font-condensed);
-    color: var(--color-accent);
+    color: var(--color-text);
   }
 
   ul {

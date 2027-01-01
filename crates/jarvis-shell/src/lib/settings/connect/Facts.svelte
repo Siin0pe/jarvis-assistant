@@ -1,6 +1,7 @@
 <script lang="ts">
   // What is known of a server before it is added.
   import { texts } from "../../texts";
+  import Row from "../../ui/Row.svelte";
 
   let {
     url,
@@ -18,39 +19,39 @@
   const dialog = texts.connections.dialog;
 </script>
 
-<dl class="text-caption">
-  <dt>{texts.connections.address}</dt>
-  <dd>{url}</dd>
+{#snippet fact(label: string, value: string)}
+  {#snippet shown()}<span class="value">{value}</span>{/snippet}
+  <Row as="li" title={label} actions={shown} />
+{/snippet}
+
+<ul class="text-caption">
+  {@render fact(texts.connections.address, url)}
   {#if foundIn !== null}
-    <dt>{dialog.foundIn}</dt>
-    <dd>{foundIn}</dd>
+    {@render fact(dialog.foundIn, foundIn)}
   {/if}
-  <dt>{dialog.signIn}</dt>
-  <dd>{account}</dd>
+  {@render fact(dialog.signIn, account)}
   {#if scopes !== null}
-    <dt>{dialog.scopes}</dt>
-    <dd>{scopes}</dd>
+    {@render fact(dialog.scopes, scopes)}
   {/if}
-</dl>
+</ul>
 
 <style>
-  dl,
-  dd {
+  ul {
     margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
-  dl {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--space-8) var(--space-16);
-  }
-
-  dt {
+  ul > :global(.row) {
+    padding-block: var(--space-8);
+    font-size: inherit;
     color: var(--color-text-muted);
   }
 
-  dd {
+  .value {
+    min-width: 0;
     color: var(--color-text-soft);
+    text-align: right;
     overflow-wrap: anywhere;
   }
 </style>
