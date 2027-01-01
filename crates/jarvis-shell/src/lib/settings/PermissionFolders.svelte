@@ -37,6 +37,7 @@
 
   let { settings, dataFolder, busy, onforbid, onallow, ondeletion, refused }: Props = $props();
 
+  const fieldId = $props.id();
   let typed = $state("");
   let forbiddenList: HTMLElement | undefined = $state();
   const folder = $derived(typed.trim());
@@ -94,9 +95,10 @@
       </ul>
     {/if}
     <form class="add" onsubmit={forbid}>
+      <!-- The label has its own line: the button sits level with the field. -->
+      <label class="hud-field-label" for={fieldId}>{texts.permissions.forbiddenField}</label>
       <TextField
-        label={texts.permissions.forbiddenField}
-        showLabel
+        id={fieldId}
         placeholder={texts.permissions.forbiddenPlaceholder}
         bind:value={typed}
         error={problem ?? undefined}
@@ -129,9 +131,14 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: var(--space-16);
-    align-items: center;
+    align-items: start;
     padding: var(--space-12) 0;
     border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
+  }
+
+  .add label {
+    grid-column: 1 / -1;
+    margin-bottom: var(--space-4);
   }
 
   .add :global(.refusal) {
