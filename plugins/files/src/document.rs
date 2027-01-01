@@ -290,11 +290,12 @@ fn sheet(
             break;
         };
         let value = values.next_if(|(place, _)| *place == at);
-        let value = value.map_or_default(|(_, value)| cell_text(value));
         let formula = formulas.next_if(|(place, _)| *place == at);
+        // An empty text is a result: only a value the file does not hold is
+        // missing.
         let cell = match formula {
-            Some((_, formula)) if old_results || value.is_empty() => not_computed(formula),
-            _ => value,
+            Some((_, formula)) if old_results || value.is_none() => not_computed(formula),
+            _ => value.map_or_default(|(_, value)| cell_text(value)),
         };
         if cell.is_empty() {
             continue;
