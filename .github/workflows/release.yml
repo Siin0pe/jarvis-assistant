@@ -226,7 +226,7 @@ jobs:
           # account.
           JARVIS_GOOGLE_CLIENT_ID: ${{ secrets.JARVIS_GOOGLE_CLIENT_ID }}
           JARVIS_GOOGLE_CLIENT_SECRET: ${{ secrets.JARVIS_GOOGLE_CLIENT_SECRET }}
-          JARVIS_OFFICIAL_OAUTH_CLIENTS: '[{"clientId":"${{ secrets.JARVIS_GOOGLE_CLIENT_ID }}","clientSecret":"${{ secrets.JARVIS_GOOGLE_CLIENT_SECRET }}","tokenUrl":"https://oauth2.googleapis.com/token"}]}'
+          JARVIS_OFFICIAL_OAUTH_CLIENTS: '[{"clientId":"${{ secrets.JARVIS_GOOGLE_CLIENT_ID }}","clientSecret":"${{ secrets.JARVIS_GOOGLE_CLIENT_SECRET }}","tokenUrl":"https://oauth2.googleapis.com/token"}]'
         run: npm run tauri build -- --bundles "${{ matrix.bundle }}" --config "$UPDATER_CONFIG"
 
       # What was built, not the configuration: the installer is listed before
