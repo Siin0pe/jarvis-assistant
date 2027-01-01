@@ -3,7 +3,7 @@
 // for a card, a message or a window, so nothing covers anything.
 
 import { unit } from "../design/scale";
-import { fit, type Point, type Size, WINDOW_SIZE } from "../function-window/place";
+import { fit, type Point, type Size } from "../function-window/place";
 import type { FunctionBar } from "../protocol/FunctionBar";
 import { SIZE } from "./core/paint";
 import { type Link, linkLine } from "./links";
@@ -171,7 +171,7 @@ export function places(around: Around): Places {
 
   const windowTop = windowLeft ? leftTop : underNotices;
   const sizeFrom = (top: number): Size =>
-    fit({ width, height }, { width: windowWidth, height: Math.min(WINDOW_SIZE.height, height - foot - top) });
+    fit({ width, height }, { width: windowWidth, height: height - foot - top });
   const windowSize = sizeFrom(windowTop);
   const talkWidth = Math.max(0, Math.min(840 * u, 2 * ((big ? highest : width - side) - x), 2 * (x - lowest)));
 

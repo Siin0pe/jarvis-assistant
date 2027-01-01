@@ -14,7 +14,20 @@
   import type { EventEnvelope } from "../protocol/EventEnvelope";
   import type { PluginInfo } from "../protocol/PluginInfo";
   import { texts } from "../texts";
-  import { isReady, lookOf, PAGE_ORIGIN, pageUrl, placeOf, themeOf, WINDOW_API, WindowHost, type Place, type ToPage } from "./host";
+  import {
+    heightOf,
+    isClose,
+    isReady,
+    lookOf,
+    PAGE_ORIGIN,
+    pageUrl,
+    placeOf,
+    themeOf,
+    WINDOW_API,
+    WindowHost,
+    type Place,
+    type ToPage,
+  } from "./host";
 
   let {
     plugin,
@@ -24,6 +37,8 @@
     appearance,
     page = (plugin: PluginInfo) => pageUrl(plugin, currentKeySystem()),
     onopen = () => {},
+    onheight = () => {},
+    onclose = () => {},
   }: {
     plugin: PluginInfo;
     send: Send;
@@ -36,6 +51,10 @@
     page?: (plugin: PluginInfo) => string | null;
     /** The page asks for a place of the HUD (`open`). */
     onopen?: (place: Place) => void;
+    /** The page says how high its content is. */
+    onheight?: (height: number) => void;
+    /** Escape was pressed in the page. */
+    onclose?: () => void;
   } = $props();
 
   let frame: HTMLIFrameElement | undefined = $state();
@@ -67,11 +86,21 @@
       ready = true;
       return;
     }
+    const height = heightOf(event.data);
+    if (height !== null) {
+      onheight(height);
+      return;
+    }
+    // Only while the frame has the focus, which a click in the page gives
+    // it: a page never moves the HUD nor closes its window on its own.
+    const focused = document.activeElement === frame;
+    if (isClose(event.data)) {
+      if (focused) onclose();
+      return;
+    }
     const place = placeOf(event.data);
     if (place === null) void host.onPage(event.data);
-    // Only while the frame has the focus, which a click in the page gives
-    // it: a page never moves the HUD on its own.
-    else if (document.activeElement === frame) onopen(place);
+    else if (focused) onopen(place);
   }
 
   const stop = untrack(() => listen((envelope) => host.onEvent(envelope)));

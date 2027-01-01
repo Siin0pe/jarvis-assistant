@@ -1,8 +1,10 @@
 // The page's side of a function window's contract with Jarvis (ADR-0237):
 // call one of its plugin's tools and get one result, cancel a call, hear
 // Jarvis's language and take its look, hear when the plugin's data may
-// have changed, and open a place of the HUD on the user's click. The HUD is
-// the parent window, the only one the page speaks to.
+// have changed, and open a place of the HUD on the user's click. It also
+// tells the HUD its content's height, which the window follows, and asks it
+// to close on Escape. The HUD is the parent window, the only one the page
+// speaks to.
 //
 // This is the one source; `.github/scripts/plugins-bundle/window-script.mjs`
 // copies it into each plugin's window folder, where git ignores the copy.
@@ -29,7 +31,9 @@ export const API = 1;
  * Connects `doc` to Jarvis through `port`: at load and at each change of
  * language or theme, `doc` takes Jarvis's look, `onhello` runs, and the HUD
  * hears `ready`, which shows the page's frame; `onchanged` runs when the
- * plugin's data may have changed.
+ * plugin's data may have changed. From the first `hello`, the HUD hears the
+ * content's height at each change, and `close` on an Escape the page left
+ * alone.
  * @param {Port} port
  * @param {Document} doc
  * @param {{ onhello: (hello: Hello) => void, onchanged: () => void }} handlers
@@ -39,12 +43,27 @@ export function connect(port, doc, { onhello, onchanged }) {
   let next = 1;
   /** @type {Map<number, (result: CallResult) => void>} */
   const waiting = new Map();
+  let watched = false;
+  // The root is as high as its content, whatever the frame's height.
+  const watchHeight = () => {
+    const Observer = doc.defaultView?.ResizeObserver;
+    if (watched || Observer === undefined) return;
+    watched = true;
+    new Observer(() => {
+      port.post({ type: "height", height: Math.ceil(doc.documentElement.getBoundingClientRect().height) });
+    }).observe(doc.documentElement);
+  };
+  // The HUD hears no key of the frame.
+  doc.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing) port.post({ type: "close" });
+  });
   port.listen((data) => {
     if (typeof data !== "object" || data === null) return;
     if (data.type === "hello") {
       takeLook(doc, data);
       onhello(data);
       port.post({ type: "ready" });
+      watchHeight();
     }
     else if (data.type === "theme") takeLook(doc, data);
     else if (data.type === "changed") onchanged();
