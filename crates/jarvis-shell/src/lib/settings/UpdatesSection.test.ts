@@ -184,6 +184,26 @@ describe("UpdatesSection", () => {
     expect(sent.filter((c) => c.type === "settings.get")).toHaveLength(2);
   });
 
+  it("sends the automatic check once while it is on its way", async () => {
+    const sent: Command[] = [];
+    const send: Send = (command) => {
+      sent.push(command);
+      if (command.type === "settings.get") return Promise.resolve({ status: "settings", settings: SETTINGS });
+      return new Promise(() => {});
+    };
+    const root = render(UpdatesSection, { hud: hud().state, send });
+    await settle();
+
+    const box = find<HTMLInputElement>(root, "input[type=checkbox]");
+    box.click();
+    await settle();
+    box.click();
+    await settle();
+
+    expect(sent.filter((c) => c.type === "settings.update")).toHaveLength(1);
+    expect(box.getAttribute("aria-disabled")).toBe("true");
+  });
+
   it("puts the switch back and says why when the settings are refused", async () => {
     const store = hud({ phase: "up_to_date", checkedAtMs: null });
     store.state.settings = SETTINGS;

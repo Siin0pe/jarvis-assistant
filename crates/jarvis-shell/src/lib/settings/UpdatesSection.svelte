@@ -42,6 +42,8 @@
   let commandError = $state<Sentence | null>(null);
   let pendingCheck = $state(false);
   let pendingInstall = $state(false);
+  /** The automatic check is on its way: a second press would be sent at the old revision. */
+  let pendingAutoCheck = $state(false);
 
   const update = $derived(hud.update);
   const version = $derived(hud.version);
@@ -131,7 +133,8 @@
 
   async function setAutoCheck(on: boolean): Promise<void> {
     const base = core;
-    if (base === null) return;
+    if (base === null || pendingAutoCheck) return;
+    pendingAutoCheck = true;
     refusal = null;
     let text: Sentence | null;
     try {
@@ -145,11 +148,12 @@
       asked = { autoUpdateCheck: on, revision: base.revision };
       // The revision went up: read it again, so the next change is sent at
       // the revision the core now holds.
-      void loadSettings();
-      return;
+      await loadSettings();
+    } else {
+      asked = null;
+      refusal = text;
     }
-    asked = null;
-    refusal = text;
+    pendingAutoCheck = false;
   }
 
   async function checkNow(): Promise<void> {
@@ -261,7 +265,7 @@
     {:else}
       <Row title={texts.updates.autoCheck} status={refusal?.() ?? null} problem>
         {#snippet control(id, helpId)}
-          <CoreSwitch {id} aria-describedby={helpId} checked={autoCheck} onchange={(on) => void setAutoCheck(on)} />
+          <CoreSwitch {id} aria-describedby={helpId} checked={autoCheck} pending={pendingAutoCheck} onchange={(on) => void setAutoCheck(on)} />
         {/snippet}
       </Row>
     {/if}
@@ -281,6 +285,10 @@
 <style>
   h2 {
     margin: 0;
+  }
+
+  :global(.check .track) {
+    margin-top: var(--space-8);
   }
 
   .lead {
