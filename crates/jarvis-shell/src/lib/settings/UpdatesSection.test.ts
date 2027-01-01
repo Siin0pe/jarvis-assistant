@@ -96,7 +96,7 @@ describe("UpdatesSection", () => {
     expect(root.textContent).toContain("84 Mo");
     expect(root.textContent).toContain("Les pièces jointes arrivent");
     expect(root.textContent).toContain("Le modèle ne change pas.");
-    expect(root.querySelector("h3")?.textContent).toContain("Version 0.2.0 prête");
+    expect(find(root, ".check .title").textContent).toBe("Version 0.2.0 prête");
   });
 
   it("sends update.install and waits, its button out of use until the app restarts", async () => {
@@ -184,6 +184,48 @@ describe("UpdatesSection", () => {
     expect(sent.filter((c) => c.type === "settings.get")).toHaveLength(2);
   });
 
+  it("sends the automatic check once while it is on its way", async () => {
+    const sent: Command[] = [];
+    const send: Send = (command) => {
+      sent.push(command);
+      if (command.type === "settings.get") return Promise.resolve({ status: "settings", settings: SETTINGS });
+      return new Promise(() => {});
+    };
+    const root = render(UpdatesSection, { hud: hud().state, send });
+    await settle();
+
+    const box = find<HTMLInputElement>(root, "input[type=checkbox]");
+    box.click();
+    await settle();
+    box.click();
+    await settle();
+
+    expect(sent.filter((c) => c.type === "settings.update")).toHaveLength(1);
+    expect(box.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("waits for the settings read after a conflict before another press", async () => {
+    const sent: Command[] = [];
+    const send: Send = (command) => {
+      sent.push(command);
+      if (command.type !== "settings.get") {
+        return Promise.resolve({ status: "rejected", error: { code: "conflict", current: 2 } });
+      }
+      const reads = sent.filter((c) => c.type === "settings.get").length;
+      return reads === 1 ? Promise.resolve({ status: "settings", settings: SETTINGS }) : new Promise(() => {});
+    };
+    const root = render(UpdatesSection, { hud: hud().state, send });
+    await settle();
+
+    const box = find<HTMLInputElement>(root, "input[type=checkbox]");
+    box.click();
+    await settle();
+    box.click();
+    await settle();
+
+    expect(sent.filter((c) => c.type === "settings.update")).toHaveLength(1);
+  });
+
   it("puts the switch back and says why when the settings are refused", async () => {
     const store = hud({ phase: "up_to_date", checkedAtMs: null });
     store.state.settings = SETTINGS;
@@ -197,7 +239,7 @@ describe("UpdatesSection", () => {
     await settle();
 
     expect(find<HTMLInputElement>(root, "input[type=checkbox]").checked).toBe(true);
-    expect(find(root, ".live[role=status]").textContent).toContain("changé entre-temps");
+    expect(find(root, ".options [role=status]").textContent).toContain("changé entre-temps");
   });
 
   it("says when the settings cannot be read", async () => {

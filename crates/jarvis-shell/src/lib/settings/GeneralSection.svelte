@@ -1,40 +1,40 @@
 <script lang="ts">
-  // « Général »: the language of the HUD and of the answers, the light
-  // theme's switch (`theme.select`), the models folder line
-  // (`modelsFolder.*`), the place of the full screen's bar of functions, the
-  // start with the computer and « Relancer l'accueil ». No other section is
-  // about how Jarvis looks or starts.
+  // « Général »: the language of the HUD and of the answers, the theme, dark
+  // or light (`theme.select`), the models folder line (`modelsFolder.*`), the
+  // start with the computer and « Relancer l'accueil ».
   import type { Send } from "../bridge/send";
   import type { HudState } from "../stores/hud";
   import { texts } from "../texts";
-  import CoreSwitch from "../ui/CoreSwitch.svelte";
   import Row from "../ui/Row.svelte";
+  import Segmented from "../ui/Segmented.svelte";
   import AutostartRow from "./AutostartRow.svelte";
-  import FunctionBarRow from "./FunctionBarRow.svelte";
   import LanguageRow from "./LanguageRow.svelte";
   import ModelsFolderRow from "./ModelsFolderRow.svelte";
   import RestartJourneyRow from "./RestartJourneyRow.svelte";
   import type { ThemeChoice } from "./theme.svelte";
 
   let { hud, send, theme }: { hud: HudState; send: Send; theme: ThemeChoice } = $props();
+
+  const appearances = $derived([
+    { value: "dark" as const, label: texts.theme.dark },
+    { value: "light" as const, label: texts.theme.light },
+  ]);
 </script>
 
 <div class="rows">
   <LanguageRow {hud} {send} />
   <Row title={texts.theme.title} status={theme.problem} problem={theme.problem !== null}>
-    {#snippet control(id, helpId)}
-      <CoreSwitch
-        {id}
-        aria-describedby={helpId}
-        checked={theme.appearance === "light"}
-        disabled={theme.current === null}
-        pending={theme.busy}
-        onchange={(on) => void theme.select(on ? "light" : "dark")}
+    {#snippet actions(titleId)}
+      <Segmented
+        labelledby={titleId}
+        options={appearances}
+        value={theme.current === null ? null : theme.appearance}
+        disabled={theme.current === null || theme.busy}
+        onchoose={(appearance) => void theme.select(appearance)}
       />
     {/snippet}
   </Row>
   <ModelsFolderRow {hud} {send} />
-  <FunctionBarRow {hud} {send} />
   <AutostartRow {send} />
   <RestartJourneyRow {send} />
 </div>

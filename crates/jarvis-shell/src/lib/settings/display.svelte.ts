@@ -1,5 +1,6 @@
-// The choices of « Affichage » (`CoreSettings::display`, ADR-0247): the mode
-// of the main window, its screen, its resolution and its size. One change at
+// The choices of « Affichage » (ADR-0247): `CoreSettings::display` (the mode
+// of the main window, its screen, its resolution, its size), the footer's
+// measurements and the side of the functions' icons. One change at
 // a time, sent whole with `settings.update` at the revision read last, shown
 // until the core reports a newer one; the settings are read again after it,
 // before the next change can go. A refusal leaves what the core holds.
@@ -15,7 +16,12 @@ import type { SelectOption } from "../ui/Select.svelte";
 import { SettingChoice } from "./choice.svelte";
 
 /** A setting of the section: one row each; a line source has its own row. */
-export type DisplayField = keyof DisplaySettings | `home:${PluginId}`;
+export type DisplayField = keyof DisplaySettings | keyof Placement | `home:${PluginId}`;
+
+/** The settings of « Affichage » that `CoreSettings` holds beside `display`. */
+type Placement = Pick<CoreSettings, "functionBar" | "showTelemetry">;
+
+type DisplayChange = Partial<Placement> & { display?: Partial<DisplaySettings> };
 
 /** The value of the choice that follows the system or Jarvis (`null` in the settings). */
 export const FOLLOWS = "";
@@ -28,13 +34,13 @@ export interface Screens {
 
 /** The settings shown and their changes; `followed` reads the core's last `settings.changed`. */
 export class DisplayChoice {
-  readonly #choice: SettingChoice<DisplayField, Partial<DisplaySettings>>;
+  readonly #choice: SettingChoice<DisplayField, DisplayChange>;
 
   constructor(send: Send, followed: () => CoreSettings | null) {
-    this.#choice = new SettingChoice<DisplayField, Partial<DisplaySettings>>(
+    this.#choice = new SettingChoice<DisplayField, DisplayChange>(
       send,
       followed,
-      (shown, change) => ({ ...shown, display: { ...shown.display, ...change } }),
+      (shown, { display, ...placed }) => ({ ...shown, ...placed, display: { ...shown.display, ...display } }),
       texts.display.refused,
     );
   }
@@ -49,7 +55,12 @@ export class DisplayChoice {
     return this.#choice.failed;
   }
 
-  /** The settings to show; `null` until they are known. */
+  /** The core's settings to show; `null` until they are known. */
+  get settings(): CoreSettings | null {
+    return this.#choice.shown;
+  }
+
+  /** The display settings to show; `null` until they are known. */
   get shown(): DisplaySettings | null {
     return this.#choice.shown?.display ?? null;
   }
@@ -71,6 +82,11 @@ export class DisplayChoice {
 
   /** Sends `change`, made on the row of `field`; a change asked meanwhile follows it at the revision it made. */
   choose(field: DisplayField, change: Partial<DisplaySettings>): Promise<void> {
+    return this.#choice.choose(field, { display: change });
+  }
+
+  /** As `choose`, for a setting beside `display`. */
+  place(field: keyof Placement, change: Partial<Placement>): Promise<void> {
     return this.#choice.choose(field, change);
   }
 }

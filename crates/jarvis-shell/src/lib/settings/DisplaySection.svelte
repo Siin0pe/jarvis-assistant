@@ -1,7 +1,8 @@
 <script lang="ts">
   // « Affichage »: how the main window takes the screen, the screen it is
   // on, and its resolution or its size as the mode asks. A change applies at
-  // once. A switch follows for the minimal view, then one for each source of
+  // once. Then the footer's measurements, the side of the functions' icons and
+  // the minimal view, then a switch for each source of
   // the lines under the clock (`plugin.list`, `connection.list`). The screens
   // come from the shell (`display.screens`), read again when the window gets
   // the focus back, as one may have been plugged in; a system that places the
@@ -16,6 +17,7 @@
   import Row from "../ui/Row.svelte";
   import type { SelectOption } from "../ui/Select.svelte";
   import DisplayRow from "./DisplayRow.svelte";
+  import FunctionBarRow from "./FunctionBarRow.svelte";
   import { homeLineSources, withLineShown } from "./home-lines";
   import {
     DisplayChoice,
@@ -142,6 +144,21 @@
   {/if}
   {#if shown !== null}
     <Row
+      title={words.telemetry.title}
+      status={choice.problem?.field === "showTelemetry" ? choice.problem.text : null}
+      problem
+    >
+      {#snippet control(id, helpId)}
+        <CoreSwitch
+          {id}
+          aria-describedby={helpId}
+          checked={choice.settings?.showTelemetry === true}
+          onchange={(on) => void choice.place("showTelemetry", { showTelemetry: on })}
+        />
+      {/snippet}
+    </Row>
+    <FunctionBarRow {choice} />
+    <Row
       title={words.minimalView.title}
       help={words.minimalView.help}
       status={choice.problem?.field === "minimalView" ? choice.problem.text : null}
@@ -157,8 +174,8 @@
       {/snippet}
     </Row>
     <section class="home-lines" aria-labelledby="{titleId}">
-      <h2 class="text-section" id={titleId}>{words.homeLines.title}</h2>
-      <p class="help text-caption">{words.homeLines.help}</p>
+      <h2 class="settings-sec text-body weight-semibold" id={titleId}>{words.homeLines.title}</h2>
+      <p class="help text-body">{words.homeLines.help}</p>
       {#each sources as source (source.id)}
         <Row
           title={source.name}
@@ -194,15 +211,10 @@
   .home-lines {
     display: flex;
     flex-direction: column;
-    margin-top: var(--space-24);
-  }
-
-  .home-lines h2 {
-    margin: 0;
   }
 
   .help {
-    margin: var(--space-4) 0 0;
+    margin: 0;
     color: var(--color-text-muted);
   }
 

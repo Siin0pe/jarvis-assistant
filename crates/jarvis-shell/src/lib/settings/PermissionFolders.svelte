@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  /** The line a change was refused on. */
+  export type RefusedAt = { on: "deletion" } | { on: "add" } | { on: "folder"; folder: string };
+</script>
+
 <script lang="ts">
   // The folders of « Confidentialité » (ADR-0240): whether Jarvis may delete
   // one with what it holds (ADR-0239, where a refused deletion brings the
@@ -9,6 +14,7 @@
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import CoreSwitch from "../ui/CoreSwitch.svelte";
+  import Message from "../ui/Message.svelte";
   import Row from "../ui/Row.svelte";
   import TextField from "../ui/TextField.svelte";
   import { focusAfterRemoval } from "./focus";
@@ -25,10 +31,13 @@
     onallow: (index: number, folder: string) => Promise<boolean>;
     /** The user moved the switch of a filled folder's deletion to `on`. */
     ondeletion: (on: boolean) => void;
+    /** Why the last change was not taken, and its line. */
+    refused: { at: RefusedAt; text: string } | null;
   }
 
-  let { settings, dataFolder, busy, onforbid, onallow, ondeletion }: Props = $props();
+  let { settings, dataFolder, busy, onforbid, onallow, ondeletion, refused }: Props = $props();
 
+  const fieldId = $props.id();
   let typed = $state("");
   let forbiddenList: HTMLElement | undefined = $state();
   const folder = $derived(typed.trim());
@@ -49,25 +58,33 @@
 </script>
 
 <section aria-labelledby="folders-title">
-  <h2 id="folders-title" class="text-section">{texts.permissions.foldersTitle}</h2>
+  <h2 id="folders-title" class="settings-sec text-body weight-semibold">{texts.permissions.foldersTitle}</h2>
 
-  <div class="group">
-    <Row title={texts.permissions.folderDeletion} help={texts.permissions.folderDeletionHelp}>
-      {#snippet control(id, helpId)}
-        <CoreSwitch {id} aria-describedby={helpId} checked={settings.folderDeletion} onchange={ondeletion} />
-      {/snippet}
-    </Row>
-  </div>
+  <Row
+    title={texts.permissions.folderDeletion}
+    help={texts.permissions.folderDeletionHelp}
+    status={refused?.at.on === "deletion" ? refused.text : null}
+    problem
+  >
+    {#snippet control(id, helpId)}
+      <CoreSwitch {id} aria-describedby={helpId} checked={settings.folderDeletion} onchange={ondeletion} />
+    {/snippet}
+  </Row>
 
-  <div class="group" bind:this={forbiddenList}>
-    <h3 class="text-body weight-semibold">{texts.permissions.forbiddenTitle}</h3>
-    <p class="help text-caption">{texts.permissions.forbiddenHelp}</p>
+  <div bind:this={forbiddenList}>
     {#if settings.forbiddenFolders.length === 0}
-      <p class="empty text-caption">{texts.permissions.forbiddenEmpty}</p>
+      <Row title={texts.permissions.forbiddenEmpty} />
     {:else}
       <ul>
         {#each settings.forbiddenFolders as folder, index (`${index}:${folder}`)}
-          <Row as="li" class="path" title={folder}>
+          <Row
+            as="li"
+            class="path"
+            title={folder}
+            help={texts.permissions.forbiddenHelp}
+            status={refused?.at.on === "folder" && refused.at.folder === folder ? refused.text : null}
+            problem
+          >
             {#snippet actions()}
               <Button size="compact" aria-disabled={busy} aria-label={texts.permissions.removeFolder(folder)} onclick={() => void allow(index, folder)}>
                 {texts.permissions.remove}
@@ -78,8 +95,10 @@
       </ul>
     {/if}
     <form class="add" onsubmit={forbid}>
+      <!-- The label has its own line: the button sits level with the field. -->
+      <label class="hud-field-label" for={fieldId}>{texts.permissions.forbiddenField}</label>
       <TextField
-        label={texts.permissions.forbiddenField}
+        id={fieldId}
         placeholder={texts.permissions.forbiddenPlaceholder}
         bind:value={typed}
         error={problem ?? undefined}
@@ -87,52 +106,21 @@
         spellcheck={false}
       />
       <Button type="submit" disabled={!canAdd} aria-disabled={busy}>{texts.permissions.forbiddenAdd}</Button>
+      <Message tone="error" class="refusal" role="status">{refused?.at.on === "add" ? refused.text : ""}</Message>
     </form>
   </div>
 
-  <div class="group">
-    <h3 class="text-body weight-semibold">{texts.permissions.dataTitle}</h3>
-    <p class="help text-caption">{texts.permissions.dataHelp}</p>
-    <ul>
-      <Row as="li" class="path" title={dataFolder} />
-    </ul>
-  </div>
-  <div class="group">
-    <h3 class="text-body weight-semibold">{texts.permissions.protectedTitle}</h3>
-    <p class="help text-caption">{texts.permissions.protectedHelp}</p>
-    {#if settings.protectedFolders.length === 0}
-      <p class="empty text-caption">{texts.permissions.protectedEmpty}</p>
+  <ul>
+    <Row as="li" class="path" title={dataFolder} help={texts.permissions.dataHelp} />
+    {#each settings.protectedFolders as folder, index (`${index}:${folder}`)}
+      <Row as="li" class="path" title={folder} help={texts.permissions.protectedHelp} />
     {:else}
-      <ul>
-        {#each settings.protectedFolders as folder, index (`${index}:${folder}`)}
-          <Row as="li" class="path" title={folder} />
-        {/each}
-      </ul>
-    {/if}
-  </div>
-
+      <Row as="li" title={texts.permissions.protectedEmpty} />
+    {/each}
+  </ul>
 </section>
 
 <style>
-  h2,
-  h3 {
-    margin: 0;
-  }
-
-  h2 + .group {
-    margin-top: var(--space-12);
-  }
-
-  .group + .group {
-    margin-top: var(--space-24);
-  }
-
-  .help,
-  .empty {
-    margin: var(--space-4) 0 var(--space-8);
-    color: var(--color-text-muted);
-  }
-
   ul {
     list-style: none;
     margin: 0;
@@ -142,8 +130,19 @@
   .add {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-8);
+    column-gap: var(--space-16);
     align-items: start;
-    margin-top: var(--space-12);
+    padding: var(--space-12) 0;
+    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
+  }
+
+  .add label {
+    grid-column: 1 / -1;
+    margin-bottom: var(--space-4);
+  }
+
+  .add :global(.refusal) {
+    grid-column: 1 / -1;
+    margin: 0;
   }
 </style>

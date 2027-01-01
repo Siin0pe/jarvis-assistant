@@ -89,6 +89,11 @@
 </Frame>
 
 <style>
+  /* A group's title inside a section, as the mockup spaces it. */
+  :global(.settings-sec) {
+    margin: var(--space-24) 0 var(--space-8);
+  }
+
   /* The mockup's two columns: the model, then the voice; the listening, then the memory. */
   .columns {
     display: grid;

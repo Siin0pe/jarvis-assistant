@@ -770,7 +770,7 @@ export default [
   ),
   {
     name: "settings-general",
-    title: "Réglages · Général, le thème, la barre des fonctions, le démarrage et « Relancer l'accueil » (?demo=settings_theme)",
+    title: "Réglages · Général, la langue, le thème, le démarrage et « Relancer l'accueil » (?demo=settings_theme)",
     demo: "settings_theme",
     t: 0,
     tickets: ["JAR-154", "JAR-269", "JAR-351", "JAR-368"],
@@ -844,9 +844,9 @@ export default [
   },
   {
     // `theme.changed` turns the light theme on at 1 s and off at 4 s: the
-    // whole window changes its colors, the switch follows.
+    // whole window changes its colors, the theme's choice follows.
     name: "settings-theme",
-    title: "Réglages · Thème clair allumé puis éteint (?demo=settings_theme)",
+    title: "Réglages · Thème clair puis sombre, le choix du thème suit (?demo=settings_theme)",
     demo: "settings_theme",
     t: 2000,
     animation: { fromMs: 500, durationMs: 4000, fps: 15 },

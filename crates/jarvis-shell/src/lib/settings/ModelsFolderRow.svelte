@@ -223,9 +223,8 @@ void check(null);
   {:else if readFailed}
     <Message tone="error" class="folder-line" role="alert">{texts.modelsFolder.loadFailed}</Message>
   {:else if info !== null}
-    <p class="line path text-caption">{info.folder}</p>
     <p class="line text-caption">
-      {texts.modelsFolder.size(
+      {info.folder}. {texts.modelsFolder.size(
         volumeText(info.sizeBytes),
         info.freeBytes === null ? null : volumeText(info.freeBytes),
       )}
@@ -299,17 +298,12 @@ void check(null);
 
 <style>
   .line {
-    margin: var(--space-4) 0 0;
+    margin: 0;
     color: var(--color-text-muted);
   }
 
-  .line:empty {
-    margin: 0;
-  }
-
-  /* The folder is what the row shows, not a note under it. */
-  .path {
-    color: inherit;
+  .line ~ .line {
+    margin-top: var(--space-4);
   }
 
   :global(.folder-line) {
