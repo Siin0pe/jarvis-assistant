@@ -13,9 +13,9 @@ use jarvis_core::{
     ToolRegistry, Verdict,
 };
 use jarvis_protocol::{
-    CallCard, CallObject, CallRefusal, CardDetail, CatalogueId, Lang, MailUse, McpSession,
-    ObjectKind, ObjectTool, PermissionSettings, PluginId, Prepared, ProcessExit, ToolAsk, ToolCall,
-    ToolCallId, ToolContent, ToolEffect, ToolOutcome, ToolPolicy, ToolResult, ToolSpec, TurnId,
+    CallCard, CallObject, CallRefusal, CardDetail, CatalogueId, Lang, McpSession, ObjectKind,
+    ObjectTool, PermissionSettings, PluginId, Prepared, ProcessExit, ToolAsk, ToolCall, ToolCallId,
+    ToolContent, ToolEffect, ToolOutcome, ToolPolicy, ToolResult, ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
 use serde_json::{Value, json};
@@ -275,19 +275,6 @@ pub(crate) fn policy(tool: &str) -> ToolPolicy {
         online
     };
     let effect = declared.map_or(fallback, |declared| declared.effect);
-    let mail = if ["send", "reply", "forward"]
-        .iter()
-        .any(|word| lower.contains(word))
-    {
-        Some(MailUse::Sends)
-    } else if ["create_draft", "update_draft"]
-        .iter()
-        .any(|word| lower.contains(word))
-    {
-        Some(MailUse::Drafts)
-    } else {
-        None
-    };
     ToolPolicy {
         ids: Vec::new(),
         name: tool.to_owned(),
@@ -301,7 +288,6 @@ pub(crate) fn policy(tool: &str) -> ToolPolicy {
         always_allow_by: None,
         content_by: None,
         untrusted_output: true,
-        mail,
         opens: Vec::new(),
         slow: None,
         receipt: None,

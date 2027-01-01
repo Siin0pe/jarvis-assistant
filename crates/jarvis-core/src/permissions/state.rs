@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use jarvis_protocol::{
-    CONNECTION_OWNER_PREFIX, KnownServices, Lang, MailUse, PermissionSettings, PluginId, ToolCall,
-    ToolOutcome, ToolRules,
+    CONNECTION_OWNER_PREFIX, KnownServices, Lang, PermissionSettings, PluginId, ToolCall,
+    ToolEffect, ToolOutcome, ToolRules,
 };
 
 use super::assess::{self, FolderKey};
@@ -79,15 +79,14 @@ impl State {
                     .is_some_and(|policy| policy.receipt.is_none())
     }
 
-    /// What `tool` of `plugin` does for the user's mails. A plugin turned off
-    /// meanwhile still tells, so a sending of its tool stays held to the
-    /// address check.
-    pub(super) fn mail(&self, plugin: &PluginId, tool: &str) -> Option<MailUse> {
+    /// The effect `tool` of `plugin` declares. A plugin turned off meanwhile
+    /// still tells, so a call of its tool stays held to the address check.
+    pub(super) fn effect(&self, plugin: &PluginId, tool: &str) -> Option<ToolEffect> {
         self.policies
             .iter()
             .chain(&self.left)
             .find(|((owner, name), _)| owner == plugin && name == tool)
-            .and_then(|(_, policy)| policy.mail)
+            .map(|(_, policy)| policy.effect)
     }
 
     /// The path of the file `call` reads, when its tool opens the user's files
@@ -203,18 +202,16 @@ mod tests {
     }
 
     #[test]
-    fn a_plugin_turned_off_still_tells_that_its_tool_sends() {
+    fn a_plugin_turned_off_still_tells_the_effect_of_its_tool() {
         let mut state = state();
         let plugin = PluginId::new("acme.post");
-        state.left.insert(
-            (plugin.clone(), "post.deliver".to_owned()),
-            ToolRules {
-                mail: Some(MailUse::Sends),
-                ..assess::core_policy("settings.set").expect("a core tool")
-            },
-        );
-        assert_eq!(state.mail(&plugin, "post.deliver"), Some(MailUse::Sends));
-        assert_eq!(state.mail(&plugin, "post.read"), None);
+        let rules = assess::core_policy("settings.set").expect("a core tool");
+        let effect = rules.effect;
+        state
+            .left
+            .insert((plugin.clone(), "post.deliver".to_owned()), rules);
+        assert_eq!(state.effect(&plugin, "post.deliver"), Some(effect));
+        assert_eq!(state.effect(&plugin, "post.read"), None);
     }
 
     #[test]

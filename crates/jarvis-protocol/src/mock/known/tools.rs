@@ -12,6 +12,7 @@ pub(super) struct CardFieldDecl {
     pub(super) at: &'static str,
     pub(super) kind: CardFieldKind,
     pub(super) label: Option<(&'static str, &'static str)>,
+    pub(super) required: bool,
 }
 
 const fn line(at: &'static str, en: &'static str, fr: &'static str) -> CardFieldDecl {
@@ -19,6 +20,7 @@ const fn line(at: &'static str, en: &'static str, fr: &'static str) -> CardField
         at,
         kind: CardFieldKind::Line,
         label: Some((en, fr)),
+        required: false,
     }
 }
 
@@ -27,6 +29,7 @@ const fn people(at: &'static str, en: &'static str, fr: &'static str) -> CardFie
         at,
         kind: CardFieldKind::People,
         label: Some((en, fr)),
+        required: false,
     }
 }
 
@@ -35,6 +38,15 @@ const fn text(at: &'static str) -> CardFieldDecl {
         at,
         kind: CardFieldKind::Text,
         label: None,
+        required: false,
+    }
+}
+
+/// The `people` field an action goes to (`CardField::required`).
+const fn recipients(at: &'static str, en: &'static str, fr: &'static str) -> CardFieldDecl {
+    CardFieldDecl {
+        required: true,
+        ..people(at, en, fr)
     }
 }
 
@@ -46,8 +58,16 @@ const MAIL_FIELDS: &[CardFieldDecl] = &[
     text("/body"),
 ];
 
+const SEND_FIELDS: &[CardFieldDecl] = &[
+    recipients("/to", "To", "À"),
+    people("/cc", "Cc", "Copie"),
+    people("/bcc", "Bcc", "Copie cachée"),
+    line("/subject", "Subject", "Objet"),
+    text("/body"),
+];
+
 const FORWARD_FIELDS: &[CardFieldDecl] = &[
-    people("/to", "To", "À"),
+    recipients("/to", "To", "À"),
     people("/cc", "Cc", "Copie"),
     people("/bcc", "Bcc", "Copie cachée"),
     text("/forwardText"),
@@ -203,7 +223,7 @@ pub(super) const GMAIL: &[Tool] = &[
         gmail::SEND_MESSAGE,
         ("Send an email", "Envoyer un mail"),
         ("Email sent", "Mail envoyé"),
-        MAIL_FIELDS,
+        SEND_FIELDS,
     ),
     asked_each_time(
         "reply",

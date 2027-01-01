@@ -10,17 +10,6 @@ use jarvis_protocol::{
 use jarvis_protocol::{ToolOutcome, link_line};
 use serde_json::{Map, Value};
 
-use super::ports::PlanGate;
-
-use crate::mail_plugin;
-
-/// Whether a mail plugin gives one of the tools of `owners` (tool name →
-/// plugin), as `gate` knows them.
-pub(crate) fn serves_mail(owners: &HashMap<String, PluginId>, gate: &dyn PlanGate) -> bool {
-    let tools = owners.iter().map(|(tool, owner)| (owner, tool.as_str()));
-    mail_plugin::serves(tools, |owner, tool| gate.mail(owner, tool))
-}
-
 /// Reads the model's tool calls during one turn, giving each a unique id.
 #[derive(Debug)]
 pub(crate) struct CallReader<'a> {
@@ -43,11 +32,6 @@ impl<'a> CallReader<'a> {
     /// registers a new plugin's tools) while keeping call numbering monotonic.
     pub(crate) fn set_owners(&mut self, owners: HashMap<String, PluginId>) {
         self.owners = owners;
-    }
-
-    /// Whether a mail plugin gives one of the turn's tools.
-    pub(crate) fn serves_mail(&self, gate: &dyn PlanGate) -> bool {
-        serves_mail(&self.owners, gate)
     }
 
     /// Turns one of the model's calls into a protocol call, or says what is

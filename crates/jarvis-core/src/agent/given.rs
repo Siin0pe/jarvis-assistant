@@ -61,11 +61,12 @@ type Calls = Vec<(String, ToolCall)>;
 
 /// Splits `calls` into those that may run and the answers to those that hold
 /// an address made up, or the model's own markup, as far as `messages` tell,
-/// or a search after text from outside (`untrusted`). `sends` tells a plugin's
-/// tool that sends a mail; `card` gives the fields its approval card declares.
+/// or a search after text from outside (`untrusted`). `goes_out` tells a
+/// plugin's tool that changes something off the computer; `card` gives the
+/// fields its approval card declares.
 pub(super) fn split_with(
     calls: Calls,
-    sends: &dyn Fn(&ToolCall) -> bool,
+    goes_out: &dyn Fn(&ToolCall) -> bool,
     card: &dyn Fn(&ToolCall) -> Vec<CardField>,
     messages: &[ChatMessage],
     found: &[ConnectionCard],
@@ -75,7 +76,7 @@ pub(super) fn split_with(
     let mut refused = Vec::new();
     for (call_id, call) in calls {
         let fields = card(&call);
-        match refusal(&call, sends(&call), &fields, messages, found, untrusted) {
+        match refusal(&call, goes_out(&call), &fields, messages, found, untrusted) {
             None => run.push((call_id, call)),
             Some(text) => refused.push(ChatMessage::Tool {
                 call_id,
@@ -90,18 +91,18 @@ pub(super) fn split_with(
 #[cfg(test)]
 pub(super) fn split(
     calls: Calls,
-    sends: &dyn Fn(&ToolCall) -> bool,
+    goes_out: &dyn Fn(&ToolCall) -> bool,
     messages: &[ChatMessage],
     found: &[ConnectionCard],
     untrusted: bool,
 ) -> (Calls, Vec<ChatMessage>) {
-    split_with(calls, sends, &|_| Vec::new(), messages, found, untrusted)
+    split_with(calls, goes_out, &|_| Vec::new(), messages, found, untrusted)
 }
 
 /// Why `call` may not run, for the model to read, if it holds what nobody gave.
 fn refusal(
     call: &ToolCall,
-    sends: bool,
+    goes_out: bool,
     card: &[CardField],
     messages: &[ChatMessage],
     found: &[ConnectionCard],
@@ -112,7 +113,7 @@ fn refusal(
     }
     if adds_a_made_up_host(call, messages, found) {
         Some(NOT_GIVEN)
-    } else if let Some(refused) = people::refusal(call, sends, card, messages) {
+    } else if let Some(refused) = people::refusal(call, goes_out, card, messages) {
         Some(match refused {
             people::NotGiven::NobodyGave => NOBODY_GAVE,
             people::NotGiven::UnreadablePeople => UNREADABLE_PEOPLE,

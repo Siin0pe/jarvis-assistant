@@ -69,7 +69,6 @@ fn cancel() -> ToolRules {
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
-        mail: None,
         opens: None,
         card: Vec::new(),
     }
@@ -300,7 +299,6 @@ fn a_connection_never_shows_its_tools_name() {
             effect: ONLINE,
             receipt: words.map(|fr| Localized::en_fr("Done", fr)),
             label: None,
-            mail: None,
             ..cancel()
         };
         let mut online = call(&format!("{CONNECTION_OWNER_PREFIX}mail"), tool);
@@ -363,12 +361,12 @@ fn a_mail_sent_says_to_whom_with_its_copies() {
         (
             Failed,
             Lang::Fr,
-            "Envoyer un mail à Paul <paul@example.com>, Léa <lea@example.com>",
+            "Envoyer un mail avec la fonction Mail à Paul <paul@example.com>, Léa <lea@example.com>",
         ),
         (
             Refused,
             Lang::En,
-            "Send an email to Paul <paul@example.com>, Léa <lea@example.com>",
+            "Send an email with Mail to Paul <paul@example.com>, Léa <lea@example.com>",
         ),
     ] {
         assert_eq!(
@@ -389,7 +387,6 @@ fn a_mail_of_a_known_server_says_to_whom_in_its_own_words() {
     let rules = ToolRules {
         effect: EACH_TIME,
         receipt: Some(Localized::en_fr("Email forwarded", "Mail transféré")),
-        mail: Some(MailUse::Sends),
         label: forward.label.clone(),
         card: forward.card.clone(),
         ..cancel()
@@ -469,7 +466,6 @@ fn a_local_connection_never_says_online_on_failure_or_refusal() {
         effect: ONLINE,
         receipt: Some(messages::localized(messages::local_action_done)),
         label: None,
-        mail: None,
         ..cancel()
     };
     let local = call(&format!("{CONNECTION_OWNER_PREFIX}local-1"), "read_note");
@@ -491,4 +487,26 @@ fn a_local_connection_never_says_online_on_failure_or_refusal() {
             Some("An action")
         );
     }
+}
+
+#[test]
+fn a_draft_is_never_said_as_sent() {
+    let known = jarvis_protocol::mock::known_services();
+    let draft = known
+        .service(&CatalogueId::new("gmail"))
+        .and_then(|server| server.tool("create_draft"))
+        .expect("a known tool");
+    let rules = ToolRules {
+        effect: draft.effect,
+        receipt: Some(Localized::en_fr("Draft created", "Brouillon créé")),
+        label: draft.label.clone(),
+        card: draft.card.clone(),
+        ..cancel()
+    };
+    let mut create = call(&format!("{CONNECTION_OWNER_PREFIX}mail"), "create_draft");
+    create.arguments = json!({ "to": ["paul@example.com"] });
+    assert_eq!(
+        receipt(&create, &rules, Done, None, Lang::Fr).as_deref(),
+        Some("Brouillon créé")
+    );
 }

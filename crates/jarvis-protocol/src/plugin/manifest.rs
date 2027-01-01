@@ -12,7 +12,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::access::{MailUse, PathLookup, ToolEffect};
+use super::access::{PathLookup, ToolEffect};
 use super::account::AccountDecl;
 use super::card::CardField;
 use super::interface::{FrontSurface, HomeSurface, english_or_table};
@@ -224,13 +224,6 @@ pub struct ToolPolicy {
     /// model asks for after reading it is flagged on the card (ADR-0030).
     #[serde(default)]
     pub untrusted_output: bool,
-    /// What the tool does for the user's mails: `reads`, `drafts` or `sends`.
-    /// Without it, the tool is taken to touch no mail. A tool that sends
-    /// names its recipients in its `card` fields of kind `people`, so an
-    /// address nothing gave is refused before the card.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub mail: Option<MailUse>,
     /// The extensions of the files the tool opens, lowercase and without
     /// their dot, for example `["docx"]`. A tool that lists some is one whose
     /// path argument names the file a call reads: a long one is read in parts

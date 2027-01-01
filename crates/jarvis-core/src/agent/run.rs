@@ -2,8 +2,8 @@
 //! it asks for, give it the results, until it answers.
 
 use jarvis_protocol::{
-    ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, MailUse, RequestedToolCall,
-    Thinking, TokenUsage, ToolCall, ToolCallId, ToolContent, TurnContext, TurnStatus,
+    ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, RequestedToolCall, Thinking,
+    TokenUsage, ToolCall, ToolCallId, ToolContent, ToolEffect, TurnContext, TurnStatus,
 };
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -284,20 +284,23 @@ fn set_aside(
 ) -> SetAside {
     let counted = repeat::tries(&calls);
     let found = parts.connections_tool.found(&context.turn.id);
-    let sends =
-        |call: &ToolCall| parts.gate.mail(&call.plugin_id, &call.tool) == Some(MailUse::Sends);
+    let goes_out = |call: &ToolCall| {
+        parts
+            .gate
+            .effect(&call.plugin_id, &call.tool)
+            .is_some_and(ToolEffect::changes_outside)
+    };
     let card = |call: &ToolCall| parts.gate.card(call);
     let (calls, not_given) = given::split_with(
         calls,
-        &sends,
+        &goes_out,
         &card,
         messages,
         &found,
         !seen.untrusted_sources.is_empty(),
     );
     let linkable = parts.connections_tool.linkable();
-    let (calls, linked) =
-        account_tool::split_linked(calls, &linkable, reader.serves_mail(&*parts.gate));
+    let (calls, linked) = account_tool::split_linked(calls, &linkable);
     let already_linked = !linked.is_empty();
     let (calls, refused) = declined::split(calls, context, messages);
     // A deferred tool called without loading it is loaded, not run.

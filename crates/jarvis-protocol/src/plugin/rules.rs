@@ -7,7 +7,7 @@
 
 use std::collections::HashSet;
 
-use super::access::{MailUse, PathLookup, ToolAsk, ToolEffect};
+use super::access::{PathLookup, ToolAsk, ToolEffect};
 use super::card::{CardField, CardFieldKind};
 use super::manifest::ToolPolicy;
 use super::manifest_error::{DuplicateKind, ManifestError};
@@ -48,8 +48,6 @@ pub struct ToolRules {
     /// Whether the result holds text from outside
     /// (`ToolPolicy::untrusted_output`).
     pub untrusted_output: bool,
-    /// What it does for the user's mails (`ToolPolicy::mail`).
-    pub mail: Option<MailUse>,
     /// The files it opens, if any (`ToolPolicy::opens`).
     pub opens: Option<FileOpener>,
     /// The fields of the tool's approval card, in order (`ToolPolicy::card`).
@@ -132,6 +130,9 @@ impl ToolRules {
             }
             if field.kind == CardFieldKind::Text && field.label.is_some() {
                 return Err(ManifestError::CardTextWithLabel(name()));
+            }
+            if field.required && field.kind != CardFieldKind::People {
+                return Err(ManifestError::CardRequiredNotPeople(name()));
             }
             let needs_label = field.kind != CardFieldKind::Text;
             match &field.label {
@@ -224,7 +225,6 @@ impl TryFrom<ToolPolicy> for ToolRules {
             always_allow_by,
             content_by,
             untrusted_output,
-            mail,
             opens,
             slow,
             suggestion: _,
@@ -255,7 +255,6 @@ impl TryFrom<ToolPolicy> for ToolRules {
             always_allow_by,
             content_by,
             untrusted_output,
-            mail,
             opens,
             card,
         })

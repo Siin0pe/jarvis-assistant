@@ -8,8 +8,6 @@ pub(super) fn every_account() -> [LinkableAccount; 6] {
     let account = |id: &str, name: &str| LinkableAccount {
         id: jarvis_protocol::CatalogueId::new(id),
         name: jarvis_protocol::ConnectionText::new(name).unwrap(),
-        recorded: false,
-        mailbox: id == "gmail",
     };
     [
         account("google_calendar", "Google Agenda"),

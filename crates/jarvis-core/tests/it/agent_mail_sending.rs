@@ -3,15 +3,21 @@
 
 use crate::support::fakes;
 
-use fakes::{FakeGate, FakeTools, agent, calls, context, returns, run, says};
+use fakes::{FakeGate, FakeTools, agent, calls, context, returns, run, says, text_of};
 use std::sync::Arc;
 
-use jarvis_protocol::{EngineEvent, MailUse};
+use jarvis_protocol::{EngineEvent, ToolAsk, ToolEffect};
 
-/// A gate that knows what each tool of these turns declares for mails.
+/// A gate that knows the effect each tool of these turns declares.
 fn gate() -> Arc<FakeGate> {
+    let sent = ToolEffect {
+        changes: true,
+        reversible: false,
+        leaves: true,
+        ask: ToolAsk::EachTime,
+    };
     Arc::new(FakeGate {
-        mail: vec![("post.deliver", MailUse::Sends)],
+        effects: vec![("post.deliver", sent)],
         ..FakeGate::default()
     })
 }
@@ -52,4 +58,21 @@ async fn a_plugin_sending_to_an_invented_recipient_never_runs() {
     .await;
     assert_eq!(gate.plans(), Vec::<Vec<String>>::new());
     assert_eq!(tools.called(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_draft_is_read_by_the_model_as_the_draft_its_tool_answered() {
+    let model = fakes::model(vec![
+        calls(&[("post.draft", r#"{"subject":"x"}"#)]),
+        says(&["Le brouillon est prêt."]),
+    ]);
+    let tools = FakeTools::new(&[("acme.post", "post.draft", returns("Draft saved."))]);
+    run(
+        &agent(&model, &tools, &gate()),
+        context("Prépare un mail à Paul.", vec![]),
+    )
+    .await;
+    let requests = model.requests();
+    let read = text_of(requests[1].messages.last().unwrap());
+    assert_eq!(read, "Draft saved.");
 }

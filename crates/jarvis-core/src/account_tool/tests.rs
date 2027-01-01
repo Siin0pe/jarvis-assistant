@@ -75,8 +75,6 @@ fn an_account_already_linked_gets_no_card() {
     let agenda = LinkableAccount {
         id: CatalogueId::new("google_calendar"),
         name: ConnectionText::new("Google Agenda").expect("a name"),
-        recorded: false,
-        mailbox: false,
     };
     let calls = vec![
         (
@@ -94,7 +92,7 @@ fn an_account_already_linked_gets_no_card() {
             call(CORE_PLUGIN, json!({ "account": "yahoo" })),
         ),
     ];
-    let (run, linked) = split_linked(calls, &[agenda], false);
+    let (run, linked) = split_linked(calls, &[agenda]);
     let run: Vec<&str> = run.iter().map(|(id, _)| id.as_str()).collect();
     assert_eq!(run, ["m2", "m3"]);
     let text = format!("{NOT_LINKABLE} Accounts that can be linked: google_calendar.");

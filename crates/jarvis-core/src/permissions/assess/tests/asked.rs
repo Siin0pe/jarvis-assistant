@@ -266,7 +266,6 @@ fn confirm_when_asks_only_when_its_argument_is_given() {
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
-        mail: None,
         opens: Vec::new(),
         slow: None,
         receipt: None,

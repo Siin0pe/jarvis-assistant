@@ -109,7 +109,6 @@ pub(crate) async fn setup_with_engine<P: Profiles + 'static>(
                 always_allow_by: None,
                 content_by: None,
                 untrusted_output: true,
-                mail: None,
                 opens: Vec::new(),
                 slow: None,
                 receipt: None,

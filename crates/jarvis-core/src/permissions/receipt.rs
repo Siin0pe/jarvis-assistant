@@ -4,8 +4,7 @@
 //! model's answer, so they hold when the answer is wrong.
 
 use jarvis_protocol::{
-    CONNECTION_OWNER_PREFIX, KnownServices, Lang, MailUse, ToolCall, ToolLabel, ToolOutcome,
-    ToolRules,
+    CONNECTION_OWNER_PREFIX, KnownServices, Lang, ToolCall, ToolLabel, ToolOutcome, ToolRules,
 };
 
 use super::assess::brief;
@@ -31,7 +30,6 @@ pub(super) fn receipt(
     let receipt = &rules.receipt;
     let done = outcome == ToolOutcome::Done;
     let online = call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX);
-    let sends = rules.mail == Some(MailUse::Sends);
     // A lookup of a server Jarvis knows (`connections/words.rs`).
     if online && receipt.is_none() {
         return None;
@@ -42,9 +40,9 @@ pub(super) fn receipt(
     if let Some(said) = own {
         return Some(said);
     }
-    // A sending tool names who gets the action, as its card did.
+    // An action that goes to someone names them, as its card did.
     let label = rules.label.as_ref().or(call.label.as_ref());
-    let title = sends
+    let title = sending_card::goes_to_someone(&rules.card)
         .then(|| sending_card::sending_title(call, &rules.card, label, lang))
         .flatten();
     if let Some(title) = title {

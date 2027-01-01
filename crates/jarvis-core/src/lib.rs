@@ -31,7 +31,6 @@ mod direct_command;
 mod events;
 mod home;
 mod listen;
-mod mail_plugin;
 mod memory;
 mod memory_tool;
 mod messages;

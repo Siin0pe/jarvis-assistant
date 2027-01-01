@@ -47,6 +47,12 @@ impl ToolEffect {
         }
     }
 
+    /// Whether it changes something off the computer.
+    #[must_use]
+    pub const fn changes_outside(self) -> bool {
+        self.changes && self.leaves
+    }
+
     /// Whether it deletes something, for a filled folder and a spoken
     /// « oui, supprime-le »: a local change that cannot be taken back and asks.
     #[must_use]
@@ -94,20 +100,6 @@ impl<'de> Deserialize<'de> for ToolEffect {
             ask,
         })
     }
-}
-
-/// What a tool does for the user's mails, as its manifest declares it: the
-/// core's guards on mails go by it, never by the tool's name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum MailUse {
-    /// It reads mails.
-    Reads,
-    /// It writes a mail that is not sent.
-    Drafts,
-    /// It sends a mail, to the people its `to` and `cc` arguments name.
-    Sends,
 }
 
 /// How the permission gate resolves a missing folder segment in a tool's

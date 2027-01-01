@@ -5,7 +5,7 @@
 //! outside (ADR-0030). A catalogue service declares its tools' effect; any
 //! other tool, and every tool of a local program, asks each time (ADR-0122).
 
-use jarvis_protocol::{KnownServer, MailUse, ToolAsk, ToolEffect, ToolPolicy, ToolSpec};
+use jarvis_protocol::{KnownServer, ToolAsk, ToolEffect, ToolPolicy, ToolSpec};
 
 use super::words::{self, Words};
 use crate::messages;
@@ -25,20 +25,6 @@ pub(super) fn effect(server: Option<&KnownServer>, tool: &str) -> ToolEffect {
     server
         .and_then(|server| server.tool(tool))
         .map_or(ONLINE_EACH_TIME, |tool| tool.effect)
-}
-
-/// What a connection's tool does for mails: its server declares nothing
-/// Jarvis trusts, so only its name tells (`send_message`, `create_draft`).
-fn mail_use(tool: &str) -> Option<MailUse> {
-    let name = tool.to_lowercase();
-    let holds = |words: &[&str]| words.iter().any(|word| name.contains(word));
-    if holds(&["send", "reply", "forward"]) {
-        Some(MailUse::Sends)
-    } else if holds(&["create_draft", "update_draft"]) {
-        Some(MailUse::Drafts)
-    } else {
-        None
-    }
 }
 
 /// The end of the name of an argument that holds an object's id.
@@ -86,7 +72,6 @@ pub(super) fn for_tool(server: Option<&KnownServer>, spec: &ToolSpec) -> ToolPol
         always_allow_by: None,
         content_by: None,
         untrusted_output: true,
-        mail: mail_use(&spec.name),
         opens: Vec::new(),
         slow: None,
         receipt,
@@ -112,7 +97,6 @@ pub(super) fn for_local_tool(spec: &ToolSpec) -> ToolPolicy {
         always_allow_by: None,
         content_by: None,
         untrusted_output: true,
-        mail: mail_use(&spec.name),
         opens: Vec::new(),
         slow: None,
         receipt: Some(messages::localized(messages::local_action_done)),
@@ -173,25 +157,6 @@ mod tests {
             .expect("a receipt");
         assert!(!receipt.get(jarvis_protocol::Lang::Fr).contains("en ligne"));
         assert!(!receipt.get(jarvis_protocol::Lang::En).contains("online"));
-    }
-
-    #[test]
-    fn a_connection_tool_says_by_its_name_alone_what_it_does_for_mails() {
-        for (name, expected) in [
-            ("send_message", Some(MailUse::Sends)),
-            ("Reply_All", Some(MailUse::Sends)),
-            ("forward", Some(MailUse::Sends)),
-            ("create_draft", Some(MailUse::Drafts)),
-            ("update_draft", Some(MailUse::Drafts)),
-            ("search_threads", None),
-            ("delete_draft", None),
-        ] {
-            let tool = spec(name);
-            let gmail = server("gmail");
-            let known = for_tool(gmail.as_ref(), &tool);
-            assert_eq!(known.mail, expected, "{name}");
-            assert_eq!(for_local_tool(&tool).mail, expected, "{name}");
-        }
     }
 
     #[test]

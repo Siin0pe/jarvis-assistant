@@ -192,6 +192,9 @@ pub enum ManifestError {
     /// A text field of an approval card with a label: its value reads alone.
     #[error("tool {0} card text field cannot have a label")]
     CardTextWithLabel(String),
+    /// A card field that names nobody marked as the one an action goes to.
+    #[error("tool {0} says required on a card field other than people")]
+    CardRequiredNotPeople(String),
     /// A plugin that declares an account without the `network` right.
     #[error("plugin {0} declares an account without the network permission")]
     AccountWithoutNetwork(String),

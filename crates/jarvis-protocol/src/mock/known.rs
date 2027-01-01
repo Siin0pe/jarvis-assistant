@@ -35,7 +35,6 @@ struct ServerSpec {
     link_action: (&'static str, &'static str),
     tools: &'static [tools::Tool],
     ids: bool,
-    mailbox: bool,
     linked_note: Option<&'static str>,
 }
 
@@ -76,7 +75,6 @@ const SERVERS: [ServerSpec; 6] = [
         link_action: ("Link my calendar", "Lier mon agenda"),
         tools: tools::AGENDA,
         ids: true,
-        mailbox: false,
         linked_note: None,
         sign_in: CatalogueSignIn::ClientOfJarvis,
         suggestion: Some(KnownSuggestion {
@@ -128,7 +126,6 @@ const SERVERS: [ServerSpec; 6] = [
         link_action: ("Link my mailbox", "Lier ma boîte"),
         tools: tools::GMAIL,
         ids: true,
-        mailbox: true,
         linked_note: Some(
             " A mail you write as a draft is not sent: say it is in the user's drafts.",
         ),
@@ -174,7 +171,6 @@ const SERVERS: [ServerSpec; 6] = [
         link_action: ("Link my Drive", "Lier mon Drive"),
         tools: tools::DRIVE,
         ids: false,
-        mailbox: false,
         linked_note: None,
         sign_in: CatalogueSignIn::ClientOfJarvis,
         suggestion: None,
@@ -213,7 +209,6 @@ const SERVERS: [ServerSpec; 6] = [
         link_action: ("Link my spreadsheets", "Lier mes tableaux"),
         tools: tools::SHEETS,
         ids: false,
-        mailbox: false,
         linked_note: None,
         sign_in: CatalogueSignIn::ClientOfJarvis,
         suggestion: None,
@@ -250,7 +245,6 @@ const SERVERS: [ServerSpec; 6] = [
         link_action: ("Link my documents", "Lier mes documents"),
         tools: tools::DOCS,
         ids: false,
-        mailbox: false,
         linked_note: None,
         sign_in: CatalogueSignIn::ClientOfJarvis,
         suggestion: None,
@@ -287,7 +281,6 @@ const SERVERS: [ServerSpec; 6] = [
         link_action: ("Link my presentations", "Lier mes présentations"),
         tools: tools::SLIDES,
         ids: false,
-        mailbox: false,
         linked_note: None,
         sign_in: CatalogueSignIn::ClientOfJarvis,
         suggestion: None,
@@ -355,6 +348,7 @@ fn server(spec: &ServerSpec) -> Option<KnownServer> {
                             at: field.at.to_owned(),
                             kind: field.kind,
                             label: field.label.map(|(en, fr)| Localized::en_fr(en, fr)),
+                            required: field.required,
                         })
                         .collect(),
                 })
@@ -367,7 +361,6 @@ fn server(spec: &ServerSpec) -> Option<KnownServer> {
                     Vec::new()
                 },
             },
-            mailbox: spec.mailbox,
             linked_note: spec.linked_note.map(Localized::new),
         })
     };

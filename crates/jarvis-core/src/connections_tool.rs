@@ -246,10 +246,6 @@ pub(crate) struct LinkableAccount {
     pub(crate) id: CatalogueId,
     /// Its name, as the user knows it (« Mail »).
     pub(crate) name: ConnectionText,
-    /// Whether the user linked it before and it is not connected now.
-    pub(crate) recorded: bool,
-    /// Whether the service is a mailbox a mail plugin stands in for.
-    pub(crate) mailbox: bool,
 }
 
 /// A connection being added or linked: its name and its connection's state,
