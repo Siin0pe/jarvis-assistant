@@ -218,7 +218,7 @@ async fn turned_off_while_the_card_is_open_a_yes_deletes_nothing() {
         turn.await.unwrap();
         assert_eq!(ran(&s.tools), Vec::<String>::new());
         let result = text_of(s.model.requests()[1].messages.last().unwrap());
-        assert!(result.contains(r#""deleted":false"#), "{result}");
+        assert!(result.contains("Nothing was deleted"), "{result}");
     }
 }
 
