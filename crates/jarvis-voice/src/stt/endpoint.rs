@@ -91,22 +91,17 @@ impl<E> std::fmt::Debug for Endpointer<E> {
 impl<E: SttEngine> Endpointer<E> {
     /// An endpointer feeding `engine`, which transcribes in `lang`, the
     /// user's language setting.
-    ///
-    /// # Errors
-    ///
-    /// [`SttError::InvalidSettings`] when a silence is zero or
-    /// `max_utterance` is not longer than `end_silence`.
-    pub fn new(mut engine: E, settings: &EndpointSettings, lang: Lang) -> Result<Self, SttError> {
-        let limits = settings.in_samples()?;
+    #[must_use]
+    pub fn new(mut engine: E, settings: &EndpointSettings, lang: Lang) -> Self {
         engine.set_language(lang);
-        Ok(Self {
+        Self {
             engine,
-            limits,
+            limits: settings.in_samples(),
             lang,
             utterance: Utterance::default(),
             fresh: true,
             answers: None,
-        })
+        }
     }
 
     /// The user's language setting (`CoreSettings::language`) changed: the

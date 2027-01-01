@@ -153,7 +153,7 @@ fn a_sentence_cut_where_it_ends_keeps_its_last_words() {
         max_speech: Duration::from_secs(20),
         threads: 1,
     });
-    let mut endpointer = Endpointer::new(transducer(), &settings, Lang::Fr).unwrap();
+    let mut endpointer = Endpointer::new(transducer(), &settings, Lang::Fr);
     // Each sentence's end, from the corpus's `reference.jsonl`.
     for (name, end_ms, last) in [
         ("fr-timer.wav", 2_740, "minutes"),

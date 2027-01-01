@@ -53,7 +53,7 @@ pub(super) fn settings() -> EndpointSettings {
 }
 
 pub(super) fn endpointer(engine: ScriptedStt, lang: Lang) -> Endpointer<ScriptedStt> {
-    Endpointer::new(engine, &settings(), lang).unwrap()
+    Endpointer::new(engine, &settings(), lang)
 }
 
 /// Speech that begins at `ms`: the detector notices it 250 ms later
@@ -287,7 +287,7 @@ fn the_end_silence_alone_ends_an_utterance_whatever_its_last_word() {
                 end_silence: Duration::from_millis(end_silence_ms),
                 ..settings()
             };
-            let mut endpointer = Endpointer::new(stt, &settings, lang).unwrap();
+            let mut endpointer = Endpointer::new(stt, &settings, lang);
             let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(1_600)]);
             // Speech over at 1.1 s, then the silence, and the detector's
             // 250 ms.
@@ -351,28 +351,18 @@ fn the_next_utterance_starts_afresh_after_a_final() {
 }
 
 #[test]
-fn settings_out_of_range_are_refused() {
-    let cases = [
-        EndpointSettings {
-            end_silence: Duration::ZERO,
-            ..settings()
-        },
-        EndpointSettings {
-            max_utterance: Duration::from_millis(800),
-            ..settings()
-        },
-        // A sum of durations that overflows: an error, never a panic.
-        EndpointSettings {
-            end_silence: Duration::from_secs(u64::MAX / 2),
-            max_utterance: Duration::MAX,
-            detector_start: Duration::from_secs(u64::MAX / 2 + 1),
-            ..settings()
-        },
-    ];
-    for case in cases {
-        let error = Endpointer::new(engine(Vec::new(), 300, 800), &case, Lang::Fr).unwrap_err();
-        assert!(matches!(error, SttError::InvalidSettings { .. }), "{error}");
-    }
+fn a_duration_too_long_to_count_is_a_limit_never_reached() {
+    let stt = engine(vec![utterance("stop", Some(Lang::En), 500)], 300, 10_000);
+    let settings = EndpointSettings {
+        end_silence: Duration::MAX,
+        ..settings()
+    };
+    let mut endpointer = Endpointer::new(stt, &settings, Lang::En);
+    assert_eq!(
+        run(&mut endpointer, 0, 5_000, &[start(400), end(1_300)]),
+        []
+    );
+    assert_eq!(endpointer.heard(), "stop");
 }
 
 #[test]

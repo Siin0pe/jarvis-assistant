@@ -18,7 +18,7 @@ impl Thread {
             format!("speech recognition: {error}")
         };
         let engine = load().map_err(|error| failed(&error))?;
-        let mut hearing = Hearing::on(engine, self.lang).map_err(|error| failed(&error))?;
+        let mut hearing = Hearing::on(engine, self.lang);
         let speaker = self.speaker.clone();
         let events = self.events.clone();
         hearing.cut_with(Box::new(move || {

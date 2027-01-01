@@ -16,7 +16,7 @@ Checks that fail closed, parsers and what a model or a webview may send. Part of
 - **An attached path is a name, never a right, and the page writes no file**: the gate judges each read. Never give the page `tauri-plugin-fs`: the shell saves a pasted image (`save_image`, ADR-0240).
 - **`#[serde(deny_unknown_fields)]` does not cover a unit variant of an internally tagged enum**: `{"view":"fullscreen","page":"x"}` parses as `Fullscreen`. Parse model input into a flat arguments struct with `deny_unknown_fields`, then map it to the protocol enum (`jarvis-core/src/ui_show.rs`).
 - **A streaming XML parser checks tag names, not how deep the tree nests**: `quick-xml` has no depth limit, so a deep part can overflow the stack of a recursive walk or drop, which aborts; an OOXML part is refused past `MAX_DEPTH` (128) when it is parsed.
-- **A sum of durations is made safe where it is validated**: `Duration + Duration` panics on overflow, so a setting carrying absurd durations (`EndpointSettings::end_silence + detector_start`) would panic ahead of its own check; the sum goes through `saturating_add` and the total is refused (`InvalidSettings`).
+- **A sum of durations is made safe where it is validated**: `Duration + Duration` panics on overflow, so a sum of settings' durations (`EndpointSettings::end_silence + detector_start`) goes through `saturating_add`; a total too long to count is a limit never reached, and a setting written from outside is refused where it is validated.
 
 ## Untrusted output and what the user is told
 
