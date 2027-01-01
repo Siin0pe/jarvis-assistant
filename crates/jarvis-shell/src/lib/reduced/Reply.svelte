@@ -160,8 +160,33 @@
   });
 
   let box: HTMLElement | null | undefined = $state();
+  let bodyScrollable = $state(false);
 
-  /** Shows the answer whole; the button leaves, so the answer takes the focus. */
+  function updateBodyScroll(): void {
+    bodyScrollable = !!box && (box.scrollTop > 0 || !atBottom(box));
+  }
+
+  $effect(() => {
+    void turn;
+    untrack(() => {
+      if (box) box.scrollTop = 0;
+    });
+  });
+
+  $effect(() => {
+    void [shown, text, brief];
+    updateBodyScroll();
+  });
+
+  // The screen's height bounds the box, whatever its words.
+  $effect(() => {
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => updateBodyScroll());
+    observer.observe(box);
+    return () => observer.disconnect();
+  });
+
+  /** Shows the answer and receipts whole; the button leaves, so they take the focus. */
   async function readAll(): Promise<void> {
     wholeOf = turn;
     await tick();
@@ -198,28 +223,31 @@
         </div>
       </div>
     {/if}
-    {#if hasAnswer}
-      <!-- Focusable once whole, so a long answer scrolls with the keyboard too. -->
+    {#if hasAnswer || receipts.length > 0}
+      <!-- The one part that scrolls on a low screen; focusable once it does, for the keyboard. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (the box scrolls: the keyboard must reach it) -->
       <div
-        class="answer text-body"
+        class="body"
         bind:this={box}
+        onscroll={updateBodyScroll}
         role="region"
         aria-label={texts.answer.region}
-        tabindex={whole ? 0 : -1}
+        tabindex={bodyScrollable ? 0 : -1}
       >
-        <p lang={turn?.lang}>{text}</p>
-      </div>
-    {/if}
-    {#if receipts.length > 0}
-      <ul class="receipts text-caption" aria-label={texts.answer.receipts}>
-        {#each brief.shown as receipt (receipt.id)}
-          <li><ReceiptLine text={receipt.text} lang={turn?.lang} outcome={receipt.outcome} /></li>
-        {/each}
-        {#if brief.others > 0}
-          <li>{texts.answer.otherReceipts(brief.others, brief.othersNotDone, brief.shown.length === 0)}</li>
+        {#if hasAnswer}
+          <p class="answer text-body" lang={turn?.lang}>{text}</p>
         {/if}
-      </ul>
+        {#if receipts.length > 0}
+          <ul class="receipts text-caption" aria-label={texts.answer.receipts}>
+            {#each brief.shown as receipt (receipt.id)}
+              <li><ReceiptLine text={receipt.text} lang={turn?.lang} outcome={receipt.outcome} /></li>
+            {/each}
+            {#if brief.others > 0}
+              <li>{texts.answer.otherReceipts(brief.others, brief.othersNotDone, brief.shown.length === 0)}</li>
+            {/if}
+          </ul>
+        {/if}
+      </div>
     {/if}
     <div class="footer">
       <Message tone={ending?.failed ? "error" : "neutral"} class="ending" role="status">{ending?.text ?? ""}</Message>
@@ -253,7 +281,7 @@
      leading by a few pixels, which would otherwise trigger a scroll bar even
      when every line fits. */
   .request > *,
-  .answer > * {
+  .answer {
     margin: 0;
     overflow: clip;
     overflow-wrap: anywhere;
@@ -264,13 +292,20 @@
   }
 
   /* The one part that gives way on a low screen. */
-  .answer {
+  .body {
     min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
     overflow-y: auto;
-    color: var(--color-text);
   }
 
-  .answer > p {
+  .body > * {
+    flex: none;
+  }
+
+  .answer {
+    color: var(--color-text);
     white-space: pre-line;
   }
 

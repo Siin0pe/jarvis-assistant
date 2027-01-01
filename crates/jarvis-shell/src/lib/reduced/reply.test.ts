@@ -377,14 +377,41 @@ describe("the reduced window's reply box", () => {
     send(store, "turn-long", { type: "turn.delta", text: "fin" });
     const answer = find<HTMLElement>(root, ".reply .answer");
     expect(answer.textContent).toBe(`${"a".repeat(260)}…`);
-    expect(answer.tabIndex).toBe(-1);
+    const body = find<HTMLElement>(root, ".reply .body");
+    expect(body.tabIndex).toBe(-1);
+    // The cut answer may already overflow a low screen: the keyboard reaches it.
+    Object.defineProperties(body, {
+      scrollHeight: { value: 300, configurable: true },
+      clientHeight: { value: 100, configurable: true },
+      scrollTop: { value: 0, configurable: true, writable: true },
+    });
+    body.dispatchEvent(new Event("scroll"));
+    flushSync();
+    expect(body.tabIndex).toBe(0);
 
     find<HTMLButtonElement>(root, ".reply .read-all").click();
     flushSync();
     expect(answer.textContent).toBe(`${"a".repeat(260)}fin`);
-    expect(answer.tabIndex).toBe(0);
     expect(root.querySelector(".reply .read-all")).toBeNull();
-    await vi.waitFor(() => expect(document.activeElement).toBe(answer));
+    await vi.waitFor(() => expect(document.activeElement).toBe(body));
+  });
+
+  it("keeps the focus in the reply when only receipts are read whole", async () => {
+    const { store, root } = mountBubble();
+    send(store, "turn-done", {
+      type: "turn.started", lang: "fr",
+      input: { source: "voice", text: "Note trois choses", lang: "fr" },
+    });
+    for (const callId of ["a", "b", "c"]) {
+      send(store, "turn-done", {
+        type: "tool.result",
+        result: { callId, content: [], outcome: "done", undo: null, receipt: `Note ${callId}` },
+        durationMs: 20,
+      });
+    }
+    find<HTMLButtonElement>(root, ".reply .read-all").click();
+    flushSync();
+    await vi.waitFor(() => expect(document.activeElement).toBe(find(root, ".reply .body")));
   });
 
   it("shows the receipt of each action under the answer", () => {
