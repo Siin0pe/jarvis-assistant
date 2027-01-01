@@ -62,7 +62,7 @@
   void choice.load();
 </script>
 
-<Row title={texts.recognition.label} help={problem ?? download ?? texts.recognition.help} {stacked}>
+<Row class="recognition" title={texts.recognition.label} help={problem ?? download ?? texts.recognition.help} {stacked}>
   {#snippet control(id, helpId)}
     <Select
       {id}
@@ -79,3 +79,11 @@
     />
   {/snippet}
 </Row>
+
+<style>
+  /* As wide as the model held, not as the longest « à télécharger »: the
+     help keeps its lines. */
+  :global(.recognition select) {
+    field-sizing: content;
+  }
+</style>

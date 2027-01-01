@@ -19,7 +19,7 @@
   import { type Sentence, texts } from "../texts";
   import ProcessedMicrophone from "./ProcessedMicrophone.svelte";
   import Button from "../ui/Button.svelte";
-  import Checkbox from "../ui/Checkbox.svelte";
+  import CoreSwitch from "../ui/CoreSwitch.svelte";
   import Select from "../ui/Select.svelte";
   import Row from "../ui/Row.svelte";
   import Switch from "../ui/Switch.svelte";
@@ -208,7 +208,6 @@
     void setVoiceOutput(enabled);
   }
 
-  const checked = (event: Event) => (event.currentTarget as HTMLInputElement).checked;
   const valueOf = (event: Event) => (event.currentTarget as HTMLInputElement | HTMLSelectElement).value;
 
   void load();
@@ -227,21 +226,21 @@
       <div class="rows">
         <Row title={texts.voice.wakeWord} help={wakeWordHelp}>
           {#snippet control(id, helpId)}
-            <Checkbox
+            <CoreSwitch
               {id}
               checked={shown.wakeWord}
               aria-describedby={helpId}
-              onchange={(event) => void change({ wakeWord: checked(event) })}
+              onchange={(on) => void change({ wakeWord: on })}
             />
           {/snippet}
         </Row>
         <Row title={texts.voice.pushToTalk} help={texts.voice.pushToTalkHelp}>
           {#snippet control(id, helpId)}
-            <Checkbox
+            <CoreSwitch
               {id}
               checked={shown.pushToTalk}
               aria-describedby={helpId}
-              onchange={(event) => void change({ pushToTalk: checked(event) })}
+              onchange={(on) => void change({ pushToTalk: on })}
             />
           {/snippet}
         </Row>
@@ -288,11 +287,13 @@
             />
           </div>
         {/if}
+        <Row title={texts.voice.trial}>
+          {#snippet actions(titleId)}
+            <Button disabled={voice === null} aria-describedby={titleId} onclick={() => void testVoice()}>{texts.voice.test}</Button>
+          {/snippet}
+        </Row>
       </div>
     {/key}
-    <div class="test">
-      <Button disabled={voice === null} onclick={() => void testVoice()}>{texts.voice.test}</Button>
-    </div>
   {/if}
 
   <div class="live" role="status">
@@ -307,11 +308,7 @@
 
 <style>
   h2 {
-    margin: 0 0 var(--space-24);
-  }
-
-  .test {
-    margin-top: var(--space-16);
+    margin: 0 0 var(--space-16);
   }
 
   .devices {

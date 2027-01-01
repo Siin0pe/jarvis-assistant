@@ -34,6 +34,7 @@
   /** The modifiers held while recording. */
   let holding = $state("");
   let refusal: Sentence | null = $state(null);
+  const said = $derived(sending ? texts.listening.sending : texts.listening.recording);
 
   /**
    * Starts recording on `button`, focused here: the keys are read from its
@@ -94,10 +95,11 @@
   }
 </script>
 
-<Row class="command" title={command.say} help={command.help}>
+<!-- While recording, the line under the command says what to press. -->
+<Row class="command" title={command.say} help={recording ? said : command.help}>
   <div class="live" role="status">
     {#if recording}
-      <p class="note text-caption">{sending ? texts.listening.sending : texts.listening.recording}</p>
+      <p class="visually-hidden">{said}</p>
     {/if}
     {#if refusal !== null}
       <Message tone="error" class="shortcut-problem">{refusal()}</Message>
@@ -159,11 +161,6 @@
 
   .dots,
   .none {
-    color: var(--color-text-muted);
-  }
-
-  .note {
-    margin: var(--space-4) 0 0;
     color: var(--color-text-muted);
   }
 

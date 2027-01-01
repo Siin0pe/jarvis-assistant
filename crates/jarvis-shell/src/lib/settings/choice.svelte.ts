@@ -14,7 +14,7 @@ export type ChoiceField = "screenReading" | "graphics" | "contextSize" | "recogn
 export interface ChoiceWords<Value extends string> {
   title: string;
   choices: Record<Value, { title: string; help: string }>;
-  /** Applies the choice moved with the arrow keys. */
+  /** Applies the choice moved with the keys of a closed list. */
   apply: string;
   conflict: string;
   other: string;

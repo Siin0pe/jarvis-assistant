@@ -333,6 +333,7 @@ export const settings = {
     useDirect: (name: string) => msg("settings-voice-useDirect", { name }),
     /** `audio.devices` was refused or did not answer: the list is unknown. */
     get devicesFailed() { return msg("settings-voice-devicesFailed"); },
+    get trial() { return msg("settings-voice-trial"); },
     get test() { return msg("settings-voice-test"); },
     /** The test of the voice was accepted, or its sample plays. */
     get testStarted() { return msg("settings-voice-testStarted"); },

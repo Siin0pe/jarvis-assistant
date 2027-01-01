@@ -11,6 +11,7 @@
     onchoose,
     label,
     labelledby,
+    describedby,
     disabled = false,
     optionClass,
   }: {
@@ -22,6 +23,8 @@
     /** The group's accessible name, or `labelledby`. */
     label?: string;
     labelledby?: string;
+    /** What describes the held choice. */
+    describedby?: string;
     disabled?: boolean;
     /** A class of each choice, for the caller. */
     optionClass?: string;
@@ -44,6 +47,7 @@
       class={["text-body weight-medium leading-title", optionClass]}
       aria-pressed={option.value === value}
       aria-disabled={disabled}
+      aria-describedby={option.value === value ? describedby : undefined}
       onkeydown={(event) => onkeydown(event, index)}
       onclick={() => {
         if (!disabled && option.value !== value) onchoose(option.value);

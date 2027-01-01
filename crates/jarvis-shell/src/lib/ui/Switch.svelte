@@ -36,7 +36,7 @@
     margin: 0;
     border: var(--stroke-hairline) solid var(--color-line);
     border-radius: var(--radius);
-    background: var(--color-line);
+    background: var(--color-surface-raised);
     cursor: pointer;
     transition: background-color var(--duration-switch) var(--ease-fade);
   }
@@ -50,13 +50,13 @@
     width: var(--switch-knob);
     height: var(--switch-knob);
     border-radius: var(--radius);
-    background: var(--color-surface-raised);
+    background: var(--color-text-muted);
     transition: transform var(--duration-switch) var(--ease-out);
   }
 
   /*
    * The off track's own ring, in the muted text color (4.5:1 on every surface):
-   * the mockup's track alone reads at 1.6:1 in the light theme, under WCAG
+   * the mockup's line alone reads at 1.6:1 in the light theme, under WCAG
    * 1.4.11's 3:1 for a control.
    */
   .switch:not(:checked) {
@@ -74,6 +74,7 @@
   }
 
   .switch:checked::after {
+    background: var(--color-surface-raised);
     transform: translateX(calc(var(--switch-width) - var(--switch-knob) - 2 * var(--switch-inset)));
   }
 

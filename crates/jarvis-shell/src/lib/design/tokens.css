@@ -287,7 +287,6 @@
   --size-mark: calc(6 * var(--p));
   --size-summary-mark: 6px;
   --size-radio: 18px;
-  --size-radio-column: 22px;
   --size-track: calc(4 * var(--p));
   --size-sweep: 30%;
   --size-sweep-end: 250%;

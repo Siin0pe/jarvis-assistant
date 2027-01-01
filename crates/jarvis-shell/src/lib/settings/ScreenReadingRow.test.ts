@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-// « Lecture de l'écran » against a fake core: the core's reading checked,
-// each choice with its measured time, the choice sent whole at the revision
-// read, and a refusal that leaves the core's reading.
+// « Lecture de l'écran » against a fake core: the core's reading pressed,
+// its help, the choice sent whole at the revision read, and a refusal that
+// leaves the core's reading.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -28,27 +28,35 @@ async function settle(): Promise<void> {
   flushSync();
 }
 
-function radios(root: HTMLElement): Record<string, boolean> {
-  return Object.fromEntries([...root.querySelectorAll<HTMLInputElement>("input[type=radio]")].map((r) => [r.value, r.checked]));
+function pressed(root: HTMLElement): Record<string, boolean> {
+  return Object.fromEntries(
+    [...root.querySelectorAll("[role=group] button")].map((b) => [b.textContent?.trim(), b.getAttribute("aria-pressed") === "true"]),
+  );
 }
 
-function choose(root: HTMLElement, value: string): void {
-  const radio = root.querySelector<HTMLInputElement>(`input[value=${value}]`);
-  if (radio === null) throw new Error(`no radio ${value}`);
-  radio.click();
+const FAST = texts.screenReading.choices.fast.title;
+const PRECISE = texts.screenReading.choices.precise.title;
+
+function choose(root: HTMLElement, title: string): void {
+  const found = [...root.querySelectorAll<HTMLButtonElement>("[role=group] button")].find((b) => b.textContent?.trim() === title);
+  if (!found) throw new Error(`no choice ${title}`);
+  found.click();
   flushSync();
 }
 
 describe("ScreenReadingRow", () => {
-  it("checks the core's reading and says each choice's time", async () => {
+  it("presses the core's reading and says what it costs", async () => {
     const { send } = core({ "settings.get": { status: "settings", settings: settings() } });
     const root = render(ScreenReadingRow, { settings: null, send });
     await settle();
 
-    expect(radios(root)).toEqual({ fast: true, precise: false });
+    expect(pressed(root)).toEqual({ [FAST]: true, [PRECISE]: false });
     expect(root.textContent).toContain(texts.screenReading.title);
     expect(root.textContent).toContain(texts.screenReading.choices.fast.help);
-    expect(root.textContent).toContain(texts.screenReading.choices.precise.help);
+    expect(root.textContent).not.toContain(texts.screenReading.choices.precise.help);
+    const held = root.querySelector('[role=group] button[aria-pressed="true"]');
+    const described = held?.getAttribute("aria-describedby") ?? "";
+    expect(root.querySelector(`[id="${described}"]`)?.textContent).toContain(texts.screenReading.choices.fast.help);
   });
 
   it("sends the choice whole at the revision read, then reads the settings again", async () => {
@@ -60,37 +68,15 @@ describe("ScreenReadingRow", () => {
     const root = render(ScreenReadingRow, { settings: null, send });
     await settle();
 
-    choose(root, "precise");
+    choose(root, PRECISE);
     await settle();
 
     expect(sent).toContainEqual({ type: "settings.update", settings: { ...read, screenReading: "precise" } });
-    expect(radios(root)).toEqual({ fast: false, precise: true });
+    expect(pressed(root)).toEqual({ [FAST]: false, [PRECISE]: true });
     expect(sent.filter((c) => c.type === "settings.get")).toHaveLength(2);
   });
 
-  it("moves the choice with the arrow keys without sending it, and applies it with Enter", async () => {
-    const read = settings({ revision: 4 });
-    const { send, sent } = core({
-      "settings.get": { status: "settings", settings: read },
-      "settings.update": { status: "accepted" },
-    });
-    const root = render(ScreenReadingRow, { settings: null, send });
-    await settle();
-    const fieldset = root.querySelector("fieldset");
-    if (fieldset === null) throw new Error("no fieldset");
-
-    fieldset.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
-    choose(root, "precise");
-    await settle();
-    expect(sent.filter((c) => c.type === "settings.update")).toHaveLength(0);
-    expect(root.textContent).toContain(texts.screenReading.apply);
-
-    fieldset.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    await settle();
-    expect(sent).toContainEqual({ type: "settings.update", settings: { ...read, screenReading: "precise" } });
-  });
-
-  it("marks the choices pending with aria-disabled, and sends once while a change is on its way", async () => {
+  it("marks the choices disabled with aria-disabled, and sends once while a change is on its way", async () => {
     let answer: (outcome: CommandOutcome) => void = () => {};
     const read = settings({ revision: 4 });
     const sent: Command[] = [];
@@ -103,22 +89,15 @@ describe("ScreenReadingRow", () => {
     const root = render(ScreenReadingRow, { settings: null, send });
     await settle();
 
-    choose(root, "precise");
-    for (const radio of root.querySelectorAll<HTMLInputElement>("input[type=radio]")) {
-      expect(radio.getAttribute("aria-disabled")).toBe("true");
-      expect(radio.hasAttribute("disabled")).toBe(false);
+    choose(root, PRECISE);
+    for (const button of root.querySelectorAll("[role=group] button")) {
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+      expect(button.hasAttribute("disabled")).toBe(false);
     }
-    const fast = root.querySelector<HTMLInputElement>('input[value="fast"]');
-    fast?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
-    choose(root, "fast");
-    expect(root.querySelector<HTMLInputElement>('input[value="fast"]')?.checked).toBe(false);
+    choose(root, PRECISE);
     expect(sent.filter((command) => command.type === "settings.update")).toHaveLength(1);
     answer({ status: "accepted" });
     await settle();
-
-    // The arrow refused while pending does not hold back the next click.
-    choose(root, "fast");
-    expect(sent.filter((command) => command.type === "settings.update")).toHaveLength(2);
   });
 
   it("stays on the core's reading when the change is refused", async () => {
@@ -129,10 +108,10 @@ describe("ScreenReadingRow", () => {
     const root = render(ScreenReadingRow, { settings: null, send });
     await settle();
 
-    choose(root, "fast");
+    choose(root, FAST);
     await settle();
 
-    expect(radios(root)).toEqual({ fast: false, precise: true });
+    expect(pressed(root)).toEqual({ [FAST]: false, [PRECISE]: true });
     expect(root.textContent).toContain(texts.screenReading.conflict);
   });
 
@@ -141,6 +120,6 @@ describe("ScreenReadingRow", () => {
     const root = render(ScreenReadingRow, { settings: null, send });
     await settle();
 
-    expect(radios(root)).toEqual({});
+    expect(pressed(root)).toEqual({});
   });
 });

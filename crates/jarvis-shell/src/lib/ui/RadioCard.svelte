@@ -54,7 +54,7 @@
   />
   <span>
     <span class="title text-body weight-medium">{title}</span>
-    {#if description}<span id={descriptionId} class="description text-caption">{description}</span>{/if}
+    {#if description}<span id={descriptionId} class="description text-body">{description}</span>{/if}
     {@render children?.()}
   </span>
   <span class="aside">{@render aside?.()}</span>
@@ -63,7 +63,7 @@
 <style>
   .card {
     display: grid;
-    grid-template-columns: var(--size-radio-column) minmax(0, 1fr) auto;
+    grid-template-columns: var(--size-radio) minmax(0, 1fr) auto;
     gap: var(--space-12);
     align-items: start;
     padding: var(--space-16);
@@ -93,18 +93,34 @@
     outline-offset: var(--focus-offset);
   }
 
+  /* The mockup's ring, filled at its centre once chosen. */
   input {
+    appearance: none;
+    box-sizing: border-box;
     width: var(--size-radio);
     height: var(--size-radio);
     margin: var(--space-4) 0 0;
-    accent-color: var(--color-text);
+    border: var(--stroke-hairline) solid var(--color-text-muted);
+    border-radius: 50%;
     cursor: inherit;
+  }
+
+  input:checked {
+    border-color: var(--color-text);
+    background: radial-gradient(circle, var(--color-text) 40%, transparent 48%);
+  }
+
+  @media (forced-colors: active) {
+    input {
+      appearance: auto;
+    }
   }
 
   input:focus-visible {
     outline: none;
   }
 
+  input:disabled,
   input[aria-disabled="true"] {
     opacity: var(--opacity-disabled);
   }
@@ -115,7 +131,6 @@
 
   .description {
     display: block;
-    margin-top: var(--space-4);
     color: var(--color-text-muted);
   }
 
