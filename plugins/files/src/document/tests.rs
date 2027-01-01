@@ -163,12 +163,16 @@ fn a_workbook_gives_a_formula_with_no_saved_result_as_written() {
     );
 }
 
-#[test]
-fn a_saved_result_that_may_be_old_is_not_given_as_the_total() {
-    let dir = tempfile::tempdir().expect("a folder");
-    let path = package(
-        dir.path(),
-        "old.xlsx",
+/// A workbook of one sheet `S`, as `calculation` and the XML of its row 1 say.
+fn one_row(folder: &Path, calculation: &str, cells: &str) -> PathBuf {
+    let workbook = format!(
+        r#"<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets>{calculation}</workbook>"#
+    );
+    let sheet =
+        format!(r#"<worksheet><sheetData><row r="1">{cells}</row></sheetData></worksheet>"#);
+    package(
+        folder,
+        "row.xlsx",
         &[
             (
                 "[Content_Types].xml",
@@ -178,23 +182,41 @@ fn a_saved_result_that_may_be_old_is_not_given_as_the_total() {
                 "_rels/.rels",
                 r#"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#,
             ),
-            (
-                "xl/workbook.xml",
-                r#"<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets><calcPr fullCalcOnLoad="1"/></workbook>"#,
-            ),
+            ("xl/workbook.xml", &workbook),
             (
                 "xl/_rels/workbook.xml.rels",
                 r#"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#,
             ),
-            (
-                "xl/worksheets/sheet1.xml",
-                r#"<worksheet><sheetData><row r="1"><c r="A1"><f>1+1</f><v>9</v></c></row></sheetData></worksheet>"#,
-            ),
+            ("xl/worksheets/sheet1.xml", &sheet),
         ],
+    )
+}
+
+#[test]
+fn a_saved_result_that_may_be_old_is_not_given_as_the_total() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = one_row(
+        dir.path(),
+        r#"<calcPr fullCalcOnLoad="1"/>"#,
+        r#"<c r="A1"><f>1+1</f><v>9</v></c>"#,
     );
     assert_eq!(
         read_text(&path),
         "[Sheet \"S\"]\n1: =1+1 (not computed yet)\n"
+    );
+}
+
+#[test]
+fn a_formula_whose_result_is_an_empty_text_is_an_empty_cell() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = one_row(
+        dir.path(),
+        "",
+        r#"<c r="A1" t="str"><f>IF(C1=3,"","x")</f><v></v></c><c r="B1"><f>1+1</f></c><c r="C1"><v>3</v></c>"#,
+    );
+    assert_eq!(
+        read_text(&path),
+        "[Sheet \"S\"]\n1: \t=1+1 (not computed yet)\t3\n"
     );
 }
 
