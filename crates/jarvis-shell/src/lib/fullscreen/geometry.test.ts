@@ -102,6 +102,9 @@ describe("nothing covers anything", () => {
       const { talk } = places(around(width, height));
       // One line of the entry already has its place under the answer.
       expect(places(around(width, height, { raised: 20 })).talk.bottom).toBe(talk.bottom);
+      // One line as the page measures it: rounded to a whole px.
+      const line = Math.round(Math.max(34, 40 * places(around(width, height)).unit));
+      expect(places(around(width, height, { raised: line })).talk.bottom).toBe(talk.bottom);
       const over = places(around(width, height, { raised: 200 }));
       expect(over.talk.bottom).toBeGreaterThan(talk.bottom + 150);
       // The bar itself, which the windows stop at, does not move.

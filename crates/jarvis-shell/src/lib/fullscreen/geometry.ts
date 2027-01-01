@@ -179,6 +179,9 @@ export function places(around: Around): Places {
   const windowSize = sizeFrom(windowTop);
   const talkWidth = Math.max(0, Math.min(840 * u, 2 * ((big ? highest : width - side) - x), 2 * (x - lowest)));
 
+  // The measure is in whole px and `hit` is not: a fraction over is nothing.
+  const above = Math.floor(Math.max(0, around.raised - hit));
+
   const line = { core: { x, top: coreTop, scale }, width, side, sideWidth, unit: u };
   return {
     unit: u,
@@ -187,7 +190,7 @@ export function places(around: Around): Places {
     infoInset,
     core: { x, top: coreTop, scale },
     foot,
-    talk: { left: x - talkWidth / 2, top: talkTop, width: talkWidth, bottom: foot + Math.max(0, around.raised - hit) },
+    talk: { left: x - talkWidth / 2, top: talkTop, width: talkWidth, bottom: foot + above },
     sources,
     activity,
     links: {

@@ -463,7 +463,7 @@
 
   <div
     class="bottom"
-      class:squeezed={at.talk.bottom > at.foot}
+    class:squeezed={at.talk.bottom > at.foot}
     style:left="{at.talk.left}px"
     style:width="{at.talk.width}px"
     style:top="{at.talk.top}px"
@@ -606,6 +606,14 @@
   .bottom.squeezed {
     overflow: hidden auto;
     scrollbar-width: none;
+    /* Room for the focus outlines, which the zone would cut. */
+    padding: var(--space-8);
+    margin: calc(-1 * var(--space-8));
+  }
+
+  /* Nothing follows an answer that may run past the zone. */
+  .bottom.squeezed > :global(.suggestions) {
+    display: none;
   }
 
   .bottom.squeezed > :global(.conversation) {
