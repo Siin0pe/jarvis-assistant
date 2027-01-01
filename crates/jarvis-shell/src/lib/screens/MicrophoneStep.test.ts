@@ -204,7 +204,7 @@ describe("the microphone step", () => {
     await settle();
 
     const fields = [...root.querySelectorAll(".step > .field")];
-    expect(fields.map((field) => field.querySelector("label, .label")?.textContent?.trim())).toEqual([
+    expect(fields.map((field) => field.querySelector("label, .label, .title")?.textContent?.trim())).toEqual([
       texts.journey.microphone.choose,
       texts.journey.microphone.level,
       texts.recognition.label,

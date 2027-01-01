@@ -10,8 +10,6 @@
 
 <style>
   .what {
-    max-width: var(--width-prose);
-    margin: var(--space-24) 0 0;
-    color: var(--color-text-soft);
+    margin: 0;
   }
 </style>

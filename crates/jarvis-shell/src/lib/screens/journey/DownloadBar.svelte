@@ -32,7 +32,7 @@
 {#if bar !== null || note !== null}
   <div class="download">
     {#if bar !== null}
-      <p class="heading text-caption">
+      <p class="heading text-body">
         <span class="name">{texts.journey.download.name}</span>
         {#if bar.percent !== null}<span class="percent num">{bar.percent}</span>{/if}
       </p>
@@ -56,12 +56,13 @@
 {/if}
 
 <style>
-  /* At the foot of the rail, above its own line: the name and the share,
-     the theme's bar, then the bytes and the time left. */
+  /* At the foot of the rail: the name and the share, the theme's bar, then
+     the bytes and the time left. */
   .download {
     margin-top: auto;
-    padding-top: var(--space-24);
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-12);
   }
 
   .heading,
@@ -74,29 +75,18 @@
     margin: 0;
   }
 
-  .name {
-    color: var(--color-text-soft);
+  /* No space held between the name and the share: both fit the narrow rail. */
+  .heading {
+    column-gap: 0;
   }
 
-  .percent {
-    color: var(--color-text);
-  }
-
-  .bar {
-    margin-top: var(--space-8);
-  }
-
-  .figures {
-    margin-top: var(--space-8);
-    color: var(--color-text-soft);
-  }
-
+  .figures,
   .status {
     color: var(--color-text-muted);
   }
 
   .note {
-    margin: var(--space-16) 0 0;
+    margin: var(--space-8) 0 0;
     color: var(--color-text-soft);
   }
 </style>

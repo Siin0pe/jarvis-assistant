@@ -169,9 +169,12 @@
 
 <style>
   /* One block inside the screen's plane: the whole's figures and bar, the
-     rows of each part, then the download's action. No card of its own. */
-  .progress {
-    margin-top: var(--space-32);
+     rows of each part, then the download's action. No card of its own. In
+     the journey its parts are spaced as the step's other lines are. */
+  .progress:not(.compact),
+  .progress:not(.compact) .items {
+    display: grid;
+    gap: var(--space-12);
   }
 
   /* Focused by the code only, when the button pressed went away. */
@@ -198,8 +201,8 @@
     color: var(--color-text-muted);
   }
 
-  .compact {
-    margin-top: 0;
+  .compact .bar {
+    margin-top: var(--space-8);
   }
 
   .compact .items {
@@ -215,12 +218,8 @@
     color: var(--color-text-muted);
   }
 
-  .bar {
-    margin-top: var(--space-8);
-  }
-
   .items {
-    margin: var(--space-32) 0 0;
+    margin: 0;
     padding: 0;
     list-style: none;
   }
@@ -234,12 +233,12 @@
     margin: var(--space-4) 0 0;
   }
 
-  .retry {
+  .compact .retry {
     margin-top: var(--space-12);
   }
 
   :global(.download-problem) {
-    margin: var(--space-16) 0 0;
+    margin: 0;
   }
 
   .state-line {
@@ -247,7 +246,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-12);
-    margin: var(--space-16) 0 0;
+    margin: 0;
     color: var(--color-text-muted);
   }
 </style>

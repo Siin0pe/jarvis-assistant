@@ -54,10 +54,6 @@
 {/if}
 
 <style>
-  .choice {
-    margin-top: var(--space-32);
-  }
-
   :global(.language-problem) {
     margin: var(--space-12) 0 0;
   }

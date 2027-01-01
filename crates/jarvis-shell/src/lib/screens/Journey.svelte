@@ -1,8 +1,8 @@
 <script lang="ts">
-  // The first-launch journey's frame (ADR-0072): the app's logo and name above
-  // the rail of the steps the core sends, the current step's title and what it
-  // settles, « Précédent », « Suivant » and « Terminer », and the download
-  // bar under the steps while models download (`journey/DownloadBar.svelte`),
+  // The first-launch journey's frame (ADR-0072), the mockup's panel: the rail
+  // of the steps the core sends, the current step's title and what it
+  // settles, « Précédent », « Suivant » and « Terminer » pinned at its foot,
+  // and the download bar under the steps while models download (`journey/DownloadBar.svelte`),
   // with, on the microphone step, when Jarvis will hear his name. It decides
   // no rule: it sends `onboarding.go`, `profile.select` for
   // the model the step holds when the model step is left (the card's proposal
@@ -29,7 +29,6 @@
   import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import ListItem from "../ui/ListItem.svelte";
-  import logo from "../../../src-tauri/icons/icon.svg";
   import { mayFinish, mayGoNext, nextStep, previousStep, stepPosition } from "./journey";
   import DownloadBar from "./journey/DownloadBar.svelte";
   import LanguageChoice from "./journey/LanguageChoice.svelte";
@@ -219,187 +218,156 @@
   }
 </script>
 
-<main class="journey">
-  <aside class="rail">
-    <p class="brand text-body weight-semibold">
-      <img class="logo" src={logo} alt="" width="32" height="32" />{texts.brand.name}
-    </p>
+<div class="backdrop">
+  <main class="journey">
+    <aside class="rail">
+      <nav aria-label={texts.journey.rail}>
+        <ol class="steps">
+          {#each journey.steps as step, index (step)}
+            <li>
+              {#if index < at}
+                <ListItem class="step done" aria-disabled={pending !== null} onclick={() => void go(step)}>
+                  <span class="mark" aria-hidden="true"></span>{texts.journey.steps[step]}
+                </ListItem>
+              {:else}
+                <span
+                  class="step"
+                  class:current={index === at}
+                  aria-current={index === at ? "step" : undefined}
+                >
+                  <span class="mark" aria-hidden="true"></span>{texts.journey.steps[step]}
+                </span>
+              {/if}
+            </li>
+          {/each}
+        </ol>
+      </nav>
 
-    <nav aria-label={texts.journey.rail}>
-      <ol class="steps">
-        {#each journey.steps as step, index (step)}
-          <li>
-            {#if index < at}
-              <ListItem class="step done" aria-disabled={pending !== null} onclick={() => void go(step)}>
-                <span class="mark" aria-hidden="true"></span>{texts.journey.steps[step]}
-              </ListItem>
-            {:else}
-              <span
-                class="step"
-                class:current={index === at}
-                aria-current={index === at ? "step" : undefined}
-              >
-                <span class="mark" aria-hidden="true"></span>{texts.journey.steps[step]}
-              </span>
-            {/if}
-          </li>
-        {/each}
-      </ol>
-    </nav>
+      <!-- The download step draws the same progress, row by row. -->
+      {#if journey.step !== "download"}
+        <DownloadBar {install} {still} note={wakeNote} />
+      {/if}
+    </aside>
 
-    <!-- The download step draws the same progress, row by row. -->
-    {#if journey.step !== "download"}
-      <DownloadBar {install} {still} note={wakeNote} />
-    {/if}
-  </aside>
+    <section class="content" aria-labelledby="journey-title">
+      <div class="scroll">
+        <div class="column">
+          <h1 id="journey-title" class="text-title" tabindex="-1" bind:this={heading}>{title}</h1>
+          {#if texts.journey.leads[journey.step] !== null}
+            <p class="lead text-body" class:plain={journey.step === "ready"}>{texts.journey.leads[journey.step]}</p>
+          {/if}
+          {#if journey.step === "folder"}
+            <FolderStep {journey} {send} pick={pickFolder} />
+          {:else if journey.step === "welcome"}
+            <Welcome />
+          {:else if journey.step === "machine"}
+            <Machine machine={journey.machine} />
+          {:else if journey.step === "model"}
+            <ModelStep
+              {journey}
+              choice={modelChoice}
+              onchoose={(profile) => (modelChoice = profile)}
+              {send}
+              {pick}
+            />
+          {:else if journey.step === "voice"}
+            <VoiceStep {settings} {install} {send} />
+          {:else if journey.step === "microphone"}
+            <MicrophoneStep
+              {send}
+              {level}
+              {woke}
+              {install}
+              {reducedMotion}
+              {waitMs}
+              recommended={journey.machine?.recommendedRecognition ?? null}
+              bind:heard
+            />
+          {:else if journey.step === "download"}
+            <DownloadStep {install} {send} {reducedMotion} />
+          {:else if journey.step === "ready"}
+            <ReadyStep {shortcuts} {send} {wakeSkipped} />
+          {/if}
+          {#if asksLanguage}
+            <LanguageChoice {settings} {send} />
+          {/if}
+        </div>
+      </div>
 
-  <section class="content" aria-labelledby="journey-title">
-    <div class="column">
-      <h1 id="journey-title" class="text-title" tabindex="-1" bind:this={heading}>{title}</h1>
-      {#if texts.journey.leads[journey.step] !== null}
-        <p class="lead text-body">{texts.journey.leads[journey.step]}</p>
-      {/if}
-      {#if asksLanguage}
-        <LanguageChoice {settings} {send} />
-      {/if}
-      {#if journey.step === "folder"}
-        <FolderStep {journey} {send} pick={pickFolder} />
-      {:else if journey.step === "welcome"}
-        <Welcome />
-      {:else if journey.step === "machine"}
-        <Machine machine={journey.machine} />
-      {:else if journey.step === "model"}
-        <ModelStep
-          {journey}
-          choice={modelChoice}
-          onchoose={(profile) => (modelChoice = profile)}
-          {send}
-          {pick}
-        />
-      {:else if journey.step === "voice"}
-        <VoiceStep {settings} {install} {send} />
-      {:else if journey.step === "microphone"}
-        <MicrophoneStep
-          {send}
-          {level}
-          {woke}
-          {install}
-          {reducedMotion}
-          {waitMs}
-          recommended={journey.machine?.recommendedRecognition ?? null}
-          bind:heard
-        />
-      {:else if journey.step === "download"}
-        <DownloadStep {install} {send} {reducedMotion} />
-      {:else if journey.step === "ready"}
-        <ReadyStep {shortcuts} {wakeSkipped} />
-      {/if}
-    </div>
-  </section>
-
-  <footer class="foot">
-    <p class="visually-hidden" role="status">{announcement}</p>
-    {#if problem !== null}
-      <Message tone="error" class="journey-problem" role="alert">{problem()}</Message>
-    {/if}
-    <div class="actions">
-      <Button onclick={previous} disabled={before === null} aria-disabled={pending !== null}>
-        {texts.journey.previous}
-      </Button>
-      {#if canFinish && after !== null}
-        <!-- A relaunched journey ends from any step (ADR-0072 point 6). -->
-        <Button onclick={finish} aria-disabled={pending !== null}>
-          {texts.journey.finish}
-        </Button>
-      {/if}
-      {#if after === null}
-        <Button
-          variant="primary"
-          onclick={finish}
-          disabled={!canFinish}
-          aria-disabled={pending !== null}
-        >
-          {texts.journey.finish}
-        </Button>
-      {:else}
-        <Button
-          variant="primary"
-          onclick={next}
-          disabled={!canNext}
-          aria-disabled={pending !== null}
-        >
-          {nextLabel}
-        </Button>
-      {/if}
-    </div>
-  </footer>
-</main>
+      <footer class="foot">
+        <p class="visually-hidden" role="status">{announcement}</p>
+        {#if problem !== null}
+          <Message tone="error" class="journey-problem" role="alert">{problem()}</Message>
+        {/if}
+        <div class="actions">
+          <Button onclick={previous} disabled={before === null} aria-disabled={pending !== null}>
+            {texts.journey.previous}
+          </Button>
+          {#if canFinish && after !== null}
+            <!-- A relaunched journey ends from any step (ADR-0072 point 6). -->
+            <Button onclick={finish} aria-disabled={pending !== null}>
+              {texts.journey.finish}
+            </Button>
+          {/if}
+          {#if after === null}
+            <Button
+              variant="primary"
+              onclick={finish}
+              disabled={!canFinish}
+              aria-disabled={pending !== null}
+            >
+              {texts.journey.finish}
+            </Button>
+          {:else}
+            <Button
+              variant="primary"
+              onclick={next}
+              disabled={!canNext}
+              aria-disabled={pending !== null}
+            >
+              {nextLabel}
+            </Button>
+          {/if}
+        </div>
+      </footer>
+    </section>
+  </main>
+</div>
 
 <style>
-  /* One content plane: the window itself, split by a rail and a rule, with
-     no card and no decoration beyond the app's logo. Four text sizes: the
-     title, the lead and the app's name, the steps and buttons, the
-     download's caption. Every button of the journey, the steps' own
-     included, takes the text's face. */
-  .journey {
-    --button-font: var(--font-sans);
-    --button-tracking: normal;
+  .backdrop {
     height: 100%;
     display: grid;
-    grid-template-columns: var(--width-nav) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
-    box-sizing: border-box;
+    place-items: center;
     background: var(--color-bg);
   }
 
-  @media (max-width: 1199px) {
-    .journey {
-      grid-template-columns: var(--width-nav-narrow) minmax(0, 1fr);
-    }
+  .journey {
+    width: min(var(--width-page), calc(100% - 2 * var(--edge-x)));
+    height: min(var(--height-page), calc(100% - 2 * var(--edge-y)));
+    display: grid;
+    grid-template-columns: var(--width-nav) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+    background: var(--color-surface);
+    box-shadow: var(--shadow-popup);
   }
 
   .rail {
-    grid-row: 1 / -1;
     /* Scrolls when notices above the journey leave it less than its steps. */
     min-height: 0;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: var(--space-32);
-    padding: var(--space-32) var(--space-32) var(--space-48);
-    box-sizing: border-box;
+    padding: var(--space-24) var(--space-16) var(--space-16);
+    background: var(--color-nav);
     border-right: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  /* The narrow column leaves its room to the steps' words, which break
-     between words only, and to the download under them. */
-  @media (max-width: 1199px) {
-    .rail {
-      gap: var(--space-24);
-      padding: var(--space-24) var(--space-12);
-    }
-  }
-
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: var(--space-12);
-    margin: 0;
-    color: var(--color-text);
-  }
-
-  .logo {
-    flex: none;
-    display: block;
   }
 
   .steps {
     margin: 0;
     padding: 0;
     list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
   }
 
   /* A step done is a `ListItem`; the others are words in the same place. */
@@ -424,7 +392,6 @@
     height: var(--size-mark);
     box-sizing: border-box;
     border: var(--stroke-hairline) solid var(--color-line-strong);
-    border-radius: 50%;
   }
 
   .step.current .mark {
@@ -433,58 +400,90 @@
   }
 
   .steps :global(.step.done .mark) {
-    border-color: var(--color-accent);
+    border-color: var(--color-text-muted);
+    background: var(--color-text-muted);
   }
 
-  /* The step's one scroll area spans the whole column right of the rail, so
-     its bar runs along the window's edge; it scrolls vertically only. The
-     column inside is centred, and at least as tall as the area so a short
-     step sits in its middle; a long one grows it, and its bottom padding
-     keeps the last line above the footer. */
+  /* The step and the buttons sit in the panel as the mockup places them: the
+     free height goes above the step, under it and above the buttons. A step
+     too long for it scrolls alone, and the buttons stay. The scroll area's
+     own 4 px, room for a focus ring, is taken back around it. */
   .content {
     min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding-top: calc(var(--space-32) - var(--space-4));
+  }
+
+  .scroll {
+    flex: 0 1 auto;
+    min-height: 0;
     overflow: hidden auto;
+    margin: auto 0;
+    padding: var(--space-4) var(--space-48);
   }
 
   .column {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    width: 100%;
-    max-width: calc(var(--width-prose) + 2 * var(--space-48));
-    min-height: 100%;
-    margin: 0 auto;
-    padding: var(--space-48);
-    box-sizing: border-box;
+    display: grid;
+    gap: var(--space-12);
+    width: min(var(--width-prose), 100%);
   }
 
-  h1 {
+  h1,
+  .lead {
     margin: 0;
   }
 
   .lead {
-    max-width: var(--width-prose);
-    margin: var(--space-16) 0 0;
-    color: var(--color-text-soft);
+    color: var(--color-text-muted);
+  }
+
+  .lead.plain {
+    color: var(--color-text);
   }
 
   .foot {
-    display: flex;
-    align-items: center;
-    gap: var(--space-16);
-    min-height: calc(var(--target-min) + 2 * var(--space-16));
-    padding: var(--space-16) var(--space-48);
-    box-sizing: border-box;
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
+    flex: none;
+    margin-top: auto;
+    padding: 0 var(--space-48) var(--space-48);
   }
 
   :global(.journey-problem) {
-    margin: 0 auto 0 0;
+    margin: 0;
+    text-align: right;
   }
 
   .actions {
     display: flex;
-    gap: var(--space-12);
-    margin-left: auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-8);
+    margin-top: calc(-1 * var(--space-4));
+    padding-top: var(--space-16);
+  }
+
+  @media (max-width: 1199px) {
+    .journey {
+      grid-template-columns: var(--width-nav-narrow) minmax(0, 1fr);
+    }
+
+    .content {
+      padding-top: calc(var(--space-24) - var(--space-4));
+    }
+
+    .scroll {
+      padding-inline: var(--space-32);
+    }
+
+    .foot {
+      padding: 0 var(--space-32) var(--space-32);
+    }
+  }
+
+  @media (max-height: 759px) {
+    .rail {
+      padding-top: var(--space-16);
+    }
   }
 </style>

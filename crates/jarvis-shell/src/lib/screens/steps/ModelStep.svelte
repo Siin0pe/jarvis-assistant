@@ -227,8 +227,7 @@
   /* The frame's title and lead, then the recommended model on its own, marked.
      The other models fold below it. */
   .step {
-    max-width: var(--width-prose);
-    margin-top: var(--space-24);
+    margin: var(--space-4) 0 var(--space-8);
   }
 
   .list {
@@ -242,7 +241,7 @@
   }
 
   .others {
-    margin-top: var(--space-16);
+    margin-top: var(--space-8);
   }
 
   summary {

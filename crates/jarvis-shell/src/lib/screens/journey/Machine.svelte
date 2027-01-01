@@ -27,7 +27,7 @@
           {#snippet actions()}
             {#if part.figures.length > 0}
               <p class="figures">
-                {#each part.figures as figure (figure.unit)}<span class="figure"><span class="value text-figure">{figure.value}</span> <span class="unit text-caption">{figure.unit}</span></span>{/each}
+                {#each part.figures as figure (figure.unit)}<span class="figure"><span class="value text-figure">{figure.value}</span> <span class="unit text-body">{figure.unit}</span></span>{/each}
               </p>
             {/if}
           {/snippet}
@@ -43,8 +43,9 @@
 <style>
   /* The parts read as one list, divided by hairlines; no card, no box. */
   .parts {
-    max-width: var(--width-prose);
-    margin: var(--space-24) 0 0;
+    display: grid;
+    gap: var(--space-12);
+    margin: 0;
     padding: 0;
     list-style: none;
   }
@@ -72,19 +73,13 @@
     color: var(--color-accent);
   }
 
-  .unit {
-    color: var(--color-text-muted);
-  }
-
   .advice {
-    max-width: var(--width-prose);
-    margin: var(--space-16) 0 0;
+    margin: 0;
     color: var(--color-warning);
   }
 
   .reading {
-    max-width: var(--width-prose);
-    margin: var(--space-24) 0 0;
+    margin: 0;
     color: var(--color-text-muted);
   }
 </style>

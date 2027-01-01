@@ -68,7 +68,11 @@
   {#snippet part(title: string, value: string, path = false)}
     <Row as="li" {title}>
       {#snippet actions()}
-        <span class="value" class:path>{value}</span>
+        {#if path}
+          <code class="value path text-caption">{value}</code>
+        {:else}
+          <span class="value">{value}</span>
+        {/if}
       {/snippet}
     </Row>
   {/snippet}
@@ -105,8 +109,9 @@
 
 <style>
   .parts {
-    max-width: var(--width-prose);
-    margin: var(--space-24) 0 0;
+    display: grid;
+    gap: var(--space-12);
+    margin: 0;
     padding: 0;
     list-style: none;
   }
@@ -117,12 +122,7 @@
   }
 
   .path {
-    color: var(--color-text-soft);
-  }
-
-  .actions {
-    max-width: var(--width-prose);
-    margin-top: var(--space-24);
+    font-family: var(--font-mono);
   }
 
   .note {
@@ -130,19 +130,13 @@
     color: var(--color-text-muted);
   }
 
-  :global(.lighter) {
-    max-width: var(--width-prose);
-    margin: var(--space-16) 0 0;
+  :global(.lighter),
+  :global(.folder-problem) {
+    margin: 0;
   }
 
   .reading {
-    max-width: var(--width-prose);
-    margin: var(--space-24) 0 0;
+    margin: 0;
     color: var(--color-text-muted);
-  }
-
-  :global(.folder-problem) {
-    max-width: var(--width-prose);
-    margin: var(--space-16) 0 0;
   }
 </style>

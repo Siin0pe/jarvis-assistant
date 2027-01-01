@@ -27,7 +27,7 @@ than needed. It proposes `tauri-plugin-autostart`.
    even when the system then fails; a « yes » only once the system took it. `ask` is true while
    there is no answer and no entry.
 4. **Nothing is registered without an answer.** The full screen shows the question, « Oui » put
-   forward; « Réglages, Fonctions » holds the switch.
+   forward; « Réglages, Fonctions » holds the switch, and the journey's last step shows the same one.
 5. **The entry passes `--hidden`.** The shell then builds the main window hidden, without focus
    and not full screen; the notification area's icon, or « Jarvis, plein écran », brings it back
    full screen as after a close (ADR-0049). When the icon cannot be installed, the window is

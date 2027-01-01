@@ -1,10 +1,8 @@
 // The journey's frame and the model step, read from their style, since
-// happy-dom lays out nothing: the step scrolls in one area whose bar runs
-// along the window's edge, its last line stays above the footer, every
-// button of the frame takes the text's face, and every model of the list
+// happy-dom lays out nothing: the step scrolls alone in one area, the buttons
+// stay at the foot of the panel, and every model of the list
 // writes its lines in one colour, a model the card cannot hold adding its reason.
 import { describe, expect, it } from "vitest";
-import button from "../ui/Button.svelte?raw";
 import radioCard from "../ui/RadioCard.svelte?raw";
 import mainWindow from "../windows/MainWindow.svelte?raw";
 import journey from "./Journey.svelte?raw";
@@ -32,29 +30,20 @@ function selectors(source: string): string[] {
 }
 
 describe("the journey's frame", () => {
-  it("scrolls the step in one area as wide as the column right of the rail, vertically only", () => {
-    const content = declarations(journey, ".content");
-    expect(content.overflow).toBe("hidden auto");
-    expect(content["max-width"]).toBeUndefined();
-    expect(content.padding).toBeUndefined();
+  it("scrolls the step alone, across the whole column right of the rail, vertically only", () => {
+    const scroll = declarations(journey, ".scroll");
+    expect(scroll.overflow).toBe("hidden auto");
+    expect(scroll["min-height"]).toBe("0");
+    expect(scroll["max-width"]).toBeUndefined();
+    expect(declarations(journey, ".content")["flex-direction"]).toBe("column");
   });
 
-  it("centres the step's column inside the area and pads it, so the last line clears the footer", () => {
-    const column = declarations(journey, ".column");
-    expect(column["max-width"]).toBe("calc(var(--width-prose) + 2 * var(--space-48))");
-    expect(column["min-height"]).toBe("100%");
-    expect(column.margin).toBe("0 auto");
-    expect(column.padding).toBe("var(--space-48)");
-    expect(column.overflow).toBeUndefined();
-  });
-
-  it("gives every button of the journey the text's face", () => {
-    const frame = declarations(journey, ".journey");
-    expect(frame["--button-font"]).toBe("var(--font-sans)");
-    expect(frame["--button-tracking"]).toBe("normal");
-    const face = declarations(button, ".button");
-    expect(face["font-family"]).toBe("var(--button-font, var(--font-condensed))");
-    expect(face["letter-spacing"]).toBe("var(--button-tracking, var(--tracking-button))");
+  it("keeps the buttons out of the scrolled area, at the foot of the column", () => {
+    const foot = declarations(journey, ".foot");
+    expect(foot.flex).toBe("none");
+    expect(foot["margin-top"]).toBe("auto");
+    expect(journey.indexOf('<footer class="foot">')).toBeGreaterThan(journey.indexOf('<div class="scroll">'));
+    expect(journey.slice(journey.indexOf('<div class="scroll">'), journey.indexOf('<footer class="foot">'))).not.toContain("<Button");
   });
 });
 
@@ -75,14 +64,5 @@ describe("the model step's rows", () => {
     // What a model brings is the card's help line; its download takes its colour.
     expect(declarations(modelStep, ".facts, .reason").color).toBe(declarations(radioCard, ".description").color);
     expect(declarations(modelStep, ".reason").color).toBe("var(--color-warning)");
-  });
-});
-
-describe("the rail of a narrow window", () => {
-  // In a 200 px column, a wide padding pushes « téléchargement » out of its
-  // step, and the download under the steps out of sight.
-  it("narrows its padding so the steps' words hold", () => {
-    const narrow = /@media \(max-width: 1199px\)\s*\{\s*\.rail\s*\{([^}]*)\}/.exec(journey)?.[1];
-    expect(narrow).toContain("padding: var(--space-24) var(--space-12);");
   });
 });
