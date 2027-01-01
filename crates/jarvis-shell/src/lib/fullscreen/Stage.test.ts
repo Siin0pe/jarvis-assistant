@@ -71,6 +71,17 @@ describe("the full screen's panels", () => {
     expect(panel.querySelectorAll(".rows > li:nth-child(-n + 3).moving")).toHaveLength(0);
   });
 
+  it.each([
+    [759, 3],
+    [760, 4],
+  ])("list the latest steps that fit a window %i px high", async (height, shown) => {
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(height);
+    const { store } = await replayed(20_000);
+    const root = render(Stage, { store, framed: true });
+    flushSync();
+    expect(find(root, ".side.right").querySelectorAll(".rows > li")).toHaveLength(shown);
+  });
+
   it("keep a panel while it leaves when the next turn starts, then let it go", async () => {
     const { store, advance, receive, origin, last } = await replayed(20_000);
     const root = render(Stage, { store, framed: true });

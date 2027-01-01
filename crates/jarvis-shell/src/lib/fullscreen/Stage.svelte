@@ -48,7 +48,7 @@
   let height = $state(900);
 
   const activity = $derived(
-    activityRows(store.state.turn, store.state.settings?.language, height < LOW_HEIGHT ? STEPS_SHOWN_LOW : STEPS_SHOWN),
+    activityRows(store.state.turn, store.state.settings?.language, height > 0 && height < LOW_HEIGHT ? STEPS_SHOWN_LOW : STEPS_SHOWN),
   );
   const sources = $derived(sourcesOf(store.state.turn));
   const still = $derived(stillMotion(store.state.settings?.reducedMotion));

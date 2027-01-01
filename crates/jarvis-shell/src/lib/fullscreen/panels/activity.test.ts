@@ -118,6 +118,29 @@ describe("the Activity panel's rows", () => {
   });
 });
 
+describe("a step still to end", () => {
+  it("stays listed, the lines starting at it rather than at the latest", () => {
+    const done = ["b", "c", "d", "e", "f"].map((id): [string, string, number] => [id, "files.search", 300]);
+    const { rows, earlier } = activityRows(turnOf([["a", "files.search", null], ...done]));
+    expect(rows.map((r) => r.id)).toEqual(["a", "b", "c", "d", "e"]);
+    expect(earlier).toBe(0);
+  });
+});
+
+describe("the steps' times", () => {
+  it("are kept by the store, and move a line's right column when its step ends", () => {
+    const turn = turnOf([
+      ["a", "files.search", 300],
+      ["b", "files.search", null],
+    ]);
+    expect(turn.steps.map((s) => [s.shownAtMs, s.endedAtMs])).toEqual([
+      [2_000, 3_000],
+      [4_000, null],
+    ]);
+    expect(activityRows(turn).rows.map((r) => r.changedAtMs)).toEqual([3_000, 4_000]);
+  });
+});
+
 describe("calls of one tool in a row", () => {
   const labels = (turn: TurnView) => activityRows(turn, "fr").rows.map((r) => r.label);
 

@@ -54,11 +54,17 @@ export const STEPS_SHOWN = 5;
 /** The steps listed on a low window. */
 export const STEPS_SHOWN_LOW = 3;
 
-/** The latest `most` steps of `turn`, and how many came before. */
+/**
+ * The latest `most` steps of `turn`, and how many came before. A step still
+ * planned, waiting or running is never counted among those: the lines start
+ * at the first one at the latest, so what runs now stays on screen.
+ */
 export function activityRows(turn: TurnView | null, language?: Lang | null, most = STEPS_SHOWN): ActivityRows {
   if (turn === null || turn.steps.length === 0) return { rows: [], earlier: 0, shownAtMs: null };
-  const earlier = Math.max(0, turn.steps.length - most);
-  const rows = turn.steps.slice(earlier).map((step, i) => {
+  const open = turn.steps.findIndex((step) => ["planned", "waiting", "running"].includes(stepState(turn, step)));
+  const latest = Math.max(0, turn.steps.length - most);
+  const earlier = open < 0 ? latest : Math.min(open, latest);
+  const rows = turn.steps.slice(earlier, earlier + most).map((step, i) => {
     const shown = line(turn, step, language);
     const summary = repeats(turn, earlier + i) ? callLabel(step) : null;
     return summary === null ? shown : { ...shown, label: summary, lang: turn.lang };
