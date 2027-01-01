@@ -267,7 +267,7 @@ async fn a_found_server_is_added_and_the_request_goes_on_once_connected() {
         requests[2].messages.iter().any(|message| matches!(
             message,
             jarvis_protocol::ChatMessage::Tool { text, .. }
-                if text.contains("added and connected")
+                if text.contains(r#""status":"connected""#)
         )),
         "{:?}",
         requests[2].messages

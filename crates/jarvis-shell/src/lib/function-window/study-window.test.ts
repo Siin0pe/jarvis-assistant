@@ -229,7 +229,7 @@ describe("the revision cards' window", () => {
   });
 
   it("says when no card is due and no deck is there", async () => {
-    await opened("No deck yet: study.add_card starts one with its first card.", "No card due today.");
+    await opened("No deck yet.", "No card due today.");
     expect(text("due-empty")).toBe("Aucune fiche à revoir aujourd'hui.");
     expect(text("decks-empty")).toBe("Aucun paquet.");
   });

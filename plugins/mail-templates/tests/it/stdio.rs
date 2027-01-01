@@ -136,10 +136,6 @@ async fn a_template_is_kept_listed_filled_and_its_missing_fields_named() {
             "body": "Bonjour Paul,\nle devis 42 attend ta réponse.",
         })
     );
-    assert!(
-        filled.contains("send tool of the user's mail (mail.send"),
-        "{filled}"
-    );
 
     let (outcome, unknown) = call(
         session.as_ref(),

@@ -54,7 +54,7 @@ async fn an_unnamed_presentation_refuses_each_change_and_says_how_to_name_it() {
         };
         assert!(reason.contains("the presentation"), "{reason}");
         assert!(
-            reason.contains("link the account that finds it by name"),
+            reason.contains("a linked account that finds it by name"),
             "{reason}"
         );
         assert!(events.try_recv().is_err(), "no card published");

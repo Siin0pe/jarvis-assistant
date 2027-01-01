@@ -251,26 +251,19 @@ mod tests {
 
     #[test]
     fn a_window_that_is_not_full_screen_is_told_to_the_model() {
-        assert_eq!(
-            result(&HudView::Fullscreen, None),
-            "Shown: Jarvis's own window."
-        );
-        assert_eq!(
-            result(&HudView::Fullscreen, Some(DisplayMode::Fullscreen)),
-            "Shown: Jarvis's own window, in full screen. If it was already shown, nothing changed."
-        );
+        let facts = |mode| {
+            serde_json::from_str::<Value>(&result(&HudView::Fullscreen, mode)).expect("fields")
+        };
+        assert_eq!(facts(None), json!({ "shown": "window" }));
         for (mode, name) in [
             (DisplayMode::Borderless, "borderless"),
             (DisplayMode::Windowed, "windowed"),
+            (DisplayMode::Fullscreen, "fullscreen"),
         ] {
-            let told = result(&HudView::Fullscreen, Some(mode));
-            assert!(
-                told.contains(&format!("in {name} mode, not full screen")),
-                "{told}"
+            assert_eq!(
+                facts(Some(mode)),
+                json!({ "shown": "window", "mode": name, "fullScreen": name == "fullscreen" })
             );
-            assert!(told.contains("never say it grew"), "{told}");
-            assert!(told.contains("if only for bigger, offer it"), "{told}");
-            assert!(told.contains("set displayMode to \"fullscreen\""), "{told}");
         }
     }
 

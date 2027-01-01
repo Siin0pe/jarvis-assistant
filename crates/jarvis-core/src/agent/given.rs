@@ -232,7 +232,10 @@ mod tests {
             unreachable!("one answer to one call: {refused:?}");
         };
         assert_eq!(call_id, "m0");
-        assert!(text.contains("clicks Lier"), "{text}");
+        assert!(
+            text.contains("by connections.link or in Fonctions"),
+            "{text}"
+        );
         assert!(!text.contains("mail-interface"), "{text}");
     }
 
@@ -257,7 +260,7 @@ mod tests {
             unreachable!("one answer to one call: {refused:?}");
         };
         assert_eq!(call_id, "m0");
-        assert!(text.contains("Ask the user"), "{text}");
+        assert!(text.contains("from the user or a tool result"), "{text}");
         assert!(!text.contains("test@"), "{text}");
     }
 

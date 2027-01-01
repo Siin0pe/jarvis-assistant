@@ -9,7 +9,7 @@ import catalogues from "./texts.js";
 const ENTRY = /^- (n\d+): « (.*) » \((\d{4}-\d{2}-\d{2})\)$/;
 const WHOLE = /^Note n\d+, noted on \d{4}-\d{2}-\d{2}:$/;
 /** A listing cut to its newest notes. */
-const CUT = /; the (\d+) newest,/;
+const CUT = /; only the (\d+) newest are listed:/;
 const NO_NOTE = "The user has no note.";
 
 /**

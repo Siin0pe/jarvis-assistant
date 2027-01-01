@@ -143,6 +143,6 @@ async fn a_note_is_found_again_after_a_restart_and_its_id_is_never_given_twice()
 
     let (outcome, unknown) = call(session.as_ref(), "notes.read", json!({ "id": "n2" })).await;
     assert_eq!(outcome, ToolOutcome::Failed);
-    assert!(unknown.contains("notes.list"), "{unknown}");
+    assert!(unknown.contains("no note has the id \"n2\""), "{unknown}");
     session.stop().await;
 }
