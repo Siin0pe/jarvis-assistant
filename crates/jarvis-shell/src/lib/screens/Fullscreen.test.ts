@@ -723,7 +723,7 @@ describe("the suggestions at rest", () => {
     expect(find(root, ".answer").textContent).toContain("Il est midi.");
   });
 
-  it("offers another model once the model is down, in the model's settings", () => {
+  it("offers another model once the model is down, in the model's settings", async () => {
     const store = restStore("fr");
     const nav = navigator();
     const open = vi.spyOn(nav, "open");
@@ -735,6 +735,12 @@ describe("the suggestions at rest", () => {
     expect(link.textContent?.trim()).toBe("Choisir un modèle");
     link.click();
     expect(open).toHaveBeenCalledWith({ name: "settings", section: "model" });
+    link.focus();
+    store.receive({ seq: 2, tsMs: 2, turnId: null, event: { type: "model.health", health: { state: "starting" } } });
+    flushSync();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(root.querySelector(".choose-model")).toBeNull();
+    expect(document.activeElement).toBe(root.querySelector("h1"));
   });
 
   it("hides the row in the minimal view", async () => {
