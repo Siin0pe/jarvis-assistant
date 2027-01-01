@@ -118,7 +118,6 @@ pub fn permission_command() -> Vec<EventEnvelope> {
             Event::PermissionDecision {
                 plan_id: PlanId::new("plan-6"),
                 decision: UserDecision::AllowOnce,
-                rejected: vec![],
             },
         )
         .after(5, decided(&run))
@@ -235,7 +234,6 @@ pub fn permission_untrusted() -> Vec<EventEnvelope> {
             Event::PermissionDecision {
                 plan_id: PlanId::new("plan-8"),
                 decision: UserDecision::Deny,
-                rejected: vec![],
             },
         )
         .after(

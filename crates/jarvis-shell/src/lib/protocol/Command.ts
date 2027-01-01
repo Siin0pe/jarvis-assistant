@@ -25,7 +25,6 @@ import type { SessionId } from "./SessionId";
 import type { SettingValue } from "./SettingValue";
 import type { ShortcutAction } from "./ShortcutAction";
 import type { Theme } from "./Theme";
-import type { ToolCallId } from "./ToolCallId";
 import type { TurnId } from "./TurnId";
 import type { UserDecision } from "./UserDecision";
 import type { JsonValue } from "./serde_json/JsonValue";
@@ -53,12 +52,7 @@ planId: PlanId,
 /**
  * The answer.
  */
-decision: UserDecision, 
-/**
- * With `allow_once` or `always_allow`: calls to refuse while the
- * others run.
- */
-rejected: Array<ToolCallId>, } | { "type": "profile.list" } | { "type": "profile.select", 
+decision: UserDecision, } | { "type": "profile.list" } | { "type": "profile.select", 
 /**
  * The profile to use.
  */

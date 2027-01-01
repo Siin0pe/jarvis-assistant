@@ -245,7 +245,6 @@ impl Machine {
                                 .try_handle(Command::PermissionDecide {
                                     plan_id: request.plan.id.clone(),
                                     decision: UserDecision::Deny,
-                                    rejected: Vec::new(),
                                 })
                                 .await
                                 .unwrap();

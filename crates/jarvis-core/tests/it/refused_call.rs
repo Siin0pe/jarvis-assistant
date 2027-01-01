@@ -29,14 +29,14 @@ async fn the_same_action_asked_again_after_a_non_opens_a_new_card() {
     let turn: TurnId = s.orchestrator.submit(ask("lis cette page")).await.unwrap();
     let first = next_card(&mut s.events).await;
     assert_eq!(
-        decide(&s.gate, &first, UserDecision::Deny, Vec::new()).await,
+        decide(&s.gate, &first, UserDecision::Deny).await,
         CommandOutcome::Accepted
     );
     let second = next_card(&mut s.events).await;
     assert_ne!(second.id, first.id);
     assert_eq!(second.calls[0].call.tool, "web.fetch");
     assert_eq!(
-        decide(&s.gate, &second, UserDecision::Deny, Vec::new()).await,
+        decide(&s.gate, &second, UserDecision::Deny).await,
         CommandOutcome::Accepted
     );
     let seen = until_ended(&mut s.events, &turn).await;
@@ -62,7 +62,7 @@ async fn a_call_refused_by_the_user_stays_in_the_turn_marked_refused() {
     let card = next_card(&mut s.events).await;
     let call_id = card.calls[0].call.id.clone();
     assert_eq!(
-        decide(&s.gate, &card, UserDecision::Deny, Vec::new()).await,
+        decide(&s.gate, &card, UserDecision::Deny).await,
         CommandOutcome::Accepted
     );
     let seen = until_ended(&mut s.events, &turn).await;

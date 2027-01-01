@@ -201,7 +201,7 @@ async fn share_and_trash_including_gmail_trash_are_never_covered_by_always() {
         let plan = next_card(&mut events).await;
         assert!(plan.calls[0].needs_validation);
         assert_eq!(plan.calls[0].always, AlwaysOffer::Never);
-        decide(&gate, &plan, UserDecision::AlwaysAllow, Vec::new()).await;
+        decide(&gate, &plan, UserDecision::AlwaysAllow).await;
         assert_eq!(review.await.unwrap(), Verdict::Allow);
     }
     assert_eq!(*saved.0.lock(), Vec::new(), "no always rule added");
@@ -259,7 +259,7 @@ async fn every_change_card_says_what_its_session_worded() {
         );
         assert_eq!(plan.calls[0].value.as_deref(), Some(expected_value));
         assert!(!plan.announcement.contains("raw-id-"));
-        decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
+        decide(&gate, &plan, UserDecision::AllowOnce).await;
         review.await.unwrap();
     }
 }
@@ -288,7 +288,7 @@ async fn each_card_stays_with_its_own_step() {
     let plan = next_card(&mut events).await;
     assert!(!plan.calls[0].summary.contains("Budget"));
     assert_eq!(plan.calls[1].summary, "trash_file « Budget 2026.pdf »");
-    decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
+    decide(&gate, &plan, UserDecision::AllowOnce).await;
     review.await.unwrap();
 }
 
@@ -319,7 +319,7 @@ async fn a_plugins_session_words_no_card() {
     assert!(!plan.calls[0].summary.contains("Contrat"));
     // No declared card: the arguments are shown raw, never the session's words.
     assert_eq!(plan.calls[0].value.as_deref(), Some("fileId : f1"));
-    decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
+    decide(&gate, &plan, UserDecision::AllowOnce).await;
     review.await.unwrap();
 }
 
@@ -373,7 +373,7 @@ async fn a_fake_name_written_inside_a_file_is_never_shown_on_the_card() {
     let gate_for_card = gate.clone();
     let card_task = tokio::spawn(async move {
         let plan = next_card(&mut events).await;
-        decide(&gate_for_card, &plan, UserDecision::AllowOnce, Vec::new()).await;
+        decide(&gate_for_card, &plan, UserDecision::AllowOnce).await;
         plan
     });
     let _events = fakes::run(&engine, fakes::context("Lis puis supprime f1", Vec::new())).await;
@@ -407,7 +407,7 @@ async fn gmail_send_card_and_agenda_calls_remain_unchanged() {
     assert_eq!(plan.calls[0].summary, "Envoyer un mail à alex@example.com");
     assert_eq!(plan.calls[0].always, AlwaysOffer::Never);
     assert_eq!(lookups.load(Ordering::SeqCst), 0);
-    decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
+    decide(&gate, &plan, UserDecision::AllowOnce).await;
     review.await.unwrap();
 }
 
@@ -597,7 +597,7 @@ async fn a_prepared_plugin_card_refusal_and_lookup_flow_through_the_gate() {
     let plan = next_card(&mut events).await;
     assert_eq!(plan.calls[0].summary, "carte préparée");
     assert_eq!(plan.calls[0].value.as_deref(), Some("détail préparé"));
-    decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
+    decide(&gate, &plan, UserDecision::AllowOnce).await;
     assert_eq!(review.await.unwrap(), Verdict::Allow);
 
     let verdict = review_one(
@@ -643,7 +643,7 @@ async fn a_prepared_plugin_card_refusal_and_lookup_flow_through_the_gate() {
     });
     let plan = next_card(&mut events).await;
     assert_eq!(plan.calls[0].summary, "copie « Contrat.pdf »");
-    decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
+    decide(&gate, &plan, UserDecision::AllowOnce).await;
     assert_eq!(review.await.unwrap(), Verdict::Allow);
 }
 

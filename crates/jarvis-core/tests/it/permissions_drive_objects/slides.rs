@@ -111,6 +111,6 @@ async fn replacing_asks_even_when_set_to_always_on_a_card_that_names_the_present
     assert_eq!(plan.calls[0].summary, "replace_in_slides « Bilan »");
     assert_eq!(plan.calls[0].value.as_deref(), Some("détail"));
     assert!(!plan.announcement.contains("raw-id"));
-    decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
+    decide(&gate, &plan, UserDecision::AllowOnce).await;
     assert_eq!(review.await.unwrap(), Verdict::Allow);
 }

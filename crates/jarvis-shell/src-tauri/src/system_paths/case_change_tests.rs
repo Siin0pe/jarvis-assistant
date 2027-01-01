@@ -188,7 +188,6 @@ async fn a_case_only_move_in_a_protected_folder_is_asked_with_the_new_case() {
                     gate.try_handle(Command::PermissionDecide {
                         plan_id: request.plan.id.clone(),
                         decision: UserDecision::Deny,
-                        rejected: Vec::new(),
                     })
                     .await
                     .unwrap();

@@ -15,7 +15,7 @@ use crate::folder::JarvisFolder;
 use crate::history::{HistoryCursor, PageSize};
 use crate::ids::{
     AccountId, ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId,
-    ToolCallId, TurnId,
+    TurnId,
 };
 use crate::memory::MemoryCursor;
 use crate::onboarding::OnboardingStep;
@@ -85,10 +85,6 @@ pub enum Command {
         plan_id: PlanId,
         /// The answer.
         decision: UserDecision,
-        /// With `allow_once` or `always_allow`: calls to refuse while the
-        /// others run.
-        #[serde(default)]
-        rejected: Vec<ToolCallId>,
     },
     /// List the model profiles, for the model picker.
     #[serde(rename = "profile.list")]

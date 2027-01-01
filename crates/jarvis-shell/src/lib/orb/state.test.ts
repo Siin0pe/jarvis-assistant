@@ -35,7 +35,7 @@ const card: Event = {
     links: null,
   },
 };
-const answered: Event = { type: "permission.decision", planId: "plan-1", decision: "allow_once", rejected: [] };
+const answered: Event = { type: "permission.decision", planId: "plan-1", decision: "allow_once" };
 
 describe("each state of the orb, from the core's events", () => {
   it("rest before any event, and at IDLE", () => {

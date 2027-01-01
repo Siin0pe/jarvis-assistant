@@ -200,11 +200,7 @@ async fn answer_card(decision: UserDecision) -> Vec<Event> {
     let (jarvis, mut events) = ready(&setup).await;
     let (turn_id, plan_id) = open_card(&jarvis, &mut events).await;
 
-    let answer = Command::PermissionDecide {
-        plan_id,
-        decision,
-        rejected: Vec::new(),
-    };
+    let answer = Command::PermissionDecide { plan_id, decision };
     let outcome = jarvis.handle(answer).await.unwrap();
     assert_eq!(outcome, CommandOutcome::Accepted);
     let seen = turn_until(&mut events, &turn_id, ended).await;

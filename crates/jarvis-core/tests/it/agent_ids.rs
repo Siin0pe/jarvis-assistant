@@ -332,7 +332,7 @@ async fn an_earlier_plugin_id_is_replayed_and_forces_a_named_card_even_on_always
     );
 
     assert_eq!(
-        permissions::decide(&gate, &request.plan, UserDecision::AllowOnce, Vec::new()).await,
+        permissions::decide(&gate, &request.plan, UserDecision::AllowOnce).await,
         CommandOutcome::Accepted
     );
     let second_events = second.await.unwrap();

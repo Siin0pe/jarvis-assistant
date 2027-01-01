@@ -297,12 +297,10 @@ pub(crate) async fn decide(
     gate: &PermissionGate,
     plan: &ToolPlan,
     decision: UserDecision,
-    rejected: Vec<jarvis_protocol::ToolCallId>,
 ) -> CommandOutcome {
     gate.try_handle(Command::PermissionDecide {
         plan_id: plan.id.clone(),
         decision,
-        rejected,
     })
     .await
     .unwrap()

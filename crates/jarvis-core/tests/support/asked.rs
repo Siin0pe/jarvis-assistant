@@ -191,7 +191,6 @@ impl Asked {
             Event::PermissionDecision {
                 plan_id: plan().id,
                 decision: UserDecision::AllowOnce,
-                rejected: Vec::new(),
             },
         );
         after(0).await;

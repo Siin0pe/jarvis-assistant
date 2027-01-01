@@ -76,7 +76,7 @@ describe("the approval card", () => {
     const root = render(Approval, { store, send });
     find(root, "button").click();
     await vi.waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]).toEqual({ type: "permission.decide", planId: "plan-6", decision: "allow_once", rejected: [] });
+    expect(sent[0]).toEqual({ type: "permission.decide", planId: "plan-6", decision: "allow_once" });
     // Taken: the card waits for the decision, its buttons idle but keep the focus.
     await vi.waitFor(() => expect(find<HTMLButtonElement>(root, "button").getAttribute("aria-disabled")).toBe("true"));
     expect(find<HTMLButtonElement>(root, "button").disabled).toBe(false);
@@ -506,7 +506,7 @@ describe("the approval card", () => {
     flushSync();
     expect(find(root, "[role=dialog]")).not.toBeNull();
     now = 1_100;
-    receive(3, { type: "permission.decision", planId: plan.id, decision: "deny", rejected: [] });
+    receive(3, { type: "permission.decision", planId: plan.id, decision: "deny" });
     flushSync();
     const leave = () => {
       now = 1_100 + LEAVE_MS;
@@ -573,7 +573,7 @@ describe("the approval card", () => {
         seq: 3,
         tsMs: 2,
         turnId: "turn-1",
-        event: { type: "permission.decision", planId, decision: "deny", rejected: [] },
+        event: { type: "permission.decision", planId, decision: "deny" },
       });
       flushSync();
     };

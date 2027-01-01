@@ -36,10 +36,6 @@ const COMMAND: &str = "Command";
 /// `Type.field` or `Enum::Variant.field`, each with its reason.
 const DEFAULTS_ALLOWED: &[(&str, &str)] = &[
     (
-        "Command::PermissionDecide.rejected",
-        "no call refused is the only meaning of a missing list",
-    ),
-    (
         "PluginNotice.spoken",
         "a plugin's message: a notice not asked to be spoken is shown only",
     ),

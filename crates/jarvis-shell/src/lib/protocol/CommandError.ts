@@ -11,7 +11,6 @@ import type { PlanId } from "./PlanId";
 import type { PluginId } from "./PluginId";
 import type { SessionId } from "./SessionId";
 import type { ShortcutAction } from "./ShortcutAction";
-import type { ToolCallId } from "./ToolCallId";
 import type { TurnId } from "./TurnId";
 import type { VoiceMode } from "./VoiceMode";
 
@@ -26,11 +25,7 @@ turnId: TurnId, } | { "code": "unknown_plan",
 /**
  * The plan.
  */
-planId: PlanId, } | { "code": "unknown_tool_call", 
-/**
- * The call.
- */
-callId: ToolCallId, } | { "code": "unknown_profile", 
+planId: PlanId, } | { "code": "unknown_profile", 
 /**
  * The profile.
  */

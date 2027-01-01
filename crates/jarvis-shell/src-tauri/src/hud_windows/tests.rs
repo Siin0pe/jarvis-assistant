@@ -236,7 +236,6 @@ fn the_orb_reports_its_visibility_closes_notices_answers_cards_and_sends_its_men
     let decide = Command::PermissionDecide {
         plan_id: jarvis_protocol::PlanId::new("plan-1"),
         decision: jarvis_protocol::UserDecision::AllowOnce,
-        rejected: Vec::new(),
     };
     assert!(may_send(ORB_WINDOW, &decide));
     // The orb's menu: its screens, its listening items, the voice.

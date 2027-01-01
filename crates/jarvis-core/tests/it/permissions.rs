@@ -50,7 +50,7 @@ async fn a_protected_folder_is_asked_even_for_a_tool_set_to_always_and_allowed_t
         );
         assert!(plan.calls[0].needs_validation);
         assert_eq!(
-            decide(&s.gate, &plan, UserDecision::AlwaysAllow, Vec::new()).await,
+            decide(&s.gate, &plan, UserDecision::AlwaysAllow).await,
             CommandOutcome::Accepted
         );
         turn.await.unwrap();
@@ -74,7 +74,7 @@ async fn a_protected_folder_refused_on_the_card_runs_nothing() {
         async move { run(&engine, context("lis ma clé", vec![])).await }
     });
     let plan = next_card(&mut s.events).await;
-    decide(&s.gate, &plan, UserDecision::Deny, Vec::new()).await;
+    decide(&s.gate, &plan, UserDecision::Deny).await;
     turn.await.unwrap();
     assert_eq!(ran(&s.tools), Vec::<String>::new());
 }
@@ -100,7 +100,7 @@ async fn non_runs_nothing() {
     // Nothing from outside was read before this step.
     assert_eq!(plan.untrusted_sources, Vec::<String>::new());
     assert_eq!(
-        decide(&s.gate, &plan, UserDecision::Deny, Vec::new()).await,
+        decide(&s.gate, &plan, UserDecision::Deny).await,
         CommandOutcome::Accepted
     );
     let events = turn.await.unwrap();
@@ -129,7 +129,7 @@ async fn no_answer_before_the_turn_ends_runs_nothing() {
     assert_eq!(ran(&s.tools), Vec::<String>::new());
     // The card is closed: a late « oui » runs nothing.
     assert!(matches!(
-        decide(&s.gate, &plan, UserDecision::AllowOnce, Vec::new()).await,
+        decide(&s.gate, &plan, UserDecision::AllowOnce).await,
         CommandOutcome::Rejected {
             error: CommandError::UnknownPlan { .. }
         }
@@ -137,7 +137,7 @@ async fn no_answer_before_the_turn_ends_runs_nothing() {
 }
 
 #[tokio::test]
-async fn oui_runs_the_canonical_paths_except_the_rejected_call() {
+async fn oui_runs_the_canonical_paths_of_every_call() {
     let mut s = setup(
         vec![
             calls(&[
@@ -154,14 +154,13 @@ async fn oui_runs_the_canonical_paths_except_the_rejected_call() {
         async move { run(&engine, context("supprime a et b", vec![])).await }
     });
     let plan = next_card(&mut s.events).await;
-    let b = plan.calls[1].call.id.clone();
     assert_eq!(
-        decide(&s.gate, &plan, UserDecision::AllowOnce, vec![b]).await,
+        decide(&s.gate, &plan, UserDecision::AllowOnce).await,
         CommandOutcome::Accepted
     );
     turn.await.unwrap();
     // What was validated is what ran: the canonical path.
-    assert_eq!(ran(&s.tools), ["/real/a.txt"]);
+    assert_eq!(ran(&s.tools), ["/real/a.txt", "/real/b.txt"]);
 }
 
 #[tokio::test]
@@ -181,7 +180,7 @@ async fn toujours_records_the_tool_s_permission_once() {
         async move { run(&engine, context("supprime a.txt", vec![])).await }
     });
     let plan = next_card(&mut s.events).await;
-    decide(&s.gate, &plan, UserDecision::AlwaysAllow, Vec::new()).await;
+    decide(&s.gate, &plan, UserDecision::AlwaysAllow).await;
     first.await.unwrap();
 
     let saved = s.saved.0.lock().clone();
@@ -319,7 +318,7 @@ async fn a_step_after_reading_a_file_names_it_on_the_card() {
     });
     let plan = next_card(&mut s.events).await;
     assert_eq!(plan.untrusted_sources, ["Lire un fichier"]);
-    decide(&s.gate, &plan, UserDecision::Deny, Vec::new()).await;
+    decide(&s.gate, &plan, UserDecision::Deny).await;
     turn.await.unwrap();
     assert_eq!(ran(&s.tools), ["/real/notes.txt"]);
 }

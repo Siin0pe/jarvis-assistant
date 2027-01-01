@@ -8,8 +8,7 @@ use ts_rs::TS;
 use crate::RequirementError;
 use crate::connection::ConnectionFailure;
 use crate::ids::{
-    AccountId, ConnectionId, MemoryId, ModelProfileId, PlanId, PluginId, SessionId, ToolCallId,
-    TurnId,
+    AccountId, ConnectionId, MemoryId, ModelProfileId, PlanId, PluginId, SessionId, TurnId,
 };
 use crate::shortcut::ShortcutAction;
 use crate::voice::VoiceMode;
@@ -39,12 +38,6 @@ pub enum CommandError {
     UnknownPlan {
         /// The plan.
         plan_id: PlanId,
-    },
-    /// `rejected` names a call that is not in the card.
-    #[error("call {call_id} is not in the card")]
-    UnknownToolCall {
-        /// The call.
-        call_id: ToolCallId,
     },
     /// No such model profile.
     #[error("unknown model profile {profile}")]

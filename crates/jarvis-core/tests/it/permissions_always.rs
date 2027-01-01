@@ -40,13 +40,7 @@ async fn always_on_a_card_that_does_not_offer_it_counts_once() {
     assert_eq!(request.plan.untrusted_sources, ["Lire un fichier"]);
     assert_eq!(request.always, AlwaysOffer::Never);
 
-    decide(
-        &s.gate,
-        &request.plan,
-        UserDecision::AlwaysAllow,
-        Vec::new(),
-    )
-    .await;
+    decide(&s.gate, &request.plan, UserDecision::AlwaysAllow).await;
     let decided = tokio::time::timeout(Duration::from_secs(5), async {
         loop {
             if let Event::PermissionDecision { decision, .. } = s.events.recv().await.unwrap().event
@@ -104,7 +98,7 @@ async fn always_on_a_card_sets_the_tool_to_always() {
     });
     let plan = next_card(&mut s.events).await;
     assert_eq!(plan.calls[0].always, AlwaysOffer::Tool);
-    decide(&s.gate, &plan, UserDecision::AlwaysAllow, Vec::new()).await;
+    decide(&s.gate, &plan, UserDecision::AlwaysAllow).await;
     turn.await.unwrap();
     assert_eq!(
         s.saved.0.lock().last().map(|saved| saved.rules.clone()),
@@ -138,7 +132,7 @@ async fn always_on_two_calls_of_one_tool_records_one_rule() {
         async move { run(&engine, context("supprime a.txt et b.txt", vec![])).await }
     });
     let plan = next_card(&mut s.events).await;
-    decide(&s.gate, &plan, UserDecision::AlwaysAllow, Vec::new()).await;
+    decide(&s.gate, &plan, UserDecision::AlwaysAllow).await;
     turn.await.unwrap();
     assert_eq!(
         s.saved.0.lock().last().map(|saved| saved.rules.clone()),

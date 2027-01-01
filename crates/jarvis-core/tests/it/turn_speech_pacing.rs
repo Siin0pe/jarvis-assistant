@@ -312,7 +312,7 @@ async fn a_tool_needing_confirmation_is_still_spoken_aloud_before_the_card() {
         ["Je vais supprimer a.txt, je le fais ?"]
     );
 
-    perm::decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
+    perm::decide(&gate, &plan, UserDecision::AllowOnce).await;
     until_ended(&mut events, &turn_id).await;
 
     assert_eq!(
@@ -347,7 +347,7 @@ async fn the_text_before_a_call_is_spoken_before_the_card() {
         ["Je m'en charge.", "Je vais supprimer a.txt, je le fais ?"]
     );
 
-    perm::decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
+    perm::decide(&gate, &plan, UserDecision::AllowOnce).await;
     until_ended(&mut events, &turn_id).await;
 }
 

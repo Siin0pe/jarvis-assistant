@@ -118,7 +118,6 @@ fn events_use_spec_names() {
             Event::PermissionDecision {
                 plan_id: PlanId::new("p1"),
                 decision: UserDecision::AllowOnce,
-                rejected: vec![],
             },
             "permission.decision",
         ),
@@ -416,7 +415,6 @@ fn envelope_matches_the_hud_shape() {
         event: Event::PermissionDecision {
             plan_id: PlanId::new("p1"),
             decision: UserDecision::AllowOnce,
-            rejected: vec![ToolCallId::new("c2")],
         },
     };
     let value = serde_json::to_value(&envelope).unwrap();
@@ -429,8 +427,7 @@ fn envelope_matches_the_hud_shape() {
             "event": {
                 "type": "permission.decision",
                 "planId": "p1",
-                "decision": "allow_once",
-                "rejected": ["c2"]
+                "decision": "allow_once"
             }
         })
     );

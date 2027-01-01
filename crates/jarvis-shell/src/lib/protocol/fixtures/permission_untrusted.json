@@ -160,8 +160,7 @@
     "event": {
       "type": "permission.decision",
       "planId": "plan-8",
-      "decision": "deny",
-      "rejected": []
+      "decision": "deny"
     }
   },
   {

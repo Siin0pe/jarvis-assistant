@@ -323,8 +323,7 @@
     "event": {
       "type": "permission.decision",
       "planId": "plan-a",
-      "decision": "allow_once",
-      "rejected": []
+      "decision": "allow_once"
     }
   },
   {

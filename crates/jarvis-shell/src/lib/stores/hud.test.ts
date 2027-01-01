@@ -210,7 +210,7 @@ describe("apply", () => {
         request: { plan: { id: "plan-1", calls: [], announcement: "", untrustedSources: [] }, always: "never", spokenYes: true, links: null },
       }),
     });
-    apply(state, envelope(3, { type: "permission.decision", planId: "plan-0", decision: "deny", rejected: [] }));
+    apply(state, envelope(3, { type: "permission.decision", planId: "plan-0", decision: "deny" }));
     expect(state.turn?.permission?.plan.id).toBe("plan-1");
     expect(state.turn?.status).toBe("waiting_permission");
   });
@@ -383,7 +383,7 @@ describe("a card's answer", () => {
 
   it("a step is refused only when its tool.result says so, never by guessing", () => {
     const state = asked();
-    apply(state, envelope(4, { type: "permission.decision", planId: "plan-x", decision: "deny", rejected: [] }));
+    apply(state, envelope(4, { type: "permission.decision", planId: "plan-x", decision: "deny" }));
     expect(outcomes(state)).toEqual([null, null, null]);
     apply(state, envelope(5, refused("send")));
     expect(outcomes(state)).toEqual([null, null, "refused"]);

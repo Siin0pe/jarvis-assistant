@@ -9,7 +9,7 @@ use async_trait::async_trait;
 use jarvis_protocol::{
     CONNECTION_OWNER_PREFIX, CallCard, CallObject, CallRefusal, CardField, CardFieldKind, Decision,
     Event, Lang, McpSession, ObjectKind, ObjectTool, PlanId, PlannedCall, PluginId, Prepared,
-    ToolCall, ToolCallId, ToolEffect, ToolOutcome, ToolPlan, ToolPolicy, ToolRules, TurnId,
+    ToolCall, ToolEffect, ToolOutcome, ToolPlan, ToolPolicy, ToolRules, TurnId,
 };
 use serde_json::json;
 use tokio::sync::watch;
@@ -159,11 +159,7 @@ impl PlanGate for PermissionGate {
         let announced = planned
             .iter()
             .any(|call| !call.read_only || call.needs_validation);
-        let to_validate: Vec<ToolCallId> = planned
-            .iter()
-            .filter(|call| call.needs_validation)
-            .map(|call| call.call.id.clone())
-            .collect();
+        let needs_card = planned.iter().any(|call| call.needs_validation);
         if !announced {
             reviewed.extend(planned.into_iter().map(|call| Reviewed {
                 call: call.call,
@@ -201,14 +197,12 @@ impl PlanGate for PermissionGate {
             Some(turn_id.clone()),
             Event::ToolPlan { plan: plan.clone() },
         );
-        let answer = if to_validate.is_empty() {
-            None
-        } else {
+        let answer = if needs_card {
             let links = account_tool::link_label(&plan, &self.inner.known);
             let Some(answer) = self
                 .inner
                 .open
-                .ask(bus, turn_id, &plan, to_validate, links, cancel)
+                .ask(bus, turn_id, &plan, links, cancel)
                 .await
             else {
                 reviewed.extend(plan.calls.into_iter().map(|call| Reviewed {
@@ -220,8 +214,10 @@ impl PlanGate for PermissionGate {
                 return reviewed;
             };
             Some(answer)
+        } else {
+            None
         };
-        reviewed.extend(self.verdicts(plan.calls, answer.as_ref()).await);
+        reviewed.extend(self.verdicts(plan.calls, answer).await);
         reviewed
     }
 

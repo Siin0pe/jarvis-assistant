@@ -422,7 +422,6 @@ mod tests {
             gate.try_handle(Command::PermissionDecide {
                 plan_id: plan.id.clone(),
                 decision: UserDecision::Deny,
-                rejected: Vec::new(),
             })
             .await
             .unwrap();
