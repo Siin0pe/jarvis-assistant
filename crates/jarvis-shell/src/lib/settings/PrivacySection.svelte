@@ -247,14 +247,17 @@
       <ul>
         {#each credits as credit (credit.id)}
           <Row as="li" title={localized(credit.name, language())}>
-            <a
-              class="credit text-caption"
-              href={credit.url}
-              target="_blank"
-              rel="noreferrer"
-              onclick={externalClick(credit.url)}
-              onauxclick={externalClick(credit.url)}>{localized(credit.text, language())}</a
-            >
+            {#snippet children(titleId)}
+              <a
+                class="credit text-caption"
+                href={credit.url}
+                target="_blank"
+                rel="noreferrer"
+                aria-describedby={titleId}
+                onclick={externalClick(credit.url)}
+                onauxclick={externalClick(credit.url)}>{localized(credit.text, language())}</a
+              >
+            {/snippet}
           </Row>
         {/each}
       </ul>

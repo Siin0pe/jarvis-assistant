@@ -34,8 +34,8 @@
     actions?: Snippet<Ids>;
     /** Drawn before the text: an icon. */
     lead?: Snippet;
-    /** More lines under the help. */
-    children?: Snippet;
+    /** More lines under the help; receives the title's id. */
+    children?: Snippet<[titleId: string]>;
     onchoose?: () => void;
     /** What `onchoose` opens is the one shown. */
     current?: boolean;
@@ -106,7 +106,7 @@
       {:else}
         {@render heading()}
       {/if}
-      {@render children?.()}
+      {@render children?.(titleId)}
       {#if status !== undefined}
         <Message tone={problem ? "error" : "neutral"} class="status" role="status">{status ?? ""}</Message>
       {/if}
