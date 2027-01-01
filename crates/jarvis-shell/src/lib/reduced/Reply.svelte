@@ -281,7 +281,8 @@
      leading by a few pixels, which would otherwise trigger a scroll bar even
      when every line fits. */
   .request > *,
-  .answer {
+  .answer,
+  .receipts li {
     margin: 0;
     overflow: clip;
     overflow-wrap: anywhere;

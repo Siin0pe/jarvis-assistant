@@ -397,6 +397,12 @@ describe("the orb's menu", () => {
     expect(rule).not.toContain("display: none");
   });
 
+  it("lets the menu scroll over a card, so a low screen keeps the orb uncovered", () => {
+    const rule = /\.above:has\(:global\(\[data-approval-card\]\)\) > \.menu-root\s*\{([^}]*)\}/.exec(orbWindowSource)?.[1];
+    expect(rule).toContain("min-height: 0");
+    expect(rule).toContain("overflow-y: auto");
+  });
+
   it("writes the state left of the orb, and nothing at rest", () => {
     const store = storeWith("idle");
     const root = render(OrbWindow, { store, send: fakeSend().send, onopen: () => {} });

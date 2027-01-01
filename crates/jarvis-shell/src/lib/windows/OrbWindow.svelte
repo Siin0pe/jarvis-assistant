@@ -276,7 +276,8 @@
   }
 
   /* What shows above the orb, the mockup's 20 px above it. The messages and
-     the reply give way when the screen is too low; the card never does. */
+     the reply give way when the screen is too low, and the menu over a card;
+     the card never does. */
   .above {
     min-height: 0;
     display: flex;
@@ -303,6 +304,14 @@
   }
 
   .column {
+    overflow-y: auto;
+  }
+
+  /* Over a card on a low screen, the menu scrolls: the card stays whole and
+     the orb uncovered. */
+  .above:has(:global([data-approval-card])) > .menu-root {
+    flex: 0 1 auto;
+    min-height: 0;
     overflow-y: auto;
   }
 
