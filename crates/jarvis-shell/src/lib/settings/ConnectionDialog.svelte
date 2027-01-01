@@ -143,7 +143,9 @@
         box?.querySelector<HTMLElement>("input") ??
         box?.querySelector<HTMLElement>("button.primary") ??
         box?.querySelector<HTMLElement>("button:not(.close)");
-      untrack(() => next?.focus());
+      // A button at the foot is already in view: focusing it must not scroll the
+      // step, which would go past its header.
+      untrack(() => next?.focus({ preventScroll: next.closest(".foot") !== null }));
     });
   });
 

@@ -281,6 +281,14 @@ describe("the window that adds a connection", () => {
     expect(content.scrollTop).toBe(0);
   });
 
+  it("focuses the main button of a step without scrolling past its header", async () => {
+    const { dialog } = await open();
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    await enter(dialog(), "gmail");
+    const main = find<HTMLElement>(dialog(), ".foot button.primary");
+    expect(focus.mock.calls[focus.mock.contexts.indexOf(main)]).toEqual([{ preventScroll: true }]);
+  });
+
   it("reads a pasted address: sign-in service, rights asked, a name to change, no publisher", async () => {
     const { dialog, sent } = await open();
     await enter(dialog(), NOTES);
