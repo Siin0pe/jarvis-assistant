@@ -25,7 +25,7 @@
 </script>
 
 <select
-  class="select text-body"
+  class="select text-body leading-normal"
   aria-label={label}
   aria-invalid={invalid || undefined}
   bind:value
@@ -39,7 +39,7 @@
 <style>
   .select {
     min-height: var(--field-min);
-    padding: 0 var(--space-12);
+    padding: var(--space-4) var(--space-12);
     border: var(--stroke-hairline) solid var(--color-line);
     border-radius: var(--radius);
     background: var(--color-surface-raised);

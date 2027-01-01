@@ -196,6 +196,11 @@ textarea {
   line-height: var(--leading-body);
 }
 
+/* A native list keeps its face's own line, as the mockup draws it. */
+.leading-normal {
+  line-height: normal;
+}
+
 .leading-list {
   line-height: var(--leading-list);
 }

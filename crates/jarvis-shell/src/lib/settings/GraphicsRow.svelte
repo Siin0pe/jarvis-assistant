@@ -12,7 +12,6 @@
 
 <ChoiceRow
   field="graphics"
-  name="graphics"
   values={["automatic", "cuda", "vulkan", "processor"]}
   words={texts.graphics}
   {settings}

@@ -265,14 +265,14 @@
 
 <style>
   h2 {
-    margin: 0 0 var(--space-24);
+    margin: 0 0 var(--space-16);
   }
 
   fieldset {
     display: flex;
     flex-direction: column;
     gap: var(--space-8);
-    margin: 0;
+    margin: 0 0 var(--space-8);
     padding: 0;
     border: 0;
   }

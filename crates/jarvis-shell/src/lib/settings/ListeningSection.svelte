@@ -174,7 +174,7 @@
 
 <style>
   h2 {
-    margin: 0 0 var(--space-24);
+    margin: 0 0 var(--space-16);
   }
 
   .note {

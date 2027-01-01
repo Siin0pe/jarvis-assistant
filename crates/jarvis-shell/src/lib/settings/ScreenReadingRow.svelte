@@ -11,9 +11,9 @@
 
 <ChoiceRow
   field="screenReading"
-  name="screen-reading"
   values={["fast", "precise"]}
   words={texts.screenReading}
+  segmented
   {settings}
   {send}
 />

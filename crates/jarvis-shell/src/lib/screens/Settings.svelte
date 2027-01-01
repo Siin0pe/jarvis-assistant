@@ -77,7 +77,7 @@
       <VoiceSection {hud} {send} />
     </div>
   {:else if section === "listening"}
-    <div class="columns even">
+    <div class="columns">
       <ListeningSection {hud} {send} />
       <MemorySection {hud} {send} {clock} />
     </div>
@@ -95,9 +95,14 @@
     grid-template-columns: minmax(0, var(--size-column-lead)) minmax(0, 1fr);
     gap: var(--space-48);
     align-content: start;
+    align-items: start;
   }
 
-  .columns.even {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  /* A narrow window holds one column, the second part under the first. */
+  @media (max-width: 1199px) {
+    .columns {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-24);
+    }
   }
 </style>

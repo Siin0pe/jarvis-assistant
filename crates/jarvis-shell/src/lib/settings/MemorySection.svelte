@@ -20,7 +20,7 @@
   import type { HudState } from "../stores/hud";
   import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
-  import Checkbox from "../ui/Checkbox.svelte";
+  import CoreSwitch from "../ui/CoreSwitch.svelte";
   import Row from "../ui/Row.svelte";
   import TextField from "../ui/TextField.svelte";
   import Message from "../ui/Message.svelte";
@@ -309,7 +309,7 @@
       <div class="rows">
         <Row title={texts.memory.remember}>
           {#snippet control(id)}
-            <Checkbox {id} checked={shown.memory} onchange={(event) => void setMemory((event.currentTarget as HTMLInputElement).checked)} />
+            <CoreSwitch {id} checked={shown.memory} onchange={(on) => void setMemory(on)} />
           {/snippet}
         </Row>
       </div>
@@ -328,7 +328,7 @@
       {#each items as item (item.id)}
         {@const task = procedureTask(item)}
         {#if editing === item.id}
-          <Row as="li" class="item" data-item={item.id} eyebrow={task}>
+          <Row as="li" class="item editing" data-item={item.id} eyebrow={task}>
             <TextField
               label={texts.memory.editField}
               bind:value={draft}
@@ -338,7 +338,7 @@
             />
             <span class="visually-hidden" role="alert">{refusal?.() ?? ""}</span>
             {#snippet actions()}
-              <Button size="compact" aria-disabled={saving} onclick={() => void save()} onkeydown={(event) => onEscape(event, item.id)}>
+              <Button size="compact" variant="primary" aria-disabled={saving} onclick={() => void save()} onkeydown={(event) => onEscape(event, item.id)}>
                 {texts.memory.save}
               </Button>
               <Button size="compact" aria-disabled={saving} onclick={() => cancelEdit(item.id)} onkeydown={(event) => onEscape(event, item.id)}>
@@ -379,7 +379,7 @@
     {/if}
     <div class="footer">
       <span class="count text-caption">{countLabel(items.length, total)}</span>
-      <Button variant="warning" onclick={() => (confirming = true)}>{texts.memory.clearAll}</Button>
+      <Button variant="danger" onclick={() => (confirming = true)}>{texts.memory.clearAll}</Button>
     </div>
   {/if}
 
@@ -398,7 +398,7 @@
 
 <style>
   h2 {
-    margin: 0 0 var(--space-24);
+    margin: 0 0 var(--space-16);
   }
 
   .items {
@@ -411,13 +411,29 @@
     margin-top: var(--space-12);
   }
 
-  /* « 5 souvenirs affichés sur 38 », then the amber « Tout effacer ». */
+  /* A memory being corrected: its field, then its buttons under it. */
+  .items > :global(.editing) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-8);
+  }
+
+  .items > :global(.editing .end) {
+    justify-content: flex-start;
+    max-width: none;
+  }
+
+  .more + .footer {
+    margin-top: var(--space-8);
+  }
+
+  /* « 5 souvenirs affichés sur 38 » and « Tout effacer », centred under the list. */
   .footer {
     display: flex;
-    justify-content: space-between;
+    flex-wrap: wrap;
+    justify-content: center;
     align-items: center;
-    gap: var(--space-16);
-    margin-top: var(--space-16);
+    gap: var(--space-4) var(--space-12);
   }
 
   .count {
@@ -425,19 +441,21 @@
   }
 
   .confirm {
-    margin-top: var(--space-16);
-    padding: var(--space-12) var(--space-16);
-    border: var(--stroke-hairline) solid var(--color-warning);
-    border-radius: var(--radius);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: var(--space-4) var(--space-12);
+    margin-top: var(--space-12);
   }
 
   .confirm p {
-    margin: 0 0 var(--space-12);
+    margin: 0;
   }
 
   .actions {
     display: flex;
-    gap: var(--space-8);
+    gap: var(--space-12);
     flex-wrap: wrap;
   }
 

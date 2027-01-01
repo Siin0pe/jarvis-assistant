@@ -16,7 +16,10 @@
     white-space: nowrap;
   }
 
-  .active,
+  .active {
+    color: var(--color-accent);
+  }
+
   .ready {
     color: var(--color-success);
   }

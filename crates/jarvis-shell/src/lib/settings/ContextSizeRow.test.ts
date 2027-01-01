@@ -27,8 +27,16 @@ async function settle(): Promise<void> {
   flushSync();
 }
 
-function radios(root: HTMLElement): Record<string, boolean> {
-  return Object.fromEntries([...root.querySelectorAll<HTMLInputElement>("input[type=radio]")].map((r) => [r.value, r.checked]));
+function list(root: HTMLElement): HTMLSelectElement {
+  const found = root.querySelector("select");
+  if (found === null) throw new Error("no list");
+  return found;
+}
+
+function pick(root: HTMLElement, value: string): void {
+  list(root).value = value;
+  list(root).dispatchEvent(new Event("change", { bubbles: true }));
+  flushSync();
 }
 
 describe("ContextSizeRow", () => {
@@ -37,10 +45,11 @@ describe("ContextSizeRow", () => {
     const root = render(ContextSizeRow, { settings: null, send, used: 131_072, brought: false });
     await settle();
 
-    expect(radios(root)).toEqual({ automatic: true, "32k": false, "128k": false, "256k": false });
+    expect([...list(root).options].map((option) => option.value)).toEqual(["automatic", "32k", "128k", "256k"]);
+    expect(list(root).value).toBe("automatic");
+    expect(root.textContent).toContain(texts.contextSize.intro);
     expect(root.textContent).toContain("Taille utilisée : 128k.");
     expect(root.textContent).not.toContain(texts.contextSize.brought);
-    expect(root.textContent).toContain(texts.contextSize.choices["256k"].help);
   });
 
   it("says a brought model keeps 32k, and no size before the model runs", async () => {
@@ -49,6 +58,7 @@ describe("ContextSizeRow", () => {
     await settle();
 
     expect(root.textContent).toContain(texts.contextSize.brought);
+    expect(root.textContent).toContain(texts.contextSize.choices.automatic.help);
     expect(root.textContent).not.toContain("Taille utilisée");
   });
 
@@ -61,14 +71,14 @@ describe("ContextSizeRow", () => {
     const root = render(ContextSizeRow, { settings: null, send, used: 32_768, brought: false });
     await settle();
 
-    root.querySelector<HTMLInputElement>('input[value="256k"]')?.click();
+    pick(root, "256k");
     await settle();
 
     expect(sent).toContainEqual({ type: "settings.update", settings: { ...read, contextSize: "256k" } });
-    expect(radios(root)["256k"]).toBe(true);
+    expect(list(root).value).toBe("256k");
   });
 
-  it("marks the choices pending with aria-disabled, and sends once while a change is on its way", async () => {
+  it("marks the list pending with aria-disabled, and sends once while a change is on its way", async () => {
     let answer: (outcome: CommandOutcome) => void = () => {};
     const read = settings({ revision: 4 });
     const sent: Command[] = [];
@@ -81,24 +91,12 @@ describe("ContextSizeRow", () => {
     const root = render(ContextSizeRow, { settings: null, send, used: 32_768, brought: false });
     await settle();
 
-    root.querySelector<HTMLInputElement>('input[value="256k"]')?.click();
-    flushSync();
-    for (const radio of root.querySelectorAll<HTMLInputElement>("input[type=radio]")) {
-      expect(radio.getAttribute("aria-disabled")).toBe("true");
-      expect(radio.hasAttribute("disabled")).toBe(false);
-    }
-    const other = root.querySelector<HTMLInputElement>('input[value="128k"]');
-    other?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
-    other?.click();
-    flushSync();
-    expect(other?.checked).toBe(false);
+    pick(root, "256k");
+    expect(list(root).getAttribute("aria-disabled")).toBe("true");
+    expect(list(root).hasAttribute("disabled")).toBe(false);
+    pick(root, "128k");
     expect(sent.filter((command) => command.type === "settings.update")).toHaveLength(1);
     answer({ status: "accepted" });
     await settle();
-
-    // The arrow refused while pending does not hold back the next click.
-    other?.click();
-    flushSync();
-    expect(sent.filter((command) => command.type === "settings.update")).toHaveLength(2);
   });
 });
