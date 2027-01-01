@@ -2,6 +2,7 @@ use super::{
     FilesError, Path, Recycled, Removed, Rename, TEXT_MAX_BYTES, bin, delete, fs, move_to, remove,
     rename, rename_exclusive, write, write_keeping,
 };
+use crate::change::edit::edit_keeping;
 use serde_json::{Value, json};
 
 fn facts(told: &str) -> Value {
@@ -58,6 +59,39 @@ fn a_write_keeps_the_previous_version_in_the_bin() {
         assert_eq!(replaced(&dir, name, "text").1, None, "{name}");
         assert_eq!(fs::read_to_string(at(&dir, name)).expect("read"), "text");
     }
+}
+
+#[test]
+fn an_edit_replaces_one_passage_and_keeps_the_previous_version() {
+    let long = "une ligne\n".repeat(400);
+    let dir = folder_with(&[("a.txt", "milk\nbread\neggs\n"), ("long.txt", &long)]);
+    let path = at(&dir, "a.txt");
+    let bin = tempfile::tempdir().expect("a bin");
+    let diff = edit_keeping(&path, "bread", "rice", into(&bin)).expect("edited");
+    assert!(diff.contains("-bread\n+rice\n"), "{diff}");
+    assert_eq!(
+        fs::read_to_string(&path).expect("read"),
+        "milk\nrice\neggs\n"
+    );
+    assert_eq!(
+        fs::read_to_string(bin.path().join("$R0")).expect("read"),
+        "milk\nbread\neggs\n"
+    );
+
+    // A passage that is not one place changes nothing and recycles nothing.
+    for (name, old) in [("a.txt", "bread"), ("a.txt", ""), ("long.txt", "ligne")] {
+        let refused = edit_keeping(&at(&dir, name), old, "x", |_| panic!("recycled"));
+        assert!(refused.is_err(), "{name}: {old:?}");
+    }
+    let refused = edit_keeping(&at(&dir, "none.txt"), "a", "b", |_| panic!("recycled"));
+    assert!(
+        matches!(refused, Err(FilesError::Missing { .. })),
+        "{refused:?}"
+    );
+    assert_eq!(
+        fs::read_to_string(at(&dir, "long.txt")).expect("read"),
+        long
+    );
 }
 
 #[test]

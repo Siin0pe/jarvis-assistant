@@ -19,7 +19,7 @@ mod path;
 mod picture;
 mod server;
 
-pub use change::{Rename, delete, move_to, rename, write};
+pub use change::{Rename, delete, edit, move_to, rename, write};
 pub use error::FilesError;
 pub use journal::{Action, Change, JOURNAL_MAX};
 pub use look::{Content, SEARCH_MAX_RESULTS, SEARCH_MAX_VISITED, list, read, search};

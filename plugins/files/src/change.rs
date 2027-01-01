@@ -1,9 +1,9 @@
-//! What changes: write, rename in a batch, move, delete. Nothing but `write`
-//! replaces a file: it returns what it changed, and the previous version goes
+//! What changes: write, edit, rename in a batch, move, delete. Nothing but
+//! `write` and `edit` replaces a file: each returns what it changed, and the previous version goes
 //! to the recycle bin.
 
 use std::collections::HashSet;
-use std::fs::{self, Permissions};
+use std::fs::{self, Metadata, Permissions};
 use std::io::Write as _;
 use std::path::Path;
 
@@ -27,6 +27,9 @@ use self::unix as system;
 mod other;
 #[cfg(not(unix))]
 use self::other as system;
+
+mod edit;
+pub use edit::edit;
 
 /// One rename of a batch: two bare names of the same folder.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -73,17 +76,44 @@ fn write_keeping(
     let old = match fs::symlink_metadata(target) {
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
         Err(err) => return Err(FilesError::io(target)(err)),
-        Ok(metadata) => Some((text(target)?, metadata.permissions())),
+        Ok(metadata) => Some(Current::of(target, &metadata)?),
     };
-    if old.as_ref().is_some_and(|(_, mode)| mode.readonly()) {
-        return Err(FilesError::ReadOnly(target.to_owned()));
-    }
-    let long = old.as_ref().map(|(text, _)| text.len());
+    let long = old.as_ref().map(|old| old.text.len());
     if long.is_some_and(|long| long > LONG_BYTES && content.len() < long / 2) {
         return Err(FilesError::LosesText(target.to_owned()));
     }
+    save(target, old, content, recycle)
+}
+
+/// A text file as it is, before it is replaced.
+struct Current {
+    text: String,
+    mode: Permissions,
+}
+
+impl Current {
+    /// The file at `target`, whose metadata is `metadata`; refused when it is
+    /// read-only or not small UTF-8 text.
+    fn of(target: &Path, metadata: &Metadata) -> Result<Self, FilesError> {
+        let text = text(target)?;
+        let mode = metadata.permissions();
+        if mode.readonly() {
+            return Err(FilesError::ReadOnly(target.to_owned()));
+        }
+        Ok(Self { text, mode })
+    }
+}
+
+/// Puts `content` at `target`, where `old` is, given to `recycle` first;
+/// returns the unified diff.
+fn save(
+    target: &Path,
+    old: Option<Current>,
+    content: &str,
+    recycle: impl FnOnce(&Path) -> Result<Recycled, FilesError>,
+) -> Result<String, FilesError> {
     let label = target.to_string_lossy();
-    let (before, mode) = old.unzip();
+    let (before, mode) = old.map(|old| (old.text, old.mode)).unzip();
     if before.as_deref() == Some(content) {
         return Ok(format!("{label} is unchanged."));
     }

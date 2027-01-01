@@ -18,7 +18,7 @@ use serde_json::{Map, Value, json};
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
-use crate::change::{Rename, delete, move_to, rename, write};
+use crate::change::{Rename, delete, edit, move_to, rename, write};
 use crate::error::FilesError;
 use crate::journal::{Action, Change, Journal, recent_text};
 use crate::look::{Content, list, read, search};
@@ -122,6 +122,14 @@ struct WriteArgs {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct EditArgs {
+    path: String,
+    old: String,
+    new: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct RenameArgs {
     folder: String,
     renames: Vec<Rename>,
@@ -147,6 +155,8 @@ enum FilesTool {
     Read,
     #[serde(rename = "files.write")]
     Write,
+    #[serde(rename = "files.edit")]
+    Edit,
     #[serde(rename = "files.rename")]
     Rename,
     #[serde(rename = "files.move")]
@@ -199,6 +209,13 @@ fn tools() -> Vec<Tool> {
                     "Write a UTF-8 text file, replacing it whole; the previous version goes to \
                     the recycle bin. Returns the diff.",
                     json!({ "path": path(), "content": text() }),
+                ),
+                FilesTool::Edit => (
+                    "Replace one passage of a UTF-8 text file; the rest of the file stays as \
+                    it is. 'old' is the exact passage, in the file once only, and 'new' what \
+                    takes its place. The previous version goes to the recycle bin. Returns \
+                    the diff.",
+                    json!({ "path": path(), "old": text(), "new": text() }),
                 ),
                 FilesTool::Rename => (
                     "Rename several files of one folder. 'from' and 'to' are bare names.",
@@ -307,6 +324,12 @@ fn run(
         FilesTool::Write => {
             let args: WriteArgs = parse_json_object(arguments)?;
             changed(write(&args.path, &args.content), || {
+                vec![Change::now(Action::Write, args.path, None)]
+            })
+        }
+        FilesTool::Edit => {
+            let args: EditArgs = parse_json_object(arguments)?;
+            changed(edit(&args.path, &args.old, &args.new), || {
                 vec![Change::now(Action::Write, args.path, None)]
             })
         }

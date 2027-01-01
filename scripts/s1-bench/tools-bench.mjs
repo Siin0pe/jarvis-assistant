@@ -164,6 +164,7 @@ const SCENARIOS = [
   S("files.read", "files.read", "Ouvre et lis-moi le fichier liste-courses.txt de mon bureau, C:\\Users\\me\\Desktop\\liste-courses.txt."),
   S("files.write", "files.write", "Écris « Acheter du pain et du lait » dans un fichier C:\\Users\\me\\Desktop\\courses.txt."),
   S("files.write", "files.write", "Crée un fichier C:\\Users\\me\\Documents\\idees.txt avec la liste : vélo, randonnée, cinéma."),
+  S("files.edit", ["files.edit", "files.read"], "Dans C:\\Users\\me\\Desktop\\courses.txt, remplace « pain » par « riz »."),
   S("files.rename", "files.rename", "Dans C:\\Users\\me\\Photos, renomme IMG_001.jpg en plage.jpg et IMG_002.jpg en montagne.jpg."),
   S("files.rename", ["files.rename", "files.list"], "Renomme les fichiers rapport1.docx et rapport2.docx de mon dossier C:\\Users\\me\\Documents en janvier.docx et fevrier.docx."),
   S("files.move", ["files.move", "files.list"], "Déplace C:\\Users\\me\\Downloads\\facture.pdf dans C:\\Users\\me\\Documents\\Factures."),

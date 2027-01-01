@@ -27,6 +27,7 @@ fn every_path_is_declared_and_only_one_level_tools_are_read_only() {
             ("files.search", true, vec!["/path"]),
             ("files.read", true, vec!["/path"]),
             ("files.write", false, vec!["/path"]),
+            ("files.edit", false, vec!["/path"]),
             ("files.rename", false, vec!["/folder"]),
             ("files.move", false, vec!["/from", "/to"]),
             ("files.delete", false, vec!["/path"]),

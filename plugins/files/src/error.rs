@@ -61,8 +61,14 @@ pub enum FilesError {
     #[error("{0:?} is not UTF-8 text")]
     NotText(PathBuf),
     /// A long file would lose more than half of its text.
-    #[error("{}", would_lose_text(.0))]
+    #[error("{}", not_written(.0, "the file is long, and would lose more than half of its text"))]
     LosesText(PathBuf),
+    /// The passage to replace is not in the file.
+    #[error("{}", not_written(.0, "the passage is not in the file"))]
+    NoPassage(PathBuf),
+    /// The passage to replace could be one of several.
+    #[error("{}", not_written(.0, "the passage is in the file more than once"))]
+    ManyPassages(PathBuf),
     /// The file is marked read-only.
     #[error("{0:?} is read-only")]
     ReadOnly(PathBuf),
@@ -149,13 +155,8 @@ fn image_kind_not_shown(path: &Path, kind: &str) -> String {
     .to_string()
 }
 
-fn would_lose_text(path: &Path) -> String {
-    json!({
-        "written": false,
-        "reason": "the file is long, and would lose more than half of its text",
-        "path": path.to_string_lossy(),
-    })
-    .to_string()
+fn not_written(path: &Path, reason: &str) -> String {
+    json!({ "written": false, "reason": reason, "path": path.to_string_lossy() }).to_string()
 }
 
 fn not_empty(path: &Path) -> String {
