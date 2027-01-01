@@ -1,6 +1,6 @@
 // The two lines under the clock of the validated mockup's main screen, for
 // the demos whose stream publishes none: the columns and the windows start
-// under them. A stream's own lines stay. Dev only.
+// under them. A stream's own lines stay; an empty list is filled too. Dev only.
 
 import type { HomeEntry } from "../protocol/HomeEntry";
 import type { HudStore } from "../stores/hud.svelte";
