@@ -3519,6 +3519,7 @@ dependencies = [
 name = "jarvis-desktop"
 version = "1.0.0-beta.2"
 dependencies = [
+ "dirs 7.0.0",
  "freedesktop-desktop-entry",
  "known-folders",
  "objc2-audio-toolbox",
@@ -3915,10 +3916,10 @@ dependencies = [
  "anyhow",
  "async-trait",
  "auto-launch",
- "dirs 7.0.0",
  "futures",
  "jarvis-bench",
  "jarvis-core",
+ "jarvis-desktop",
  "jarvis-echo",
  "jarvis-model",
  "jarvis-models",
@@ -3928,7 +3929,6 @@ dependencies = [
  "jarvis-storage",
  "jarvis-voice",
  "jiff 1.1.1",
- "known-folders",
  "nvml-wrapper",
  "parking_lot 0.13.0",
  "rfd",

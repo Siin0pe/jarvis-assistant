@@ -7,7 +7,6 @@ use std::path::PathBuf;
 
 use jarvis_core::{PathLookup, PathResolver};
 
-mod shells;
 mod spelling;
 
 /// Resolves paths on the real file system with `soft-canonicalize`: links
@@ -72,44 +71,22 @@ impl PathResolver for SystemPaths {
 /// exist yet (spec §6.6, ADR-0240): a path in one is asked every time. The
 /// data folder is not one of them: the gate refuses it in any case.
 pub(crate) fn default_protected_folders() -> Vec<String> {
-    system::protected_folders(dirs::home_dir().as_deref())
-        .into_iter()
-        .map(|folder| folder.to_string_lossy().into_owned())
-        .collect()
+    written(jarvis_desktop::protected_folders())
 }
 
-/// The files and folders this system or a shell runs by itself, at the
-/// session's start or when a terminal opens (ADR-0240): a change to one is
-/// asked every time.
+/// The files and folders this system or a shell runs by itself (ADR-0240): a
+/// change to one is asked every time.
 pub(crate) fn startup_places() -> Vec<String> {
-    dirs::home_dir()
-        .map_or_default(|home| system::startup_places(&home))
+    written(jarvis_desktop::startup_places())
+}
+
+/// `places` as the permission gate takes them.
+fn written(places: Vec<PathBuf>) -> Vec<String> {
+    places
         .into_iter()
         .map(|place| place.to_string_lossy().into_owned())
         .collect()
 }
-
-// One module per system (ADR-0234): the protected folders of each, and what
-// it runs by itself.
-#[cfg(windows)]
-mod windows;
-#[cfg(windows)]
-use self::windows as system;
-
-#[cfg(target_os = "linux")]
-mod linux;
-#[cfg(target_os = "linux")]
-use self::linux as system;
-
-#[cfg(target_os = "macos")]
-mod macos;
-#[cfg(target_os = "macos")]
-use self::macos as system;
-
-#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
-mod other;
-#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
-use self::other as system;
 
 #[cfg(test)]
 mod case_change_tests;

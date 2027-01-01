@@ -23,7 +23,7 @@ const IN_CONFIG: [&str; 2] = ["fish", "powershell"];
 
 /// The shells' startup files and folders, in `home` and in `config`, the
 /// user's configuration folder.
-pub(super) fn startup_places(home: &Path, config: &Path) -> impl Iterator<Item = PathBuf> {
+pub(crate) fn startup_places(home: &Path, config: &Path) -> impl Iterator<Item = PathBuf> {
     let in_home = IN_HOME.iter().map(|name| home.join(name));
     in_home.chain(IN_CONFIG.iter().map(|name| config.join(name)))
 }

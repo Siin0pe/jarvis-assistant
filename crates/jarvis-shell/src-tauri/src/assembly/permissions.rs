@@ -181,7 +181,10 @@ mod tests {
             Arc::new(jarvis_plugins::known_services()),
         )
         .unwrap();
-        let profile = dirs::home_dir().unwrap().join(".bashrc");
+        let profile = jarvis_desktop::startup_places()
+            .into_iter()
+            .find(|place| place.ends_with(".bashrc"))
+            .unwrap();
         let machine = Machine::of(temp, dir, bus, gate);
         let (card, _) = machine.review("files.delete", &profile).await;
         assert_eq!(

@@ -18,6 +18,7 @@ mod battery;
 mod behind;
 mod contract;
 mod error;
+mod shells;
 mod volume;
 mod window;
 
@@ -45,11 +46,11 @@ mod scalar;
 #[cfg(any(windows, test))]
 mod area;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use contract::{
-    AppCatalogue as _, BatteryReader as _, FolderOpener as _, VolumeControl as _,
-    WindowManager as _,
+    AppCatalogue as _, BatteryReader as _, FolderOpener as _, GuardedPlaces as _,
+    VolumeControl as _, WindowManager as _,
 };
 
 pub use apps::{APPS_MAX, App};
@@ -158,6 +159,21 @@ pub fn close_window(window: &Window) -> Result<CloseOutcome, DesktopError> {
     system::SystemWindows.close(window)
 }
 
+/// The folders that hold the system, its programs and the user's keys: a
+/// change in one is asked first (ADR-0240).
+#[must_use]
+pub fn protected_folders() -> Vec<PathBuf> {
+    system::SystemGuarded.protected(dirs::home_dir().as_deref())
+}
+
+/// The files and folders the system or a shell runs by itself, at the
+/// session's start or when a terminal opens: a change to one is asked first
+/// (ADR-0240). They may not exist yet; none without a user's folder.
+#[must_use]
+pub fn startup_places() -> Vec<PathBuf> {
+    dirs::home_dir().map_or_default(|home| system::SystemGuarded.startup(&home))
+}
+
 /// Opens `folder` in the system's file manager; its window lives on when
 /// Jarvis ends. The caller checks that it is a folder: a file would be run by
 /// the program for its type.
@@ -173,3 +189,6 @@ pub fn open_folder(folder: &Path) -> Result<(), DesktopError> {
             source,
         })
 }
+
+#[cfg(test)]
+mod startup_tests;
