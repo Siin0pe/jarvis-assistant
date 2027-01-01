@@ -13,11 +13,10 @@ use jarvis_core::{
 use jarvis_protocol::ToolOutcome;
 pub(crate) use jarvis_protocol::mock::{MockAnswer as Answer, MockChatModel};
 use jarvis_protocol::{
-    ChatEvent, ChatFinish, ChatMessage, Decision, Engine, EngineError, EngineEvent,
-    FinishReason, Lang, Localized, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
-    PluginNoticeMessage, ProfileOrigin, RequestedToolCall, SessionId, TokenUsage, ToolCall,
-    ToolCallId, ToolContent, ToolEffect, ToolResult, ToolSpec, Turn, TurnContext, TurnId,
-    TurnStatus, UserInput,
+    ChatEvent, ChatFinish, ChatMessage, Decision, Engine, EngineError, EngineEvent, FinishReason,
+    Lang, Localized, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId, PluginNoticeMessage,
+    ProfileOrigin, RequestedToolCall, SessionId, TokenUsage, ToolCall, ToolCallId, ToolContent,
+    ToolEffect, ToolResult, ToolSpec, Turn, TurnContext, TurnId, TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
 use serde_json::json;
