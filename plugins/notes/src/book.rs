@@ -36,7 +36,7 @@ impl Book {
     pub(crate) fn add(&mut self, text: String, date: Date) -> Result<&Note, NotesError> {
         if self.notes.len() >= MAX_NOTES {
             return Err(NotesError::Invalid(format!(
-                "{MAX_NOTES} notes are kept at most: remove one first"
+                "{MAX_NOTES} notes are kept at most"
             )));
         }
         let note = Note::new(self.next, text, date)?;
@@ -105,11 +105,7 @@ impl Book {
             .iter()
             .position(|note| note.id() == id)
             // `{id:?}` keeps what the model wrote on one line.
-            .ok_or_else(|| {
-                NotesError::Invalid(format!(
-                    "no note has the id {id:?}: call notes.list to find it"
-                ))
-            })
+            .ok_or_else(|| NotesError::Invalid(format!("no note has the id {id:?}")))
     }
 }
 
@@ -160,5 +156,11 @@ mod tests {
             book.add(n.to_string(), day).unwrap();
         }
         assert!(book.add("encore".to_owned(), day).is_err());
+    }
+
+    #[test]
+    fn an_unknown_id_is_only_said_to_be_unknown() {
+        let error = Book::default().index("n9").unwrap_err();
+        assert_eq!(error.to_string(), "no note has the id \"n9\"");
     }
 }

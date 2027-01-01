@@ -108,7 +108,8 @@ impl ExercisesArgs {
         let title = checked_title(&self.title, "exercises")?;
         if self.exercises.is_empty() {
             return Err(StudyError::Invalid(
-                "no exercise: give at least one, with its level, statement and answer".to_owned(),
+                "no exercise: missing at least one, with its level, statement and answer"
+                    .to_owned(),
             ));
         }
         check_count(self.exercises.len(), MAX_EXERCISES, "exercises")?;

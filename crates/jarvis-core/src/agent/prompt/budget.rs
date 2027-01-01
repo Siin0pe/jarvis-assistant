@@ -174,7 +174,7 @@ fn part_tokens(part: &ToolContent) -> usize {
 
 /// Replaces an image of the turn taken out of the request.
 const IMAGE_REMOVED: &str = "[An older image was removed to fit the context: you cannot see it \
-any more. Tell the user which images your answer is about.]";
+any more.]";
 
 /// Keeps as many images of the turn as half the budget holds, and one at
 /// least (proposed), the newest first, and replaces the others by a note: they

@@ -99,7 +99,7 @@ impl Area {
     pub(crate) fn check_size(&self) -> Result<(), OfficeError> {
         if u64::from(self.rows()) * u64::from(self.columns()) > MAX_CELLS {
             return Err(OfficeError::Invalid(format!(
-                "the range holds more than {MAX_CELLS} cells: read a smaller one"
+                "the range holds more than {MAX_CELLS} cells"
             )));
         }
         Ok(())

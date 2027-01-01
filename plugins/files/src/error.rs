@@ -1,9 +1,10 @@
 //! Why a file operation was not done.
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use bytesize::ByteSize;
+use serde_json::json;
 
 /// A refused or failed operation, as the model reads it.
 #[derive(Debug, thiserror::Error)]
@@ -38,10 +39,7 @@ pub enum FilesError {
         max: u64,
     },
     /// An image of a kind the model is not given.
-    #[error(
-        "you do not see {path:?}: it is an image of the kind {kind}, and only PNG, JPEG, WebP and \
-         BMP can be opened. The user can save it as one of them"
-    )]
+    #[error("{}", image_kind_not_shown(.path, .kind))]
     NotShown {
         /// The file.
         path: PathBuf,
@@ -49,10 +47,7 @@ pub enum FilesError {
         kind: &'static str,
     },
     /// An image that would take too much memory once decoded.
-    #[error(
-        "{0:?} is an image with too many pixels to be opened. The user can save a smaller copy of \
-         it"
-    )]
+    #[error("{0:?} is an image with too many pixels to be opened")]
     TooManyPixels(PathBuf),
     /// An image that cannot be decoded.
     #[error("{path:?} is a damaged image: {source}")]
@@ -66,11 +61,7 @@ pub enum FilesError {
     #[error("{0:?} is not UTF-8 text")]
     NotText(PathBuf),
     /// A long file would lose more than half of its text.
-    #[error(
-        "nothing was written: {0:?} is long, and would lose more than half of its text. You may \
-         have read only a part of it. Do not delete it: tell the user, and offer to write the new \
-         text in another file"
-    )]
+    #[error("{}", would_lose_text(.0))]
     LosesText(PathBuf),
     /// The file is marked read-only.
     #[error("{0:?} is read-only")]
@@ -97,10 +88,7 @@ pub enum FilesError {
     },
     /// The folder holds something, and the gate saw an empty one: nothing is
     /// deleted.
-    #[error(
-        "{0:?} was not deleted: it holds files, and it was empty when its deletion was \
-         checked. Call files.delete on it again, alone, so that the user is asked"
-    )]
+    #[error("{}", not_empty(.0))]
     NotEmpty(PathBuf),
     /// The user approved a folder with its content, and something else is
     /// there now: nothing is deleted.
@@ -132,6 +120,29 @@ pub enum FilesError {
         /// Why the next one was not.
         source: Box<FilesError>,
     },
+}
+
+fn image_kind_not_shown(path: &Path, kind: &str) -> String {
+    json!({
+        "reason": "an image of this kind cannot be opened",
+        "path": path.to_string_lossy(),
+        "kind": kind,
+        "openedKinds": ["image/png", "image/jpeg", "image/webp", "image/bmp"],
+    })
+    .to_string()
+}
+
+fn would_lose_text(path: &Path) -> String {
+    json!({
+        "written": false,
+        "reason": "the file is long, and would lose more than half of its text",
+        "path": path.to_string_lossy(),
+    })
+    .to_string()
+}
+
+fn not_empty(path: &Path) -> String {
+    json!({ "deleted": false, "reason": "not_empty", "path": path.to_string_lossy() }).to_string()
 }
 
 /// `near` as the model reads it after the error.

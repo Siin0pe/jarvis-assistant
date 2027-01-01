@@ -66,6 +66,7 @@ async fn a_docx_course_reads_page_by_page_and_the_sheet_is_written() {
         text(&write).contains("Wrote the revision sheet \"Fiche de révision\" as a Word document"),
         "{write:?}"
     );
+    assert!(!text(&write).contains("Tell the user"), "{write:?}");
     let written = jarvis_ooxml::docx::read(&sheet).expect("the sheet reads");
     assert!(written.contains("Fiche de révision"), "{written}");
     assert!(written.contains("Notions"), "{written}");
@@ -211,7 +212,7 @@ async fn a_file_that_is_not_a_course_is_refused() {
     )
     .await;
     assert_eq!(result.outcome, ToolOutcome::Failed, "{result:?}");
-    assert!(text(&result).contains("not a course file"), "{result:?}");
+    assert!(text(&result).contains("unsupported_format"), "{result:?}");
     session.stop().await;
 }
 

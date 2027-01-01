@@ -108,7 +108,7 @@ impl SheetArgs {
         let course = budget.optional(self.course.as_deref())?;
         if self.sections.is_empty() {
             return Err(StudyError::Invalid(
-                "the sheet has no section: give at least one, with its heading and points"
+                "the sheet has no section: missing at least one, with its heading and points"
                     .to_owned(),
             ));
         }
@@ -184,7 +184,7 @@ impl SectionArgs {
         }
         if text.is_none() && points.is_empty() && definitions.is_empty() && examples.is_empty() {
             return Err(StudyError::Invalid(format!(
-                "section {number} ({heading:?}) is empty: give it points, definitions, \
+                "section {number} ({heading:?}) is empty: missing points, definitions, \
                  examples or text"
             )));
         }
@@ -235,7 +235,7 @@ pub(crate) fn checked_title(title: &str, what: &str) -> Result<String, StudyErro
 pub(crate) fn check_count(count: usize, max: usize, what: &str) -> Result<(), StudyError> {
     if count > max {
         return Err(StudyError::Invalid(format!(
-            "{what} holds {count} entries, more than {max}: keep the most useful ones"
+            "{what} holds {count} entries, more than {max}"
         )));
     }
     Ok(())
@@ -271,7 +271,7 @@ impl Budget {
     pub(crate) fn take(&mut self, text: &str) -> Result<(), StudyError> {
         self.left = self.left.checked_sub(text.len()).ok_or_else(|| {
             StudyError::Invalid(format!(
-                "the {} is longer than {} KiB: shorten it",
+                "the {} is longer than {} KiB",
                 self.what,
                 self.max >> 10
             ))

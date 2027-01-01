@@ -61,8 +61,8 @@ impl Format {
             return Ok(());
         }
         Err(StudyError::Invalid(format!(
-            "{path:?} does not end in .{name} but the format is {name:?}: end the path in \
-             .{name}, or pass the format its extension names (pdf, docx, md or html)",
+            "{path:?} does not end in .{name} but the format is {name:?}; the extensions \
+             read are pdf, docx, md and html",
             name = self.name()
         )))
     }

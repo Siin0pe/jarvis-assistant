@@ -247,7 +247,10 @@ mod tests {
         // An error: a success would have a receipt (ADR-0239).
         let blocked = close_with("w20", list, |_| Ok(CloseOutcome::Blocked)).unwrap_err();
         let answer = blocked.to_string();
-        assert!(answer.starts_with("Nothing was sent"), "{answer}");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&answer).expect("fields"),
+            serde_json::json!({ "sent": false, "reason": "the window has a dialog of its own open" })
+        );
         assert!(!answer.contains(SECRET_TITLE), "{answer}");
     }
 

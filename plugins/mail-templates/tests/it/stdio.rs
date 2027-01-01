@@ -107,7 +107,7 @@ async fn a_template_is_kept_listed_filled_and_its_missing_fields_named() {
         "{listed}"
     );
 
-    // A field without a value: the model is told to ask the user.
+    // A field without a value: the result names it.
     let (outcome, missing) = call(
         session.as_ref(),
         "mail_templates.fill",
@@ -115,11 +115,10 @@ async fn a_template_is_kept_listed_filled_and_its_missing_fields_named() {
     )
     .await;
     assert_eq!(outcome, ToolOutcome::Done, "{missing}");
-    assert!(
-        missing.contains("still needs a value for: numéro"),
-        "{missing}"
+    assert_eq!(
+        serde_json::from_str::<Value>(&missing).expect("fields"),
+        json!({ "template": "Relance devis", "sent": false, "missing": ["numéro"] })
     );
-    assert!(missing.contains("Ask the user"), "{missing}");
 
     let (outcome, filled) = call(
         session.as_ref(),
@@ -128,11 +127,14 @@ async fn a_template_is_kept_listed_filled_and_its_missing_fields_named() {
     )
     .await;
     assert_eq!(outcome, ToolOutcome::Done, "{filled}");
-    assert!(filled.contains("nothing is sent"), "{filled}");
-    assert!(filled.contains("Subject: Devis 42\n"), "{filled}");
-    assert!(
-        filled.contains("Bonjour Paul,\nle devis 42 attend ta réponse."),
-        "{filled}"
+    assert_eq!(
+        serde_json::from_str::<Value>(&filled).expect("fields"),
+        json!({
+            "template": "Relance devis",
+            "sent": false,
+            "subject": "Devis 42",
+            "body": "Bonjour Paul,\nle devis 42 attend ta réponse.",
+        })
     );
     assert!(
         filled.contains("send tool of the user's mail (mail.send"),

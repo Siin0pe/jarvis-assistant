@@ -13,8 +13,7 @@ use crate::account_tool;
 
 /// What the model reads in the card's place.
 pub(super) const DECLINED: &str = "Not run: the user already said « not now » to linking this \
-     account. Do not offer it again: say in one short sentence that it is not linked, and that \
-     they can link it from Fonctions or in a new conversation.";
+     account, which is not linked. They can link it from Fonctions or in a new conversation.";
 
 /// Splits `calls` into those that may run and the answers to each
 /// `connections.link` the user declined, in this turn (`messages`) or earlier

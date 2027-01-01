@@ -237,8 +237,8 @@ async fn a_plugin_left_off_is_offered_in_the_prompt_and_turned_on_after_the_user
     assert_eq!(*gate.plugins_off.lock(), ["files"], "the card names it");
     assert_eq!(plugins.host.list()[0].state, PluginState::Running);
     assert_eq!(
-        tool_result(&model),
-        "The files plugin is now on and its tools are available. Continue the user's request now."
+        serde_json::from_str::<serde_json::Value>(&tool_result(&model)).expect("fields"),
+        serde_json::json!({ "plugin": "files", "status": "on", "tools": "available" })
     );
 }
 

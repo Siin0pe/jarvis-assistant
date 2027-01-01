@@ -25,7 +25,6 @@ nowplaying = "=0.1.1"
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 serde.workspace = true
 serde_json.workspace = true
-thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tokio-util.workspace = true
 

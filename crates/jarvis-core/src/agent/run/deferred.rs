@@ -121,7 +121,7 @@ impl Deferred {
             }
             return error_result(&call.id, &reasons.join("; "));
         }
-        let mut text = format!("Loaded: {}. Call them now.", loaded.join(", "));
+        let mut text = format!("Loaded: {}.", loaded.join(", "));
         if !full.is_empty() {
             text.push_str(" No room left for: ");
             text.push_str(&full.join(", "));
@@ -184,7 +184,7 @@ impl Deferred {
                 Asked::Loaded => {
                     loading.push(model_id.clone());
                     format!(
-                        "Not run: {} is not loaded. Its definition comes with the next request: call it again.",
+                        "Not run: {} is not loaded. Its definition comes with the next request.",
                         call.tool
                     )
                 }

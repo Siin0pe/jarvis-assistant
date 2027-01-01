@@ -205,9 +205,9 @@ async fn the_window_opened_in_another_mode_is_not_told_as_full_screen() {
     run(&mut s, "prends tout l'écran").await;
 
     let results = results(&s.model);
-    assert!(results[0].contains("in full screen"), "{results:?}");
+    assert!(results[0].contains(r#""fullScreen":true"#), "{results:?}");
     assert!(
-        results[2].contains("in windowed mode, not full screen"),
+        results[2].contains(r#""fullScreen":false"#) && results[2].contains(r#""mode":"windowed""#),
         "{results:?}"
     );
 }

@@ -84,7 +84,7 @@ impl Cards {
             Some(known) => known.to_owned(),
             None if self.decks_count() >= MAX_DECKS => {
                 return Err(StudyError::Invalid(format!(
-                    "{MAX_DECKS} decks are kept at most: add the card to a deck there is"
+                    "{MAX_DECKS} decks are kept at most"
                 )));
             }
             None => deck,
@@ -176,7 +176,7 @@ impl Cards {
     pub(crate) fn decks_text(&self, today: Date) -> String {
         let decks = self.decks(today);
         if decks.is_empty() {
-            return "No deck yet: study.add_card starts one with its first card.".to_owned();
+            return "No deck yet.".to_owned();
         }
         let mut text = String::from("Decks:");
         for deck in decks {

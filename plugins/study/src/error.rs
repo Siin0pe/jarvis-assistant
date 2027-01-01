@@ -1,5 +1,7 @@
 //! Why a study call was not done.
 
+use serde_json::json;
+
 /// A refused or failed study operation, as the model reads it.
 #[derive(Debug, thiserror::Error)]
 pub enum StudyError {
@@ -37,7 +39,7 @@ pub enum StudyError {
         reason: String,
     },
     /// A file whose format this plugin does not read.
-    #[error("{path:?} is not a course file this plugin reads: use a .pdf, .docx or .pptx file")]
+    #[error("{}", unsupported(.path))]
     Unsupported {
         /// The file the model named.
         path: String,
@@ -54,9 +56,7 @@ pub enum StudyError {
     #[error("{0}")]
     Invalid(String),
     /// A file already stands where the correction goes.
-    #[error(
-        "{path:?} already exists and a correction replaces no file: nothing was written, write the exercises under another name"
-    )]
+    #[error("{}", correction_exists(.path))]
     CorrectionExists {
         /// The correction's path.
         path: String,
@@ -81,6 +81,15 @@ pub enum StudyError {
     /// The call was cancelled before it changed anything.
     #[error("the call was cancelled")]
     Cancelled,
+}
+
+fn unsupported(path: &str) -> String {
+    json!({ "reason": "unsupported_format", "path": path, "readFormats": ["pdf", "docx", "pptx"] })
+        .to_string()
+}
+
+fn correction_exists(path: &str) -> String {
+    json!({ "written": false, "reason": "correction_exists", "path": path }).to_string()
 }
 
 impl From<jarvis_ooxml::Error> for StudyError {

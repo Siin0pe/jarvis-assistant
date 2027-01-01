@@ -185,7 +185,7 @@ async fn pause(
     {
         return Err(error);
     }
-    done.extend(refused.iter().map(|error| format!("But {error}.")));
+    done.extend(refused.iter().map(|error| format!("Not paused: {error}")));
     done.extend(left_out(active.len(), "asked, they may still play"));
     Ok(done.join(" "))
 }

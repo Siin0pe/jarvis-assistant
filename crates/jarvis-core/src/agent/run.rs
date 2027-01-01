@@ -420,7 +420,7 @@ fn not_run(
 ) -> impl Iterator<Item = ChatMessage> {
     model_ids.into_iter().zip(read).map(|(call_id, call)| {
         let text = match call {
-            Err(problem) => format!("Not run: {problem}. Correct the call and try again."),
+            Err(problem) => format!("Not run: {problem}."),
             Ok(_) => "Not run: another call of the same answer was malformed.".to_owned(),
         };
         ChatMessage::Tool { call_id, text }

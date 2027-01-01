@@ -28,8 +28,7 @@ pub(crate) const CONNECTIONS_LINK: &str = CoreToolName::ConnectionsLink.as_str()
 /// What the model reads when it asks to link an account that is not among
 /// those the user can link.
 const NOT_LINKABLE: &str = "Not run: this account is already linked, or cannot be linked here \
-     (the user links one in Fonctions). Use its own tools if you have them; load them first with tools.load when they are not \
-     offered.";
+     (the user links one in Fonctions).";
 
 /// The arguments of `connections.link`, parsed strictly: the model's output
 /// is untrusted (ADR-0239).
@@ -270,10 +269,7 @@ impl Started {
 
 /// What the model reads once `account`, known as `name`, is linked.
 fn linked(name: &str, note: &str) -> String {
-    format!(
-        "{name} is linked and its tools are available. Go on with the user's request now, with \
-         them; when they are not offered yet, load them first with tools.load.{note}"
-    )
+    format!("{name} is linked and its tools are available.{note}")
 }
 
 /// The label of the card's account-link button when `plan` asks to link one

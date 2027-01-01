@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use jarvis_protocol::{Localized, PLUGIN_API, PluginId, PluginManifest, PluginMeta, PluginState};
 use parking_lot::Mutex;
+use serde_json::{Value, json};
 use tokio::sync::Notify;
 
 use super::super::builtin::BuiltinPlugin;
@@ -127,8 +128,8 @@ async fn wait_for_ready_falls_back_to_still_starting_before_tool_timeout() {
 
     let elapsed = started.elapsed();
     assert_eq!(
-        result.unwrap(),
-        "The files plugin is still starting: its tools come with the user's next request."
+        serde_json::from_str::<Value>(&result.unwrap()).unwrap(),
+        json!({ "plugin": "files", "status": "starting", "tools": "with the user's next request" })
     );
     assert_eq!(elapsed, PLUGIN_ENABLE_WAIT);
     assert!(elapsed < crate::agent::TOOL_TIMEOUT);
@@ -183,5 +184,8 @@ async fn a_plugin_with_settings_to_fill_in_says_so_at_once() {
     .await
     .expect("the plugin is on");
 
-    assert!(told.contains("gives no tool yet"), "{told}");
+    assert_eq!(
+        serde_json::from_str::<Value>(&told).unwrap(),
+        json!({ "plugin": "Mail", "status": "on", "tools": 0, "missing": "settings in Fonctions" })
+    );
 }

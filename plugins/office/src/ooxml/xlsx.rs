@@ -76,8 +76,8 @@ pub(crate) fn write(
         CellContent::Formula(formula) => format!("the formula {formula:?}"),
     };
     Ok(format!(
-        "Wrote {written} to {}!{} in the file. Its formulas are computed again when a \
-         spreadsheet opens it: until then, give no result that depends on this cell.",
+        "Wrote {written} to {}!{} in the file. Its formulas are not computed again until a \
+         spreadsheet opens it.",
         write.sheet, write.cell
     ))
 }

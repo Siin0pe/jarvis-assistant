@@ -68,6 +68,10 @@ ask for them in the same answer: the user sees and validates the plan at once.";
 /// Forbids naming a tool in the answer.
 const NO_TOOL_NAME: &str = "Never write a tool's name or a call in your answer: call the tool.";
 
+/// A password is typed, never said (ADR-0236).
+const NO_SPOKEN_PASSWORD: &str =
+    "Never ask the user to say a password: it is typed on screen, in Fonctions.";
+
 /// The system prompt. Kept short (at most 2,500 tokens, `docs/rules/numbers.md`): skills
 /// are listed by name with one line each, and read on demand; the plugins
 /// that are off (`off`) with one line each. The same from one request to the
@@ -100,6 +104,7 @@ pub(crate) fn system_prompt(
          {ONLY_TOOL}\n\
          {PLAN_TOOLS}\n\
          {NO_TOOL_NAME}\n\
+         {NO_SPOKEN_PASSWORD}\n\
          The user's time zone is {zone}.\n",
         zone = context.time_zone,
         os = context.os,

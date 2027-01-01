@@ -140,7 +140,7 @@ fn a_loaded_tool_joins_the_request_once() {
     let result = deferred.load(&load_call(&["linear_3", "linear_7", "nope"]));
     assert_eq!(
         text(&result),
-        "Loaded: linear_3, linear_7. Call them now. No such tool: nope."
+        "Loaded: linear_3, linear_7. No such tool: nope."
     );
     assert!(deferred.add_asked(&mut kept));
     assert!(names(&kept).ends_with(&["linear_3", "linear_7"]));
@@ -159,7 +159,7 @@ fn a_tool_loads_when_the_other_tools_fill_their_share() {
     deferred.set_room(full, &kept);
     assert_eq!(
         text(&deferred.load(&load_call(&["linear_3"]))),
-        "Loaded: linear_3. Call them now."
+        "Loaded: linear_3."
     );
     assert!(deferred.add_asked(&mut kept));
 }
@@ -208,7 +208,7 @@ fn a_deferred_tool_called_unloaded_is_loaded_not_run() {
     assert_eq!(run.len(), 1);
     assert_eq!(run[0].1.tool, "files.read");
     assert!(matches!(&held[..], [ChatMessage::Tool { call_id, text }]
-        if call_id == "m-linear_5" && text.contains("call it again")));
+        if call_id == "m-linear_5" && text.ends_with("comes with the next request.")));
     assert!(deferred.add_asked(&mut kept));
     // Loaded: the next call of it runs.
     let (run, held, _) = deferred.hold(vec![call("linear_5")]);

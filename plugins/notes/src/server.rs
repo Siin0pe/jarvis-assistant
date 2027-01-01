@@ -129,7 +129,7 @@ impl NotesServer {
             format!("{total} note{plural}")
         };
         let mut text = if count > MAX_LISTED {
-            format!("{counted}; the {MAX_LISTED} newest, search with `query` for the others:")
+            format!("{counted}; only the {MAX_LISTED} newest are listed:")
         } else {
             format!("{counted}, the newest first:")
         };

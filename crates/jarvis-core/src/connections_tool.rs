@@ -293,7 +293,7 @@ pub(crate) const fn why(failure: Option<ConnectionFailure>) -> &'static str {
         }
         Some(
             ConnectionFailure::Unreachable | ConnectionFailure::TimedOut | ConnectionFailure::Lost,
-        ) => "its server did not answer; the user can check the network and ask again",
+        ) => "its server did not answer",
         Some(ConnectionFailure::CommandNotFound) => "the program was not found on this computer",
         Some(ConnectionFailure::ArgumentRefused) => {
             "Windows refused one of the program's arguments"
@@ -341,20 +341,17 @@ impl Started {
                 "{name} is not connected yet: its sign-in did not end"
             ));
         };
+        let not_connected = |failure| {
+            json!({ "connection": name.as_str(), "status": "added, not connected", "reason": why(failure) })
+                .to_string()
+        };
         match ended.as_deref() {
-            Ok(ConnectionState::Connected { .. }) => Ok(format!(
-                "The {name} connection is added and connected. Its tools are available. Go on \
-                 with the user's request now; when they are not offered yet, load them first \
-                 with tools.load."
-            )),
-            Ok(ConnectionState::Failed { failure }) => Err(format!(
-                "The {name} connection is added but not connected: {}",
-                why(Some(*failure))
-            )),
-            Ok(_) | Err(_) => Err(format!(
-                "The {name} connection is added but not connected: {}",
-                why(None)
-            )),
+            Ok(ConnectionState::Connected { .. }) => Ok(json!({
+                "connection": name.as_str(), "status": "connected", "tools": "available",
+            })
+            .to_string()),
+            Ok(ConnectionState::Failed { failure }) => Err(not_connected(Some(*failure))),
+            Ok(_) | Err(_) => Err(not_connected(None)),
         }
     }
 }
@@ -518,7 +515,7 @@ fn found_text(service: &ConnectionText, result: &ConnectionSearch, ids: &[String
         ConnectionSearch::Found { servers } => {
             let multiple = servers.len() > 1;
             let heading = if multiple {
-                format!("Servers found for {service} (ask the user which one they want):")
+                format!("Servers found for {service}:")
             } else {
                 format!("One server found for {service}:")
             };
@@ -533,27 +530,26 @@ fn found_text(service: &ConnectionText, result: &ConnectionSearch, ids: &[String
                 text.push_str("; official: ");
                 text.push_str(if server.official { "yes" } else { "no" });
             }
-            text.push_str(if multiple {
-                "\nThen call connections.add with the chosen url; the user confirms on a card."
-            } else {
-                "\nCall connections.add with its url; the user confirms on a card."
-            });
             text
         }
         // No second search follows: this result counts as text from outside.
-        ConnectionSearch::NotFound if !ids.is_empty() => format!(
-            "No reliable server was found for {service}. Known services: {}. Tell the user so: \
-             name the one they may mean, or ask them for the server's address.",
-            ids.join(", ")
-        ),
-        ConnectionSearch::NotFound => format!(
-            "No reliable server was found for {service}. Tell the user so, and ask them for the \
-             server's address."
-        ),
-        ConnectionSearch::RegistryUnreachable => format!(
-            "The MCP registry could not be read, so no server was found for {service}. Tell the \
-             user so, and ask them for the server's address."
-        ),
+        ConnectionSearch::NotFound => {
+            let mut facts = json!({
+                "service": service.as_str(),
+                "reason": "no reliable server was found",
+                "missing": "server address",
+            });
+            if !ids.is_empty() {
+                facts["knownServices"] = json!(ids);
+            }
+            facts.to_string()
+        }
+        ConnectionSearch::RegistryUnreachable => json!({
+            "service": service.as_str(),
+            "reason": "the MCP registry could not be read",
+            "missing": "server address",
+        })
+        .to_string(),
         ConnectionSearch::Cancelled => format!("The search for {service} was cancelled."),
     }
 }

@@ -28,7 +28,7 @@ pub(super) fn check(sheet: &Element, at: Position) -> Result<(), OfficeError> {
         .find(|area| area.contains(at) && area.first != at);
     if let Some(area) = merged {
         return refused(&format!(
-            "is hidden by the merged cells {area}: write to {}",
+            "is hidden by the merged cells {area}: its text shows in {}",
             area.first
         ));
     }

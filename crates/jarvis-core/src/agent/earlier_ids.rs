@@ -16,11 +16,11 @@ use serde_json::{Map, Value};
 
 /// Begins a past result of an online account that holds ids; no other text
 /// of a past call does (ADR-0239).
-const EARLIER: &str = "Done. Ids it gave, in its order, to read again only: ";
+const EARLIER: &str = "Done. Ids it gave, in its order, for reading only: ";
 
 /// Begins a past result of a built-in plugin that holds `{id: name}` pairs
 /// (ADR-0239); distinct from [`EARLIER`], which stays read-only.
-const EARLIER_NAMED: &str = "Done. Ids and names from earlier (list again for current details): ";
+const EARLIER_NAMED: &str = "Done. Ids and names from earlier (details may have changed): ";
 
 /// The key that holds an object's own id.
 const ID: &str = "id";

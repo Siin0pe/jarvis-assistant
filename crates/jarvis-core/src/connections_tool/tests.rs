@@ -290,19 +290,24 @@ async fn an_unknown_service_is_answered_with_the_known_identifiers() {
     )
     .await
     .expect("an answer");
-    assert!(
-        said.contains("Known services: gmail, google_calendar"),
-        "{said}"
+    assert_eq!(
+        serde_json::from_str::<Value>(&said).expect("fields"),
+        json!({
+            "service": "unknown",
+            "reason": "no reliable server was found",
+            "missing": "server address",
+            "knownServices": ["gmail", "google_calendar"],
+        })
     );
 }
 
 #[tokio::test]
-async fn nothing_found_or_an_unreachable_registry_asks_for_the_address() {
+async fn nothing_found_or_an_unreachable_registry_misses_the_address() {
     for (result, expected) in [
-        (ConnectionSearch::NotFound, "No reliable server was found"),
+        (ConnectionSearch::NotFound, "no reliable server was found"),
         (
             ConnectionSearch::RegistryUnreachable,
-            "MCP registry could not be read",
+            "the MCP registry could not be read",
         ),
     ] {
         let finder = Arc::new(Finder {
@@ -319,8 +324,10 @@ async fn nothing_found_or_an_unreachable_registry_asks_for_the_address() {
         )
         .await
         .expect("an answer");
-        assert!(said.contains(expected), "{said}");
-        assert!(said.contains("ask them for the server's address"), "{said}");
+        assert_eq!(
+            serde_json::from_str::<Value>(&said).expect("fields"),
+            json!({ "service": "Notion", "reason": expected, "missing": "server address" })
+        );
         assert_eq!(link.found(&turn).len(), 0);
     }
 }

@@ -62,8 +62,8 @@ pub(super) struct Written {
     pub(super) correction: Option<String>,
 }
 
-/// What a written document gives the model: where it is, whether it opened,
-/// and how to tell the user.
+/// What a written document gives the model: where it is and whether it
+/// opened.
 pub(super) fn written(done: &Written) -> String {
     let mut text = format!(
         "Wrote {} {:?} as {} to {}",
@@ -82,7 +82,6 @@ pub(super) fn written(done: &Written) -> String {
         }
         None => text.push('.'),
     }
-    text.push_str(" Tell the user in one short sentence, without reading the document aloud.");
     text
 }
 

@@ -332,7 +332,7 @@ async fn after_not_now_the_next_request_about_mail_opens_no_card() {
     assert!(
         told.iter().any(|message| matches!(
             message,
-            ChatMessage::Tool { text, .. } if text.contains("Do not offer it again")
+            ChatMessage::Tool { text, .. } if text.contains("said « not now »")
         )),
         "{told:?}"
     );
