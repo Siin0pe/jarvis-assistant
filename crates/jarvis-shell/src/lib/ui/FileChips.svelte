@@ -1,9 +1,10 @@
 <script lang="ts">
   // The files of a request, by name, each with its whole path under the
-  // pointer. With `onremove`, each is a button that takes it off the request.
+  // pointer. With `onremove`, each is framed, with a cross that takes it off
+  // the request.
   import { fileName } from "../file-name";
   import { texts } from "../texts";
-  import Icon from "./Icon.svelte";
+  import IconButton from "./IconButton.svelte";
 
   interface Props {
     paths: readonly string[];
@@ -19,17 +20,18 @@
   {#each paths as path (path)}
     <li title={path}>
       {#if onremove}
-        <button
-          type="button"
-          class="frame-line"
-          aria-label={texts.files.remove(fileName(path))}
-          aria-disabled={busy}
-          onclick={() => {
-            if (!busy) onremove(path);
-          }}
-        >
-          <span class="name">{fileName(path)}</span> <span class="cross"><Icon name="close" /></span>
-        </button>
+        <span class="chip frame-line">
+          <span class="name">{fileName(path)}</span>
+          <IconButton
+            label={texts.files.remove(fileName(path))}
+            icon="close"
+            size="small"
+            aria-disabled={busy}
+            onclick={() => {
+              if (!busy) onremove(path);
+            }}
+          />
+        </span>
       {:else}
         <span class="name">{fileName(path)}</span>
       {/if}
@@ -60,34 +62,11 @@
     white-space: nowrap;
   }
 
-  .cross {
-    flex: none;
-    width: var(--icon-small);
-    height: var(--icon-small);
-  }
-
-  button {
+  .chip {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-4);
     min-width: 0;
-    min-height: var(--target-compact);
-    padding: 0 var(--space-8);
+    padding-left: var(--space-8);
     color: var(--color-text);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  button:hover {
-    color: var(--color-accent);
-  }
-
-  button:focus-visible {
-    outline: var(--focus-ring);
-  }
-
-  button[aria-disabled="true"] {
-    cursor: default;
-    opacity: var(--opacity-disabled);
   }
 </style>

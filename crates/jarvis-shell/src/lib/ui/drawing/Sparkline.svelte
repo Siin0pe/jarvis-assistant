@@ -13,7 +13,9 @@
 
 <style>
   svg {
-    flex: none;
+    display: block;
+    width: 100%;
+    height: var(--size-meter-height);
     border-bottom: var(--stroke-hairline) solid var(--color-sparkline);
   }
 

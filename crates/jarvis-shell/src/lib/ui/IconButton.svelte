@@ -21,6 +21,8 @@
     tipText = label,
     pressed,
     warning = false,
+    danger = false,
+    lit = false,
     mark = false,
     class: className,
     ...rest
@@ -37,12 +39,16 @@
       pressed?: boolean;
       /** Lit in the warning colour: what it switched off stays off. */
       warning?: boolean;
+      /** Lit in the danger colour: a press stops something. */
+      danger?: boolean;
+      /** Lit without being a toggle: its name changes with what it does. */
+      lit?: boolean;
       /** `StatusBadge`'s still square, by the icon's top right. */
       mark?: boolean;
     } = $props();
 </script>
 
-<button {...rest} type="button" class={["action", size, className]} class:warning aria-label={label} aria-pressed={pressed}>
+<button {...rest} type="button" class={["action", size, className]} class:warning class:danger class:lit aria-label={label} aria-pressed={pressed}>
   <span class="glyph">
     {#if children !== undefined}{@render children()}{:else if icon !== undefined}<Icon name={icon} />{/if}
   </span>
@@ -77,7 +83,8 @@
   .action:hover,
   .action:focus-visible,
   .action[aria-expanded="true"],
-  .action[aria-pressed="true"] {
+  .action[aria-pressed="true"],
+  .action.lit {
     color: var(--color-accent);
   }
 
@@ -101,6 +108,12 @@
   .action.warning:hover,
   .action.warning:focus-visible {
     color: var(--color-warning);
+  }
+
+  .action.danger,
+  .action.danger:hover,
+  .action.danger:focus-visible {
+    color: var(--color-danger);
   }
 
   .action[aria-disabled="true"] {

@@ -18,19 +18,6 @@ export function pastedBy(data: DataTransfer): Pasted {
   return { text: data.getData("text/plain"), files: [...data.files] };
 }
 
-/** What the clipboard holds, read on a press of « Coller »: the browser may refuse it. */
-export async function readClipboard(): Promise<Pasted> {
-  const files: Blob[] = [];
-  for (const item of await navigator.clipboard.read()) {
-    if (item.types.includes("text/plain")) {
-      return { text: await (await item.getType("text/plain")).text(), files: [] };
-    }
-    const image = item.types.find((type) => IMAGES.has(type));
-    if (image !== undefined) files.push(await item.getType(image));
-  }
-  return { text: "", files };
-}
-
 /** Whether `file` is an image a paste can save. */
 export function isImage(file: Blob): boolean {
   return IMAGES.has(file.type);

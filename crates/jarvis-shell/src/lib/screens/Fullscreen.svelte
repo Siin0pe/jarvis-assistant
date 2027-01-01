@@ -3,16 +3,16 @@
   // and the corner actions, the bar of functions on the side the settings
   // say, each icon opening its function's window over the full screen,
   // and the telemetry with the keyboard hints. At the bottom, the request and the
-  // answer word by word, the microphone, the
-  // keyboard entry and « Arrêter ». The
+  // answer word by word, the entry with its one
+  // button, the microphone. The
   // approval card waits at the bottom right, as near the orb.
   // Behind them, the central core and its panels, fed by
   // the same store in the app as in the demo. Each zone's place comes from
   // `fullscreen/geometry.ts`: the core moves aside for a card, a message or a
   // window. The core's notices
   // pile up in the right column, with their buttons, and a downloaded update's
-  // with them; while it waits, the gear leads to « Mises à jour ». Beside the
-  // keyboard entry, a button cuts Jarvis's voice and restores it.
+  // with them; while it waits, the gear leads to « Mises à jour ». At the
+  // bottom right, a button cuts Jarvis's voice and restores it.
   // The minimal view (`display.minimalView`, Ctrl+E) keeps the orb, the
   // request and the answer, with what asks for the user: the card, the
   // messages, the model's state, a microphone that is cut, missing or failed.
@@ -110,8 +110,10 @@
 
   /** Space starts a request: once, never on a control it operates, nor on a microphone the user cut. */
   function onpttkeydown(event: KeyboardEvent): void {
-    if (event.repeat || event.defaultPrevented || voiceMode === "muted" || !startsPushToTalk(event)) return;
-    hold.press();
+    if (event.defaultPrevented || voiceMode === "muted" || !startsPushToTalk(event)) return;
+    // No space written in the empty field it talks from.
+    event.preventDefault();
+    if (!event.repeat) hold.press();
   }
 
   /** Space ends the request where the audio stops. */
@@ -290,6 +292,8 @@
   );
   const card = $derived(send !== undefined && (turn?.permission ?? null) !== null);
   let noticesOpen = $state(false);
+  /** Files or a refusal show over the entry. */
+  let raised = $state(false);
   let startHeight = $state(0);
   let cornerHeight = $state(0);
   let noticesHeight = $state(0);
@@ -304,6 +308,7 @@
       notices: noticesOpen,
       window: windowState,
       activity: activityRows(turn, hud?.settings?.language).rows.length > 0,
+      raised,
       startHeight,
       cornerHeight,
       noticesHeight,
@@ -536,10 +541,13 @@
           listening={hud?.listen?.value === "active"}
           send={send ?? coreSend}
           ready={canAnswer(hud?.model ?? null)}
+          mode={voiceMode}
+          voice={hud?.voice ?? null}
+          {hold}
           {draft}
           {attached}
           {minimal}
-          onfocuslost={focusHeading}
+          onraised={(value) => (raised = value)}
         />
       </div>
     {:else}
@@ -549,7 +557,7 @@
       {#if voiceMode !== null && hud?.settings}
         <!-- Hidden, not unmounted: its held button releases Space's hold when it goes. -->
         <div hidden={!micShown}>
-          <Microphone mode={voiceMode} coreMode={mode} voice={hud.voice} send={send ?? coreSend} {hold} />
+          <Microphone mode={voiceMode} voice={hud.voice} send={send ?? coreSend} />
         </div>
       {/if}
       <!-- Nothing until the core said whether it answers aloud. -->
@@ -689,11 +697,8 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    min-width: var(--entry-width);
+    width: var(--entry-width);
     min-height: var(--target-min);
   }
 
-  .entry > :global(.composer) {
-    flex: 1;
-  }
 </style>

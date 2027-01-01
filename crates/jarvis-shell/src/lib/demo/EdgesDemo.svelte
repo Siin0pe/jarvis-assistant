@@ -12,6 +12,8 @@
   //   during which the indicators move.
   // `&accounts=1` adds a connected Google Agenda and Gmail, for the account
   // suggestions at rest (`?demo=edges&fixture=long_answer&accounts=1`).
+  // `&mic=none|failed` takes the microphone or the voice away, `&sound=off`
+  // cuts Jarvis's voice.
   // The header's clock reads the mockup's Tuesday, 1 December 2026, 09:42,
   // moved by the demo clock. Dev only.
   import { onDestroy } from "svelte";
@@ -144,6 +146,21 @@
   $effect(() => {
     if (search.get("model") === "downloading" && replay !== null && replay.store.state.model?.state !== "downloading") {
       replay.store.state.model = { state: "downloading", file: "model.gguf", doneBytes: 42, totalBytes: 100 };
+    }
+  });
+
+  $effect(() => {
+    const mic = search.get("mic");
+    if (replay === null || (mic !== "none" && mic !== "failed")) return;
+    const health = mic === "none" ? "no_device" : "failed";
+    if (replay.store.state.voice?.state !== health) {
+      replay.store.state.voice = mic === "none" ? { state: "no_device" } : { state: "failed", reason: "demo" };
+    }
+  });
+
+  $effect(() => {
+    if (search.get("sound") === "off" && replay !== null && replay.store.state.voiceOutput !== false) {
+      replay.store.state.voiceOutput = false;
     }
   });
 

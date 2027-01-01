@@ -11,6 +11,7 @@ import { apply, initialState } from "../../stores/hud";
 import { find, render } from "../../ui/test/mount";
 import Answer from "./Answer.svelte";
 import Composer from "./Composer.svelte";
+import { pushToTalk } from "../microphone/hold";
 
 const system = vi.hoisted(() => ({ open: vi.fn(), invoke: vi.fn() }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: system.open }));
@@ -29,7 +30,9 @@ function mountComposer(draft?: string, answer: CommandOutcome = { status: "turn_
     sent.push(command);
     return answer;
   });
-  return { root: render(Composer, { turn: null, speaking: false, listening: false, send, ready: true, draft }), sent };
+  const props = { turn: null, speaking: false, listening: false, send, ready: true, draft };
+  const voice = { mode: "listen" as const, voice: { state: "ready" as const }, hold: pushToTalk(send) };
+  return { root: render(Composer, { ...props, ...voice }), sent };
 }
 
 function chips(root: HTMLElement): string[] {
@@ -37,7 +40,9 @@ function chips(root: HTMLElement): string[] {
 }
 
 function submit(root: HTMLElement): void {
-  find<HTMLFormElement>(root, "form").requestSubmit();
+  find(root, "input, textarea").dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+  );
 }
 
 function button(root: HTMLElement, name: string): HTMLButtonElement {
@@ -59,7 +64,7 @@ function paste(target: EventTarget, text: string, files: Blob[] = []): boolean {
 
 /** Waits for the entry to be done with the clipboard and the system's dialogs. */
 async function idle(root: HTMLElement): Promise<void> {
-  await vi.waitFor(() => expect(button(root, "Coller").getAttribute("aria-disabled")).toBe("false"));
+  await vi.waitFor(() => expect(button(root, "Joindre des fichiers").getAttribute("aria-disabled")).toBe("false"));
 }
 
 const png = () => new Blob(["image"], { type: "image/png" });
@@ -79,8 +84,8 @@ describe("the files of a request", () => {
       expect(sent).toEqual([{ type: "turn.submit", text: "Compare", attachments: [COURSE, PHOTO] }]),
     );
     // The next request starts without them.
-    await vi.waitFor(() => expect(root.querySelector("form")).toBeNull());
-    expect(chips(root)).toEqual([]);
+    await vi.waitFor(() => expect(chips(root)).toEqual([]));
+    expect(find<HTMLInputElement>(root, "input").value).toBe("");
   });
 
   it("can be sent alone, with no word the user did not write", async () => {
@@ -140,31 +145,8 @@ describe("the files of a request", () => {
   });
 });
 
-describe("a click elsewhere", () => {
-  it("puts the field away only while it holds nothing", async () => {
-    const { root } = mountComposer();
-    button(root, "Écrire").click();
-    flushSync();
-    find(root, "input").click();
-    flushSync();
-    expect(root.querySelector("input")).not.toBeNull();
-    document.body.click();
-    flushSync();
-    expect(root.querySelector("input")).toBeNull();
-
-    button(root, "Écrire").click();
-    flushSync();
-    system.open.mockResolvedValueOnce([COURSE]);
-    button(root, "Joindre des fichiers").click();
-    await vi.waitFor(() => expect(chips(root)).toEqual([COURSE]));
-    document.body.click();
-    flushSync();
-    expect(chips(root)).toEqual([COURSE]);
-  });
-});
-
 describe("a paste", () => {
-  it("opens the entry with the text, and sends nothing", async () => {
+  it("puts the text in the field, and sends nothing", async () => {
     const { root, sent } = mountComposer();
     expect(paste(document.body, "Bonjour")).toBe(true);
     await vi.waitFor(() => expect(find<HTMLInputElement>(root, "input").value).toBe("Bonjour"));
@@ -230,17 +212,5 @@ describe("a paste", () => {
     paste(document.body, "", [new Blob(["%PDF"], { type: "application/pdf" })]);
     await vi.waitFor(() => expect(root.querySelector("[role=alert]")?.textContent).toContain("Joins ce fichier"));
     expect(system.invoke).not.toHaveBeenCalled();
-  });
-
-  it("reads the clipboard on a press of « Coller »", async () => {
-    const { root } = mountComposer("");
-    const read = vi.fn(async () => [{ types: ["text/plain"], getType: async () => new Blob(["Salut"]) }]);
-    vi.stubGlobal("navigator", { clipboard: { read } });
-    try {
-      button(root, "Coller").click();
-      await vi.waitFor(() => expect(find<HTMLInputElement>(root, "input").value).toBe("Salut"));
-    } finally {
-      vi.unstubAllGlobals();
-    }
   });
 });

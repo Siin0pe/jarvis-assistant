@@ -93,11 +93,8 @@ export const conversation = {
     remove: (name: string) => msg("conversation-files-remove", { name }),
   },
   entry: {
-    /** The button that opens the field. */
-    get open() { return msg("conversation-entry-open"); },
     /** « + », read by a screen reader and shown under the pointer. */
     get attach() { return msg("conversation-entry-attach"); },
-    get paste() { return msg("conversation-entry-paste"); },
     get pasteFailed() { return msg("conversation-entry-pasteFailed"); },
     get pasteNothing() { return msg("conversation-entry-pasteNothing"); },
     get pasteFile() { return msg("conversation-entry-pasteFile"); },
@@ -106,11 +103,16 @@ export const conversation = {
     /** The field's name, read by a screen reader. */
     get label() { return msg("conversation-entry-label"); },
     get placeholder() { return msg("conversation-entry-placeholder"); },
+    /** The field's placeholder, and the button's reason, while the model cannot answer. */
+    get modelNotReady() { return msg("conversation-entry-modelNotReady"); },
+    /** The field's placeholder while nobody would hear. */
+    get noDevice() { return msg("conversation-entry-noDevice"); },
+    get voiceUnavailable() { return msg("conversation-entry-voiceUnavailable"); },
     get send() { return msg("conversation-entry-send"); },
     /** Sends `conversation.suspend` while an answer runs or is spoken. */
     get stop() { return msg("conversation-entry-stop"); },
     /** The same command while Jarvis only listens. */
-    get pause() { return msg("shared-pauseListening"); },
+    get stopListening() { return msg("conversation-entry-stopListening"); },
     /** The core could not be reached. */
     get unreachable() { return msg("conversation-entry-unreachable"); },
     get modelUnavailable() { return msg("conversation-entry-modelUnavailable"); },

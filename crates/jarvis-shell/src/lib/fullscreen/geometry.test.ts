@@ -23,6 +23,7 @@ function around(width: number, height: number, with_: Partial<Around> = {}): Aro
     cornerHeight: 0,
     noticesHeight: 0,
     cardHeight: 0,
+    raised: false,
     ...with_,
   };
 }

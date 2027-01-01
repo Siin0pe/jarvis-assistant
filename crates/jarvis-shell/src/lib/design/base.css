@@ -355,7 +355,7 @@ textarea {
 }
 
 /* `ui/TextField.svelte` and `ui/TextArea.svelte`: boxed, or with `.line` the
-   hairline under the text (the main entry). */
+   text alone, its line drawn around it (the main entry). */
 
 .hud-field {
   display: flex;
@@ -402,25 +402,16 @@ textarea.hud-field-box {
   cursor: not-allowed;
 }
 
+/* The entry's line is drawn by what holds the field and its buttons. */
 .hud-field-box.line {
-  min-height: var(--target-min);
-  padding: 0 var(--space-4);
+  width: 100%;
+  min-height: 0;
+  padding: 0 var(--space-8);
   border: 0;
-  border-bottom: var(--stroke-hairline) solid var(--color-line-strong);
   border-radius: 0;
   background: transparent;
 }
 
 .hud-field-box.line:focus-visible {
   outline: none;
-  border-bottom-color: var(--color-accent);
-}
-
-.hud-field-box.line[aria-invalid="true"] {
-  border-bottom-color: var(--color-danger);
-}
-
-.hud-field-box.line:disabled {
-  color: var(--color-text);
-  opacity: var(--opacity-disabled);
 }

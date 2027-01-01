@@ -1,32 +1,31 @@
 <script lang="ts">
-  // Typing to Jarvis (EF-02). The mockup shows no field, so it
-  // stays out of the composition until wanted: a small « Écrire » button,
-  // or any character typed in the window, opens it with that character.
-  // Enter sends `turn.submit`; Escape closes it (and does not reduce the
-  // window), and so does a click elsewhere while it is empty. « + » attaches
-  // files, which the request carries as paths (`attachments.ts`); a paste
-  // anywhere in the window lands here, its text in the field, its image in a
-  // file the user saves (`clipboard.ts`). « Arrêter » silences the answer,
-  // then pauses listening and keeps the conversation (ADR-0245); with no
-  // answer to cut, the same button is named for the pause. While
-  // the model cannot answer, the field and its buttons are disabled: the
-  // core would refuse the request. The minimal view has no « Écrire » nor
-  // « Pause »: typing still opens the field, and « Arrêter » shows while there
-  // is an answer to cut.
-  import { tick, untrack } from "svelte";
+  // The entry (EF-02), always there: « + », the field and one button
+  // (`ActionButton.svelte`). Enter sends `turn.submit`, and any character
+  // typed in the window lands in the field. « + » attaches files, which the
+  // request carries as paths (`attachments.ts`); a paste anywhere in the window
+  // lands here, its text in the field, its image in a file the user saves
+  // (`clipboard.ts`). The files and what was refused show over the line. While
+  // the model cannot answer, the field is read-only and says so: the core would
+  // refuse the request. The minimal view shows the line only while it holds
+  // something, has the focus, or there is an answer to cut.
+  import { onMount, tick, untrack } from "svelte";
   import type { Send } from "../../bridge/send";
   import type { CommandOutcome } from "../../protocol/CommandOutcome";
   import { isRunning, type TurnView } from "../../stores/hud";
   import { type Sentence, texts } from "../../texts";
-  import Button from "../../ui/Button.svelte";
   import IconButton from "../../ui/IconButton.svelte";
   import FileChips from "../../ui/FileChips.svelte";
   import TextArea from "../../ui/TextArea.svelte";
   import TextField from "../../ui/TextField.svelte";
   import Message from "../../ui/Message.svelte";
+  import type { VoiceHealth } from "../../protocol/VoiceHealth";
+  import type { VoiceMode } from "../../protocol/VoiceMode";
   import { takesKeys } from "../keys";
+  import type { Hold } from "../microphone/hold";
+  import { primaryAction, type ActionKind } from "./action";
+  import ActionButton from "./ActionButton.svelte";
   import { joined, pickFiles } from "./attachments";
-  import { isImage, pastedBy, readClipboard, saveImage, type Pasted } from "./clipboard";
+  import { isImage, pastedBy, saveImage, type Pasted } from "./clipboard";
   import { isTyping, refusal } from "./entry";
 
   let {
@@ -35,10 +34,13 @@
     listening,
     send,
     ready,
+    mode,
+    voice,
+    hold,
     draft: initialDraft,
     attached = [],
     minimal = false,
-    onfocuslost,
+    onraised,
   }: {
     turn: TurnView | null;
     /** Whether Jarvis's voice sounds, which can outlast the turn. */
@@ -48,85 +50,76 @@
     send: Send;
     /** Whether the model can answer a request (`canAnswer`). */
     ready: boolean;
-    /** Opens the field with this text (the demo's typing). */
+    /** The voice's mode and health; `null` until the core said them. */
+    mode: VoiceMode | null;
+    voice: VoiceHealth | null;
+    /** Push to talk, shared with the window's Space. */
+    hold: Hold;
+    /** The field holds this text, and the focus (the demo's typing). */
     draft?: string;
     /** The files of that text (the demo's). */
     attached?: readonly string[];
     /** Whether the minimal view is on. */
     minimal?: boolean;
-    /** Takes the focus when none of the entry's controls is left to hold it. */
-    onfocuslost?: () => void;
+    /** Whether something shows over the line, which the answer leaves room for. */
+    onraised?: (raised: boolean) => void;
   } = $props();
 
-  let open = $state(untrack(() => initialDraft !== undefined));
   let draft = $state(untrack(() => initialDraft ?? ""));
   let error: Sentence | null = $state(null);
   let files: readonly string[] = $state.raw(untrack(() => attached));
   let sending = $state(false);
-  /** A system dialog is open, or the clipboard is being read. */
+  /** A system dialog is open, or a pasted image is being saved. */
   let choosing = $state(false);
   /** The text has several lines: the field shows them. */
   let multiline = $state(false);
-  let composer: HTMLDivElement | undefined = $state();
+  let focused = $state(false);
   let field: HTMLInputElement | HTMLTextAreaElement | undefined = $state();
-  let opener: HTMLButtonElement | undefined = $state();
-  let suspender: HTMLButtonElement | undefined = $state();
 
-  /** Whether there is an answer to cut; else the button only pauses listening. */
+  /** Whether there is an answer to cut. */
   const answering = $derived(isRunning(turn) || speaking);
   const busy = $derived(sending || choosing);
   const empty = $derived(draft.trim() === "" && files.length === 0);
-  /** Whether that button shows. */
-  const stoppable = $derived(answering || (listening && !minimal));
+  const action = $derived(primaryAction({ answering, waiting: !empty, listening, ready, mode, voice }));
+  const shown = $derived(!minimal || !empty || answering || focused || error !== null);
   const id = $props.id();
+
+  const placeholder = $derived.by(() => {
+    if (!ready) return texts.entry.modelNotReady;
+    if (voice?.state === "no_device") return texts.entry.noDevice;
+    if (voice?.state === "failed") return texts.entry.voiceUnavailable;
+    return texts.entry.placeholder;
+  });
 
   /** What the field has on one line and on several. */
   const entry = $derived({
     onkeydown: onfieldkey,
-    placeholder: texts.entry.placeholder,
-    disabled: !ready,
+    onfocus: () => (focused = true),
+    onblur: () => (focused = false),
+    placeholder,
+    readonly: !ready,
+    "data-entry": true,
     autocomplete: "off" as const,
     spellcheck: true,
     "aria-invalid": error !== null ? true : undefined,
     "aria-describedby": error !== null ? `${id}-error` : undefined,
   });
 
-  $effect(() => {
-    if (open) field?.focus();
+  onMount(() => {
+    if (initialDraft !== undefined) field?.focus();
   });
 
-  async function openWith(text: string): Promise<void> {
-    draft = text;
-    error = null;
-    open = true;
-    await tick();
-    field?.setSelectionRange(draft.length, draft.length);
-  }
-
-  async function close(): Promise<void> {
-    open = false;
-    clear();
-    await tick();
-    keepFocus(opener);
-  }
-
-  function keepFocus(control: HTMLElement | null | undefined): void {
-    if (control) control.focus();
-    else onfocuslost?.();
-  }
+  $effect(() => onraised?.(files.length > 0 || error !== null));
 
   function clear(): void {
+    const held = document.activeElement === field;
     draft = "";
     files = [];
-    multiline = false;
     error = null;
-  }
-
-  /** A click elsewhere puts an empty field away; it keeps the focus it gave. */
-  function onwindowclick(event: MouseEvent): void {
-    if (!open || busy || !empty || (composer && event.composedPath().includes(composer))) return;
-    open = false;
-    clear();
+    if (!multiline) return;
+    multiline = false;
+    // The field of one line replaces the other under the focus.
+    if (held) void tick().then(() => field?.focus());
   }
 
   function onwindowpaste(event: ClipboardEvent): void {
@@ -144,7 +137,6 @@
 
   /** Puts what was pasted in the request. */
   async function take(pasted: Pasted): Promise<void> {
-    open = true;
     if (pasted.text !== "") return insert(pasted.text.replace(/\r\n?/g, "\n"));
     if (pasted.files.length === 0) {
       error = () => texts.entry.pasteNothing;
@@ -185,7 +177,7 @@
 
   /** Runs `action`, which waits for a system dialog or the clipboard; `failed` when it could not. */
   async function choose(action: () => Promise<void>, failed: Sentence): Promise<void> {
-    if (!ready || busy) return;
+    if (busy) return;
     choosing = true;
     error = null;
     try {
@@ -199,50 +191,59 @@
     }
   }
 
-  function onwindowkey(event: KeyboardEvent): void {
-    if (open || !ready || event.defaultPrevented || !isTyping(event)) return;
+  /** A character typed in the window lands in the field. */
+  async function onwindowkey(event: KeyboardEvent): Promise<void> {
+    if (!ready || event.defaultPrevented || !isTyping(event)) return;
     event.preventDefault();
-    void openWith(event.key);
+    await insert(event.key);
+    // The minimal view shows the line once it holds the character.
+    field?.focus();
   }
 
   function onfieldkey(event: KeyboardEvent): void {
-    // Enter sends from the field of several lines too; Shift + Enter adds one.
-    if (multiline && event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    // Shift + Enter adds a line to the field of several.
+    if (event.key === "Enter" && !event.isComposing && !(multiline && event.shiftKey)) {
       event.preventDefault();
-      field?.form?.requestSubmit();
+      void submit();
       return;
     }
     if (event.key !== "Escape") return;
-    // Closes the field only: the window's Escape would reduce it.
+    // Leaves the field only: the next Escape reduces the window.
     event.preventDefault();
-    if (!busy) void close();
+    field?.blur();
   }
 
-  async function submit(event: SubmitEvent): Promise<void> {
-    event.preventDefault();
+  async function submit(): Promise<void> {
     if (empty || busy || !ready) return;
     // Empty with files alone: the core words it for the model.
     const text = draft.trim();
     const attachments = files.length > 0 ? [...files] : null;
-    const outcome = await run({ type: "turn.submit", text, attachments });
-    if (outcome !== null) await close();
+    const outcome = await run({ type: "turn.submit", text, attachments }, () => texts.entry.unreachable);
+    if (outcome !== null) clear();
   }
 
-  async function suspend(): Promise<void> {
-    if (sending) return;
-    await run({ type: "conversation.suspend" });
+  function press(kind: ActionKind): void {
+    if (kind === "send") void submit();
+    else if (sending) return;
+    else if (kind === "talk") void wake();
+    else void run({ type: "conversation.suspend" }, () => texts.entry.unreachable);
   }
 
-  // The button goes once Jarvis is silent and paused, or in the minimal view
-  // once silent: the focus it held goes to the entry, not to `<body>`.
-  $effect.pre(() => {
-    if (stoppable || suspender === undefined) return;
-    if (document.activeElement !== suspender) return;
-    void tick().then(() => keepFocus(field ?? opener));
-  });
+  async function wake(): Promise<void> {
+    sending = true;
+    error = null;
+    try {
+      const outcome = await send({ type: "listen.wake" });
+      if (outcome.status === "rejected") error = () => texts.microphone.wakeRefused;
+    } catch {
+      error = () => texts.microphone.wakeUnreachable;
+    } finally {
+      sending = false;
+    }
+  }
 
   /** Sends `command`; the outcome when the core took it, else `null` with the reason shown. */
-  async function run(command: Parameters<Send>[0]): Promise<CommandOutcome | null> {
+  async function run(command: Parameters<Send>[0], unreachable: Sentence): Promise<CommandOutcome | null> {
     sending = true;
     error = null;
     try {
@@ -250,7 +251,7 @@
       error = refusal(outcome) === null ? null : () => refusal(outcome) ?? "";
       return error === null ? outcome : null;
     } catch {
-      error = () => texts.entry.unreachable;
+      error = unreachable;
       return null;
     } finally {
       sending = false;
@@ -258,63 +259,29 @@
   }
 </script>
 
-<svelte:window onkeydown={onwindowkey} onclick={onwindowclick} onpaste={onwindowpaste} />
+<svelte:window onkeydown={(event) => void onwindowkey(event)} onpaste={onwindowpaste} />
 
-<div class="composer" class:beside={answering || listening} bind:this={composer}>
-  {#if open}
-    <form onsubmit={submit}>
-      <IconButton
-        label={texts.entry.attach}
-        icon="plus"
-        size="small"
-        tip="above-start"
-        aria-disabled={busy || !ready}
-        onclick={() => void choose(pick, () => texts.entry.pickFailed)}
-      />
-      <Button
-        variant="quiet"
-        aria-disabled={busy || !ready}
-        onclick={() => void choose(async () => take(await readClipboard()), () => texts.entry.pasteFailed)}
-      >
-        {texts.entry.paste}
-      </Button>
-      {#if multiline}
-        <TextArea label={texts.entry.label} variant="line" rows={4} bind:ref={field} bind:value={draft} {...entry} />
-      {:else}
-        <TextField label={texts.entry.label} variant="line" bind:ref={field} bind:value={draft} {...entry} />
-      {/if}
-      <Button
-        type="submit"
-        size="compact"
-        variant="primary"
-        disabled={!ready || empty}
-        aria-disabled={busy || undefined}
-      >
-        {texts.entry.send}
-      </Button>
-    </form>
-  {:else if !minimal}
-    <Button variant="quiet" class="open" bind:ref={opener} disabled={!ready} onclick={() => void openWith("")}>
-      {texts.entry.open}
-    </Button>
+<div class="composer" class:hidden={!shown} class:multiline>
+  <IconButton
+    label={texts.entry.attach}
+    icon="plus"
+    tip="above-start"
+    aria-disabled={busy}
+    onmousedown={(event) => event.preventDefault()}
+    onclick={() => void choose(pick, () => texts.entry.pickFailed)}
+  />
+  {#if multiline}
+    <TextArea label={texts.entry.label} variant="line" rows={4} bind:ref={field} bind:value={draft} {...entry} />
+  {:else}
+    <TextField label={texts.entry.label} variant="line" bind:ref={field} bind:value={draft} {...entry} />
   {/if}
-  {#if stoppable}
-    <Button
-      size="compact"
-      variant={answering ? "danger" : "secondary"}
-      bind:ref={suspender}
-      onclick={() => void suspend()}
-      aria-disabled={sending}
-    >
-      {answering ? texts.entry.stop : texts.entry.pause}
-    </Button>
-  {/if}
+  <ActionButton {action} {hold} busy={sending} onpress={press} describedBy={error !== null ? `${id}-error` : undefined} />
   {#if files.length > 0 || error !== null}
-    <div class="above">
+    <div class="tray">
       {#if error !== null}
         <Message id="{id}-error" tone="error" class="composer-error" role="alert">{error()}</Message>
       {/if}
-      {#if open && files.length > 0}
+      {#if files.length > 0}
         <FileChips paths={files} {busy} onremove={remove} />
       {/if}
     </div>
@@ -324,33 +291,40 @@
 <style>
   .composer {
     position: relative;
-    display: flex;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: var(--target-min) minmax(0, 1fr) var(--target-min);
     align-items: center;
-    justify-content: center;
-    gap: var(--space-8);
+    width: 100%;
+    height: var(--target-min);
+    border-bottom: var(--stroke-hairline) solid var(--color-line-strong);
   }
 
-  form {
-    display: flex;
-    align-items: center;
-    gap: var(--space-8);
+  .composer:focus-within {
+    border-color: var(--color-accent);
   }
 
-  /* The field's width leaves the telemetry on two lines at 1280 px beside
-     the longest button. */
-  form :global(.hud-field-box.line) {
-    width: clamp(var(--size-entry-min), var(--size-entry-share), var(--size-entry-max));
+  .composer:has([aria-invalid="true"]) {
+    border-color: var(--color-danger);
   }
 
-  /* Beside « Mettre l'écoute en pause », the row leaves the voice's button in
-     the window, 960 px wide at least: 830 px is the rest of the row. */
-  .beside form :global(.hud-field-box.line) {
-    width: clamp(var(--size-entry-beside), min(var(--size-entry-share), 100vw - var(--size-entry-rest)), var(--size-entry-max));
+  .composer.hidden {
+    visibility: hidden;
   }
 
-  /* Over the answer's end: on a ground of its own, never past a quarter of
-     the window. */
-  .above {
+  /* Several lines grow upwards: the buttons stay at the bottom. */
+  .composer.multiline {
+    height: auto;
+    align-items: end;
+  }
+
+  /* One line is as high as the line it is written on. */
+  .composer :global(.hud-field),
+  .composer :global(input) {
+    height: 100%;
+  }
+
+  .tray {
     position: absolute;
     bottom: 100%;
     left: 50%;
@@ -358,15 +332,12 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--space-4);
-    box-sizing: border-box;
+    gap: var(--space-8);
     width: max-content;
-    max-width: min(var(--size-draft-share), var(--size-draft-max));
+    max-width: min(var(--width-prose), 100vw - 2 * var(--edge-x));
     max-height: var(--size-entry-height);
     overflow-y: auto;
-    margin: 0 0 var(--space-4);
-    padding: var(--space-4);
-    background: var(--color-surface);
+    margin-bottom: var(--space-12);
   }
 
   :global(.composer-error) {

@@ -50,8 +50,7 @@
 <style>
   .telemetry {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-4) var(--space-16);
+    gap: var(--space-12);
     margin: 0;
     color: var(--color-text-muted);
   }
@@ -59,13 +58,23 @@
   div {
     display: flex;
     align-items: center;
-    gap: var(--size-figure-gap);
+    gap: var(--space-4);
     white-space: nowrap;
+  }
+
+  dt,
+  .figure {
+    flex: none;
   }
 
   dd {
     margin: 0;
     color: var(--color-text);
+  }
+
+  /* The curve gives way first where the line is short. */
+  dd:last-of-type:not(.figure) {
+    flex: 0 1 var(--size-meter);
   }
 
   /* Room for the widest load, so the curves do not move at each tick. */
