@@ -15,7 +15,7 @@
 id = "jarvis.files"
 name = { en = "Files", fr = "Fichiers" }
 description = { en = "Lists, searches, reads, writes, edits, renames, moves and deletes files.", fr = "Liste, cherche, lit, écrit, modifie, renomme, déplace et supprime des fichiers." }
-version = "0.1.16"
+version = "0.1.18"
 api = "1"
 icon = "icon.svg"
 # Off by default: the user turns it on in « Fonctions ». The core guards the
