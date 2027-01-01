@@ -296,6 +296,11 @@
     padding-right: var(--space-16);
   }
 
+  /* No cross in a corner to keep clear of. */
+  .line .text {
+    padding-right: 0;
+  }
+
   .line .actions {
     display: contents;
   }
