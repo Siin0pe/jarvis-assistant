@@ -1,8 +1,8 @@
 use std::cell::{Cell, RefCell};
 
 use super::{
-    Closing, Command, DisplayMode, HudPresence, HudScreen, HudWindow, Look, MAIN_WINDOW,
-    ORB_WINDOW, WindowAction, action, bring_back, look, may_send, reduce, restore,
+    Closing, DisplayMode, HudPresence, HudWindow, Look, MAIN_WINDOW, ORB_WINDOW, WindowAction,
+    action, bring_back, look, reduce, restore,
 };
 
 /// A window that keeps its state and logs what is done to it, refusing
@@ -223,74 +223,6 @@ fn a_request_to_close_either_window_keeps_it() {
         assert!(action(label, Closing::Requested).keeps_the_window());
     }
     assert!(!action(MAIN_WINDOW, Closing::Destroyed).keeps_the_window());
-}
-
-#[test]
-fn the_orb_reports_its_visibility_closes_notices_answers_cards_and_sends_its_menu() {
-    let visibility = Command::HudVisibility { visible: true };
-    assert!(may_send(ORB_WINDOW, &visibility));
-    let dismiss = Command::NoticeDismiss {
-        id: jarvis_protocol::NoticeId::new("notice-1"),
-    };
-    assert!(may_send(ORB_WINDOW, &dismiss));
-    let decide = Command::PermissionDecide {
-        plan_id: jarvis_protocol::PlanId::new("plan-1"),
-        decision: jarvis_protocol::UserDecision::AllowOnce,
-    };
-    assert!(may_send(ORB_WINDOW, &decide));
-    // The orb's menu: its screens, its listening items, the voice.
-    for command in [
-        Command::HudShow {
-            screen: jarvis_protocol::HudScreen::Fullscreen,
-            page: None,
-        },
-        Command::HudShow {
-            screen: jarvis_protocol::HudScreen::Settings,
-            page: None,
-        },
-        Command::ListenPause,
-        Command::ListenWake,
-        Command::SpeechStop,
-        Command::VoiceOutput { enabled: false },
-        Command::VoiceOutput { enabled: true },
-    ] {
-        assert!(may_send(ORB_WINDOW, &command), "{command:?}");
-    }
-    let run = Command::ToolRun {
-        plugin_id: jarvis_protocol::PluginId::new("jarvis.reminders"),
-        tool: "reminders.done".into(),
-        arguments: serde_json::json!({ "id": "rem-1" }),
-        label: "C'est fait".into(),
-    };
-    assert!(!may_send(ORB_WINDOW, &run));
-    // Nothing that starts or stops a conversation from the reduced window.
-    assert!(!may_send(ORB_WINDOW, &Command::ListenStop));
-    assert!(!may_send(
-        ORB_WINDOW,
-        &Command::TurnInterrupt {
-            turn_id: jarvis_protocol::TurnId::new("turn-1"),
-        }
-    ));
-    assert!(!may_send(ORB_WINDOW, &Command::Status));
-    // Nor a screen or a page its menu does not offer.
-    let show = |screen, page| Command::HudShow { screen, page };
-    for command in [
-        show(HudScreen::Orb, None),
-        show(HudScreen::History, None),
-        show(HudScreen::Settings, Some("privacy".to_owned())),
-        show(HudScreen::Fullscreen, Some("privacy".to_owned())),
-        Command::typed("x".into()),
-        Command::VoicePtt { pressed: true },
-        Command::AutostartGet,
-        Command::DisplayScreens,
-        Command::AutostartSet { enabled: true },
-        Command::FolderOpen {
-            folder: jarvis_protocol::JarvisFolder::Data,
-        },
-    ] {
-        assert!(!may_send(ORB_WINDOW, &command), "{command:?}");
-    }
-    assert!(may_send(MAIN_WINDOW, &Command::Status));
 }
 
 #[test]

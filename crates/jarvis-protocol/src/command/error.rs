@@ -245,14 +245,6 @@ pub enum CommandError {
         /// The command's `type`, as `plugin.list`.
         command: String,
     },
-    /// The client speaks another protocol version.
-    #[error("protocol version {got}, expected {expected}")]
-    VersionMismatch {
-        /// Version of the core.
-        expected: u32,
-        /// Version of the client.
-        got: u32,
-    },
 }
 
 impl From<RequirementError> for CommandError {
@@ -312,14 +304,6 @@ mod tests {
 
     #[test]
     fn a_refusal_says_what_to_fix() {
-        assert_eq!(
-            CommandError::VersionMismatch {
-                expected: 24,
-                got: 3
-            }
-            .to_string(),
-            "protocol version 3, expected 24"
-        );
         assert_eq!(
             CommandError::Conflict { current: 4 }.to_string(),
             "settings changed meanwhile (revision 4)"

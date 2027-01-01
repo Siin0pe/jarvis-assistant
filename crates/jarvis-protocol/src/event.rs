@@ -79,7 +79,7 @@ pub struct EventEnvelope {
     pub event: Event,
 }
 
-/// Events published by the core to the HUD, the CLI and the plugins.
+/// Events published by the core to the HUD and the plugins.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all_fields = "camelCase", deny_unknown_fields)]
 #[ts(export)]
@@ -155,7 +155,7 @@ pub enum Event {
         /// The card to show.
         request: PermissionRequest,
     },
-    /// The user answered a card, from the HUD, the CLI or by voice.
+    /// The user answered a card, from the HUD or by voice.
     #[serde(rename = "permission.decision")]
     PermissionDecision {
         /// The plan it answers.

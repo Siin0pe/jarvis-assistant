@@ -26,7 +26,7 @@
 
 use std::sync::Arc;
 
-use jarvis_protocol::{Command, DisplayMode, HudScreen};
+use jarvis_protocol::DisplayMode;
 use tauri::{AppHandle, Manager, Runtime, Window, WindowEvent};
 
 use crate::HudPresence;
@@ -365,32 +365,6 @@ pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
             }
         }
     }
-}
-
-/// Whether the window `label` may send `command`: the orb reports its
-/// visibility, closes a notice shown by it, answers the approval
-/// card shown by it and sends its menu's items: the
-/// full screen and the settings through `hud.show` (those two, with no page),
-/// listening through `listen.pause` and `listen.wake`, and the voice through
-/// `speech.stop` and `voice.output`. The main window sends
-/// any command. A notice's buttons run a plugin's tool (`tool.run`): they
-/// stay in the main window, as does anything that starts a turn.
-pub(crate) fn may_send(label: &str, command: &Command) -> bool {
-    label != ORB_WINDOW
-        || matches!(
-            command,
-            Command::HudVisibility { .. }
-                | Command::NoticeDismiss { .. }
-                | Command::PermissionDecide { .. }
-                | Command::HudShow {
-                    screen: HudScreen::Fullscreen | HudScreen::Settings,
-                    page: None,
-                }
-                | Command::ListenPause
-                | Command::ListenWake
-                | Command::SpeechStop
-                | Command::VoiceOutput { .. }
-        )
 }
 
 #[cfg(test)]

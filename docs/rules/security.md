@@ -11,7 +11,7 @@ Checks that fail closed, parsers and what a model or a webview may send. Part of
 
 ## Parsing untrusted input
 
-- **A command from the HUD or the CLI carries only what the user can say themselves**: `turn.submit` carries text and file paths only; the core builds voice, action and notice, so a webview cannot send a `notice` (read back to the model as Jarvis's words) or an `action` in a plugin's name. Put `deny_unknown_fields` on every enum and struct parsed from outside, nested ones included (`UserInput`, `PipeFrame`).
+- **A command from the HUD carries only what the user can say themselves**: `turn.submit` carries text and file paths only; the core builds voice, action and notice, so a webview cannot send a `notice` (read back to the model as Jarvis's words) or an `action` in a plugin's name. Put `deny_unknown_fields` on every enum and struct parsed from outside, nested ones included (`UserInput`).
 - **Fill file defaults where the file is read, never with `#[serde(default)]` on a protocol type**: `CoreSettings` would let a partial `settings.update` reset a field; `jarvis-storage` overlays config.toml's keys on the defaults instead.
 - **An attached path is a name, never a right, and the page writes no file**: the gate judges each read. Never give the page `tauri-plugin-fs`: the shell saves a pasted image (`save_image`, ADR-0240).
 - **`#[serde(deny_unknown_fields)]` does not cover a unit variant of an internally tagged enum**: `{"view":"fullscreen","page":"x"}` parses as `Fullscreen`. Parse model input into a flat arguments struct with `deny_unknown_fields`, then map it to the protocol enum (`jarvis-core/src/ui_show.rs`).

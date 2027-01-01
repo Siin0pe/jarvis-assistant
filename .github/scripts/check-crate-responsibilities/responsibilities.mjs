@@ -289,16 +289,6 @@ export const RESPONSIBILITIES = [
     reason: "the SMTP server that sends a mail the user approved, over TLS checked by the system",
   },
 
-  // The CLI's logger: its own stderr edge, as `jarvis-storage` owns the
-  // application's logger.
-  {
-    pkg: "jarvis-cli",
-    crate: "tracing_subscriber",
-    module: "jarvis::logs",
-    exact: true,
-    reason: "the CLI builds its stderr logger and applies the application's `RUST_LOG` level rule",
-  },
-
   // The shell's outside: Tauri's windows and the system integrations behind
   // their own modules.
   {

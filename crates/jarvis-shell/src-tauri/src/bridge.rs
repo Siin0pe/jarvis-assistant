@@ -9,12 +9,9 @@
 //! (`display.screens`). `hud.visibility`
 //! goes first through the shell's [`HudPresence`], which records it under
 //! the label of the window that sent it; the core hears whether any window
-//! is seen from [`crate::presence::tell_core`]. The orb's window sends
-//! only what `hud_windows::may_send` allows (its visibility, a notice, a
-//! card, its menu's items); any other from it is refused as `unavailable`. A
-//! command that no service handles yet is
-//! refused with [`CommandError::Unavailable`], never answered with a
-//! pretended success.
+//! is seen from [`crate::presence::tell_core`]. A command that no service
+//! handles yet is refused with [`CommandError::Unavailable`], never answered
+//! with a pretended success.
 //!
 //! The command is parsed by Tauri into the protocol's [`Command`]: a message
 //! that does not parse never reaches a service, and the HUD's call fails
@@ -95,14 +92,6 @@ pub(crate) async fn command<R: Runtime>(
         tracing::error!(command = command.name(), "the bridge is not set up");
         return route(&[], command).await;
     };
-    if !hud_windows::may_send(window.label(), &command) {
-        tracing::warn!(
-            command = command.name(),
-            window = window.label(),
-            "a command this window may not send"
-        );
-        return route(&[], command).await;
-    }
     let presence = FromWindow {
         label: window.label(),
         presence: &bridge.presence,

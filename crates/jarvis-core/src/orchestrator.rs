@@ -78,7 +78,7 @@ pub use state::TurnMeasures;
 /// closes open cards, and silences the voice for that turn within 200 ms
 /// (spec §6.2).
 ///
-/// Inputs: its methods, the HUD and CLI commands
+/// Inputs: its methods, the HUD commands
 /// ([`try_handle`](Self::try_handle)) and the voice's events
 /// ([`listen`](Self::listen)). The listening states (IDLE, ACTIVE, PAUSED)
 /// are its [`ListenController`]'s: a spoken request counts only while it

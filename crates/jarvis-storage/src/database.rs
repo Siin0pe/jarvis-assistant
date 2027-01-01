@@ -189,7 +189,7 @@ impl Database {
     }
 
     /// `rusqlite` already sets a 5 s busy timeout on every connection, so a
-    /// second process (the CLI) waits for a write lock instead of failing
+    /// second process waits for a write lock instead of failing
     /// at once with `SQLITE_BUSY`; the `busy_timeout_is_set` test keeps
     /// that true across `rusqlite` updates.
     fn init(mut conn: Connection) -> Result<Self> {

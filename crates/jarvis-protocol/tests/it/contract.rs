@@ -1,17 +1,15 @@
-//! Wire contract with the HUD and the CLI (CDC §6.7): events, the envelope,
-//! the pipe frames and the version check. Commands are in
-//! `contract_commands.rs`, settings and permission rules in
+//! Wire contract with the HUD (CDC §6.7): events and the envelope. Commands
+//! are in `contract_commands.rs`, settings and permission rules in
 //! `contract_settings.rs`.
 
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
-    AccountId, AccountState, AlwaysOffer, Command, CommandOutcome, ConnectionId, ConnectionState,
-    EVENT_TYPES, Event, EventEnvelope, Hello, HomeEntry, HomeOpen, InstallPhase, LatencyStats,
-    ListenState, ModelHealth, ModelInstall, ModelProfile, ModelProfileId, ModelsFolderInfo,
-    ModelsFolderMove, ModelsFolderState, PROTOCOL_VERSION, PermissionRequest, PipeFrame, PlanId,
-    PlannedCall, PluginId, PluginState, ProfileOrigin, ToolAsk, ToolCall, ToolCallId, ToolContent,
-    ToolEffect, ToolPlan, ToolResult, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
-    check_version,
+    AccountId, AccountState, AlwaysOffer, ConnectionId, ConnectionState, EVENT_TYPES, Event,
+    EventEnvelope, HomeEntry, HomeOpen, InstallPhase, LatencyStats, ListenState, ModelHealth,
+    ModelInstall, ModelProfile, ModelProfileId, ModelsFolderInfo, ModelsFolderMove,
+    ModelsFolderState, PermissionRequest, PlanId, PlannedCall, PluginId, PluginState,
+    ProfileOrigin, ToolAsk, ToolCall, ToolCallId, ToolContent, ToolEffect, ToolPlan, ToolResult,
+    TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
 };
 use jarvis_protocol::{
     Appearance, CoreSettings, HudView, Lang, Localized, Notice, NoticeId, NoticeLevel,
@@ -436,36 +434,6 @@ fn envelope_matches_the_hud_shape() {
 }
 
 #[test]
-fn pipe_frames_are_tagged_by_kind() {
-    let request = PipeFrame::Request {
-        id: 1,
-        command: Command::Status,
-    };
-    assert_eq!(
-        serde_json::to_value(&request).unwrap(),
-        json!({ "kind": "request", "id": 1, "command": { "type": "status" } })
-    );
-    let reply = PipeFrame::Reply {
-        id: 1,
-        outcome: CommandOutcome::TurnStarted {
-            turn_id: TurnId::new("t1"),
-        },
-    };
-    assert_eq!(
-        serde_json::to_value(&reply).unwrap(),
-        json!({ "kind": "reply", "id": 1, "outcome": { "status": "turn_started", "turnId": "t1" } })
-    );
-    let hello: PipeFrame =
-        serde_json::from_value(json!({ "kind": "hello", "protocolVersion": 1 })).unwrap();
-    assert_eq!(
-        hello,
-        PipeFrame::Hello {
-            protocol_version: 1
-        }
-    );
-}
-
-#[test]
 fn model_profile_is_camel_case() {
     let profile = ModelProfile {
         name: ModelProfileId::new("standard"),
@@ -488,12 +456,4 @@ fn model_profile_is_camel_case() {
             "local": true
         })
     );
-}
-
-#[test]
-fn version_check() {
-    assert!(check_version(Hello::default()).is_ok());
-    let other: Hello =
-        serde_json::from_value(json!({ "protocolVersion": PROTOCOL_VERSION + 1 })).unwrap();
-    assert!(check_version(other).is_err());
 }

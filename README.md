@@ -106,7 +106,6 @@ crates/
   jarvis-plugin-kit/  shared helpers of the plugin servers: atomic file write, data folder and stdio start
   jarvis-desktop/     the computer, the same on every system: battery, sound volume, applications, windows
   jarvis-spoken/      names as they are heard: case, accents, ligatures and separators, shared by the files and system plugins
-  jarvis-cli/         `jarvis` command-line client (status, ask, pause, stop)
   jarvis-bench/       voice benches: replays audio into an engine, speaks answers, and measures them
   jarvis-shell/       Tauri 2 app and HUD (Svelte 5 + Vite)
 plugins/              built-in plugins (plugins/README.md)

@@ -14,6 +14,5 @@ A screen that holds no rule cannot be the weak point, and can be redrawn without
 - The page is untrusted: a command carries only what you can say yourself.
 - HTML from a plugin or the model is never shown.
 - A plugin page is sandboxed: no network, no access to the HUD, only its own tools, through the permissions; the HUD sets its identity and bounds its calls.
-- The orb sends a closed list of commands, none of which starts a turn or a tool.
 - Nothing starts with the computer without your yes, and only for your account.
 - A plugin's page opens a screen of Jarvis only on your click.

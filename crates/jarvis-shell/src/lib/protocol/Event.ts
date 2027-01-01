@@ -37,7 +37,7 @@ import type { VoiceMode } from "./VoiceMode";
 import type { WakeSource } from "./WakeSource";
 
 /**
- * Events published by the core to the HUD, the CLI and the plugins.
+ * Events published by the core to the HUD and the plugins.
  */
 export type Event = { "type": "turn.started", 
 /**

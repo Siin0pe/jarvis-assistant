@@ -36,7 +36,7 @@ pub const TURN_SPAN: &str = "turn";
 )]
 #[ts(export)]
 pub enum UserInput {
-    /// Typed in the HUD or sent by the CLI.
+    /// Typed in the HUD.
     Text {
         /// The request.
         text: String,

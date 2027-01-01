@@ -1,4 +1,4 @@
-//! The HUD's, the CLI's and the shortcuts' commands about turns, speech,
+//! The HUD's and the shortcuts' commands about turns, speech,
 //! profiles, listening, the history and the settings (spec §6.7):
 //! `turn.submit`, `turn.interrupt`, `speech.stop`, `conversation.suspend`,
 //! `voice.output`, `voice.mute`, `voice.ptt`, `profile.list`,

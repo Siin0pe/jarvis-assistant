@@ -54,7 +54,7 @@
     feedFailed?: boolean;
   } = $props();
 
-  // From the store alone: this window may not send `status` (`may_send`).
+  // From the store alone, which the feed fills: no `status` sent.
   drawTheme(() => store?.state.theme ?? null);
 
   // The orb inside the button's hairline border, 78 px in all.
