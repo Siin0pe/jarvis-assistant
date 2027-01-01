@@ -101,6 +101,15 @@ describe("the receipts of a turn", () => {
     expect(short(turnWith(ended("a", "done", "Un")))).toEqual(["Un"]);
   });
 
+  it("count the line of how the turn ended in the size of the answer", () => {
+    const text = "mot ".repeat(50);
+    const written = { type: "turn.delta", text } as const;
+    const size = (...events: Event[]) =>
+      render(Answer, { turn: turnWith(...events), clock: { now: () => 100 } }).querySelector(".answer");
+    expect(size(written, over)?.classList.contains("compact")).toBe(false);
+    expect(size(written, { ...over, status: "interrupted" })?.classList.contains("compact")).toBe(true);
+  });
+
   it("keep to two lines together, and make the answer open before any word", () => {
     const clamp = (shown: TurnView, height?: number) =>
       render(Answer, { turn: shown, lines: height, clock: { now: () => 100 } })

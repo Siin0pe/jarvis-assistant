@@ -76,6 +76,14 @@ describe("the answer's style", () => {
     expect(declarations(".request.live").color).toBe("var(--color-text-soft)");
   });
 
+  it("writes how a turn ended on a line of its own", () => {
+    expect(declarations(".text-answer > :global(.ending:not(:empty))").display).toBe("block");
+  });
+
+  it("hides the suggestions under a long answer, which takes their room", () => {
+    expect(screen).toContain(".bottom:has(:global(.answer.compact)) > :global(.suggestions),");
+  });
+
   it("bounds a long answer to the whole lines left under the core", () => {
     expect(declarations(".answer.compact.bounded")["max-height"]).toBe("calc(var(--long-lines) * var(--line))");
     expect(screen).toContain("under={height - at.talk.top - at.talk.bottom - (chooseModel ?");

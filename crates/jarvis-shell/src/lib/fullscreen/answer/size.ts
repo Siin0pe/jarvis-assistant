@@ -1,7 +1,7 @@
 // How large the full screen writes an answer, and how many lines
 // the request and the answer each show before they scroll. The
-// full screen writes the answer in the subtitle's size on lines of the reading
-// width, and its box holds `ANSWER_LINES` of them; a longer answer is written
+// full screen writes the answer in the subtitle's size on lines counted on the
+// reading width, and its box, as wide as the room, holds `ANSWER_LINES` of them; a longer answer is written
 // in the body's size, on as many lines as the room under the core holds
 // (`Answer.svelte`), and the box never grows over the footer. The size follows the words received: it changes once,
 // when they pass what the box's lines hold, the text easing to its new size.
@@ -62,16 +62,16 @@ export type AnswerSize = "full" | "compact";
 
 /**
  * The size for an answer of `words` in a box of `lines`, a word with `line`
- * opening a new line, with `receipts` lines under it, which take their room
- * in the same box; a line holds `perLine` characters.
+ * opening a new line, with `extra` lines under it (receipts, how it ended),
+ * which take their room in the same box; a line holds `perLine` characters.
  */
 export function answerSize(
   words: readonly { text: string; line?: boolean; gap?: boolean }[],
   lines = ANSWER_LINES,
-  receipts = 0,
+  extra = 0,
   perLine = LINE_CHARS,
 ): AnswerSize {
-  let chars = receipts * perLine;
+  let chars = extra * perLine;
   for (const [i, word] of words.entries()) {
     // A space between two words, or a whole line before a line break.
     if (i > 0) chars += word.line ? perLine * (word.gap ? 2 : 1) : 1;

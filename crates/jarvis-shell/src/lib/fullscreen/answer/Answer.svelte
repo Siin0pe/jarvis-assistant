@@ -85,7 +85,10 @@
   const brief = $derived(briefReceipts(receipts, room));
   // Together they keep to the room: a receipt alone has all of it.
   const receiptClamp = $derived(receipts.length > 1 ? 1 : room);
-  const size = $derived(answerSize(words, lines, Math.min(receipts.length, room), perLine));
+  const ending = $derived(endingOf(turn));
+  // How the turn ended takes a line of its own, as a receipt does.
+  const extraLines = $derived(Math.min(receipts.length, room) + (ending === null ? 0 : 1));
+  const size = $derived(answerSize(words, lines, extraLines, perLine));
   const running = $derived(isRunning(turn));
   // Frames only while a word is due or fading: the caret blinks in CSS, so
   // a turn waiting on a card asks for no frame (ENF-02).
@@ -95,7 +98,6 @@
   const requesting = $derived(request !== null || files.length > 0 || partial !== "");
   // A finished answer gives way to the request being spoken; a running one stays.
   const answerShown = $derived(turn !== null && (running || partial === ""));
-  const ending = $derived(endingOf(turn));
 
   $effect(() => {
     if (moving) return frame.run();
