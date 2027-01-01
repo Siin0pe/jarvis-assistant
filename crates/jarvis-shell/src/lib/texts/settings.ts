@@ -82,16 +82,12 @@ export const settings = {
       get top() { return msg("settings-functionBar-sides-top"); },
       get right() { return msg("settings-functionBar-sides-right"); }
     } satisfies Record<FunctionBar, string>,
-    /** The settings could not be read: the list waits for them. */
-    get unknown() { return msg("settings-functionBar-unknown"); },
-    refused: {
-      get conflict() { return msg("settings-functionBar-refused-conflict"); },
-      get other() { return msg("settings-functionBar-refused-other"); },
-      get unreachable() { return msg("settings-functionBar-refused-unreachable"); },
-    },
   },
   /** « Affichage »: how the main window takes the screen. */
   display: {
+    telemetry: {
+      get title() { return msg("settings-display-telemetry-title"); },
+    },
     minimalView: {
       get title() { return msg("settings-display-minimalView-title"); },
       get help() { return msg("settings-display-minimalView-help"); },
@@ -147,6 +143,8 @@ export const settings = {
   },
   theme: {
     get title() { return msg("settings-theme-title"); },
+    get dark() { return msg("settings-theme-dark"); },
+    get light() { return msg("settings-theme-light"); },
     /** The core's theme could not be read: the switch waits for it. */
     get unknown() { return msg("settings-theme-unknown"); },
     get refused() { return msg("settings-theme-refused"); },
@@ -484,7 +482,6 @@ export const settings = {
     get folderDeletionHelp() { return msg("settings-permissions-folderDeletionHelp"); },
     get folderDeletionOn() { return msg("settings-permissions-folderDeletionOn"); },
     get folderDeletionOff() { return msg("settings-permissions-folderDeletionOff"); },
-    get forbiddenTitle() { return msg("settings-permissions-forbiddenTitle"); },
     get forbiddenHelp() { return msg("settings-permissions-forbiddenHelp"); },
     get forbiddenEmpty() { return msg("settings-permissions-forbiddenEmpty"); },
     get forbiddenField() { return msg("settings-permissions-forbiddenField"); },
@@ -493,10 +490,8 @@ export const settings = {
     forbiddenAdded: (folder: string) => msg("settings-permissions-forbiddenAdded", { folder }),
     forbiddenRemoved: (folder: string) => msg("settings-permissions-forbiddenRemoved", { folder }),
     get alreadyListed() { return msg("settings-permissions-alreadyListed"); },
-    get protectedTitle() { return msg("settings-permissions-protectedTitle"); },
     get protectedHelp() { return msg("settings-permissions-protectedHelp"); },
     get protectedEmpty() { return msg("settings-permissions-protectedEmpty"); },
-    get dataTitle() { return msg("settings-permissions-dataTitle"); },
     get dataHelp() { return msg("settings-permissions-dataHelp"); },
     get loading() { return msg("settings-permissions-loading"); },
     get loadFailed() { return msg("settings-permissions-loadFailed"); },

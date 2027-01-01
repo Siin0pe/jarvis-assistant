@@ -96,7 +96,7 @@ describe("UpdatesSection", () => {
     expect(root.textContent).toContain("84 Mo");
     expect(root.textContent).toContain("Les pièces jointes arrivent");
     expect(root.textContent).toContain("Le modèle ne change pas.");
-    expect(root.querySelector("h3")?.textContent).toContain("Version 0.2.0 prête");
+    expect(find(root, ".check .title").textContent).toBe("Version 0.2.0 prête");
   });
 
   it("sends update.install and waits, its button out of use until the app restarts", async () => {
@@ -197,7 +197,7 @@ describe("UpdatesSection", () => {
     await settle();
 
     expect(find<HTMLInputElement>(root, "input[type=checkbox]").checked).toBe(true);
-    expect(find(root, ".live[role=status]").textContent).toContain("changé entre-temps");
+    expect(find(root, ".options [role=status]").textContent).toContain("changé entre-temps");
   });
 
   it("says when the settings cannot be read", async () => {

@@ -20,7 +20,7 @@ import DisplaySection from "./DisplaySection.svelte";
 
 const SCREENS = answered as Extract<CommandOutcome, { status: "screens" }>;
 const [FIRST, SECOND] = SCREENS.screens.map((screen) => screen.id);
-const { mode: MODE, screen: SCREEN, resolution: RESOLUTION, windowSize: SIZE, homeLines: LINES, minimalView: MINIMAL, refused } = texts.display;
+const { telemetry: TELEMETRY, mode: MODE, screen: SCREEN, resolution: RESOLUTION, windowSize: SIZE, homeLines: LINES, minimalView: MINIMAL, refused } = texts.display;
 
 /** The answer of the shell while the settings choose `screen`: it says which one Jarvis takes. */
 function screensFor(screen: string | null): typeof SCREENS {
@@ -127,9 +127,9 @@ describe("« Affichage »", () => {
 
   it("offers a resolution when the screen is filled, a window size in a window", async () => {
     for (const mode of ["fullscreen", "borderless"] as const) {
-      expect(titles((await open({ mode })).root)).toEqual([MODE.title, SCREEN.title, RESOLUTION.title, MINIMAL.title]);
+      expect(titles((await open({ mode })).root)).toEqual([MODE.title, SCREEN.title, RESOLUTION.title, TELEMETRY.title, MINIMAL.title]);
     }
-    expect(titles((await open({ mode: "windowed" })).root)).toEqual([MODE.title, SCREEN.title, SIZE.title, MINIMAL.title]);
+    expect(titles((await open({ mode: "windowed" })).root)).toEqual([MODE.title, SCREEN.title, SIZE.title, TELEMETRY.title, MINIMAL.title]);
   });
 
   it("turns the minimal view on with its switch", async () => {
@@ -140,6 +140,52 @@ describe("« Affichage »", () => {
     await settle();
     expect(core.held.display.minimalView).toBe(true);
     expect(input.checked).toBe(true);
+  });
+
+  /** The sides of « Icônes des fonctions ». */
+  const sides = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>("[role=group] button")];
+  const heldSide = (root: HTMLElement) =>
+    root.querySelector("[role=group] button[aria-pressed=true]")?.textContent?.trim();
+
+  it("shows or hides the measurements, the display kept", async () => {
+    const core = await open();
+    const before = core.held;
+    const input = list(core.root, TELEMETRY.title) as unknown as HTMLInputElement;
+    expect(input.checked).toBe(before.showTelemetry);
+    input.click();
+    await settle();
+    expect(core.sent).toContainEqual({
+      type: "settings.update",
+      settings: { ...before, showTelemetry: !before.showTelemetry },
+    });
+    expect(input.checked).toBe(!before.showTelemetry);
+  });
+
+  it("moves the function icons, the next change sent at the revision it made", async () => {
+    const core = await open();
+    const before = core.held;
+    expect(sides(core.root).map((side) => side.textContent?.trim())).toEqual(["Gauche", "Haut", "Droite"]);
+    expect(heldSide(core.root)).toBe("Gauche");
+
+    sides(core.root)[2].click();
+    await settle();
+    expect(core.sent).toContainEqual({ type: "settings.update", settings: { ...before, functionBar: "right" } });
+    expect(heldSide(core.root)).toBe("Droite");
+
+    await pick(core.root, MODE.title, "windowed");
+    expect(core.held).toMatchObject({ functionBar: "right", revision: 9 });
+    expect(core.root.textContent).not.toContain(refused.conflict);
+  });
+
+  it("leaves the icons where the core keeps them when the change is refused, and says why", async () => {
+    const { root } = await open(
+      {},
+      { "settings.update": async () => ({ status: "rejected", error: { code: "invalid_argument", reason: "x" } }) },
+    );
+    sides(root)[1].click();
+    await settle();
+    expect(heldSide(root)).toBe("Gauche");
+    expect(root.textContent).toContain(refused.other);
   });
 
   function linePlugin(
@@ -207,6 +253,7 @@ describe("« Affichage »", () => {
       MODE.title,
       SCREEN.title,
       RESOLUTION.title,
+      TELEMETRY.title,
       MINIMAL.title,
       "Météo",
       "Rappels",
@@ -298,7 +345,7 @@ describe("« Affichage »", () => {
 
   it("offers no screen where the system places the windows", async () => {
     const { root } = await open({}, { "display.screens": async () => ({ ...SCREENS, placeable: false }) });
-    expect(titles(root)).toEqual([MODE.title, RESOLUTION.title, MINIMAL.title]);
+    expect(titles(root)).toEqual([MODE.title, RESOLUTION.title, TELEMETRY.title, MINIMAL.title]);
   });
 
   it("still sets the mode when the screens cannot be read, and says so", async () => {
@@ -311,7 +358,7 @@ describe("« Affichage »", () => {
         }),
       },
     );
-    expect(titles(core.root)).toEqual([MODE.title, MINIMAL.title]);
+    expect(titles(core.root)).toEqual([MODE.title, TELEMETRY.title, MINIMAL.title]);
     expect(core.root.textContent).toContain(texts.display.screensUnknown);
     await pick(core.root, MODE.title, "windowed");
     expect(core.held.display.mode).toBe("windowed");

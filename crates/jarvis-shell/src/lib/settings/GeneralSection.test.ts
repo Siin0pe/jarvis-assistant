@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// « Général » against a fake core: the light theme, the place of the bar of
-// functions and « Relancer l'accueil ».
+// « Général » against a fake core: the theme, dark or light, « Relancer
+// l'accueil » and the language.
 import { setLanguage } from "../language.svelte";
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
@@ -49,22 +49,21 @@ function mount(answers: Answers): { root: HTMLElement; sent: Command[]; theme: T
   return { root, sent, theme };
 }
 
-/** The switches by their label. */
-function switches(root: HTMLElement): Record<string, boolean> {
-  return Object.fromEntries(
-    [...root.querySelectorAll<HTMLInputElement>("input[role=switch]")].map((input) => [
-      root.querySelector(`label[for="${input.id}"]`)?.textContent ?? "",
-      input.checked,
-    ]),
+/** The theme's choice named `label`. */
+function choice(root: HTMLElement, label: string): HTMLButtonElement {
+  const found = [...root.querySelectorAll<HTMLButtonElement>("[role=group] button")].find(
+    (one) => one.textContent?.trim() === label,
   );
+  if (found === undefined) throw new Error(`no choice ${label}`);
+  return found;
 }
 
+/** The theme's choice the group holds. */
+const held = (root: HTMLElement): string | undefined =>
+  root.querySelector("[role=group] button[aria-pressed=true]")?.textContent?.trim();
+
 function click(root: HTMLElement, label: string): void {
-  const input = [...root.querySelectorAll<HTMLInputElement>("input[role=switch]")].find(
-    (i) => root.querySelector(`label[for="${i.id}"]`)?.textContent === label,
-  );
-  if (input === undefined) throw new Error(`no switch ${label}`);
-  input.click();
+  choice(root, label).click();
   flushSync();
 }
 
@@ -74,14 +73,15 @@ describe("GeneralSection", () => {
     await settle();
     theme.follow({ pluginId: "jarvis.neon", appearance: "dark" });
     flushSync();
-    click(root, "Thème clair");
+    expect(held(root)).toBe("Sombre");
+    click(root, "Clair");
     await settle();
     expect(sent.at(-1)).toEqual({ type: "theme.select", theme: { pluginId: "jarvis.neon", appearance: "light" } });
     expect(theme.appearance).toBe("light");
-    expect(switches(root)["Thème clair"]).toBe(true);
+    expect(held(root)).toBe("Clair");
   });
 
-  it("marks the theme switch pending with aria-disabled, and sends once while a change is on its way", async () => {
+  it("marks the theme's choices waiting with aria-disabled, and sends once while a change is on its way", async () => {
     let answer: (outcome: CommandOutcome) => void = () => {};
     const sent: Command[] = [];
     const send = vi.fn((command: Command): Promise<CommandOutcome> => {
@@ -94,16 +94,10 @@ describe("GeneralSection", () => {
     void theme.load();
     const root = render(GeneralSection, { hud: initialState(), send, theme });
     await settle();
-    const input = [...root.querySelectorAll<HTMLInputElement>("input[role=switch]")].find(
-      (one) => root.querySelector(`label[for="${one.id}"]`)?.textContent === "Thème clair",
-    );
-    if (input === undefined) throw new Error("no theme switch");
-    input.click();
-    flushSync();
-    expect(input.getAttribute("aria-disabled")).toBe("true");
-    expect(input.hasAttribute("disabled")).toBe(false);
-    input.click();
-    flushSync();
+    click(root, "Clair");
+    expect(choice(root, "Clair").getAttribute("aria-disabled")).toBe("true");
+    expect(choice(root, "Clair").hasAttribute("disabled")).toBe(false);
+    click(root, "Clair");
     expect(sent.filter((command) => command.type === "theme.select")).toHaveLength(1);
     answer({ status: "accepted" });
     await settle();
@@ -114,10 +108,10 @@ describe("GeneralSection", () => {
       "theme.select": { status: "rejected", error: { code: "invalid_argument", reason: "x" } },
     });
     await settle();
-    click(root, "Thème clair");
+    click(root, "Clair");
     await settle();
     expect(theme.appearance).toBe("dark");
-    expect(switches(root)["Thème clair"]).toBe(false);
+    expect(held(root)).toBe("Sombre");
     expect(root.textContent).toContain("Le thème n'a pas changé. Réessaie dans un instant.");
   });
 
@@ -166,69 +160,13 @@ describe("GeneralSection", () => {
     expect(root.textContent).toContain(texts.general.restart.refused);
   });
 
-  it("waits for the core's theme before the switch can move", async () => {
-    const { root } = mount({ status: new Error("no core") });
+  it("waits for the core's theme before a choice can be made", async () => {
+    const { root, sent } = mount({ status: new Error("no core") });
     await settle();
-    expect(find<HTMLInputElement>(root, "input[role=switch]").disabled).toBe(true);
+    expect(choice(root, "Clair").getAttribute("aria-disabled")).toBe("true");
+    click(root, "Clair");
+    expect(sent.map((command) => command.type)).not.toContain("theme.select");
     expect(root.textContent).toContain("Jarvis n'a pas pu lire le thème en cours.");
-  });
-
-  /** The list of « Barre des fonctions ». */
-  function barList(root: HTMLElement): HTMLSelectElement {
-    const label = [...root.querySelectorAll("label")].find((one) => one.textContent === texts.functionBar.title);
-    if (label === undefined) throw new Error("no row Barre des fonctions");
-    return find<HTMLSelectElement>(root, `#${CSS.escape(label.htmlFor)}`);
-  }
-
-  function pick(select: HTMLSelectElement, value: string): void {
-    select.value = value;
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  }
-
-  it("moves the bar of functions to the side chosen, sent whole at the revision read", async () => {
-    const read = settings({ revision: 7 });
-    const { root, sent } = mount({
-      "settings.get": { status: "settings", settings: read },
-      "settings.update": { status: "accepted" },
-    });
-    await settle();
-    const list = barList(root);
-    expect([...list.options].map((o) => o.textContent)).toEqual(["À gauche", "En haut", "À droite"]);
-    expect(list.value).toBe("left");
-
-    pick(list, "right");
-    await settle();
-
-    expect(sent).toContainEqual({ type: "settings.update", settings: { ...read, functionBar: "right" } });
-    expect(barList(root).value).toBe("right");
-    // Both rows read the settings on mount, and the bar reads them again after
-    // the change, so the next one is sent at the new revision.
-    expect(sent.filter((c) => c.type === "settings.get")).toHaveLength(3);
-  });
-
-  it("leaves the bar where the core keeps it when the change is refused", async () => {
-    const { root } = mount({
-      "settings.get": { status: "settings", settings: settings({ functionBar: "top" }) },
-      "settings.update": { status: "rejected", error: { code: "conflict", current: 2 } },
-    });
-    await settle();
-
-    pick(barList(root), "left");
-    await settle();
-
-    expect(barList(root).value).toBe("top");
-    expect(root.textContent).toContain(texts.functionBar.refused.conflict);
-  });
-});
-
-describe("the language of the bar's sides", () => {
-  it("follows a change while the section is open", async () => {
-    const { root } = mount({});
-    await settle();
-    setLanguage("en");
-    flushSync();
-    expect([...root.querySelectorAll("option")].map((option) => option.textContent)).toContain("Left");
-    setLanguage("fr");
   });
 });
 
@@ -239,7 +177,7 @@ describe("the refusals on screen", () => {
       "theme.select": { status: "rejected", error: { code: "invalid_argument", reason: "x" } },
     });
     await settle();
-    click(root, "Thème clair");
+    click(root, "Clair");
     await settle();
     [...root.querySelectorAll("button")].find((one) => one.textContent?.trim() === texts.general.restart.action)?.click();
     await settle();

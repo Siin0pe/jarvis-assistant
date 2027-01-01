@@ -22,7 +22,7 @@ const VERSION = pair("updates.version", "#settings main .muted", `${MAIN} .lead`
 const STATE = pair(
   "updates.state",
   "#settings main .row > :first-child",
-  `${MAIN} .state-title, ${MAIN} .state-line`,
+  `${MAIN} .check > :first-child`,
   [...RECT, "font-size", "font-weight", "color"],
 );
 const CHECK = pair(

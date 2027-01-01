@@ -82,8 +82,10 @@ describe("ModelsFolderRow", () => {
     await settle();
     expect(sent[0]).toEqual({ type: "modelsFolder.check", folder: null });
     expect(root.textContent).toContain("/data/Jarvis/models");
-    // The path is written in the caption's size, as the lines under it.
-    expect(root.querySelector(".path")?.classList).toContain("text-caption");
+    // The folder and its size are one line, in the caption's size.
+    const line = [...root.querySelectorAll(".line")].find((one) => one.textContent?.includes("/data/Jarvis/models"));
+    expect(line?.textContent).toContain("Taille");
+    expect(line?.classList).toContain("text-caption");
     expect(root.textContent).toContain(
       texts.modelsFolder.size(
         volumeText(1_500_000_000),

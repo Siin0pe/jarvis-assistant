@@ -8,7 +8,7 @@ import type { Sentence } from "../texts";
 import { newest } from "./revision";
 
 /** The settings a closed choice row may change. */
-export type ChoiceField = "screenReading" | "graphics" | "contextSize" | "recognitionModel" | "functionBar";
+export type ChoiceField = "screenReading" | "graphics" | "contextSize" | "recognitionModel";
 
 /** The words of one row, from `texts`. */
 export interface ChoiceWords<Value extends string> {

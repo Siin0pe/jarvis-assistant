@@ -113,9 +113,9 @@ function type(root: HTMLElement, folder: string): HTMLInputElement {
   return field;
 }
 
-/** The status line of the folders' changes. */
+/** The status lines of the folders' changes: their own lines and the page's. */
 function said(root: HTMLElement): string {
-  return find(root, ".access > [role=status]").textContent ?? "";
+  return [...root.querySelectorAll(".access [role=status]")].map((line) => line.textContent).join("");
 }
 
 describe("PrivacySection", () => {
@@ -185,6 +185,8 @@ describe("PrivacySection", () => {
     await settle();
     expect(updates(sent)[1].folderDeletion).toBe(false);
     expect(deletion.checked).toBe(true);
+    // Why is said on the switch's own line.
+    expect(deletion.closest(".row")?.querySelector("[role=status]")?.textContent).not.toBe("");
   });
 
   it("shows the forbidden folders, Jarvis's data folder and the protected ones", async () => {

@@ -18,7 +18,7 @@
   import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Row from "../ui/Row.svelte";
-  import PermissionFolders from "./PermissionFolders.svelte";
+  import PermissionFolders, { type RefusedAt } from "./PermissionFolders.svelte";
   import Message from "../ui/Message.svelte";
   import { accepted, refusalText, withFolderDeletion, withForbidden, withoutForbidden } from "./permissions";
 
@@ -81,8 +81,15 @@
   });
   /** A change is on its way to the core: the controls wait for its answer. */
   let busy = $state(false);
-  /** The last change's outcome, read by a screen reader. */
-  let notice: { text: Sentence; problem: boolean } | null = $state(null);
+  /** The last change's outcome, read by a screen reader; `at` is the line a refusal was made on. */
+  let notice: { text: Sentence; problem: boolean; at?: RefusedAt } | null = $state(null);
+  /** The refusal its own line says: a folder gone from the list has none left. */
+  const onLine = $derived.by(() => {
+    if (loaded.kind !== "ready" || notice === null || notice.at === undefined) return null;
+    const { at, text } = notice;
+    if (at.on === "folder" && !loaded.settings.forbiddenFolders.includes(at.folder)) return null;
+    return { at, text: text() };
+  });
 
   /** Reads the core's settings; `false` when they could not be read. */
   async function load(): Promise<boolean> {
@@ -102,7 +109,11 @@
    * them, and the page shows them. On a conflict the core's newer settings
    * are read again.
    */
-  async function update(change: (current: PermissionSettings) => PermissionSettings, done: Sentence): Promise<boolean> {
+  async function update(
+    change: (current: PermissionSettings) => PermissionSettings,
+    done: Sentence,
+    at: RefusedAt,
+  ): Promise<boolean> {
     if (busy || loaded.kind !== "ready") return false;
     const { dataFolder } = loaded;
     const next = change(loaded.settings);
@@ -113,7 +124,7 @@
       try {
         outcome = await send({ type: "permission.update", settings: next });
       } catch {
-        return refuse(() => texts.permissions.refused.unreachable);
+        return refuse(() => texts.permissions.refused.unreachable, at);
       }
       if (outcome.status !== "rejected") {
         loaded = { kind: "ready", settings: accepted(next), dataFolder };
@@ -123,33 +134,37 @@
       // A conflict: the core's settings changed meanwhile. The controls
       // wait for them, and say so only once they are shown.
       if (outcome.error.code === "conflict" && (await load())) {
-        notice = { text: () => texts.permissions.refused.conflict, problem: true };
+        notice = { text: () => texts.permissions.refused.conflict, problem: true, at };
         return false;
       }
-      return refuse(() => refusalText(outcome.error));
+      return refuse(() => refusalText(outcome.error), at);
     } finally {
       busy = false;
     }
   }
 
   /** Leaves the page as the core has it, and says why nothing changed. */
-  function refuse(text: Sentence): false {
-    notice = { text, problem: true };
+  function refuse(text: Sentence, at: RefusedAt): false {
+    notice = { text, problem: true, at };
     return false;
   }
 
   function forbid(folder: string): Promise<boolean> {
-    return update((s) => withForbidden(s, folder), () => texts.permissions.forbiddenAdded(folder));
+    return update((s) => withForbidden(s, folder), () => texts.permissions.forbiddenAdded(folder), { on: "add" });
   }
 
   function allow(index: number, folder: string): Promise<boolean> {
-    return update((s) => withoutForbidden(s, index), () => texts.permissions.forbiddenRemoved(folder));
+    return update((s) => withoutForbidden(s, index), () => texts.permissions.forbiddenRemoved(folder), {
+      on: "folder",
+      folder,
+    });
   }
 
   function allowDeletion(on: boolean): void {
     void update(
       (s) => withFolderDeletion(s, on),
       () => (on ? texts.permissions.folderDeletionOn : texts.permissions.folderDeletionOff),
+      { on: "deletion" },
     );
   }
 
@@ -168,7 +183,7 @@
 
 <div class="page">
   <section aria-labelledby="{id}-erase">
-    <h2 id="{id}-erase" class="text-section">{texts.privacy.eraseTitle}</h2>
+    <h2 id="{id}-erase" class="settings-sec text-body weight-semibold">{texts.privacy.eraseTitle}</h2>
     <ul>
       <Row as="li" title={texts.privacy.memories}>
         {#snippet actions(titleId)}
@@ -184,7 +199,7 @@
   </section>
 
   <section aria-labelledby="{id}-folders">
-    <h2 id="{id}-folders" class="text-section">{texts.privacy.foldersTitle}</h2>
+    <h2 id="{id}-folders" class="settings-sec text-body weight-semibold">{texts.privacy.foldersTitle}</h2>
     <ul>
       <Row as="li" title={texts.privacy.dataFolder}>
         {#snippet actions(titleId)}
@@ -216,10 +231,11 @@
         onforbid={forbid}
         onallow={allow}
         ondeletion={allowDeletion}
+        refused={onLine}
       />
     {/if}
     <div role="status">
-      {#if notice !== null}
+      {#if notice !== null && onLine === null}
         <Message tone={notice.problem ? "error" : "neutral"} class="privacy-note">{notice.text()}</Message>
       {/if}
     </div>
@@ -227,20 +243,18 @@
 
   {#if credits.length > 0}
     <section aria-labelledby="{id}-data-used">
-      <h2 id="{id}-data-used" class="text-section">{texts.privacy.dataUsedTitle}</h2>
+      <h2 id="{id}-data-used" class="settings-sec text-body weight-semibold">{texts.privacy.dataUsedTitle}</h2>
       <ul>
         {#each credits as credit (credit.id)}
           <Row as="li" title={localized(credit.name, language())}>
-            {#snippet actions(titleId)}
-              <a
-                href={credit.url}
-                target="_blank"
-                rel="noreferrer"
-                aria-describedby={titleId}
-                onclick={externalClick(credit.url)}
-                onauxclick={externalClick(credit.url)}>{localized(credit.text, language())}</a
-              >
-            {/snippet}
+            <a
+              class="credit text-caption"
+              href={credit.url}
+              target="_blank"
+              rel="noreferrer"
+              onclick={externalClick(credit.url)}
+              onauxclick={externalClick(credit.url)}>{localized(credit.text, language())}</a
+            >
           </Row>
         {/each}
       </ul>
@@ -249,20 +263,18 @@
 </div>
 
 <style>
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-32);
-  }
-
-  h2 {
-    margin: 0;
+  section:first-child > h2 {
+    margin-top: 0;
   }
 
   ul {
     list-style: none;
-    margin: var(--space-12) 0 0;
+    margin: 0;
     padding: 0;
+  }
+
+  .credit {
+    display: block;
   }
 
   :global(.privacy-problem) {

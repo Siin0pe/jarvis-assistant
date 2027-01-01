@@ -100,17 +100,17 @@ it("reads a refusal in the current language and drops it on clearProblem", async
     send,
     () => null,
     (shown, side) => ({ ...shown, functionBar: side }),
-    texts.functionBar.refused,
+    texts.display.refused,
   );
   await choice.load();
   await choice.choose("functionBar", "right");
-  const french = texts.functionBar.refused.other;
+  const french = texts.display.refused.other;
   expect(choice.problem).toEqual({ field: "functionBar", text: french });
 
   try {
     setLanguage("en");
     flushSync();
-    expect(choice.problem).toEqual({ field: "functionBar", text: texts.functionBar.refused.other });
+    expect(choice.problem).toEqual({ field: "functionBar", text: texts.display.refused.other });
     expect(choice.problem?.text).not.toBe(french);
   } finally {
     setLanguage("fr");

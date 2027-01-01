@@ -39,7 +39,7 @@
 <style>
   .select {
     min-height: var(--field-min);
-    padding: var(--space-4) var(--space-12);
+    padding: var(--space-4) var(--space-8) var(--space-4) var(--space-12);
     border: var(--stroke-hairline) solid var(--color-line);
     border-radius: var(--radius);
     background: var(--color-surface-raised);

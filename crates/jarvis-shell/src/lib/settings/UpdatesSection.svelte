@@ -15,7 +15,7 @@
   import type { HudState } from "../stores/hud";
   import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
-  import Checkbox from "../ui/Checkbox.svelte";
+  import CoreSwitch from "../ui/CoreSwitch.svelte";
   import ProgressBar from "../ui/ProgressBar.svelte";
   import Row from "../ui/Row.svelte";
   import Message from "../ui/Message.svelte";
@@ -40,8 +40,6 @@
   let refusal = $state<Sentence | null>(null);
   /** A `update.check` or `update.install` refused, or the core out of reach. */
   let commandError = $state<Sentence | null>(null);
-  /** Bumped to draw the checkbox again from the core's value after a refusal. */
-  let resets = $state(0);
   let pendingCheck = $state(false);
   let pendingInstall = $state(false);
 
@@ -69,10 +67,11 @@
       update.phase === "failed" ||
       update.phase === "installed",
   );
-  /** What a screen reader hears as the update moves on. */
-  const announcement = $derived.by(() => {
-    if (update === null) return texts.updates.unknown;
-    switch (update.phase) {
+  /** The state's line, and what it adds under it. */
+  const stateTitle = $derived.by(() => {
+    switch (update?.phase) {
+      case undefined:
+        return texts.updates.unknown;
       case "up_to_date":
         return texts.updates.upToDate;
       case "checking":
@@ -84,11 +83,29 @@
       case "installed":
         return texts.updates.installedTitle(update.version);
       case "failed":
-        return `${texts.updates.failedTitle}. ${texts.updates.failedLine}`;
+        return texts.updates.failedTitle;
       case "unavailable":
         return texts.updates.unavailableTitle;
     }
   });
+  const stateHelp = $derived.by(() => {
+    switch (update?.phase) {
+      case "up_to_date":
+        return update.checkedAtMs === null ? null : texts.updates.checkedAt(checkedAtText(update.checkedAtMs));
+      case "downloading":
+        return progress?.valueText ?? null;
+      case "ready":
+        return update.sizeBytes === null ? null : sizeText(update.sizeBytes);
+      case "failed":
+        return texts.updates.failedLine;
+      default:
+        return null;
+    }
+  });
+  /** What a screen reader hears as the update moves on. */
+  const announcement = $derived(
+    update?.phase === "failed" ? `${stateTitle}. ${texts.updates.failedLine}` : stateTitle,
+  );
 
   // A state event means the command it followed was heard; the button no
   // longer waits (a check that fails publishes `failed` too).
@@ -112,8 +129,6 @@
     }
   }
 
-  const checked = (event: Event) => (event.currentTarget as HTMLInputElement).checked;
-
   async function setAutoCheck(on: boolean): Promise<void> {
     const base = core;
     if (base === null) return;
@@ -135,7 +150,6 @@
     }
     asked = null;
     refusal = text;
-    resets += 1;
   }
 
   async function checkNow(): Promise<void> {
@@ -207,65 +221,35 @@
 
   <p class="visually-hidden" role="status">{announcement}</p>
 
-  {#if update === null}
-    <p class="state-line">{texts.updates.unknown}</p>
-  {:else if update.phase === "checking"}
-    <div class="state-card">
-      <p class="state-title text-body weight-semibold">{texts.updates.checking}</p>
+  <Row
+    class="check"
+    title={stateTitle}
+    help={stateHelp}
+    tone={update?.phase === "failed" ? "problem" : null}
+    status={commandError?.() ?? null}
+    problem
+  >
+    {#if update?.phase === "checking"}
       <ProgressBar label={texts.updates.checking} />
-    </div>
-  {:else if update.phase === "downloading" && progress !== null}
-    <div class="state-card">
-      <p class="state-title text-body weight-semibold">{texts.updates.downloading(update.version)}</p>
+    {:else if update?.phase === "downloading" && progress !== null}
       <ProgressBar
         label={texts.updates.downloading(update.version)}
         value={progress.value}
         valueText={progress.valueText}
       />
-      <p class="meta text-caption">{progress.valueText}</p>
-    </div>
-  {:else if update.phase === "up_to_date"}
-    <div class="state-card">
-      <p class="state-title text-body weight-semibold">{texts.updates.upToDate}</p>
-      {#if update.checkedAtMs !== null}
-        <p class="meta text-caption">{texts.updates.checkedAt(checkedAtText(update.checkedAtMs))}</p>
-      {/if}
-    </div>
-  {:else if update.phase === "ready"}
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <h3 class="text-body weight-semibold">{texts.updates.readyTitle(update.version)}</h3>
-          {#if update.sizeBytes !== null}
-            <p class="meta text-caption">{sizeText(update.sizeBytes)}</p>
-          {/if}
-        </div>
-        <Button variant="primary" aria-disabled={pendingInstall} onclick={() => void installNow()}>
+    {/if}
+    {#snippet actions(titleId)}
+      {#if update?.phase === "ready"}
+        <Button variant="primary" aria-describedby={titleId} aria-disabled={pendingInstall} onclick={() => void installNow()}>
           {pendingInstall ? texts.updates.installing : texts.updates.install}
         </Button>
-      </div>
-      {@render notesOf(notes)}
-    </div>
-  {:else if update.phase === "installed"}
-    <div class="card">
-      <h3 class="text-body weight-semibold">{texts.updates.installedTitle(update.version)}</h3>
-      {@render notesOf(notes)}
-    </div>
-  {:else if update.phase === "failed"}
-    <div class="state-card problem-card">
-      <p class="state-title text-body weight-semibold">{texts.updates.failedTitle}</p>
-      <p class="reason">{texts.updates.failedLine}</p>
-    </div>
-  {:else if update.phase === "unavailable"}
-    <div class="state-card">
-      <p class="state-title text-body weight-semibold">{texts.updates.unavailableTitle}</p>
-    </div>
-  {/if}
-
-  {#if canCheck}
-    <div class="check">
-      <Button aria-disabled={pendingCheck} onclick={() => void checkNow()}>{texts.updates.check}</Button>
-    </div>
+      {:else if canCheck}
+        <Button aria-disabled={pendingCheck} onclick={() => void checkNow()}>{texts.updates.check}</Button>
+      {/if}
+    {/snippet}
+  </Row>
+  {#if update?.phase === "ready" || update?.phase === "installed"}
+    {@render notesOf(notes)}
   {/if}
 
   <div class="options">
@@ -275,13 +259,11 @@
     {:else if autoCheck === null}
       <p class="note text-caption" role="status">{texts.updates.loadingSettings}</p>
     {:else}
-      {#key resets}
-        <Row title={texts.updates.autoCheck}>
-          {#snippet control(id)}
-            <Checkbox {id} checked={autoCheck} onchange={(event) => void setAutoCheck(checked(event))} />
-          {/snippet}
-        </Row>
-      {/key}
+      <Row title={texts.updates.autoCheck} status={refusal?.() ?? null} problem>
+        {#snippet control(id, helpId)}
+          <CoreSwitch {id} aria-describedby={helpId} checked={autoCheck} onchange={(on) => void setAutoCheck(on)} />
+        {/snippet}
+      </Row>
     {/if}
   </div>
 
@@ -294,15 +276,6 @@
       onauxclick={externalClick(RELEASES_URL)}>{texts.updates.allReleases}</a
     >
   </p>
-
-  <div class="live" role="status">
-    {#if commandError !== null}
-      <Message tone="error">{commandError()}</Message>
-    {/if}
-    {#if refusal !== null}
-      <Message tone="error">{refusal()}</Message>
-    {/if}
-  </div>
 </section>
 
 <style>
@@ -311,60 +284,18 @@
   }
 
   .lead {
-    margin: var(--space-8) 0 var(--space-24);
+    margin: var(--space-16) 0 0;
     color: var(--color-text-muted);
-  }
-
-  .state-line {
-    margin: 0;
-    color: var(--color-text-muted);
-  }
-
-  .state-card,
-  .card {
-    padding: var(--space-16) var(--space-24);
-    border: var(--stroke-hairline) solid var(--color-line-faint);
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
-  }
-
-  .state-card {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-12);
-  }
-
-  .problem-card {
-    border-color: var(--color-danger-line);
-  }
-
-  .state-title {
-    margin: 0;
-  }
-
-  .reason {
-    margin: 0;
-    color: var(--color-text-muted);
-  }
-
-  .card-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: var(--space-24);
-  }
-
-  .card h3 {
-    margin: 0;
   }
 
   .meta {
-    margin: var(--space-4) 0 0;
+    margin: var(--space-12) 0 0;
     color: var(--color-text-muted);
   }
 
   .notes {
-    margin-top: var(--space-16);
+    padding: var(--space-12) 0;
+    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
     color: var(--color-text-muted);
   }
 
@@ -387,14 +318,6 @@
     color: var(--color-text);
   }
 
-  .check {
-    margin-top: var(--space-16);
-  }
-
-  .options {
-    margin-top: var(--space-32);
-  }
-
   .footer {
     margin: var(--space-16) 0 0;
     color: var(--color-text-muted);
@@ -405,11 +328,7 @@
   }
 
   .note {
-    margin: 0;
+    margin: var(--space-12) 0 0;
     color: var(--color-text-muted);
-  }
-
-  .live {
-    margin-top: var(--space-12);
   }
 </style>
