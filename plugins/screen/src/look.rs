@@ -153,7 +153,7 @@ pub(crate) fn schema() -> Arc<JsonObject> {
                 },
                 "required": ["kind"],
                 "additionalProperties": false,
-                "description": "\"active_window\" for the screen of the window in use, \"screen\" with its number from screen.list, or \"all\" for every screen."
+                "description": "\"active_window\" for the screen of the active window, \"screen\" with its number from screen.list, or \"all\" for every screen."
             },
             "x": {
                 "type": "integer",
