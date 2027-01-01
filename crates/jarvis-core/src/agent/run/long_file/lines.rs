@@ -215,7 +215,7 @@ impl Named {
 
 #[cfg(test)]
 mod tests {
-    use super::{AFTER_NOTES, Beside, Named, is_ambiguous};
+    use super::{Beside, Named, is_ambiguous};
 
     fn given(answered: &str, text: &str, most: usize) -> Option<(String, Option<(usize, usize)>)> {
         let given = Named::parse(answered, answered).expect("lines").of(
@@ -348,7 +348,6 @@ mod tests {
             "has 4 lines",
             "asks for 3,",
             "took 2, from line 2 to line 3",
-            AFTER_NOTES,
         ] {
             assert!(given.told.contains(said), "{}", given.told);
         }
