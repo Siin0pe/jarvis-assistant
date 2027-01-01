@@ -9,7 +9,7 @@
 id = "jarvis.google"
 name = { en = "Google", fr = "Google" }
 description = { en = "Reads and changes your Google e-mails, calendar, files, spreadsheets, documents and presentations once the accounts are linked in Connexions.", fr = "Lit et modifie tes mails, ton agenda, tes fichiers, tableaux, documents et présentations Google une fois les comptes liés dans Connexions." }
-version = "0.1.1"
+version = "0.1.2"
 api = "1"
 icon = "icon.svg"
 defaultEnabled = false

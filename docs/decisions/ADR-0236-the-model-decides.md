@@ -17,6 +17,6 @@ Word lists grow with each bug and differ per language. A framework would hide th
 - A long file is read part by part, by requests without tools.
 - Writing never erases more than half of a long file.
 - What was done is said by the receipt, not by the model.
-- A tool result states facts, never an instruction: a failure gives a short reason and what is missing.
+- Plugin tool descriptions quote no user, order no tool; results state facts, never instructions: a failure gives a short reason and what is missing.
 - The system prompt says never to ask the user to say a password.
 - The loop can be cancelled everywhere.

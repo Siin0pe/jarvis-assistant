@@ -5,7 +5,7 @@
 id = "jarvis.screen"
 name = { en = "Screen", fr = "Écran" }
 description = { en = "Looks at your screens.", fr = "Regarde tes écrans." }
-version = "0.1.7"
+version = "0.1.8"
 api = "1"
 icon = "icon.svg"
 # Off until the user draws the zone: the model chooses it today, and a look

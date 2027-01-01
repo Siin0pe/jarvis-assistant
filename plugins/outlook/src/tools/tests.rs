@@ -2,6 +2,10 @@ use crate::names::OFFERED;
 
 use super::*;
 
+#[cfg(test)]
+#[path = "../../../../crates/jarvis-protocol/tests/support/descriptions.rs"]
+mod descriptions;
+
 #[test]
 fn the_tools_are_those_offered_and_their_arguments_are_strict() {
     let names: Vec<String> = specs().into_iter().map(|spec| spec.name).collect();
@@ -47,4 +51,11 @@ fn a_recipient_is_one_address() {
     }
     let wrong_type = arguments::<Mail>(&json!({ "to": "x@example.com" }));
     assert!(!wrong_type.err().unwrap().contains("x@example.com"));
+}
+
+#[test]
+fn no_description_quotes_a_user_or_orders_another_tool() {
+    for spec in specs().into_iter().chain(crate::calendar::specs()) {
+        descriptions::assert_described(&json!(spec));
+    }
 }

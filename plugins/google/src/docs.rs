@@ -24,21 +24,22 @@ pub(crate) const OFFERED: Offered = Offered {
     reworded: &[Reworded {
         tool: docs::READ_DOC,
         description: "Reads the text and title of a Google Docs document by its `documentId`. \
-            `documentId` is in the link the user pasted (docs.google.com/document/d/ID/edit) or \
-            comes from search_files when Google Drive is linked; otherwise ask the user for the \
-            link, or to link Google Drive to find the document by name. A very long document is \
-            read in part: tell the user when it is cut.",
+        `documentId` is in the link the user pasted (docs.google.com/document/d/ID/edit) \
+        or comes from search_files when Google Drive is linked. Otherwise ask the user for \
+        the link, or to link Google Drive to find the document by name. A very long \
+        document is read in part: tell the user when it is cut.",
         without: &["commentsIncluded", "suggestionsViewMode"],
         described: &[],
     }],
     translated: &[
         Translated {
             name: docs::APPEND_TO_DOC,
-            description: "Adds plain `text` to the end of a Google Docs document, in its first tab. The user reads \
-                the document's name and the whole text on a card before anything is written. \
-                `documentId` is in the link the user pasted (docs.google.com/document/d/ID/edit) \
-                or comes from search_files when Google Drive is linked; otherwise ask the user \
-                for the link, or to link Google Drive to find the document by name.",
+            description: "Adds plain `text` to the end of a Google Docs document, in its first tab. The \
+            user reads the document's name and the whole text on a card before anything is \
+            written. `documentId` is in the link the user pasted \
+            (docs.google.com/document/d/ID/edit) or comes from search_files when Google \
+            Drive is linked. Otherwise ask the user for the link, or to link Google Drive \
+            to find the document by name.",
             target: docs::UPDATE_DOC,
             parameters: &[
                 DOCUMENT_ID,
@@ -48,12 +49,13 @@ pub(crate) const OFFERED: Offered = Offered {
         },
         Translated {
             name: docs::REPLACE_IN_DOC,
-            description: "Replaces every occurrence of `find` (exact text, case-sensitive, no \
-                regular expression) with `replace` throughout a Google Docs document. The user \
-                reads the document's name and both texts on a card before anything changes. \
-                `documentId` is in the link the user pasted (docs.google.com/document/d/ID/edit) \
-                or comes from search_files when Google Drive is linked; otherwise ask the user \
-                for the link, or to link Google Drive to find the document by name.",
+            description: "Replaces every occurrence of `find` (exact text, case-sensitive, no regular \
+            expression) with `replace` throughout a Google Docs document. The user reads \
+            the document's name and both texts on a card before anything changes. \
+            `documentId` is in the link the user pasted \
+            (docs.google.com/document/d/ID/edit) or comes from search_files when Google \
+            Drive is linked. Otherwise ask the user for the link, or to link Google Drive \
+            to find the document by name.",
             target: docs::UPDATE_DOC,
             parameters: &[
                 DOCUMENT_ID,

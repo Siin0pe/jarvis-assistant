@@ -14,7 +14,7 @@
 id = "jarvis.writing"
 name = { en = "Writing", fr = "Rédaction" }
 description = { en = "Corrects, rewrites, shortens or changes the tone of the text you select.", fr = "Corrige, réécrit, raccourcit ou change le ton du texte que tu sélectionnes." }
-version = "0.1.6"
+version = "0.1.7"
 api = "1"
 icon = "icon.svg"
 defaultEnabled = false

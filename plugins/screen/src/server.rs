@@ -48,9 +48,7 @@ impl Screen {
             Tool::new(
                 ScreenTool::List.name(),
                 "Lists the user's screens: each one's number, name, size and place on the \
-                 desk, the primary one, and the one holding the active window. Call it \
-                 before screen.look when the user names a screen (« l'écran de gauche », \
-                 « mon deuxième écran »).",
+                desk, the primary one, and the one holding the active window.",
                 Arc::new(rmcp::object!({
                     "type": "object",
                     "properties": {},
@@ -60,15 +58,13 @@ impl Screen {
             Tool::new(
                 ScreenTool::Look.name(),
                 "Looks at a screen and returns its image to the model. You cannot see the \
-                 screen otherwise: call it whenever the user talks about what is on the \
-                 screen (« à l'écran », « ce que je vois », an error or a window shown). \
-                 Give the target: {\"kind\":\"active_window\"} for the screen of the window \
-                 in use, {\"kind\":\"screen\",\"number\":N} from screen.list for another \
-                 one, or {\"kind\":\"all\"} when the request may be on any of them. When \
-                 Jarvis's own window hides that screen, the window behind is captured and \
-                 the result says so. Omit x, y, width and height for the whole screen. A \
-                 large capture is sent smaller: to read small text, look again at a zone, in \
-                 the screen's own pixels.",
+                screen otherwise. Give the target: {\"kind\":\"active_window\"} for the \
+                screen of the active window, {\"kind\":\"screen\",\"number\":N} for \
+                another one, as screen.list numbers them, or {\"kind\":\"all\"} for every \
+                screen. When Jarvis's own window hides that screen, the window behind is \
+                captured and the result says so. Omit x, y, width and height for the whole \
+                screen. A large capture is sent smaller: a zone, in the screen's own \
+                pixels, shows small text.",
                 look::schema(),
             ),
         ]
@@ -158,6 +154,10 @@ impl ServerHandler for Screen {
         self.dispatch(request, context.ct).await
     }
 }
+
+#[cfg(test)]
+#[path = "../../../crates/jarvis-protocol/tests/support/descriptions.rs"]
+mod descriptions;
 
 #[cfg(test)]
 mod tests {
@@ -339,6 +339,13 @@ mod tests {
             .await
             .expect("a refusal is a tool result");
         assert_eq!(complete(response).is_error, Some(true));
+    }
+
+    #[test]
+    fn no_description_quotes_a_user_or_orders_another_tool() {
+        for tool in Screen::tools() {
+            super::descriptions::assert_described(&serde_json::json!(tool));
+        }
     }
 
     #[test]

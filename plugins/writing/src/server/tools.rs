@@ -31,10 +31,9 @@ pub(super) fn tools() -> Vec<Tool> {
         ),
         Tool::new(
             WritingTool::ReplaceSelection.name(),
-            "Replace the text the user has selected in the application that has the \
-             focus with 'text'. 'original' must be exactly the text \
-             writing.get_selection returned; the call is refused when the selection \
-             has changed since.",
+            "Replace the text the user has selected in the application that has the focus \
+            with 'text'. 'original' must be exactly the text writing.get_selection \
+            returned; it is refused when the selection has changed since.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
@@ -55,8 +54,19 @@ pub(super) fn tools() -> Vec<Tool> {
 }
 
 #[cfg(test)]
+#[path = "../../../../crates/jarvis-protocol/tests/support/descriptions.rs"]
+mod descriptions;
+
+#[cfg(test)]
 mod tests {
     use super::{WritingTool, tools};
+
+    #[test]
+    fn no_description_quotes_a_user_or_orders_another_tool() {
+        for tool in tools() {
+            super::descriptions::assert_described(&serde_json::json!(tool));
+        }
+    }
 
     #[test]
     fn the_tools_served_are_every_name_in_order() {

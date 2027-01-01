@@ -8,7 +8,7 @@
 id = "jarvis.system"
 name = { en = "System", fr = "Système" }
 description = { en = "Tells the time, works out a calculation, gives the disk space, the state of the computer and its programs; opens an application or a folder; sets the volume; places, minimizes and closes windows.", fr = "Donne l'heure, fait un calcul, donne l'espace disque, l'état de l'ordinateur et ses programmes ; ouvre une application ou un dossier ; règle le volume ; place, réduit et ferme des fenêtres." }
-version = "0.1.13"
+version = "0.1.14"
 api = "1"
 icon = "icon.svg"
 defaultEnabled = true

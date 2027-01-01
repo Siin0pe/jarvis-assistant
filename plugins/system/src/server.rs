@@ -240,6 +240,10 @@ fn completed(reply: Reply) -> CallToolResponse {
 }
 
 #[cfg(test)]
+#[path = "../../../crates/jarvis-protocol/tests/support/descriptions.rs"]
+mod descriptions;
+
+#[cfg(test)]
 mod tests {
     use rmcp::model::CallToolResponse;
     use serde_json::json;
@@ -249,15 +253,13 @@ mod tests {
         tools,
     };
 
-    /// A small model copies an example better than it follows a rule.
     #[test]
-    fn every_tool_shows_an_example() {
+    fn no_description_quotes_a_user_or_orders_another_tool() {
         let served: Vec<String> = tools().iter().map(|tool| tool.name.to_string()).collect();
         let named: Vec<&str> = SystemTool::ALL.iter().map(SystemTool::name).collect();
         assert_eq!(served, named);
         for tool in tools() {
-            let description = tool.description.as_deref().unwrap_or_default();
-            assert!(description.contains("Example: \""), "{}", tool.name);
+            super::descriptions::assert_described(&serde_json::json!(tool));
         }
     }
 

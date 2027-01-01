@@ -21,10 +21,9 @@ const GMAIL: Offered = Offered {
     reworded: &[
         Reworded {
             tool: gmail::SEARCH_THREADS,
-            description: "Finds and lists the user's e-mails, the latest first. For « my last three \
-                e-mails »: `query` \"in:inbox\", `pageSize` 3. `query` takes Gmail's search words \
-                (from:, to:, subject:, is:unread, newer_than:7d). It gives each e-mail's sender, \
-                subject, date, extract and ids: often enough to answer.",
+            description: "Finds and lists the user's e-mails, the latest first. `query` takes Gmail's \
+            search words (from:, to:, subject:, is:unread, newer_than:7d). It gives each \
+            e-mail's sender, subject, date, extract and ids: often enough to answer.",
             without: &["view", "includeTrash", "pageToken"],
             described: &[(
                 "query",
@@ -36,25 +35,25 @@ const GMAIL: Offered = Offered {
         Reworded {
             tool: gmail::GET_THREAD,
             description: "Reads the whole text of a conversation, by its id. The id comes from \
-                search_threads: load and call it first. Never ask the user for an id.",
+            search_threads.",
             without: &["messageFormat"],
             described: &[],
         },
         Reworded {
             tool: gmail::GET_MESSAGE,
             description: "Reads the whole text of one e-mail, by its id. The id comes from \
-                search_threads: load and call it first. Never ask the user for an id.",
+            search_threads.",
             without: &["messageFormat"],
             described: &[],
         },
         Reworded {
             tool: gmail::SEND_MESSAGE,
             description: "Sends an e-mail now. Write the recipients in `to`, `cc` or `bcc`, the \
-                `subject`, and the whole text in `body` (plain text, no Markdown): the user reads \
-                them on a card and says yes before it leaves. To answer an e-mail, find it \
-                with search_threads, then also give its id in `replyToMessageId` and its sender's \
-                address in `to`. To send a draft, read \
-                it with get_draft, then write its recipients, subject and text here.",
+            `subject`, and the whole text in `body` (plain text, no Markdown): the user \
+            reads them on a card and says yes before it leaves. An answer to an e-mail \
+            carries its id, as search_threads gives it, in `replyToMessageId` and its \
+            sender's address in `to`. A draft is sent by writing here its recipients, \
+            subject and text, as get_draft gives them.",
             without: &["draftId", "htmlBody", "attachments", "replyThreadId"],
             described: &[(
                 "replyToMessageId",
@@ -86,9 +85,8 @@ const DRIVE: Offered = Offered {
     reworded: &[
         Reworded {
             tool: "search_files",
-            description: "Finds Google Drive files by name, type or text inside them. Gives each \
-                file's id, title and type. Call this first when the user names a file instead of \
-                giving a link or id; never ask the user for an id.",
+            description: "Finds Google Drive files by name, type or text inside them. Gives each file's \
+            id, title and type.",
             without: &[
                 "pageToken",
                 "excludeContentSnippets",
@@ -118,18 +116,17 @@ const DRIVE: Offered = Offered {
         },
         Reworded {
             tool: "get_file_metadata",
-            description: "Reads a Google Drive file's title, type, owner and dates by its \
-                `fileId`. The id comes from search_files, list_recent_files or a link the user \
-                pasted: never ask the user for an id.",
+            description: "Reads a Google Drive file's title, type, owner and dates by its `fileId`. The \
+            id comes from search_files, list_recent_files or a link the user pasted.",
             without: &[],
             described: &[],
         },
         Reworded {
             tool: "read_file_content",
-            description: "Reads the text of a Google Drive file by its `fileId` (Google Docs, \
-                Sheets, Slides, PDF or text files). The id comes from search_files, \
-                list_recent_files or a link the user pasted: never ask the user for an id. If a \
-                file is too large or unreadable, tell the user clearly.",
+            description: "Reads the text of a Google Drive file by its `fileId` (Google Docs, Sheets, \
+            Slides, PDF or text files). The id comes from search_files, list_recent_files \
+            or a link the user pasted. If a file is too large or unreadable, tell the user \
+            clearly.",
             without: &[],
             described: &[],
         },
@@ -218,59 +215,59 @@ const SHEETS: Offered = Offered {
     reworded: &[
         Reworded {
             tool: sheets::GET_SPREADSHEET,
-            description: "Reads a Google Sheets spreadsheet's title, sheet names and sizes, not \
-                its cells. `spreadsheetId` is in the link the user pasted \
-                (docs.google.com/spreadsheets/d/ID/edit) or comes from search_files when Google \
-                Drive is linked; otherwise ask the user for the link, or to link Google Drive to \
-                find the spreadsheet by name.",
+            description: "Reads a Google Sheets spreadsheet's title, sheet names and sizes, not its \
+            cells. `spreadsheetId` is in the link the user pasted \
+            (docs.google.com/spreadsheets/d/ID/edit) or comes from search_files when \
+            Google Drive is linked. Otherwise ask the user for the link, or to link Google \
+            Drive to find the spreadsheet by name.",
             without: &["includeGridData", "ranges", "fields", "commentsIncluded"],
             described: &[],
         },
         Reworded {
             tool: "get_values",
             description: "Reads the cells of one range of a Google Sheets spreadsheet, e.g. \
-                `Sheet1!A1:D50`. Always ask for a range, never a whole large sheet: call \
-                get_spreadsheet first for the sheet names and sizes, then read in parts and tell \
-                the user which range you read. `spreadsheetId` is in the link the user pasted or \
-                comes from search_files; otherwise ask the user for the link.",
+            `Sheet1!A1:D50`. get_spreadsheet gives the sheet names and sizes. A large \
+            sheet is read range by range, never whole: tell the user which range you read. \
+            `spreadsheetId` is in the link the user pasted or comes from search_files. \
+            Otherwise ask the user for the link.",
             without: &[],
             described: &[],
         },
         Reworded {
             tool: sheets::APPEND_VALUES,
-            description: "Adds rows after the last row of the table at `range` (e.g. \
-                `Sheet1!A1`). `values` is a list of rows, each a list of cells: \
-                [[\"2026-03-01\", \"Café\", 12]]. No empty cell and no formula here: \
-                update_formulas writes formulas. The user reads every value on a card. \
-                `spreadsheetId` is in the link the user pasted or comes from search_files; \
-                otherwise ask the user for the link.",
+            description: "Adds rows after the last row of the table at `range` (e.g. `Sheet1!A1`). \
+            `values` is a list of rows, each a list of cells: [[\"2026-03-01\", \
+            \"Coffee\", 12]]. No empty cell and no formula here: update_formulas writes \
+            formulas. The user reads every value on a card. `spreadsheetId` is in the link \
+            the user pasted or comes from search_files. Otherwise ask the user for the \
+            link.",
             without: &[],
             described: &[ROWS],
         },
         Reworded {
             tool: sheets::UPDATE_VALUES,
-            description: "Writes values in the cells of `range` (e.g. `Sheet1!B2:C3`). `values` \
-                is a list of rows, each a list of cells. No empty value and no formula here: \
-                batch_clear_values empties cells, update_formulas writes formulas. The user \
-                reads every value on a card. `spreadsheetId` is in the link the user pasted or \
-                comes from search_files; otherwise ask the user for the link.",
+            description: "Writes values in the cells of `range` (e.g. `Sheet1!B2:C3`). `values` is a \
+            list of rows, each a list of cells. No empty value and no formula here: \
+            batch_clear_values empties cells, update_formulas writes formulas. The user \
+            reads every value on a card. `spreadsheetId` is in the link the user pasted or \
+            comes from search_files. Otherwise ask the user for the link.",
             without: &[],
             described: &[ROWS],
         },
         Reworded {
             tool: sheets::UPDATE_FORMULAS,
-            description: "Writes formulas in the cells of `range`. `formulas` is a list of rows, \
-                each a list of formulas starting with `=`: [[\"=SUM(B2:B10)\"]]. Asked on a card \
-                every time. `spreadsheetId` is in the link the user pasted or comes from \
-                search_files; otherwise ask the user for the link.",
+            description: "Writes formulas in the cells of `range`. `formulas` is a list of rows, each a \
+            list of formulas starting with `=`: [[\"=SUM(B2:B10)\"]]. Asked on a card \
+            every time. `spreadsheetId` is in the link the user pasted or comes from \
+            search_files. Otherwise ask the user for the link.",
             without: &[],
             described: &[],
         },
         Reworded {
             tool: sheets::BATCH_CLEAR_VALUES,
-            description: "Empties the cells of the `ranges` (e.g. [\"Sheet1!A2:C2\"]). Asked on a \
-                card every time. `spreadsheetId` is in the link the user pasted or comes from \
-                search_files; otherwise ask the user for the link.",
+            description: "Empties the cells of the `ranges` (e.g. [\"Sheet1!A2:C2\"]). Asked on a card \
+            every time. `spreadsheetId` is in the link the user pasted or comes from \
+            search_files. Otherwise ask the user for the link.",
             without: &[],
             described: &[],
         },

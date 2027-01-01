@@ -19,16 +19,16 @@ const SHEET: &str = concat!(
     "\"revision sheet\" in the user's language, and the format's extension. 'format' is \"pdf\" unless the user asks for Word (\"docx\"), ",
     "Markdown (\"md\") or a web page (\"html\"). The file opens once written. Text between ",
     "backticks is shown as code. Put the course's page of each section in 'pages'. A file at ",
-    "'path' is replaced; the user is asked first. To change a Word sheet afterwards, ",
-    "docx.edit_file on that path. Example: ",
-    r#"{"path": "C:\\Cours\\TP Pointeurs - fiche.pdf", "format": "pdf", "language": "fr", "title": "Les pointeurs en C", "#,
-    r#""course": "TP Pointeurs", "keyPoints": ["Un pointeur contient une adresse."], "#,
-    r#""sections": [{"heading": "Déclarer un pointeur", "points": ["`int *p;` déclare un "#,
-    r#"pointeur vers un int."], "definitions": [{"term": "Adresse", "meaning": "La place d'une "#,
-    r#"variable en mémoire."}], "examples": [{"code": "int x = 42;\nint *p = &x;", "#,
-    r#""codeLanguage": "c", "caption": "p pointe sur x."}], "pages": "page 2"}], "#,
-    r#""pitfalls": ["Déréférencer un pointeur non initialisé."], "summary": "Un pointeur est une "#,
-    r#"adresse typée."}"#
+    "'path' is replaced; the user is asked first. docx.edit_file changes a written Word ",
+    "sheet. Example: ",
+    r#"{"path": "C:\\Courses\\Pointers lab - revision sheet.pdf", "format": "pdf", "language": "en", "title": "Pointers in C", "#,
+    r#""course": "Pointers lab", "keyPoints": ["A pointer holds an address."], "#,
+    r#""sections": [{"heading": "Declaring a pointer", "points": ["`int *p;` declares a "#,
+    r#"pointer to an int."], "definitions": [{"term": "Address", "meaning": "Where a variable "#,
+    r#"sits in memory."}], "examples": [{"code": "int x = 42;\nint *p = &x;", "#,
+    r#""codeLanguage": "c", "caption": "p points to x."}], "pages": "page 2"}], "#,
+    r#""pitfalls": ["Dereferencing an uninitialised pointer."], "summary": "A pointer is a "#,
+    r#"typed address."}"#
 );
 
 /// What the exercises' description says.
@@ -44,12 +44,12 @@ const EXERCISES: &str = concat!(
     "the user asks for \"docx\", \"md\" or \"html\". The exercises open once written. A file ",
     "at 'path' is replaced; the user is asked first. The correction replaces no file: when its ",
     "file already exists, nothing is written, so give another name. Example: ",
-    r#"{"path": "C:\\Cours\\TP Pointeurs - exercices.pdf", "language": "fr", "title": "Les pointeurs en C", "#,
-    r#""course": "TP Pointeurs", "exercises": [{"level": "easy", "statement": "Que vaut `*p` "#,
-    r#"après ce code ?", "code": "int x = 3;\nint *p = &x;", "codeLanguage": "c", "#,
-    r#""answer": "3 : p pointe sur x.", "pages": "page 2"}, {"level": "hard", "statement": "#,
-    r#""Écris une fonction qui échange deux entiers.", "codeLanguage": "c", "answer": "On "#,
-    r#"passe les adresses des deux entiers.", "answerCode": "void echanger(int *a, int *b) {\n"#,
+    r#"{"path": "C:\\Courses\\Pointers lab - exercises.pdf", "language": "en", "title": "Pointers in C", "#,
+    r#""course": "Pointers lab", "exercises": [{"level": "easy", "statement": "What is `*p` "#,
+    r#"worth after this code?", "code": "int x = 3;\nint *p = &x;", "codeLanguage": "c", "#,
+    r#""answer": "3: p points to x.", "pages": "page 2"}, {"level": "hard", "statement": "#,
+    r#""Write a function that swaps two integers.", "codeLanguage": "c", "answer": "Pass "#,
+    r#"the addresses of the two integers.", "answerCode": "void swap(int *a, int *b) {\n"#,
     r#"    int t = *a;\n    *a = *b;\n    *b = t;\n}", "pages": "page 4"}]}"#
 );
 
@@ -222,7 +222,7 @@ mod tests {
         let args: SheetArgs = serde_json::from_str(example_of(SHEET)).expect("the example parses");
         assert_eq!(args.format, Format::Pdf);
         let document = args.document().expect("the example is a valid sheet");
-        assert_eq!(document.title, "Les pointeurs en C");
+        assert_eq!(document.title, "Pointers in C");
     }
 
     #[test]

@@ -22,7 +22,8 @@ pub(crate) fn list() -> Vec<Tool> {
     vec![
         Tool::new(
             NotesTool::Add.name(),
-            "Keep a note: a piece of information the user wants to find again later (« note que le code du local a changé »). Not for something to do at a time, which is a reminder, nor for a preference about how you answer, which is memory.remember.",
+            "Keep a note: a piece of information the user wants to find again later. A note \
+            has no time and never rings, and it is not a preference about how you answer.",
             rmcp::object!({
                 "type": "object",
                 "properties": { "text": text("The information to keep, in the user's words.") },
@@ -32,7 +33,8 @@ pub(crate) fn list() -> Vec<Tool> {
         ),
         Tool::new(
             NotesTool::List.name(),
-            "List the user's notes, the newest first, each with its id and the start of its text, or search them. Call it when the user asks what they noted, and before reading, changing or removing a note.",
+            "List the user's notes, the newest first, each with its id and the start of its \
+            text, or search them.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
@@ -43,7 +45,7 @@ pub(crate) fn list() -> Vec<Tool> {
         ),
         Tool::new(
             NotesTool::Read.name(),
-            "Read the whole text of one note, when its start in notes.list is not enough.",
+            "Read the whole text of one note, of which notes.list gives only the start.",
             rmcp::object!({
                 "type": "object",
                 "properties": { "id": id },
@@ -53,7 +55,8 @@ pub(crate) fn list() -> Vec<Tool> {
         ),
         Tool::new(
             NotesTool::Update.name(),
-            "Replace the text of one note. Call notes.read first: notes.list gives only the start of a note. Give the whole new text, what is kept of the old one included: what is left out is lost.",
+            "Replace the text of one note. The new text takes the place of the whole old \
+            one: what is left out is lost. notes.list gives only the start of a note.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
@@ -78,6 +81,10 @@ pub(crate) fn list() -> Vec<Tool> {
 }
 
 #[cfg(test)]
+#[path = "../../../../crates/jarvis-protocol/tests/support/descriptions.rs"]
+mod descriptions;
+
+#[cfg(test)]
 mod tests {
     use super::{NotesTool, list};
 
@@ -89,13 +96,9 @@ mod tests {
     }
 
     #[test]
-    fn a_change_is_told_to_read_the_whole_note_first() {
-        let tools = list();
-        let update = tools
-            .iter()
-            .find(|tool| tool.name == NotesTool::Update.name())
-            .unwrap();
-        let description = update.description.as_deref().unwrap();
-        assert!(description.contains("notes.read first"), "{description}");
+    fn no_description_quotes_a_user_or_orders_another_tool() {
+        for tool in list() {
+            super::descriptions::assert_described(&serde_json::json!(tool));
+        }
     }
 }

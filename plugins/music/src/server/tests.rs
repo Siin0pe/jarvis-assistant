@@ -1,6 +1,10 @@
 //! The server over a player of the test: its list, its dispatch and its
 //! refusals.
 
+#[cfg(test)]
+#[path = "../../../../crates/jarvis-protocol/tests/support/descriptions.rs"]
+mod descriptions;
+
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -117,10 +121,9 @@ async fn a_call_cancelled_while_a_player_hangs_ends_at_once() {
     assert_eq!(desk.asked(), [Action::Next]);
 }
 
-/// A small model copies an example better than it follows a rule, and the
-/// manifest declares the tools served, in order.
+/// The manifest declares the tools served, in order.
 #[test]
-fn every_tool_is_declared_and_shows_an_example() {
+fn every_tool_is_declared() {
     let manifest =
         jarvis_protocol::PluginManifest::from_toml(include_str!("../../jarvis-plugin.toml"))
             .expect("a valid manifest");
@@ -134,8 +137,11 @@ fn every_tool_is_declared_and_shows_an_example() {
     let served = tools::tools();
     let names: Vec<&str> = served.iter().map(|tool| tool.name.as_ref()).collect();
     assert_eq!(declared, names);
-    for tool in &served {
-        let description = tool.description.as_deref().unwrap_or_default();
-        assert!(description.contains("Example: \""), "{}", tool.name);
+}
+
+#[test]
+fn no_description_quotes_a_user_or_orders_another_tool() {
+    for tool in tools::tools() {
+        descriptions::assert_described(&serde_json::json!(tool));
     }
 }
