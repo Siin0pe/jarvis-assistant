@@ -9,7 +9,7 @@
   // shipped in the HUD, instead of asking the core for a voice it cannot
   // speak yet. The step decides no rule: it sends the existing commands and
   // draws what the core answers (ADR-0005).
-  import { tick, untrack } from "svelte";
+  import { untrack } from "svelte";
   import { send as coreSend, type Send } from "../../bridge/send";
   import type { CoreSettings } from "../../protocol/CoreSettings";
   import type { Lang } from "../../protocol/Lang";
@@ -171,17 +171,16 @@
     const row = rows.find((one) => one.id === id);
     if (row === undefined || !mayChoose(row)) return;
     await apply(settingsForVoice(current, id));
-    await putBack();
   }
 
   /**
    * Puts the list back on the voice the core holds, after a pick it did not
-   * take. The pick is drawn first: set back in the same flush, the value
-   * would not have changed and the list would keep the pick.
+   * take. The element is written too: set back before it was drawn, `picked`
+   * alone would not have changed and the list would keep the pick.
    */
-  async function putBack(): Promise<void> {
-    await tick();
+  function putBack(list: HTMLSelectElement): void {
     picked = chosen?.id;
+    list.value = chosen?.id ?? "";
   }
 
   /**
@@ -238,9 +237,9 @@
     bind:value={picked}
     aria-disabled={putting || undefined}
     onchange={(event) => {
-      const id = event.currentTarget.value;
-      if (putting) void putBack();
-      else void chooseVoice(id);
+      const list = event.currentTarget;
+      if (putting) putBack(list);
+      else void chooseVoice(list.value).then(() => putBack(list));
     }}
   />
 {/snippet}
