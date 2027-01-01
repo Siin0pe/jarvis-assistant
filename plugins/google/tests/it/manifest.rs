@@ -23,6 +23,25 @@ fn tool<'a>(manifest: &'a PluginManifest, name: &str) -> &'a jarvis_protocol::To
 }
 
 #[test]
+fn the_mail_account_says_before_linking_that_a_mailbox_is_required() {
+    let manifest = PluginManifest::from_toml(MANIFEST).expect("a valid manifest");
+    let mail = manifest
+        .accounts
+        .iter()
+        .find(|account| account.id.as_str() == "gmail")
+        .expect("the mail account");
+    let summary = mail.summary.as_ref().expect("a summary");
+    assert_eq!(
+        summary.get(Lang::Fr),
+        "Tes mails et tes brouillons. Il faut une boîte Gmail."
+    );
+    assert_eq!(
+        summary.get(Lang::En),
+        "Your e-mails and drafts. Requires a Gmail mailbox."
+    );
+}
+
+#[test]
 fn the_plugin_is_off_declares_its_hosts_and_six_accounts() {
     let manifest = PluginManifest::from_toml(MANIFEST).expect("a valid manifest");
     assert_eq!(manifest.plugin.id.as_str(), "jarvis.google");

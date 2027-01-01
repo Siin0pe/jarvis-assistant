@@ -74,6 +74,7 @@ const ACCOUNT: AccountInfo = {
   pluginId: "jarvis.websearch",
   accountId: "echo",
   name: { en: "Echo account" },
+  summary: { en: "Repeats a call. Requires an echo.", fr: "Répète un appel. Il faut un écho." },
   scopes: ["echo.read"],
   state: { status: "unlinked" },
 };
@@ -351,6 +352,7 @@ describe("connections in « Fonctions »", () => {
     row?.click();
     flushSync();
     expect(find(root, ".card .scopes").textContent).toContain("echo.read");
+    expect(find(root, ".card .summary").textContent).toBe("Répète un appel. Il faut un écho.");
 
     button(root, "Se connecter").click();
     await settle();

@@ -153,6 +153,7 @@ fn decl(scopes: &[&str]) -> AccountDecl {
         id: AccountId::new("echo"),
         authorization_parameters: std::collections::BTreeMap::new(),
         name: Localized::en_fr("Echo account", "Compte Écho"),
+        summary: Some(Localized::en_fr("Echoes a call.", "Répète un appel.")),
         authorization_url: ConnectionUrl::parse("https://accounts.example/authorize").unwrap(),
         token_url: ConnectionUrl::parse("https://accounts.example/token").unwrap(),
         client_id: "jarvis-echo".to_owned(),
@@ -198,6 +199,8 @@ async fn a_team_plugin_account_is_listed_linked_lent_and_unlinked_at_once() {
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].state, AccountState::Unlinked);
     assert_eq!(listed[0].name.get(Lang::Fr), "Compte Écho");
+    let summary = listed[0].summary.as_ref().expect("the manifest's summary");
+    assert_eq!(summary.get(Lang::Fr), "Répète un appel.");
     let wire = serde_json::to_string(&listed).unwrap();
     assert!(!wire.contains(SHORT), "{wire}");
 

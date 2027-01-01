@@ -22,6 +22,7 @@ use tokio_util::sync::CancellationToken;
 use crate::accounts;
 use crate::agenda;
 use crate::fetch;
+use crate::mailbox;
 use crate::servers::{self, SERVERS};
 
 /// Where the plugin sends its requests, which its tests move to this machine.
@@ -266,7 +267,7 @@ impl GoogleServer {
         )
         .await
         {
-            Ok(result) => Ok(result.into()),
+            Ok(result) => Ok(mailbox::explained(result).into()),
             Err(reason) => Ok(answered_error(reason)),
         }
     }

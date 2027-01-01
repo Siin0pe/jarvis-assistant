@@ -47,6 +47,9 @@
     <p class="description text-body">{pluginName}</p>
     <p class="meta text-caption">{texts.connections.accountTag} · <Message as="span" tone={line.problem ? "error" : "neutral"} role="status">{line.text}</Message></p>
   </div>
+  {#if info.summary}
+    <p class="summary text-body">{localized(info.summary, language)}</p>
+  {/if}
   <p class="scopes text-caption">{texts.connections.accountScopes(info.scopes.join(", "))}</p>
   {#if pending}
     <p class="hint text-caption">{texts.connections.authorizingHint}</p>
@@ -83,6 +86,11 @@
   .meta {
     margin-top: var(--space-4);
     color: var(--color-text-muted);
+  }
+
+  .summary {
+    padding-top: var(--space-16);
+    color: var(--color-text-soft);
   }
 
   .scopes {

@@ -21,6 +21,10 @@ accountId: AccountId,
  */
 name: Localized, 
 /**
+ * What the user reads before linking it, when the manifest says it.
+ */
+summary?: Localized, 
+/**
  * The scopes the manifest asks.
  */
 scopes: Array<string>, 

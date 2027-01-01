@@ -222,6 +222,7 @@ impl ConnectionHost {
                 plugin_id,
                 account_id: decl.id,
                 name: decl.name,
+                summary: decl.summary,
                 scopes: decl.scopes,
                 state,
             });
