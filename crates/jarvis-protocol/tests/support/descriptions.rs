@@ -4,7 +4,9 @@
 use serde_json::Value;
 
 /// The words that make a sentence naming another tool an order.
-const ORDERS: &[&str] = &["ask", "call", "instead", "load", "never", "then", "use"];
+const ORDERS: &[&str] = &[
+    "ask", "call", "instead", "load", "never", "send", "then", "use",
+];
 
 /// Asserts it of every `description` of `tool`, its own and its arguments'.
 pub(crate) fn assert_described(tool: &Value) {
