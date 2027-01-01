@@ -84,24 +84,37 @@ async fn an_endpoint_nobody_listens_on_is_a_connection_error() {
     assert!(matches!(error, ChatError::Connection(_)), "{error}");
 }
 
-// Paused time: the silence limit passes at once.
-#[tokio::test(start_paused = true)]
+// The clock is paused only once the request is read: a paused clock and real
+// I/O race on the first handshake.
+#[tokio::test]
 async fn a_server_that_takes_the_request_and_says_nothing_ends_in_an_error() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
+    let (read, read_rx) = tokio::sync::oneshot::channel();
     tokio::spawn(async move {
         let (mut stream, _) = listener.accept().await.unwrap();
         read_request(&mut stream).await;
+        read.send(()).ok();
         std::future::pending::<()>().await;
     });
-    let endpoint = ModelEndpoint {
-        base_url: format!("http://127.0.0.1:{port}"),
-        api_key: None,
-    };
-    let error = tokio::time::timeout(Duration::from_secs(1200), collect(&endpoint, &request()))
-        .await
-        .expect("still waiting on a silent server")
-        .unwrap_err();
+    let asked = tokio::spawn(async move {
+        let endpoint = ModelEndpoint {
+            base_url: format!("http://127.0.0.1:{port}"),
+            api_key: None,
+        };
+        collect(&endpoint, &request()).await
+    });
+    read_rx.await.expect("the fake server read the request");
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_mins(10) + Duration::from_millis(1)).await;
+    for _ in 0..100 {
+        if asked.is_finished() {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    assert!(asked.is_finished(), "still waiting on a silent server");
+    let error = asked.await.unwrap().unwrap_err();
     assert_eq!(
         error,
         ChatError::Connection("the model server gave nothing for 600 s".into())
