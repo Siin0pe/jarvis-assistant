@@ -143,9 +143,7 @@
         box?.querySelector<HTMLElement>("input") ??
         box?.querySelector<HTMLElement>("button.primary") ??
         box?.querySelector<HTMLElement>("button:not(.close)");
-      // A button at the foot is already in view: focusing it must not scroll the
-      // step, which would go past its header.
-      untrack(() => next?.focus({ preventScroll: next.closest(".foot") !== null }));
+      untrack(() => next?.focus());
     });
   });
 
@@ -556,11 +554,18 @@
   /* The foot is the actions' padding: they stay at the bottom while a step
      scrolls, and a focused field stops above them. */
   .content {
+    --foot-room: calc(var(--target-compact) + var(--space-48));
     flex: 1;
     min-height: 0;
     overflow: auto;
     padding-top: var(--space-16);
-    scroll-padding-bottom: calc(var(--target-compact) + var(--space-48));
+    scroll-padding-bottom: var(--foot-room);
+  }
+
+  /* The actions are always in view: that room must not apply to them, or
+     focusing one scrolls the step past its header. */
+  .content > :global(.foot > *) {
+    scroll-margin-bottom: calc(-1 * var(--foot-room));
   }
 
   /* A step with no actions yet keeps the same foot. */
