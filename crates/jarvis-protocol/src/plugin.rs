@@ -21,7 +21,7 @@ mod rules;
 mod settings;
 mod validate;
 
-pub use access::{MailUse, PathLookup, ToolAsk, ToolEffect};
+pub use access::{PathLookup, ToolAsk, ToolEffect};
 pub use account::AccountDecl;
 pub use card::{CardField, CardFieldKind};
 pub use core::{CORE_PLUGIN, CORE_TOOLS, CoreToolName};

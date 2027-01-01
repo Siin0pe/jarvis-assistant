@@ -1,5 +1,5 @@
-//! The e-mail address of a person in a call to a connection, or in a mail a
-//! plugin's tool sends: a recipient, a guest. It comes from the user, typed or
+//! The e-mail address of a person in a call to a connection, or to a plugin's
+//! tool that reaches someone: a recipient, a guest. It comes from the user, typed or
 //! said aloud, or from a tool (the mail to answer). The context of a request,
 //! what Jarvis remembers included, does not give one: it is no word the user
 //! says now (ADR-0221). What the model
@@ -20,8 +20,8 @@ use crate::agent::prompt::{is_attached_paths, is_request};
 mod en;
 mod fr;
 
-/// The arguments of a plugin's sending with no card declaration that name who
-/// gets the mail.
+/// The arguments that name who an action reaches, for a plugin's tool with no
+/// `people` field.
 const RECIPIENTS: [&str; 2] = ["to", "cc"];
 
 /// Why a call may not run for who it names.
@@ -34,11 +34,12 @@ pub(super) enum NotGiven {
 }
 
 /// Why `call` may not run: a connection checks every address it holds, a
-/// plugin tool checks its declared `people` fields, or `to`/`cc` when it sends
-/// with no such declaration (`sends`).
+/// plugin tool checks its declared `people` fields, one of which must name
+/// someone when marked `required`, or `to`/`cc` when it changes something off
+/// the computer with no such field (`goes_out`).
 pub(super) fn refusal(
     call: &ToolCall,
-    sends: bool,
+    goes_out: bool,
     card: &[CardField],
     messages: &[ChatMessage],
 ) -> Option<NotGiven> {
@@ -55,6 +56,7 @@ pub(super) fn refusal(
         .filter(|field| field.kind == CardFieldKind::People)
         .collect();
     if !people.is_empty() {
+        let required = people.iter().any(|field| field.required);
         let mut named = false;
         for field in people {
             let Some(value) = call.arguments.pointer(&field.at) else {
@@ -71,9 +73,9 @@ pub(super) fn refusal(
             }
             named = true;
         }
-        return (sends && !named).then_some(NotGiven::UnreadablePeople);
+        return (required && !named).then_some(NotGiven::UnreadablePeople);
     }
-    (sends
+    (goes_out
         && RECIPIENTS
             .iter()
             .filter_map(|&name| call.arguments.get(name))
@@ -83,8 +85,8 @@ pub(super) fn refusal(
 
 /// `refusal` for a call with no card declaration, which tests use.
 #[cfg(test)]
-pub(super) fn made_up(call: &ToolCall, sends: bool, messages: &[ChatMessage]) -> bool {
-    refusal(call, sends, &[], messages).is_some()
+pub(super) fn made_up(call: &ToolCall, goes_out: bool, messages: &[ChatMessage]) -> bool {
+    refusal(call, goes_out, &[], messages).is_some()
 }
 
 /// Whether `written`, a model's words about `source`, holds an address that

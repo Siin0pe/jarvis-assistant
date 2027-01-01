@@ -7,7 +7,7 @@
     reason = "test support code outside #[test] functions"
 )]
 
-use jarvis_protocol::{Lang, MailUse, PluginManifest, PluginPermission, ToolAsk};
+use jarvis_protocol::{Lang, PluginManifest, PluginPermission, ToolAsk};
 
 const MANIFEST: &str = include_str!("../../jarvis-plugin.toml");
 
@@ -138,16 +138,8 @@ fn the_tools_keep_their_effects_cards_receipts_and_ids() {
     for tool in tools {
         assert!(tool.untrusted_output, "{}", tool.name);
     }
-    for (name, mail) in [
-        ("search_threads", Some(MailUse::Reads)),
-        ("get_message", Some(MailUse::Reads)),
-        ("create_draft", Some(MailUse::Drafts)),
-        ("send_message", Some(MailUse::Sends)),
-        ("forward", Some(MailUse::Sends)),
-        ("create_event", None),
-    ] {
-        assert_eq!(tool(&manifest, name).mail, mail, "{name}");
-    }
+    // A send names who gets it; a draft and an event never have to.
+    assert_eq!(addressed(tools), ["send_message", "forward"]);
     for name in [
         "send_message",
         "forward",
@@ -206,4 +198,13 @@ fn the_tools_keep_their_effects_cards_receipts_and_ids() {
             .map(|text| text.get(Lang::En).to_owned()),
         Some("Search my e-mails".to_owned())
     );
+}
+
+/// The tools whose card names who the action goes to (`CardField::required`).
+fn addressed(tools: &[jarvis_protocol::ToolPolicy]) -> Vec<&str> {
+    tools
+        .iter()
+        .filter(|tool| tool.card.iter().any(|field| field.required))
+        .map(|tool| tool.name.as_str())
+        .collect()
 }

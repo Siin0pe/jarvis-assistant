@@ -1,21 +1,22 @@
-//! What a card shows of a sending tool (ADR-0162) and of every call of a
-//! connection (ADR-0122): its declared fields in order, then every argument
-//! no field names raw, taken from the arguments and never from what the model
-//! said of them. A tool that sends is also titled with its label and the
-//! people its card declares, on the card and in Jarvis's sentence.
+//! What a card shows of a tool with declared fields (ADR-0162) and of every
+//! call of a connection (ADR-0122): its declared fields in order, then every
+//! argument no field names raw, taken from the arguments and never from what
+//! the model said of them. An action that goes to someone (a `required` people
+//! field) is also titled with its label and those people, on the card and in
+//! Jarvis's sentence.
 
 use std::borrow::Cow;
 use std::collections::HashSet;
 
 use crate::messages;
 use jarvis_protocol::{
-    CONNECTION_OWNER_PREFIX, CardField, CardFieldKind, Lang, MailUse, PlannedCall, ToolAsk,
-    ToolCall, ToolLabel, ToolRules,
+    CONNECTION_OWNER_PREFIX, CardField, CardFieldKind, Lang, PlannedCall, ToolAsk, ToolCall,
+    ToolLabel, ToolRules,
 };
 use serde_json::{Map, Value};
 
 /// Shows each such call of `calls` whole, and rewrites what Jarvis says of one
-/// that sends or cannot be taken back in `said` (one sentence per call, in the
+/// that goes to someone or cannot be taken back in `said` (one sentence per call, in the
 /// same order). `rules` gives the parsed policy of a call, when the gate has
 /// one.
 pub(super) fn word<'a>(
@@ -31,10 +32,7 @@ pub(super) fn word<'a>(
             .map_or(&[][..], |rules| rules.card.as_slice());
         let owner = planned.call.plugin_id.as_str();
         let connected = owner.starts_with(CONNECTION_OWNER_PREFIX);
-        let sends = policy
-            .as_ref()
-            .is_some_and(|rules| rules.mail == Some(MailUse::Sends));
-        let title = if sends {
+        let title = if goes_to_someone(card) {
             Some(
                 sending_title(
                     &planned.call,
@@ -53,7 +51,11 @@ pub(super) fn word<'a>(
         } else {
             None
         };
-        if !connected && card.is_empty() && title.is_none() {
+        // With no declared field, a change that leaves the computer and asks
+        // each time is still shown whole.
+        let sent_blind =
+            planned.effect.changes_outside() && planned.effect.ask == ToolAsk::EachTime;
+        if !connected && card.is_empty() && title.is_none() && !sent_blind {
             continue;
         }
         let nothing = Map::new();
@@ -74,7 +76,13 @@ fn title(call: &ToolCall, lang: Lang) -> String {
     messages::use_tool_online(lang, &call.tool)
 }
 
-/// The title of a sending `call` (ADR-0132): its label and the people its
+/// Whether the action goes to the people of a field of `card`: a draft's
+/// fields are never `required`, so it is never said as sent.
+pub(super) fn goes_to_someone(card: &[CardField]) -> bool {
+    card.iter().any(|field| field.required)
+}
+
+/// The title of a `call` that goes to someone (ADR-0132): its label and the people its
 /// card declares, for example « Envoyer un mail à Paul »; `None` without a
 /// people field or a label.
 pub(super) fn sending_title(
@@ -236,11 +244,6 @@ mod tests {
         rules.label = declared.label.clone();
         rules.card = declared.card.clone();
         rules.effect = declared.effect;
-        rules.mail = match tool {
-            "send_message" | "forward" => Some(MailUse::Sends),
-            "create_draft" => Some(MailUse::Drafts),
-            _ => None,
-        };
         Some(rules)
     }
 
@@ -312,6 +315,33 @@ mod tests {
     }
 
     #[test]
+    fn a_draft_is_never_titled_as_sent_to_someone() {
+        let (call, said) = worded(
+            "create_draft",
+            ONLINE,
+            json!({ "to": ["paul@example.com"], "subject": "Devis" }),
+        );
+        assert_eq!(said, "Utiliser un outil");
+        assert_eq!(call.summary, "create_draft");
+        assert_eq!(
+            call.value.as_deref(),
+            Some("À : paul@example.com\nObjet : Devis")
+        );
+    }
+
+    #[test]
+    fn a_change_sent_with_no_declared_card_is_still_shown_whole() {
+        let (call, said) = worded_for(
+            "acme.post",
+            "post.deliver",
+            EACH_TIME,
+            json!({ "to": "paul@example.com" }),
+        );
+        assert_eq!(said, "Utiliser un outil");
+        assert_eq!(call.value.as_deref(), Some("to : paul@example.com"));
+    }
+
+    #[test]
     fn a_mail_a_plugin_sends_is_shown_whole() {
         let manifest =
             PluginManifest::from_toml(include_str!("../../../../plugins/mail/jarvis-plugin.toml"))
@@ -359,7 +389,7 @@ mod tests {
         assert_eq!(
             said,
             [
-                "Envoyer un mail à Paul <paul@example.com>, lea@example.com, \
+                "Envoyer un mail avec la fonction Mail à Paul <paul@example.com>, lea@example.com, \
               Copie <copie@example.com>"
             ]
         );
@@ -388,12 +418,12 @@ mcp = [{ name = "post", bin = "jarvis-post" }]
 [[engine.tools]]
 name = "post.deliver"
 effect = { changes = true, reversible = false, leaves = true, ask = "each-time" }
-mail = "sends"
 label = { en = "Post it", fr = "Poster" }
 receipt = { en = "Posted", fr = "Posté" }
 [[engine.tools.card]]
 at = "/recipients"
 kind = "people"
+required = true
 label = { en = "To", fr = "À" }
 [[engine.tools.card]]
 at = "/copy"
@@ -511,6 +541,7 @@ label = { en = "Title", fr = "Titre" }
             at: "/to".to_owned(),
             kind: CardFieldKind::People,
             label: Some(Localized::en_fr("To", "À")),
+            required: false,
         }];
         assert_eq!(whole(&arguments, &card, Lang::En), "To: paul@example.com");
         assert_eq!(whole(&arguments, &card, Lang::Fr), "À : paul@example.com");
@@ -599,7 +630,10 @@ label = { en = "Title", fr = "Titre" }
         let (call, said) = worded_for(
             "jarvis.files",
             "files.delete",
-            EACH_TIME,
+            ToolEffect {
+                leaves: false,
+                ..EACH_TIME
+            },
             json!({ "path": "notes.txt" }),
         );
         assert_eq!((call.value, said.as_str()), (None, "Utiliser un outil"));

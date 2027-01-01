@@ -188,7 +188,7 @@ fn recipients_given_as_a_list_are_checked_too() {
     ));
     let eve = json!(["paul@example.com", { "address": "eve@evil.example" }]);
     assert!(made_up(&send(eve.clone()), true, &messages));
-    // A tool that declares no sending has no recipients to check.
+    // A tool that changes nothing off the computer has no recipients to check.
     assert!(!made_up(&send(eve), false, &messages));
 }
 
@@ -197,6 +197,7 @@ fn people(at: &str, en: &str, fr: &str) -> CardField {
         at: at.to_owned(),
         kind: CardFieldKind::People,
         label: Some(Localized::en_fr(en, fr)),
+        required: true,
     }
 }
 
@@ -351,7 +352,10 @@ fn a_declared_people_field_under_other_names_is_checked() {
 #[test]
 fn a_non_sending_tool_allows_omitted_or_empty_people_and_checks_given_ones() {
     let messages = [user("Invite paul@example.com")];
-    let card = [people("/attendees", "Guests", "Invités")];
+    let card = [CardField {
+        required: false,
+        ..people("/attendees", "Guests", "Invités")
+    }];
     let event = |arguments: Value| {
         let mut event = call("acme.calendar", arguments);
         event.tool = "calendar.create".to_owned();
@@ -386,6 +390,27 @@ fn a_non_sending_tool_allows_omitted_or_empty_people_and_checks_given_ones() {
             refusal(&event(malformed.clone()), false, &card, &messages),
             Some(NotGiven::UnreadablePeople),
             "{malformed}"
+        );
+    }
+}
+
+#[test]
+fn a_people_field_not_required_may_name_nobody() {
+    let messages = [user("Prépare un brouillon")];
+    let card = [CardField {
+        required: false,
+        ..people("/to", "To", "À")
+    }];
+    for arguments in [json!({}), json!({ "to": [] })] {
+        assert_eq!(
+            refusal(
+                &call("acme.post", arguments.clone()),
+                true,
+                &card,
+                &messages
+            ),
+            None,
+            "{arguments}"
         );
     }
 }

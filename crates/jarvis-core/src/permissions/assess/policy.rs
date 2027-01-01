@@ -39,7 +39,6 @@ fn reads(tool: CoreToolName) -> ToolRules {
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
-        mail: None,
         opens: None,
         label: Some(core_label(tool)),
         card: Vec::new(),

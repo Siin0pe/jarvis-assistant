@@ -2,8 +2,8 @@
 //! it asks for, give it the results, until it answers.
 
 use jarvis_protocol::{
-    ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, MailUse, RequestedToolCall,
-    Thinking, TokenUsage, ToolCall, ToolCallId, ToolContent, TurnContext, TurnStatus,
+    ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, RequestedToolCall, Thinking,
+    TokenUsage, ToolCall, ToolCallId, ToolContent, ToolEffect, TurnContext, TurnStatus,
 };
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -170,7 +170,7 @@ async fn turn(
             let (calls, earlier_ids) = paired(model_ids, read);
             deferred.set_room(budget.tools_share(), &request.tools);
             let messages = &request.messages;
-            let aside = set_aside(parts, context, &deferred, calls, messages, &reader, &seen);
+            let aside = set_aside(parts, context, &deferred, calls, messages, &seen);
             let files = reading.within(with_tools);
             let within = Within::new(&context.turn, &deferred, files, &earlier_ids);
             let messages = &mut request.messages;
@@ -279,25 +279,27 @@ fn set_aside(
     deferred: &Deferred,
     calls: Vec<(String, ToolCall)>,
     messages: &[ChatMessage],
-    reader: &CallReader<'_>,
     seen: &Seen,
 ) -> SetAside {
     let counted = repeat::tries(&calls);
     let found = parts.connections_tool.found(&context.turn.id);
-    let sends =
-        |call: &ToolCall| parts.gate.mail(&call.plugin_id, &call.tool) == Some(MailUse::Sends);
+    let goes_out = |call: &ToolCall| {
+        parts
+            .gate
+            .effect(&call.plugin_id, &call.tool)
+            .is_some_and(ToolEffect::changes_outside)
+    };
     let card = |call: &ToolCall| parts.gate.card(call);
     let (calls, not_given) = given::split_with(
         calls,
-        &sends,
+        &goes_out,
         &card,
         messages,
         &found,
         !seen.untrusted_sources.is_empty(),
     );
     let linkable = parts.connections_tool.linkable();
-    let (calls, linked) =
-        account_tool::split_linked(calls, &linkable, reader.serves_mail(&*parts.gate));
+    let (calls, linked) = account_tool::split_linked(calls, &linkable);
     let already_linked = !linked.is_empty();
     let (calls, refused) = declined::split(calls, context, messages);
     // A deferred tool called without loading it is loaded, not run.

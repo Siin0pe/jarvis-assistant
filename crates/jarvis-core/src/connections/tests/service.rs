@@ -112,7 +112,6 @@ fn a_test_service_is_described_without_any_core_line() {
                 required: false,
                 except: Vec::new(),
             },
-            mailbox: false,
             linked_note: Some(Localized::new(" A test note.")),
         }],
         official: Vec::new(),

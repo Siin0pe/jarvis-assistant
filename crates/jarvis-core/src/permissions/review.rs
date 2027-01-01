@@ -8,8 +8,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use jarvis_protocol::{
     CONNECTION_OWNER_PREFIX, CallCard, CallObject, CallRefusal, CardField, CardFieldKind, Decision,
-    Event, Lang, MailUse, McpSession, ObjectKind, ObjectTool, PlanId, PlannedCall, PluginId,
-    Prepared, ToolCall, ToolCallId, ToolOutcome, ToolPlan, ToolPolicy, ToolRules, TurnId,
+    Event, Lang, McpSession, ObjectKind, ObjectTool, PlanId, PlannedCall, PluginId, Prepared,
+    ToolCall, ToolCallId, ToolEffect, ToolOutcome, ToolPlan, ToolPolicy, ToolRules, TurnId,
 };
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
@@ -26,14 +26,13 @@ use crate::account_tool;
 use crate::agent::{PlanFacts, PlanGate, Reviewed, TOOL_TIMEOUT, Verdict};
 use crate::messages;
 
-/// Whether a call names recipients its card shows or its tool sends mail to.
+/// Whether a call names recipients its card shows.
 fn keeps_recipients(state: &State, call: &ToolCall) -> bool {
     state.policy(call).is_some_and(|rules| {
-        rules.mail == Some(MailUse::Sends)
-            || rules
-                .card
-                .iter()
-                .any(|field| field.kind == CardFieldKind::People)
+        rules
+            .card
+            .iter()
+            .any(|field| field.kind == CardFieldKind::People)
     })
 }
 
@@ -285,8 +284,8 @@ impl PlanGate for PermissionGate {
         self.inner.state.load().looks_up(call)
     }
 
-    fn mail(&self, plugin: &PluginId, tool: &str) -> Option<MailUse> {
-        self.inner.state.load().mail(plugin, tool)
+    fn effect(&self, plugin: &PluginId, tool: &str) -> Option<ToolEffect> {
+        self.inner.state.load().effect(plugin, tool)
     }
 
     fn card(&self, call: &ToolCall) -> Vec<CardField> {

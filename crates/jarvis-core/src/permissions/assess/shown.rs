@@ -102,7 +102,6 @@ mod tests {
             always_allow_by: by.map(str::to_owned),
             content_by: None,
             untrusted_output: false,
-            mail: None,
             opens: Vec::new(),
             slow: None,
             receipt: None,

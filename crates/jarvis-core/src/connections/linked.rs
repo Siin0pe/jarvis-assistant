@@ -22,20 +22,9 @@ impl Inner {
                     entry.connection.url() == Some(&account.url) && entry.is_connected()
                 })
             })
-            .map(|account| {
-                let recorded = entries
-                    .values()
-                    .any(|entry| entry.connection.url() == Some(&account.url));
-                let mailbox = self
-                    .known
-                    .service(&account.id)
-                    .is_some_and(|server| server.mailbox);
-                LinkableAccount {
-                    id: account.id,
-                    name: account.connection_name,
-                    recorded,
-                    mailbox,
-                }
+            .map(|account| LinkableAccount {
+                id: account.id,
+                name: account.connection_name,
             })
             .collect()
     }

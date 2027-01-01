@@ -37,7 +37,6 @@ fn policy(effect: ToolEffect) -> ToolPolicy {
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
-        mail: None,
         opens: Vec::new(),
         slow: None,
         receipt: None,
@@ -261,6 +260,7 @@ fn a_tools_card_fields_are_checked_and_kept_in_order() {
         at: at.to_owned(),
         kind,
         label,
+        required: false,
     };
     let valid = ToolPolicy {
         card: vec![
@@ -304,6 +304,16 @@ fn a_tools_card_fields_are_checked_and_kept_in_order() {
         });
         assert!(result.is_err(), "{bad}");
     }
+    assert!(matches!(
+        ToolRules::check(&ToolPolicy {
+            card: vec![CardField {
+                required: true,
+                ..field("/subject", CardFieldKind::Line, Some(said()))
+            }],
+            ..policy(CHANGE)
+        }),
+        Err(ManifestError::CardRequiredNotPeople(_))
+    ));
     assert!(matches!(
         ToolRules::check(&ToolPolicy {
             card: vec![field("/to", CardFieldKind::People, Some(said()))],

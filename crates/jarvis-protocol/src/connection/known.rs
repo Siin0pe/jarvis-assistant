@@ -29,8 +29,6 @@ pub struct KnownServer {
     pub tools: Vec<KnownTool>,
     /// Which arguments name an object by an id only the server gives.
     pub ids: KnownIds,
-    /// Whether the service is a mailbox a mail plugin stands in for.
-    pub mailbox: bool,
     /// What the model reads once one of its accounts is linked.
     pub linked_note: Option<Localized>,
 }
@@ -228,7 +226,6 @@ mod tests {
                     required: true,
                     except: vec!["calendarId".to_owned(), "colorId".to_owned()],
                 },
-                mailbox: true,
                 linked_note: None,
             }],
             official: vec![OfficialService {

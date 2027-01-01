@@ -7,7 +7,7 @@
     reason = "test support code outside #[test] functions"
 )]
 
-use jarvis_protocol::{Lang, MailUse, PluginManifest, PluginPermission, ToolAsk};
+use jarvis_protocol::{Lang, PluginManifest, PluginPermission, ToolAsk};
 
 const MANIFEST: &str = include_str!("../../jarvis-plugin.toml");
 
@@ -100,18 +100,11 @@ fn the_eight_tools_keep_their_effects_cards_receipts_and_ids() {
         assert!(tool(&manifest, name).label.is_some(), "{name}");
         assert!(tool(&manifest, name).summary.is_some(), "{name}");
     }
-    for (name, mail) in [
-        ("outlook_search_messages", Some(MailUse::Reads)),
-        ("outlook_get_message", Some(MailUse::Reads)),
-        ("outlook_create_draft", Some(MailUse::Drafts)),
-        ("outlook_send_message", Some(MailUse::Sends)),
-        ("outlook_list_events", None),
-        ("outlook_get_event", None),
-        ("outlook_create_event", None),
-        ("outlook_update_event", None),
-    ] {
-        assert_eq!(tool(&manifest, name).mail, mail, "{name}");
-    }
+    // A send names who gets it; a draft and an event never have to.
+    assert_eq!(
+        addressed(&manifest.engine.as_ref().expect("an engine surface").tools),
+        ["outlook_send_message"]
+    );
     for name in [
         "outlook_send_message",
         "outlook_create_event",
@@ -157,4 +150,13 @@ fn the_eight_tools_keep_their_effects_cards_receipts_and_ids() {
             .map(|text| text.get(Lang::En).to_owned()),
         Some("E-mail sent".to_owned())
     );
+}
+
+/// The tools whose card names who the action goes to (`CardField::required`).
+fn addressed(tools: &[jarvis_protocol::ToolPolicy]) -> Vec<&str> {
+    tools
+        .iter()
+        .filter(|tool| tool.card.iter().any(|field| field.required))
+        .map(|tool| tool.name.as_str())
+        .collect()
 }

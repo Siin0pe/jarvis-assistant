@@ -9,7 +9,6 @@ use jarvis_protocol::{
 };
 use tokio_util::sync::CancellationToken;
 
-use super::super::calls;
 use super::super::earlier_ids::ReplayedNames;
 use super::super::pending;
 use super::super::ports::RegisteredTool;
@@ -22,7 +21,6 @@ use super::retry::Retry;
 use super::stop::{Stop, race};
 use crate::account_tool;
 use crate::connections_tool;
-use crate::mail_plugin;
 use crate::memory_tool;
 use crate::plugins_tool;
 use crate::quiet_tool;
@@ -50,15 +48,7 @@ pub(super) fn offered_tools(
     with_skills: bool,
 ) -> (HashMap<String, PluginId>, Vec<ToolSpec>) {
     registered.retain(|tool| !parts.gate.never(&tool.spec.name));
-    let linkable = mail_plugin::proposable(
-        parts.connections_tool.linkable(),
-        mail_plugin::serves(
-            registered
-                .iter()
-                .map(|tool| (&tool.plugin_id, tool.spec.name.as_str())),
-            |owner, tool| parts.gate.mail(owner, tool),
-        ),
-    );
+    let linkable = parts.connections_tool.linkable();
     let offered: Vec<CoreTool> = [
         (CoreTool::Settings, parts.settings.is_bound()),
         (CoreTool::Memory, parts.memory_tool.is_bound()),
@@ -174,10 +164,7 @@ pub(super) async fn prepare(
         context.profile.ctx_size,
         budget,
     );
-    let linkable = mail_plugin::proposable(
-        parts.connections_tool.linkable(),
-        calls::serves_mail(&owners, &*parts.gate),
-    );
+    let linkable = parts.connections_tool.linkable();
     let call_names = parts.call_names.lock().for_history(&context.history);
     let (
         prompt::Conversation {
@@ -262,10 +249,7 @@ pub(super) async fn refresh_tools(
         &skills,
         &parts.plugins_tool.off(),
         &parts.connections_tool.known(),
-        &mail_plugin::proposable(
-            parts.connections_tool.linkable(),
-            calls::serves_mail(&owners, &*parts.gate),
-        ),
+        &parts.connections_tool.linkable(),
     );
     if let Some(first) = request.messages.first_mut() {
         *first = ChatMessage::System(system);

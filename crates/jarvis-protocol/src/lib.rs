@@ -159,8 +159,8 @@ pub use permission::{
 pub use pipe::{Hello, PipeFrame, check_version};
 pub use plugin::{
     AccountDecl, CORE_PLUGIN, CORE_TOOLS, CardField, CardFieldKind, CoreToolName, DuplicateKind,
-    EngineSurface, FileOpener, FrontSurface, HomeCredit, HomeRead, HomeSurface, MailUse,
-    ManifestError, McpServerDecl, PLUGIN_API, PathLookup, PluginInfo, PluginManifest, PluginMeta,
+    EngineSurface, FileOpener, FrontSurface, HomeCredit, HomeRead, HomeSurface, ManifestError,
+    McpServerDecl, PLUGIN_API, PathLookup, PluginInfo, PluginManifest, PluginMeta,
     PluginPermission, PluginState, PluginWindow, RequirementError, Requirements,
     SUGGESTION_MAX_CHARS, SettingDecl, SettingKind, SettingValue, ToolAsk, ToolEffect, ToolPolicy,
     ToolRules,
@@ -197,4 +197,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 105;
+pub const PROTOCOL_VERSION: u32 = 106;

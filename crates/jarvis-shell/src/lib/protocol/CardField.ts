@@ -19,4 +19,10 @@ kind: CardFieldKind,
  * The label the user reads, in each language; required for `line` and
  * `people`, absent for `text`.
  */
-label?: Localized, };
+label?: Localized, 
+/**
+ * The action goes to the people of this `people` field: a call that
+ * names nobody is refused, and its title and receipt name who gets it.
+ * Never on a draft, which goes to nobody yet.
+ */
+required?: boolean, };

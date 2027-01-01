@@ -3,7 +3,7 @@
 //! card each time; the account is its settings, the password a secret.
 
 use jarvis_protocol::{
-    MailUse, PluginManifest, PluginPermission, SettingKind, SettingValue, ToolAsk, ToolEffect,
+    PluginManifest, PluginPermission, SettingKind, SettingValue, ToolAsk, ToolEffect,
 };
 
 const MANIFEST: &str = include_str!("../../jarvis-plugin.toml");
@@ -20,14 +20,7 @@ fn the_readers_read_the_mails_are_untrusted_and_a_send_asks_each_time() {
     let tools: Vec<_> = engine
         .tools
         .iter()
-        .map(|tool| {
-            (
-                tool.name.as_str(),
-                tool.effect,
-                tool.untrusted_output,
-                tool.mail,
-            )
-        })
+        .map(|tool| (tool.name.as_str(), tool.effect, tool.untrusted_output))
         .collect();
     let read = ToolEffect {
         changes: false,
@@ -38,8 +31,8 @@ fn the_readers_read_the_mails_are_untrusted_and_a_send_asks_each_time() {
     assert_eq!(
         tools,
         [
-            ("mail.list", read, true, Some(MailUse::Reads)),
-            ("mail.thread", read, true, Some(MailUse::Reads)),
+            ("mail.list", read, true),
+            ("mail.thread", read, true),
             (
                 "mail.send",
                 ToolEffect {
@@ -48,21 +41,18 @@ fn the_readers_read_the_mails_are_untrusted_and_a_send_asks_each_time() {
                     leaves: true,
                     ask: ToolAsk::EachTime,
                 },
-                false,
-                Some(MailUse::Sends)
+                false
             ),
         ]
     );
-    // The core's guards on mails go by what each tool declares.
-    let mails: Vec<_> = engine.tools.iter().map(|tool| tool.mail).collect();
-    assert_eq!(
-        mails,
-        [
-            Some(MailUse::Reads),
-            Some(MailUse::Reads),
-            Some(MailUse::Sends)
-        ]
-    );
+    // The sent mail names who gets it.
+    let addressed: Vec<&str> = engine
+        .tools
+        .iter()
+        .filter(|tool| tool.card.iter().any(|field| field.required))
+        .map(|tool| tool.name.as_str())
+        .collect();
+    assert_eq!(addressed, ["mail.send"]);
     let settings: Vec<(&str, SettingKind, bool)> = manifest
         .settings
         .iter()

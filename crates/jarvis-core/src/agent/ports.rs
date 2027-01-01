@@ -8,9 +8,9 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CardField, ConnectionCard, EngineError, Lang, MailUse, McpSession, PluginEngineSpec, PluginId,
-    PluginNoticeMessage, ProcessExit, ToolCall, ToolCallId, ToolOutcome, ToolPolicy, ToolResult,
-    ToolSpec, TurnId,
+    CardField, ConnectionCard, EngineError, Lang, McpSession, PluginEngineSpec, PluginId,
+    PluginNoticeMessage, ProcessExit, ToolCall, ToolCallId, ToolEffect, ToolOutcome, ToolPolicy,
+    ToolResult, ToolSpec, TurnId,
 };
 use serde_json::Value;
 use tokio::sync::{mpsc, watch};
@@ -208,9 +208,9 @@ pub trait PlanGate: Send + Sync {
         false
     }
 
-    /// What `tool` of `plugin` does for the user's mails (its manifest's
-    /// `mail`), kept after the plugin is turned off. By default, nothing.
-    fn mail(&self, _plugin: &PluginId, _tool: &str) -> Option<MailUse> {
+    /// The effect `tool` of `plugin` declares, kept after the plugin is
+    /// turned off. By default, none.
+    fn effect(&self, _plugin: &PluginId, _tool: &str) -> Option<ToolEffect> {
         None
     }
 
