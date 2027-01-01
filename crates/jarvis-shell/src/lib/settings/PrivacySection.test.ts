@@ -196,9 +196,9 @@ describe("PrivacySection", () => {
     await settle();
     const status = (line: Element | null) => line?.querySelector("[role=status]")?.textContent?.trim() ?? "";
 
-    labelled(root, "Retirer /home/lea/Banque").click();
+    labelled(root, "Retirer le dossier /home/lea/Banque").click();
     await settle();
-    const removal = labelled(root, "Retirer /home/lea/Banque").closest(".row");
+    const removal = labelled(root, "Retirer le dossier /home/lea/Banque").closest(".row");
     expect(status(removal)).not.toBe("");
 
     type(root, "/home/lea/Photos");
