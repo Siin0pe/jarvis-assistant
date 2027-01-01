@@ -27,13 +27,12 @@ pub(crate) const OFFERED: Offered = Offered {
         Reworded {
             tool: slides::READ_PRESENTATION,
             description: "Reads the title and slides of a Google Slides presentation by its \
-                `presentationId`, which is in the link the user pasted \
-                (docs.google.com/presentation/d/ID/edit) or comes from search_files when Google \
-                Drive is linked; otherwise ask the user for the link, or to link Google Drive to \
-                find the presentation by name. For a long presentation, or when the result is \
-                cut: ask `fields` [\"title\", \"slides.objectId\"] for the list of slides, read \
-                them one by one with read_slide_page, and tell the user which slides you did not \
-                read.",
+            `presentationId`, which is in the link the user pasted \
+            (docs.google.com/presentation/d/ID/edit) or comes from search_files when \
+            Google Drive is linked. Otherwise ask the user for the link, or to link Google \
+            Drive to find the presentation by name. A long presentation is cut: `fields` \
+            [\"title\", \"slides.objectId\"] gives the list of slides, and read_slide_page \
+            reads one. Tell the user which slides you did not read.",
             without: &["commentsIncluded"],
             described: &[(
                 "fields",
@@ -43,10 +42,10 @@ pub(crate) const OFFERED: Offered = Offered {
         },
         Reworded {
             tool: slides::READ_SLIDE_PAGE,
-            description: "Reads one slide of a Google Slides presentation. `pageId` is the \
-                `objectId` of the slide, as read_presentation gives it: slide 3 is the third of \
-                its list. `presentationId` is in the link the user pasted or comes from \
-                search_files when Google Drive is linked; otherwise ask the user for the link.",
+            description: "Reads one slide of a Google Slides presentation. `pageId` is the `objectId` of \
+            the slide, as read_presentation gives it: slide 3 is the third of its list. \
+            `presentationId` is in the link the user pasted or comes from search_files \
+            when Google Drive is linked. Otherwise ask the user for the link.",
             without: &["commentsIncluded", "fields"],
             described: &[],
         },
@@ -54,13 +53,13 @@ pub(crate) const OFFERED: Offered = Offered {
     translated: &[
         Translated {
             name: slides::REPLACE_IN_SLIDES,
-            description: "Replaces every occurrence of `find` (exact text, case-sensitive, no \
-                regular expression) with `replace` in all of a Google Slides presentation. The \
-                user reads the presentation's name and both texts on a card before anything \
-                changes. `presentationId` is in the link the user pasted \
-                (docs.google.com/presentation/d/ID/edit) or comes from search_files when Google \
-                Drive is linked; otherwise ask the user for the link, or to link Google Drive to \
-                find the presentation by name.",
+            description: "Replaces every occurrence of `find` (exact text, case-sensitive, no regular \
+            expression) with `replace` in all of a Google Slides presentation. The user \
+            reads the presentation's name and both texts on a card before anything \
+            changes. `presentationId` is in the link the user pasted \
+            (docs.google.com/presentation/d/ID/edit) or comes from search_files when \
+            Google Drive is linked. Otherwise ask the user for the link, or to link Google \
+            Drive to find the presentation by name.",
             target: slides::UPDATE_PRESENTATION,
             parameters: &[
                 PRESENTATION_ID,
@@ -75,12 +74,12 @@ pub(crate) const OFFERED: Offered = Offered {
         },
         Translated {
             name: slides::ADD_SLIDE,
-            description: "Adds one slide with a `title` and a `text` at the end of a Google \
-                Slides presentation. The user reads the presentation's name, the title and the \
-                text on a card before anything is written. `presentationId` is in the link the \
-                user pasted (docs.google.com/presentation/d/ID/edit) or comes from search_files \
-                when Google Drive is linked; otherwise ask the user for the link, or to link \
-                Google Drive to find the presentation by name.",
+            description: "Adds one slide with a `title` and a `text` at the end of a Google Slides \
+            presentation. The user reads the presentation's name, the title and the text \
+            on a card before anything is written. `presentationId` is in the link the user \
+            pasted (docs.google.com/presentation/d/ID/edit) or comes from search_files \
+            when Google Drive is linked. Otherwise ask the user for the link, or to link \
+            Google Drive to find the presentation by name.",
             target: slides::UPDATE_PRESENTATION,
             parameters: &[
                 PRESENTATION_ID,

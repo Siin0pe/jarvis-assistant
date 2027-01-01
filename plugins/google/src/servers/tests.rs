@@ -6,6 +6,10 @@ use serde_json::{Value, json};
 use super::{AGENDA, DRIVE, DRIVE_OBJECT, GMAIL, SERVERS, SHEETS, SHEETS_OBJECT, docs, slides};
 use crate::offered::Offered;
 
+#[cfg(test)]
+#[path = "../../../../crates/jarvis-protocol/tests/support/descriptions.rs"]
+mod descriptions;
+
 fn drive_tool(name: &str, properties: &Value) -> Tool {
     let Ok(tool) = serde_json::from_value(json!({
         "name": name,
@@ -376,6 +380,32 @@ fn offered_tool_names_are_unique_across_all_google_services() {
                 seen.insert(tool.name.into_owned()),
                 "duplicate offered tool name"
             );
+        }
+    }
+}
+
+#[test]
+fn no_description_quotes_a_user_or_orders_another_tool() {
+    for service in SERVERS {
+        for one in service.offered.reworded {
+            let arguments: Vec<Value> = one
+                .described
+                .iter()
+                .map(|(_, text)| json!({ "description": text }))
+                .collect();
+            descriptions::assert_described(&json!({
+                "name": one.tool, "description": one.description, "arguments": arguments,
+            }));
+        }
+        for action in service.offered.translated {
+            let arguments: Vec<Value> = action
+                .parameters
+                .iter()
+                .map(|(_, text)| json!({ "description": text }))
+                .collect();
+            descriptions::assert_described(&json!({
+                "name": action.name, "description": action.description, "arguments": arguments,
+            }));
         }
     }
 }
