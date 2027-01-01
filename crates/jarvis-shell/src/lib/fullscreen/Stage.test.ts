@@ -91,6 +91,8 @@ describe("the full screen's panels", () => {
     advance(21_000 + LEAVE.durationMs / 2);
     expect(activityPanel(root)).not.toBeNull();
     expect(Number(activityPanel(root)!.style.opacity)).toBeLessThan(1);
+    // The core points to no panel on its way out.
+    expect(root.querySelector(".core .caption")).toBeNull();
     advance(21_000 + LEAVE.durationMs + 100);
     expect(activityPanel(root)).toBeNull();
   });

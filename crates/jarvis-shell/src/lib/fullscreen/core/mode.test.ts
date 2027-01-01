@@ -102,6 +102,10 @@ describe("coreCenter", () => {
     };
     // The language model's share, not the whole installation's.
     expect(coreCenter(state, coreMode(state)).caption).toBe("Téléchargement du modèle : 70 %");
+    state.models.items[0].status = { state: "waiting" };
+    expect(coreCenter(state, coreMode(state)).caption).toBe("Le modèle démarre");
+    state.models.items[0].status = { state: "failed", failure: "server" };
+    expect(coreCenter(state, coreMode(state)).caption).toBeNull();
     state.models.phase = "paused";
     expect(coreCenter(state, coreMode(state)).caption).toBeNull();
   });

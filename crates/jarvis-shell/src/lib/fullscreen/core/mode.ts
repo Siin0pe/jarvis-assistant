@@ -72,7 +72,7 @@ function phraseOf(state: HudState, mode: CoreMode): CoreCenter {
 
 /**
  * The model starts, or downloads: its percentage from `model.health`, else
- * from the language models of the running installation (`models.state`).
+ * from the language models while one of them downloads (`models.state`).
  * None while their installation is paused or failed: nothing starts.
  */
 function loadingCaption(state: HudState): string | null {
@@ -84,9 +84,12 @@ function loadingCaption(state: HudState): string | null {
   const missing = install?.items.filter((item) => item.part === "language" && item.status.state !== "ready") ?? [];
   if (health?.state !== "starting" && missing.length > 0) {
     if (install?.phase === "paused" || install?.phase === "failed") return null;
+    if (missing.some((item) => item.status.state === "failed")) return null;
+    // Waiting behind another model, its share would stay at 0 %.
+    const downloading = missing.some((item) => item.status.state === "downloading");
     const total = missing.reduce((sum, item) => sum + item.totalBytes, 0);
     const done = missing.reduce((sum, item) => sum + item.doneBytes, 0);
-    if (install?.phase === "running" && total > 0) return coreTexts.waking.downloading(percent(done, total));
+    if (install?.phase === "running" && downloading && total > 0) return coreTexts.waking.downloading(percent(done, total));
   }
   return coreTexts.waking.caption;
 }
