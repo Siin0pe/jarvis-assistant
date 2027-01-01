@@ -53,7 +53,7 @@ describe("activityMoves", () => {
     shownAtMs,
     changedAtMs,
   });
-  const of = (...rows: ActivityLine[]): ActivityRows => ({ rows, earlier: 0, shownAtMs: null });
+  const of = (...rows: ActivityLine[]): ActivityRows => ({ rows, earlier: 0, later: 0, shownAtMs: null });
 
   it("holds while a line comes in or its right column fades", () => {
     expect(activityMoves(of(row(1_000, 1_000)), 1_000 + ENTER.durationMs - 1)).toBe(true);

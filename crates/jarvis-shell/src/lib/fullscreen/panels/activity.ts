@@ -34,10 +34,11 @@ export interface ActivityLine {
   changedAtMs: number | null;
 }
 
-/** The panel's lines, how many steps came before them, and when the panel came in. */
+/** The panel's lines, how many steps come before and after them, and when the panel came in. */
 export interface ActivityRows {
   rows: ActivityLine[];
   earlier: number;
+  later: number;
   /** When the turn's first step came in; `null` with no step, or for steps drawn in place. */
   shownAtMs: number | null;
 }
@@ -55,12 +56,12 @@ export const STEPS_SHOWN = 5;
 export const STEPS_SHOWN_LOW = 3;
 
 /**
- * The latest `most` steps of `turn`, and how many came before. A step still
- * planned, waiting or running is never counted among those: the lines start
- * at the first one at the latest, so what runs now stays on screen.
+ * The latest `most` steps of `turn`, and how many are not listed. The lines
+ * start at the first step still planned, waiting or running at the latest;
+ * the steps past the last line, which may run too, are counted apart.
  */
 export function activityRows(turn: TurnView | null, language?: Lang | null, most = STEPS_SHOWN): ActivityRows {
-  if (turn === null || turn.steps.length === 0) return { rows: [], earlier: 0, shownAtMs: null };
+  if (turn === null || turn.steps.length === 0) return { rows: [], earlier: 0, later: 0, shownAtMs: null };
   const open = turn.steps.findIndex((step) => ["planned", "waiting", "running"].includes(stepState(turn, step)));
   const latest = Math.max(0, turn.steps.length - most);
   const earlier = open < 0 ? latest : Math.min(open, latest);
@@ -69,7 +70,7 @@ export function activityRows(turn: TurnView | null, language?: Lang | null, most
     const summary = repeats(turn, earlier + i) ? callLabel(step) : null;
     return summary === null ? shown : { ...shown, label: summary, lang: turn.lang };
   });
-  return { rows, earlier, shownAtMs: turn.steps[0].shownAtMs };
+  return { rows, earlier, later: turn.steps.length - earlier - rows.length, shownAtMs: turn.steps[0].shownAtMs };
 }
 
 /** Whether the step at `index` calls the same labelled tool as the one before or after it. */

@@ -13,11 +13,13 @@
   let {
     rows,
     earlier,
+    later = 0,
     nowMs,
     still,
   }: {
     rows: ActivityLine[];
     earlier: number;
+    later?: number;
     /** The store's clock, for the lines' motion. */
     nowMs: number;
     /** No motion (ENF-07). */
@@ -56,6 +58,9 @@
       </li>
     {/each}
   </ol>
+  {#if later > 0}
+    <p class="later text-caption leading-list">{texts.later(later)}</p>
+  {/if}
 </Panel>
 
 <style>
@@ -96,6 +101,10 @@
   }
   .earlier {
     margin: calc(-1 * var(--space-8)) 0 var(--space-8);
+    color: var(--color-text-muted);
+  }
+  .later {
+    margin: var(--space-8) 0 0;
     color: var(--color-text-muted);
   }
   .running,

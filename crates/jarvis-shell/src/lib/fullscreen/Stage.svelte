@@ -212,7 +212,7 @@
       style:opacity={rightIn}
       style:transform={slide(1, rightIn)}
     >
-      <ActivityPanel rows={activityShown.rows} earlier={activityShown.earlier} nowMs={now} {still} />
+      <ActivityPanel rows={activityShown.rows} earlier={activityShown.earlier} later={activityShown.later} nowMs={now} {still} />
     </div>
   {/if}
 </div>

@@ -34,6 +34,11 @@ describe("ActivityPanel", () => {
     ]);
   });
 
+  it("counts the steps past the last line under the list", () => {
+    const root = render(ActivityPanel, { rows, earlier: 0, later: 3, nowMs: 20_000, still: false });
+    expect(find(root, ".later").textContent).toBe("3 après");
+  });
+
   it("grows a line coming in from nothing, and draws the others in place", () => {
     const root = render(ActivityPanel, { rows, earlier: 0, nowMs: 10_000, still: false });
     const [placed, coming] = root.querySelectorAll<HTMLElement>(".rows > li");

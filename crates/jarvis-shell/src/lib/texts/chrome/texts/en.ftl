@@ -120,6 +120,7 @@ chrome-notices-more = { $count ->
    *[other] { $count } more messages
 }
 core-activity-earlier = { $count } earlier
+core-activity-later = { $count } later
 core-activity-progress = { $done }/{ $total }
 core-sources-more = { $count ->
     [one] { $count } more page

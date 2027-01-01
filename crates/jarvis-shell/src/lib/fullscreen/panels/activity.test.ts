@@ -31,7 +31,7 @@ function turnOf(calls: [string, string, number | null][], label: ToolLabel | nul
 
 describe("the Activity panel's rows", () => {
   it("are empty with no turn, or a turn with no step", async () => {
-    expect(activityRows(null)).toEqual({ rows: [], earlier: 0, shownAtMs: null });
+    expect(activityRows(null)).toEqual({ rows: [], earlier: 0, later: 0, shownAtMs: null });
     expect((await rowsAt(400)).rows).toEqual([]);
   });
 
@@ -121,9 +121,9 @@ describe("the Activity panel's rows", () => {
 describe("a step still to end", () => {
   it("stays listed, the lines starting at it rather than at the latest", () => {
     const done = ["b", "c", "d", "e", "f"].map((id): [string, string, number] => [id, "files.search", 300]);
-    const { rows, earlier } = activityRows(turnOf([["a", "files.search", null], ...done]));
+    const { rows, earlier, later } = activityRows(turnOf([["a", "files.search", null], ...done]));
     expect(rows.map((r) => r.id)).toEqual(["a", "b", "c", "d", "e"]);
-    expect(earlier).toBe(0);
+    expect([earlier, later]).toEqual([0, 1]);
   });
 });
 
