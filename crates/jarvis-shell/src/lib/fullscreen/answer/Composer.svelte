@@ -306,7 +306,7 @@
     border-color: var(--color-accent);
   }
 
-  .composer:has([aria-invalid="true"]) {
+  .composer:has(:global([aria-invalid="true"])) {
     border-color: var(--color-danger);
   }
 
