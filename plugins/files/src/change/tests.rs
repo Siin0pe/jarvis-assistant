@@ -1,6 +1,6 @@
 use super::{
     FilesError, Path, Recycled, Removed, Rename, TEXT_MAX_BYTES, bin, delete, fs, move_to, remove,
-    rename, write,
+    rename, rename_exclusive, write, write_keeping,
 };
 use serde_json::{Value, json};
 
@@ -27,10 +27,94 @@ fn pair(from: &str, to: &str) -> Rename {
     }
 }
 
+/// A recycle bin of the test's own: the entry moves into `bin` under a name
+/// of its own.
+fn into(bin: &tempfile::TempDir) -> impl FnOnce(&Path) -> Result<Recycled, FilesError> {
+    let kept = fs::read_dir(bin.path()).expect("listed").count();
+    let binned = bin.path().join(format!("$R{kept}"));
+    move |target| {
+        rename_exclusive(target, &binned).map_err(FilesError::io(target))?;
+        Ok(Recycled::InBin(binned))
+    }
+}
+
+/// Writes `content` to the file `name`; the answer, and the text its bin got.
+fn replaced(dir: &tempfile::TempDir, name: &str, content: &str) -> (String, Option<String>) {
+    let bin = tempfile::tempdir().expect("a bin");
+    let told = write_keeping(&at(dir, name), content, into(&bin)).expect("written");
+    (told, fs::read_to_string(bin.path().join("$R0")).ok())
+}
+
+#[test]
+fn a_write_keeps_the_previous_version_in_the_bin() {
+    let dir = folder_with(&[("a.txt", "one\n"), ("empty.txt", "")]);
+    let (_, kept) = replaced(&dir, "a.txt", "two\n");
+    assert_eq!(kept.as_deref(), Some("one\n"));
+    // Nothing to lose: the same text, an empty file, a new one.
+    let (told, kept) = replaced(&dir, "a.txt", "two\n");
+    assert!(told.ends_with("is unchanged."), "{told}");
+    assert_eq!(kept, None);
+    for name in ["empty.txt", "new.txt"] {
+        assert_eq!(replaced(&dir, name, "text").1, None, "{name}");
+        assert_eq!(fs::read_to_string(at(&dir, name)).expect("read"), "text");
+    }
+}
+
+#[test]
+fn a_write_whose_previous_version_is_not_kept_leaves_the_file_as_it_was() {
+    let dir = folder_with(&[("a.txt", "one\n")]);
+    let path = at(&dir, "a.txt");
+    let refused = write_keeping(&path, "two\n", |target| {
+        bin::outcome(target, Err(std::io::Error::other("no bin here")))
+    });
+    assert!(
+        matches!(refused, Err(FilesError::NoBin { .. })),
+        "{refused:?}"
+    );
+    assert_eq!(fs::read_to_string(&path).expect("read"), "one\n");
+
+    // A bin that is turned off may delete for good.
+    let refused = write_keeping(&path, "two\n", |target| {
+        fs::remove_file(target).expect("deleted");
+        Ok(Recycled::Unseen)
+    });
+    assert!(
+        matches!(refused, Err(FilesError::NotKept { .. })),
+        "{refused:?}"
+    );
+    assert_eq!(fs::read_to_string(&path).expect("read"), "one\n");
+    assert_eq!(names(&dir), ["a.txt"]);
+}
+
+#[test]
+fn a_file_put_there_meanwhile_is_never_replaced() {
+    let dir = folder_with(&[("a.txt", "one\n")]);
+    let bin = tempfile::tempdir().expect("a bin");
+    let path = at(&dir, "a.txt");
+    let recycle = into(&bin);
+    let refused = write_keeping(&path, "two\n", |target| {
+        let recycled = recycle(target);
+        fs::write(target, "another program's").expect("written");
+        recycled
+    });
+    assert!(
+        matches!(refused, Err(FilesError::LeftInBin { .. })),
+        "{refused:?}"
+    );
+    assert_eq!(
+        fs::read_to_string(&path).expect("read"),
+        "another program's"
+    );
+    assert_eq!(
+        fs::read_to_string(bin.path().join("$R0")).expect("read"),
+        "one\n"
+    );
+}
+
 #[test]
 fn a_write_returns_what_it_changed() {
     let dir = folder_with(&[("a.txt", "one\n")]);
-    let diff = write(&at(&dir, "a.txt"), "two\n").expect("written");
+    let (diff, _) = replaced(&dir, "a.txt", "two\n");
     assert!(diff.contains("-one\n+two\n"), "{diff}");
     assert_eq!(
         fs::read_to_string(at(&dir, "a.txt")).expect("read"),
@@ -60,8 +144,10 @@ fn a_write_never_drops_most_of_a_long_file() {
     assert_eq!(fs::read_to_string(&file).expect("read"), long);
 
     // Half of it stays, and a short file is rewritten as the user wants.
-    write(path, &"une ligne\n".repeat(200)).expect("half kept");
-    write(path, "vide").expect("a short file");
+    let bin = tempfile::tempdir().expect("a bin");
+    for content in ["une ligne\n".repeat(200), "vide".to_owned()] {
+        write_keeping(path, &content, into(&bin)).expect("half kept, then a short file");
+    }
 }
 
 #[test]
@@ -75,7 +161,7 @@ fn a_write_over_the_limit_is_refused_and_the_file_is_kept() {
     assert_eq!(fs::read(at(&dir, "a.txt")).expect("read"), b"one\n");
     // At the limit it is written.
     let exact = "a".repeat(usize::try_from(TEXT_MAX_BYTES).expect("small"));
-    write(&at(&dir, "a.txt"), &exact).expect("written");
+    replaced(&dir, "a.txt", &exact);
     assert_eq!(
         fs::read(at(&dir, "a.txt")).expect("read").len(),
         exact.len()
@@ -232,6 +318,19 @@ fn a_filled_folder_goes_to_the_recycle_bin_whole_and_comes_back() {
         fs::read_to_string(folder.join("sub").join("a.txt")).expect("read"),
         "A"
     );
+}
+
+#[test]
+fn a_file_goes_to_the_systems_bin_and_comes_back() {
+    let dir = folder_with(&[("jarvis-test.txt", "one\n")]);
+    let file = dir.path().join("jarvis-test.txt");
+    let recycled = bin::recycle(&file).expect("recycled");
+    let Recycled::InBin(binned) = recycled else {
+        panic!("{recycled:?}");
+    };
+    assert!(!file.exists());
+    restore(&binned, &file);
+    assert_eq!(fs::read_to_string(&file).expect("read"), "one\n");
 }
 
 #[test]

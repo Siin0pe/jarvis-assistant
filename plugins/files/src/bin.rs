@@ -13,7 +13,7 @@ use dua_trash::trash;
 
 use crate::error::FilesError;
 
-/// Where a folder is once the system was asked to recycle it.
+/// Where a folder or a file is once the system was asked to recycle it.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Recycled {
     /// In the bin, at this path, seen there.
@@ -22,7 +22,7 @@ pub(crate) enum Recycled {
     Unseen,
 }
 
-/// Moves the folder `target` to the recycle bin; where it is then.
+/// Moves `target`, a folder or a file, to the recycle bin; where it is then.
 ///
 /// # Errors
 ///
@@ -43,7 +43,7 @@ pub(crate) fn outcome(target: &Path, answer: io::Result<PathBuf>) -> Result<Recy
             path: target.to_owned(),
             source: answer
                 .err()
-                .unwrap_or_else(|| io::Error::other("the folder did not move")),
+                .unwrap_or_else(|| io::Error::other("it did not move")),
         }),
         Ok(_) | Err(_) => Ok(Recycled::Unseen),
     }

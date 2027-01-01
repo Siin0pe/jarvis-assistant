@@ -1,8 +1,9 @@
 //! What changes: write, rename in a batch, move, delete. Nothing but `write`
-//! replaces a file, and `write` returns what it changed.
+//! replaces a file: it returns what it changed, and the previous version goes
+//! to the recycle bin.
 
 use std::collections::HashSet;
-use std::fs;
+use std::fs::{self, Permissions};
 use std::io::Write as _;
 use std::path::Path;
 
@@ -10,6 +11,7 @@ use renamore::rename_exclusive;
 use serde::Deserialize;
 use serde_json::json;
 use similar::TextDiff;
+use tempfile::NamedTempFile;
 
 use crate::bin::{self, Recycled};
 use crate::error::FilesError;
@@ -41,15 +43,26 @@ pub struct Rename {
 const LONG_BYTES: usize = 2_000;
 
 /// Writes `content` to the file and returns the unified diff of the change.
-/// A file that is not small UTF-8 text is left alone: its change could not
+/// The previous version goes to the recycle bin, under its own name: a text
+/// replaced can always be found again. A file that is not small UTF-8 text is left alone: its change could not
 /// be shown, nor undone. So is a long one that would lose more than half of
 /// its text: a model given a part of a file, or a few sentences of it, writes
 /// that part back as the whole (ADR-0236).
 ///
 /// # Errors
 ///
-/// The path or the content is refused, or the system fails.
+/// The path or the content is refused, the recycle bin does not keep the
+/// previous version (the file is then left as it was), or the system fails.
 pub fn write(path: &str, content: &str) -> Result<String, FilesError> {
+    write_keeping(path, content, bin::recycle)
+}
+
+/// [`write`], the previous version given to `recycle`.
+fn write_keeping(
+    path: &str,
+    content: &str,
+    recycle: impl FnOnce(&Path) -> Result<Recycled, FilesError>,
+) -> Result<String, FilesError> {
     let target = absolute(path)?;
     if content.len() as u64 > TEXT_MAX_BYTES {
         return Err(FilesError::TooLarge {
@@ -69,35 +82,75 @@ pub fn write(path: &str, content: &str) -> Result<String, FilesError> {
     if long.is_some_and(|long| long > LONG_BYTES && content.len() < long / 2) {
         return Err(FilesError::LosesText(target.to_owned()));
     }
+    let label = target.to_string_lossy();
+    let (before, mode) = old.unzip();
+    if before.as_deref() == Some(content) {
+        return Ok(format!("{label} is unchanged."));
+    }
+    let file = ready(target, content, mode.as_ref())?;
+    match before.as_deref() {
+        None => put(file, target)?,
+        // No text to lose.
+        Some("") => {
+            file.persist(target)
+                .map_err(|err| FilesError::io(target)(err.error))?;
+        }
+        Some(before) => match recycle(target)? {
+            Recycled::InBin(binned) => put(file, target).map_err(|refused| {
+                // Back in its place, unless something else took it: it is
+                // then still in the bin.
+                match rename_exclusive(&binned, target) {
+                    Ok(()) => refused,
+                    Err(_taken) => FilesError::LeftInBin {
+                        path: target.to_owned(),
+                        source: Box::new(refused),
+                    },
+                }
+            })?,
+            Recycled::Unseen => {
+                put(ready(target, before, mode.as_ref())?, target)?;
+                return Err(FilesError::NotKept {
+                    path: target.to_owned(),
+                    reason: "it was not seen there".to_owned(),
+                });
+            }
+        },
+    }
+    Ok(
+        TextDiff::from_lines(before.as_deref().unwrap_or_default(), content)
+            .unified_diff()
+            .header(&label, &label)
+            .to_string(),
+    )
+}
+
+/// A temporary file beside `target` that holds `content`, synced, with the
+/// rights `mode`: renamed into place, it is never half written.
+fn ready(
+    target: &Path,
+    content: &str,
+    mode: Option<&Permissions>,
+) -> Result<NamedTempFile, FilesError> {
     let Some(folder) = target.parent() else {
         return Err(FilesError::NotAFile(target.to_owned()));
     };
-    // A temporary file, synced, then renamed: never a half-written file.
     let mut file = system::temporary(folder).map_err(FilesError::io(folder))?;
     file.write_all(content.as_bytes())
         .map_err(FilesError::io(target))?;
-    if let Some((_, mode)) = &old {
+    if let Some(mode) = mode {
         file.as_file()
             .set_permissions(mode.clone())
             .map_err(FilesError::io(target))?;
     }
     file.as_file().sync_all().map_err(FilesError::io(target))?;
-    let persisted = if old.is_some() {
-        file.persist(target)
-    } else {
-        file.persist_noclobber(target)
-    };
-    persisted.map_err(|err| FilesError::io(target)(err.error))?;
-    let before = old.as_ref().map_or("", |(text, _)| text.as_str());
-    let label = target.to_string_lossy();
-    let diff = TextDiff::from_lines(before, content)
-        .unified_diff()
-        .header(&label, &label)
-        .to_string();
-    if diff.is_empty() {
-        return Ok(format!("{label} is unchanged."));
-    }
-    Ok(diff)
+    Ok(file)
+}
+
+/// Gives `file` the name `target`, where nothing is.
+fn put(file: NamedTempFile, target: &Path) -> Result<(), FilesError> {
+    file.persist_noclobber(target)
+        .map(drop)
+        .map_err(|err| FilesError::io(target)(err.error))
 }
 
 /// Renames files of one folder. The whole batch is checked first; no file is

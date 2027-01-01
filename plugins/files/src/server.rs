@@ -196,7 +196,8 @@ fn tools() -> Vec<Tool> {
                     json!({ "path": path() }),
                 ),
                 FilesTool::Write => (
-                    "Write a UTF-8 text file, replacing it whole. Returns the diff.",
+                    "Write a UTF-8 text file, replacing it whole; the previous version goes to \
+                    the recycle bin. Returns the diff.",
                     json!({ "path": path(), "content": text() }),
                 ),
                 FilesTool::Rename => (
@@ -242,17 +243,28 @@ fn tools() -> Vec<Tool> {
 /// What a call did: its content, or why not, and the changes it made.
 type Done = (Result<Content, FilesError>, Vec<Change>);
 
-/// The changes a done rename made, one per file.
-fn renamed(folder: &str, renames: &[Rename]) -> Vec<Change> {
+/// The first `done` renames of a batch, one change per file.
+fn renamed(folder: &str, renames: &[Rename], done: usize) -> Vec<Change> {
     let folder = std::path::Path::new(folder);
     renames
         .iter()
+        .take(done)
         .map(|each| {
             let path = folder.join(&each.from).to_string_lossy().into_owned();
             let to = folder.join(&each.to).to_string_lossy().into_owned();
             Change::now(Action::Rename, path, Some(to))
         })
         .collect()
+}
+
+/// How many renames of a batch of `len` were done: a batch stopped part way
+/// has changed the files before.
+fn renames_done(batch: &Result<String, FilesError>, len: usize) -> usize {
+    match batch {
+        Ok(_) => len,
+        Err(FilesError::Partly { done, .. }) => *done,
+        Err(_) => 0,
+    }
 }
 
 /// The changes of a call, once it is done; none when it failed.
@@ -300,9 +312,13 @@ fn run(
         }
         FilesTool::Rename => {
             let args: RenameArgs = parse_json_object(arguments)?;
-            changed(rename(&args.folder, &args.renames), || {
-                renamed(&args.folder, &args.renames)
-            })
+            let batch = rename(&args.folder, &args.renames);
+            let changes = renamed(
+                &args.folder,
+                &args.renames,
+                renames_done(&batch, args.renames.len()),
+            );
+            (batch.map(Content::Text), changes)
         }
         FilesTool::Move => {
             let args: MoveArgs = parse_json_object(arguments)?;
@@ -389,7 +405,10 @@ mod descriptions;
 
 #[cfg(test)]
 mod tests {
-    use super::{Action, Change, FilesError, FilesServer, PATH, Value, changed, tools};
+    use super::{
+        Action, Change, FilesError, FilesServer, PATH, Rename, Value, changed, renamed,
+        renames_done, tools,
+    };
 
     #[test]
     fn a_change_that_failed_is_not_journaled() {
@@ -398,6 +417,35 @@ mod tests {
         });
         assert!(done.is_err());
         assert_eq!(changes, Vec::new());
+    }
+
+    #[test]
+    fn a_batch_stopped_part_way_journals_the_renames_done() {
+        let batch: Vec<Rename> = [("a", "x"), ("b", "y"), ("c", "z")]
+            .map(|(from, to)| Rename {
+                from: from.to_owned(),
+                to: to.to_owned(),
+            })
+            .into();
+        let stopped = Err(FilesError::Partly {
+            done: 2,
+            source: Box::new(FilesError::Empty("a name")),
+        });
+        for (outcome, expected) in [
+            (Ok(String::new()), 3),
+            (stopped, 2),
+            (Err(FilesError::Empty("the list of renames")), 0),
+        ] {
+            let changes = renamed("/home/u", &batch, renames_done(&outcome, batch.len()));
+            assert_eq!(changes.len(), expected, "{outcome:?}");
+            assert!(
+                changes
+                    .iter()
+                    .zip(&batch)
+                    .all(|(change, each)| change.path.ends_with(&each.from)),
+                "{changes:?}"
+            );
+        }
     }
 
     #[tokio::test]
