@@ -422,10 +422,16 @@ async fn a_slow_answer_is_never_cut() {
     let text = chunk(&json!({ "content": "Oui" }), None);
     let end = chunk(&json!({}), Some("stop"));
     let mut stream = paced_stream(
-        [progress.to_string(), progress.to_string(), text, end]
-            .into_iter()
-            .map(|payload| (wait, format!("data: {payload}\n\n")))
-            .collect(),
+        [
+            progress.to_string(),
+            progress.to_string(),
+            text,
+            end,
+            "[DONE]".to_owned(),
+        ]
+        .into_iter()
+        .map(|payload| (wait, format!("data: {payload}\n\n")))
+        .collect(),
     );
     assert_eq!(stream.next().await, Ok(Some(ChatEvent::Text("Oui".into()))));
     // The reader's own time between two events is not the server's silence.
