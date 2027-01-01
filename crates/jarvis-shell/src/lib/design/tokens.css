@@ -86,6 +86,8 @@
 [data-theme] {
   /* The opaque ground of a window, a line frame and a cut frame. */
   --panel-solid: linear-gradient(var(--color-scrim) 0 0), var(--color-bg);
+  /* The side navigation of the settings and the history. */
+  --color-nav: color-mix(in srgb, var(--color-bg) 65%, var(--color-surface));
   /* The veil behind a centred window. */
   --color-backdrop: color-mix(in srgb, var(--color-bg) 82%, transparent);
   /* Lines and rings: the accent at its strengths. */
@@ -295,11 +297,11 @@
   --size-hint: 260px;
   /* Small parts: chips, marks, radios and the progress bar with its sweep. */
   --size-chip: 260px;
-  --size-mark: 7px;
+  --size-mark: calc(6 * var(--p));
   --size-summary-mark: 6px;
   --size-radio: 18px;
   --size-radio-column: 22px;
-  --size-track: 6px;
+  --size-track: calc(4 * var(--p));
   --size-sweep: 30%;
   --size-sweep-end: 250%;
   --size-shine-end: 340%;

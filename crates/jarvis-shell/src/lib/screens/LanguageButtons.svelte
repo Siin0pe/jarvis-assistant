@@ -5,6 +5,7 @@
   import { LANGUAGES } from "../i18n";
   import type { Lang } from "../protocol/Lang";
   import { texts } from "../texts";
+  import Row from "../ui/Row.svelte";
   import Segmented from "../ui/Segmented.svelte";
 
   let {
@@ -18,23 +19,17 @@
     disabled?: boolean;
     onchoose: (language: Lang) => void;
   } = $props();
-
-  const id = $props.id();
 </script>
 
-<p class="title text-body weight-semibold" {id}>{texts.journey.voiceStep.language}</p>
-<Segmented
-  options={LANGUAGES.map((language) => ({ value: language, label: texts.languages.name(language) }))}
-  value={current}
-  {disabled}
-  {onchoose}
-  labelledby={id}
-  optionClass="language"
-/>
-
-<style>
-  .title {
-    margin: 0 0 var(--space-8);
-    color: var(--color-text);
-  }
-</style>
+<Row title={texts.journey.voiceStep.language}>
+  {#snippet actions(titleId)}
+    <Segmented
+      options={LANGUAGES.map((language) => ({ value: language, label: texts.languages.name(language) }))}
+      value={current}
+      {disabled}
+      {onchoose}
+      labelledby={titleId}
+      optionClass="language"
+    />
+  {/snippet}
+</Row>

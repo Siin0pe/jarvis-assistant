@@ -43,6 +43,7 @@
   import type { WakeSource } from "../protocol/WakeSource";
   import type { PickFile, PickFolder } from "../screens/pick";
   import type { VoiceInfo } from "../protocol/VoiceInfo";
+  import autostartAsk from "../protocol/fixtures/outcomes/autostart.ask.json";
   import shortcutsFixture from "../protocol/fixtures/outcomes/shortcut.list.json";
   import Journey from "../screens/Journey.svelte";
   import type { Since } from "../stores/hud";
@@ -310,6 +311,8 @@
 
   const send: Send = async (command) => {
     switch (command.type) {
+      case "autostart.get":
+        return autostartAsk as CommandOutcome;
       case "onboarding.get":
         return moved(journey);
       case "profile.list":

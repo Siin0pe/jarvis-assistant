@@ -2,8 +2,8 @@
   // The « Langue et voix » step (ADR-0072): the language of the voice
   // and of the answers (`settings.update`'s `language`), the voice of that
   // language among `models.lock`'s (`settings.update`'s `voices`), and
-  // « Écouter un essai » (`voice.test`). The choices are buttons, native and
-  // pressed with Enter, Space or a click: an arrow key never sends a change.
+  // « Écouter un essai » (`voice.test`). The language is a group of buttons
+  // and the voice a list, each on its row.
   // Only a voice the user can choose is shown, and the voice in use while
   // its model downloads; the test button then plays that voice's sample,
   // shipped in the HUD, instead of asking the core for a voice it cannot
@@ -20,7 +20,8 @@
   import { newest } from "../../settings/revision";
   import { type Sentence, texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
-  import ListItem from "../../ui/ListItem.svelte";
+  import Row from "../../ui/Row.svelte";
+  import Select from "../../ui/Select.svelte";
   import LanguageButtons from "../LanguageButtons.svelte";
   import Message from "../../ui/Message.svelte";
   import {
@@ -91,6 +92,26 @@
       .join("|"),
   );
 
+  /** The list's own value: the voice in use, or the one just picked. */
+  let picked = $derived(chosen?.id);
+  const options = $derived(
+    rows.map((voice) => ({
+      value: voice.id,
+      label: voice.installed ? voice.name : `${voice.name} · ${texts.journey.voiceStep.downloading}`,
+      disabled: !mayChoose(voice),
+    })),
+  );
+  /** What stands for the list while there is none to show. */
+  const voicesStatus = $derived(
+    voices === "loading"
+      ? texts.journey.voiceStep.loading
+      : voices === "failed"
+        ? texts.journey.voiceStep.failed
+        : rows.length === 0
+          ? texts.journey.voiceStep.noVoice
+          : "",
+  );
+
   /**
    * Reads the voices. A list already on screen stays while it is read again,
    * and stays if the second read fails: the rows (and the focus on one) do
@@ -153,6 +174,16 @@
   }
 
   /**
+   * Puts the list back on the voice the core holds, after a pick it did not
+   * take. The element is written too: set back before it was drawn, `picked`
+   * alone would not have changed and the list would keep the pick.
+   */
+  function putBack(list: HTMLSelectElement): void {
+    picked = chosen?.id;
+    list.value = chosen?.id ?? "";
+  }
+
+  /**
    * Says a sentence with the voice chosen for the language (`voice.test`).
    * A voice whose model is not downloaded is never asked of the core: it
    * plays its sample instead, and the button says it is not downloaded when
@@ -198,51 +229,41 @@
   });
 </script>
 
+{#snippet voiceList(id: string, helpId: string | undefined)}
+  <Select
+    {id}
+    aria-describedby={helpId}
+    {options}
+    bind:value={picked}
+    aria-disabled={putting || undefined}
+    onchange={(event) => {
+      const list = event.currentTarget;
+      if (putting) putBack(list);
+      else void chooseVoice(list.value).then(() => putBack(list));
+    }}
+  />
+{/snippet}
+
 {#if current !== null}
   <div class="step">
-    <div class="group">
-      <LanguageButtons
-        current={current.language}
-        disabled={putting}
-        onchoose={(language) => void chooseLanguage(language)}
-      />
-    </div>
+    <LanguageButtons
+      current={current.language}
+      disabled={putting}
+      onchoose={(language) => void chooseLanguage(language)}
+    />
 
-    <fieldset class="group">
-      <legend class="text-body weight-semibold">{texts.journey.voiceStep.voice}</legend>
-      <div class="voices-status" role="status">
-        {#if voices === "loading"}
-          <p class="note text-caption">{texts.journey.voiceStep.loading}</p>
-        {:else if voices === "failed"}
-          <p class="note text-caption">{texts.journey.voiceStep.failed}</p>
-        {/if}
-      </div>
-      {#if voices === "failed"}
+    <Row
+      title={texts.journey.voiceStep.voice}
+      status={voicesStatus}
+      control={rows.length === 0 ? undefined : voiceList}
+    />
+    {#if voices === "failed"}
+      <div>
         <Button size="compact" onclick={() => void loadVoices()}>
           {texts.journey.voiceStep.retry}
         </Button>
-      {:else if listed !== null && rows.length === 0}
-        <p class="note text-caption">{texts.journey.voiceStep.noVoice}</p>
-      {:else if listed !== null}
-        <div class="voices">
-          {#each rows as voice (voice.id)}
-            <ListItem
-              class="voice"
-              aria-pressed={chosen?.id === voice.id}
-              aria-disabled={putting || !mayChoose(voice)}
-              disabled={!mayChoose(voice)}
-              onclick={() => void chooseVoice(voice.id)}
-            >
-              <span class="mark" aria-hidden="true"></span>
-              <span class="name">{voice.name}</span>
-              {#if !voice.installed}
-                <span class="state text-caption">{texts.journey.voiceStep.downloading}</span>
-              {/if}
-            </ListItem>
-          {/each}
-        </div>
-      {/if}
-    </fieldset>
+      </div>
+    {/if}
 
     <div class="listen">
       <Button aria-disabled={!canTest} onclick={() => void listen()}>
@@ -267,64 +288,9 @@
 {/if}
 
 <style>
-  /* The groups sit under the frame's title and lead, on the same plane: a
-     legend and a list of rows, no card. Four text sizes in all: the frame's
-     title and lead, the names and legends, the rows' state, its hint. */
   .step {
-    max-width: var(--width-prose);
-    margin-top: var(--space-32);
-  }
-
-  .group {
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-
-  .group + .group {
-    margin-top: var(--space-24);
-  }
-
-  legend {
-    padding: 0;
-    margin-bottom: var(--space-8);
-    color: var(--color-text);
-  }
-
-  .voices {
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .voices :global(.voice) {
+    display: grid;
     gap: var(--space-12);
-    min-height: var(--target-min);
-    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  /* The chosen voice, in the rail's language: a filled accent dot. */
-  .mark {
-    flex: none;
-    width: var(--size-mark);
-    height: var(--size-mark);
-    box-sizing: border-box;
-    border: var(--stroke-hairline) solid var(--color-line-strong);
-    border-radius: 50%;
-  }
-
-  .voices :global(.voice[aria-pressed="true"] .mark) {
-    border-color: var(--color-accent);
-    background: var(--color-accent);
-  }
-
-  .name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .state {
-    margin-left: auto;
-    color: var(--color-text-muted);
   }
 
   .listen {
@@ -332,26 +298,25 @@
     align-items: center;
     flex-wrap: wrap;
     gap: var(--space-16);
-    margin-top: var(--space-32);
   }
 
-  .hint,
-  .note {
-    margin: var(--space-12) 0 0;
+  .hint {
+    flex: 1 1 var(--size-hint);
+    margin: 0;
     color: var(--color-text-muted);
   }
 
-  .listen .hint {
-    flex: 1 1 var(--size-hint);
+  .note {
     margin: 0;
+    color: var(--color-text-muted);
   }
 
-  .live {
-    max-width: var(--width-prose);
+  /* Mounted to be read out, and no line of the column while it says nothing. */
+  .live:empty {
+    position: absolute;
   }
 
   :global(.voice-problem) {
-    max-width: var(--width-prose);
-    margin: var(--space-12) 0 0;
+    margin: 0;
   }
 </style>

@@ -217,7 +217,7 @@ describe("MainWindow outside the demo", () => {
     flushSync();
     await new Promise((resolve) => setTimeout(resolve, 0));
     flushSync();
-    expect(find(root, "#journey-microphone")).not.toBeNull();
+    expect(find(root, 'select[name="journey-microphone"]')).not.toBeNull();
 
     store.receive({ seq: 2, tsMs: 1, turnId: null, event: { type: "voice.level", input: 37, output: 0 } });
     flushSync();

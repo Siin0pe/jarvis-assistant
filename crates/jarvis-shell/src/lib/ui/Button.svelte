@@ -10,8 +10,7 @@
   // (outlined in the error color), with chamfered corners; quiet is a word in
   // the accent, with no outline. It holds no state:
   // it shows what it is given and calls `onclick`. Its face is the condensed
-  // one; a frame that sets `--button-font` and `--button-tracking` gives every
-  // button inside it another.
+  // one.
   import type { Snippet } from "svelte";
   import type { HTMLButtonAttributes } from "svelte/elements";
 
@@ -67,8 +66,8 @@
     border: 0;
     background: transparent;
     color: var(--color-text);
-    font-family: var(--button-font, var(--font-condensed));
-    letter-spacing: var(--button-tracking, var(--tracking-button));
+    font-family: var(--font-condensed);
+    letter-spacing: var(--tracking-button);
     white-space: nowrap;
     cursor: pointer;
   }

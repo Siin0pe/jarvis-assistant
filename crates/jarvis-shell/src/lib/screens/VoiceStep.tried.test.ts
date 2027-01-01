@@ -76,11 +76,13 @@ async function mounted() {
       await settled();
     },
     chooseVoice: async (name: string) => {
-      const row = [...target.querySelectorAll<HTMLButtonElement>(".voice")].find(
+      const option = [...target.querySelectorAll<HTMLOptionElement>(".step option")].find(
         (one) => one.textContent?.trim() === name,
       );
-      if (!row) throw new Error(`no voice ${name}`);
-      row.click();
+      if (!option) throw new Error(`no voice ${name}`);
+      const list = find<HTMLSelectElement>(target, ".step select");
+      list.value = option.value;
+      list.dispatchEvent(new Event("change", { bubbles: true }));
       await settled();
     },
     refuseChanges: () => {

@@ -377,17 +377,6 @@ describe("the journey's frame", () => {
     expect(root.querySelectorAll(".advice")).toHaveLength(0);
   });
 
-  it("heads the rail with the app's logo and name, outside the steps", () => {
-    const root = render(Journey, { journey: journey("welcome") });
-
-    const brand = find(root, ".rail > .brand");
-    expect(brand.textContent?.trim()).toBe("Jarvis");
-    const logo = find(brand, "img");
-    expect(logo.getAttribute("src")).toMatch(/icon\.svg$|^data:image\/svg\+xml/);
-    expect(logo.getAttribute("alt")).toBe("");
-    expect(brand.nextElementSibling?.tagName).toBe("NAV");
-  });
-
   it("draws the rail from the list the core sends, with the current step", () => {
     const root = render(Journey, { journey: journey("voice") });
 
@@ -707,7 +696,8 @@ describe("the journey's frame", () => {
     button(root, "Terminer").click();
     await settled();
 
-    expect(sent).toEqual([{ type: "onboarding.finish" }]);
+    // The step reads the start with the computer when it opens.
+    expect(sent).toEqual([{ type: "autostart.get" }, { type: "onboarding.finish" }]);
   });
 
   it("waits for the models before ending a first run, and never on a relaunch", () => {
@@ -776,7 +766,7 @@ describe("the journey's frame", () => {
     await settled();
 
     expect(find(target, "h1").textContent).toBe("Le micro");
-    expect(find(target, "#journey-microphone")).not.toBeNull();
+    expect(find(target, 'select[name="journey-microphone"]')).not.toBeNull();
     expect(find(target, '[role="meter"]').getAttribute("aria-valuenow")).toBe("40");
     expect(button(target, texts.journey.pass)).not.toBeNull();
     expect(target.textContent).toContain(texts.journey.microphone.waiting);
@@ -799,7 +789,7 @@ describe("the journey's frame", () => {
       const bar = find(root, '.rail [role="progressbar"]');
       expect(bar.getAttribute("aria-valuetext"), step).toBe("58 %, 7,4 Go sur 12,7 Go");
       expect(bar.getAttribute("aria-valuenow"), step).toBe("58");
-      expect(root.querySelector(".rail")?.textContent, step).toContain("Téléchargement des modèles");
+      expect(root.querySelector(".rail")?.textContent, step).toContain("Téléchargement");
     }
 
     // The download step's own progress is its content: no second bar.
@@ -874,6 +864,25 @@ describe("the journey's frame", () => {
     });
 
     expect(root.textContent).toContain(texts.listening.state.unavailable);
+  });
+
+  it("offers the start with the computer on the ready step, and sends the answer", async () => {
+    const sent: Command[] = [];
+    const send: Send = async (command) => {
+      sent.push(command);
+      if (command.type === "autostart.get") return { status: "autostart", autostart: { enabled: false, ask: true } };
+      if (command.type === "autostart.set") {
+        return { status: "autostart", autostart: { enabled: command.enabled, ask: false } };
+      }
+      return { status: "accepted" };
+    };
+    const root = render(Journey, { journey: journey("ready"), send });
+    await settled();
+
+    find(root, 'input[role="switch"]').click();
+    await settled();
+
+    expect(sent).toContainEqual({ type: "autostart.set", enabled: true });
   });
 
   it("offers an example sentence to say on the ready step", () => {

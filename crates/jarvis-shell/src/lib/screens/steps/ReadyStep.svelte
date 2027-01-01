@@ -1,14 +1,17 @@
 <script lang="ts">
   // The journey's last step (ADR-0072): the user's own shortcuts, as
-  // the core reports them (`shortcuts.state`, never a key written here), a
-  // sentence to try, and — when the microphone step was passed without a
-  // « Jarvis » — the word that the wake word was not tried. The step has no
-  // button of its own: the frame's « Terminer » ends the journey through
+  // the core reports them (`shortcuts.state`, never a key written here), the
+  // start with the computer (the settings' switch, ADR-0050), a sentence to
+  // try, and — when the microphone step was passed without a
+  // « Jarvis » — the word that the wake word was not tried. The step ends
+  // nothing of its own: the frame's « Terminer » ends the journey through
   // `onboarding.finish`, and the core then opens the HUD (ADR-0072 point 6).
+  import type { Send } from "../../bridge/send";
   import { keyLabels } from "../../keys";
   import { currentKeySystem } from "../../platform";
   import type { ShortcutAction } from "../../protocol/ShortcutAction";
   import type { ShortcutStatus } from "../../protocol/ShortcutStatus";
+  import AutostartRow from "../../settings/AutostartRow.svelte";
   import { texts } from "../../texts";
   import Kbd from "../../ui/Kbd.svelte";
   import Row from "../../ui/Row.svelte";
@@ -16,10 +19,13 @@
 
   let {
     shortcuts = null,
+    send,
     wakeSkipped = false,
   }: {
     /** Each shortcut and its keys (`shortcuts.state`); `null` until read. */
     shortcuts?: ShortcutStatus[] | null;
+    /** Sends the start with the computer's commands. */
+    send: Send;
     /** The microphone step was passed without one « Jarvis » (ADR-0072 point 2). */
     wakeSkipped?: boolean;
   } = $props();
@@ -40,7 +46,7 @@
 </script>
 
 <div class="step">
-  <h2 class="label text-body weight-semibold">{texts.journey.ready.shortcuts}</h2>
+  <h2 class="visually-hidden">{texts.journey.ready.shortcuts}</h2>
   {#if shortcuts === null}
     <p class="note text-caption" role="status">{texts.journey.ready.loading}</p>
   {:else if rows.length === 0}
@@ -61,7 +67,7 @@
                 >{texts.listening.keys(row.labels.join(" + "))}</span
               >
               <span class="kbds" aria-hidden="true"
-                >{#each row.labels as label, index (index)}{#if index > 0}<span class="plus text-caption">+</span>{/if}<Kbd
+                >{#each row.labels as label, index (index)}<Kbd
                     >{label}</Kbd
                   >{/each}</span
               >
@@ -72,10 +78,9 @@
     </ul>
   {/if}
 
-  <div class="example">
-    <p class="note text-caption">{texts.journey.ready.exampleLabel}</p>
-    <p class="sentence text-body">{texts.quoted(texts.journey.ready.example)}</p>
-  </div>
+  <AutostartRow {send} />
+
+  <p class="example text-body">{texts.journey.ready.exampleLabel} {texts.quoted(texts.journey.ready.example)}</p>
 
   {#if wakeSkipped}
     <p class="note text-caption">{texts.journey.ready.notTested}</p>
@@ -83,24 +88,19 @@
 </div>
 
 <style>
-  /* One column inside the frame's plane: the shortcuts, the sentence, the
-     word about the wake word. No card, the frame's own four text widths. */
   .step {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    max-width: var(--width-prose);
-    margin-top: var(--space-32);
+    display: grid;
+    gap: var(--space-12);
   }
 
-  .label {
+  h2 {
     margin: 0;
-    color: var(--color-text);
   }
 
   .shortcuts {
-    width: 100%;
-    margin: var(--space-8) 0 0;
+    display: grid;
+    gap: var(--space-12);
+    margin: 0;
     padding: 0;
     list-style: none;
   }
@@ -112,26 +112,10 @@
     flex-wrap: wrap;
   }
 
-  .plus {
-    color: var(--color-text-muted);
-  }
-
-  .example {
-    margin-top: var(--space-24);
-  }
-
-  .sentence {
-    margin: var(--space-4) 0 0;
-    color: var(--color-text);
-  }
-
+  .example,
   .note {
-    margin: var(--space-12) 0 0;
-    color: var(--color-text-muted);
-  }
-
-  .example .note {
     margin: 0;
+    color: var(--color-text-muted);
   }
 
   :global(.shortcut-state) {

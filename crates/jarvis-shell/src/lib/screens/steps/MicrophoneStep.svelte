@@ -31,6 +31,7 @@
   import { type Sentence, texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import ProgressBar from "../../ui/ProgressBar.svelte";
+  import Row from "../../ui/Row.svelte";
   import Select from "../../ui/Select.svelte";
   import Message from "../../ui/Message.svelte";
   import { chosenMicrophone, hearsName, isNewWakeWord, levelPercent, WAKE_WAIT_MS } from "../microphone";
@@ -216,16 +217,18 @@
     <p class="note text-caption" role="status">{texts.journey.microphone.loading}</p>
   {:else}
     <div class="field">
-      <label class="label text-body" for="journey-microphone">{texts.journey.microphone.choose}</label>
-      <div class="choice">
-        <Select
-          id="journey-microphone"
-          options={microphones}
-          value={shownDevice}
-          disabled={settings === null || listed === null || listed.length === 0}
-          onchange={(event) => void change(valueOf(event))}
-        />
-      </div>
+      <Row title={texts.journey.microphone.choose}>
+        {#snippet control(id)}
+          <Select
+            {id}
+            name="journey-microphone"
+            options={microphones}
+            value={shownDevice}
+            disabled={settings === null || listed === null || listed.length === 0}
+            onchange={(event) => void change(valueOf(event))}
+          />
+        {/snippet}
+      </Row>
       <ProcessedMicrophone devices={listed} chosen={settings?.inputDevice ?? null} choose={(id) => void change(id)} />
     </div>
 
@@ -239,9 +242,7 @@
     {#if hasMicrophone}
       <div class="field">
         <p class="label text-body">{texts.journey.microphone.level}</p>
-        <div class="level">
-          <ProgressBar meter value={percent / 100} label={texts.journey.microphone.level} {still} />
-        </div>
+        <ProgressBar meter value={percent / 100} label={texts.journey.microphone.level} {still} />
       </div>
     {/if}
 
@@ -274,27 +275,17 @@
 </div>
 
 <style>
-  /* One column inside the frame's plane: the label and the list, the level's
-     bar, the wake's line. No card, no decoration, the frame's four widths. */
   .step {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    width: 100%;
-    max-width: var(--width-prose);
-    margin-top: var(--space-32);
+    gap: var(--space-12);
   }
 
-  /* Each setting: its label above, at the column's width. */
   .field {
     display: flex;
     flex-direction: column;
+    gap: var(--space-12);
     width: 100%;
-  }
-
-  .field + .field,
-  .retry + .field {
-    margin-top: var(--space-24);
   }
 
   /* Focused by the code only, after a button of the step went away. */
@@ -304,38 +295,23 @@
 
   .label {
     margin: 0;
-    color: var(--color-text);
+    color: var(--color-text-muted);
   }
 
-  .choice {
-    display: flex;
-    flex-direction: column;
-    margin-top: var(--space-8);
+  .wake,
+  .note {
+    margin: 0;
   }
 
-  .level {
-    margin-top: var(--space-8);
-  }
-
-  .wake {
-    margin: var(--space-24) 0 0;
-    color: var(--color-text-soft);
+  .note {
+    color: var(--color-text-muted);
   }
 
   .wake.heard {
     color: var(--color-success);
   }
 
-  .note {
-    margin: var(--space-12) 0 0;
-    color: var(--color-text-muted);
-  }
-
   :global(.microphone-problem) {
-    margin: var(--space-12) 0 0;
-  }
-
-  .retry {
-    margin-top: var(--space-12);
+    margin: 0;
   }
 </style>

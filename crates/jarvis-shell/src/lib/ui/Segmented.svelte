@@ -66,8 +66,8 @@
     border: 0;
     background: transparent;
     color: var(--color-text);
-    font-family: var(--button-font, var(--font-condensed));
-    letter-spacing: var(--button-tracking, var(--tracking-button));
+    font-family: var(--font-condensed);
+    letter-spacing: var(--tracking-button);
     white-space: nowrap;
     cursor: pointer;
   }

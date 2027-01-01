@@ -111,6 +111,26 @@ function pressed(root: HTMLElement, selector: string): string[] {
   );
 }
 
+function list(root: HTMLElement): HTMLSelectElement {
+  return find<HTMLSelectElement>(root, ".step select");
+}
+
+/** The voices the list offers, as it names them. */
+function offered(root: HTMLElement): (string | undefined)[] {
+  return [...root.querySelectorAll(".step option")].map((one) => one.textContent?.trim());
+}
+
+/** The voice the list holds. */
+function held(root: HTMLElement): string | undefined {
+  return list(root).selectedOptions[0]?.textContent?.trim();
+}
+
+/** Picks a voice in the list, as the user does. */
+function pick(root: HTMLElement, id: string): void {
+  list(root).value = id;
+  list(root).dispatchEvent(new Event("change", { bubbles: true }));
+}
+
 function named<T extends Element>(root: HTMLElement, selector: string, name: string): T {
   const found = [...root.querySelectorAll<T>(selector)].find(
     (one) => one.querySelector(".name")?.textContent?.trim() === name || one.textContent?.trim() === name,
@@ -126,9 +146,8 @@ describe("the language and voice step", () => {
     await settled();
 
     expect(pressed(root, ".language")).toEqual(["Français"]);
-    const rows = [...root.querySelectorAll(".voice")].map((one) => one.textContent?.trim());
-    expect(rows).toEqual(["Estelle", "Claire"]);
-    expect(pressed(root, ".voice")).toEqual(["Estelle"]);
+    expect(offered(root)).toEqual(["Estelle", "Claire"]);
+    expect(held(root)).toBe("Estelle");
   });
 
   it("writes the language alone when another is chosen", async () => {
@@ -147,9 +166,7 @@ describe("the language and voice step", () => {
     expect(current().language).toBe("en");
     expect(pressed(root, ".language")).toEqual(["Anglais"]);
     // The list follows the language: only its voice, the default one.
-    expect([...root.querySelectorAll(".voice")].map((one) => one.textContent?.trim())).toEqual([
-      "Azelma",
-    ]);
+    expect(offered(root)).toEqual(["Azelma"]);
   });
 
   it("writes the voice of the language alone, at the revision the core holds", async () => {
@@ -157,9 +174,9 @@ describe("the language and voice step", () => {
     const root = render(VoiceStep, { settings: SETTINGS, send });
     await settled();
 
-    named<HTMLButtonElement>(root, ".voice", "Claire").click();
+    pick(root, "claire");
     await settled();
-    named<HTMLButtonElement>(root, ".voice", "Estelle").click();
+    pick(root, "estelle");
     await settled();
 
     const updates = sent.filter((command) => command.type === "settings.update");
@@ -171,7 +188,7 @@ describe("the language and voice step", () => {
       },
     ]);
     expect(current().voices).toEqual({ fr: "estelle" });
-    expect(pressed(root, ".voice")).toEqual(["Estelle"]);
+    expect(held(root)).toBe("Estelle");
   });
 
   it("shows no voice the user cannot choose, only the one in use while it downloads", async () => {
@@ -179,16 +196,16 @@ describe("the language and voice step", () => {
     const root = render(VoiceStep, { settings: SETTINGS, send });
     await settled();
 
-    const rows = [...root.querySelectorAll<HTMLButtonElement>(".voice")];
-    expect(rows.map((one) => one.disabled)).toEqual([false, false]);
+    const options = [...root.querySelectorAll<HTMLOptionElement>(".step option")];
+    expect(options.map((one) => one.disabled)).toEqual([false, false]);
     expect(root.textContent).not.toContain("Louise");
 
     const downloading = VOICES.map((voice) => (voice.id === "estelle" ? { ...voice, installed: false } : voice));
     const second = render(VoiceStep, { settings: SETTINGS, send: core(downloading).send });
     await settled();
-    const shown = [...second.querySelectorAll<HTMLButtonElement>(".voice")];
+    const shown = [...second.querySelectorAll<HTMLOptionElement>(".step option")];
     expect(shown.map((one) => [one.textContent?.trim(), one.disabled])).toEqual([
-      [`Estelle ${texts.journey.voiceStep.downloading}`, true],
+      [`Estelle · ${texts.journey.voiceStep.downloading}`, true],
       ["Claire", false],
     ]);
   });
@@ -256,9 +273,8 @@ describe("the language and voice step", () => {
     const root = render(VoiceStep, { settings: unlisted, send });
     await settled();
 
-    const rows = [...root.querySelectorAll(".voice")].map((one) => one.textContent?.trim());
-    expect(rows).toEqual(["Estelle", "Claire"]);
-    expect(pressed(root, ".voice")).toEqual(["Estelle"]);
+    expect(offered(root)).toEqual(["Estelle", "Claire"]);
+    expect(held(root)).toBe("Estelle");
 
     find(root, ".listen button").click();
     await settled();
@@ -271,7 +287,7 @@ describe("the language and voice step", () => {
     const root = render(VoiceStep, { settings: SETTINGS, send });
     await settled();
 
-    expect(root.querySelectorAll(".voice")).toHaveLength(0);
+    expect(root.querySelector(".step select")).toBeNull();
     const said = [...root.querySelectorAll("p")].filter(
       (one) => one.textContent?.trim() === texts.journey.voiceStep.noVoice,
     );
@@ -370,7 +386,7 @@ describe("the language and voice step", () => {
     await settled();
 
     expect(target.textContent).toContain(texts.journey.voiceStep.downloading);
-    expect(named<HTMLButtonElement>(target, ".voice", "Estelle").disabled).toBe(true);
+    expect(find<HTMLOptionElement>(target, ".step option").disabled).toBe(true);
     expect(sent.filter((command) => command.type === "voice.list")).toHaveLength(1);
 
     installed = true;
@@ -380,8 +396,7 @@ describe("the language and voice step", () => {
     await settled();
 
     expect(sent.filter((command) => command.type === "voice.list")).toHaveLength(2);
-    const row = named<HTMLButtonElement>(target, ".voice", "Estelle");
-    expect(row.disabled).toBe(false);
+    expect(find<HTMLOptionElement>(target, ".step option").disabled).toBe(false);
     expect(target.textContent).not.toContain(texts.journey.voiceStep.downloading);
 
     find(target, ".listen button").click();
@@ -414,7 +429,7 @@ describe("the language and voice step", () => {
     });
     flushSync();
     await settled();
-    const row = named<HTMLButtonElement>(target, ".voice", "Estelle");
+    const row = list(target);
     row.focus();
 
     const shown = fixture as unknown as { showInstall: (next: ModelInstall) => void };
@@ -423,7 +438,7 @@ describe("the language and voice step", () => {
     await settled();
     // The second read is still open: the very same row stays, no « Lecture ».
     expect(reads).toBe(2);
-    expect(named<HTMLButtonElement>(target, ".voice", "Estelle")).toBe(row);
+    expect(list(target)).toBe(row);
     expect(target.textContent).not.toContain(texts.journey.voiceStep.loading);
 
     hold.release();
@@ -433,33 +448,69 @@ describe("the language and voice step", () => {
     await settled();
     // A third read that fails keeps the list already read.
     expect(reads).toBe(3);
-    expect(named<HTMLButtonElement>(target, ".voice", "Estelle")).toBe(row);
+    expect(list(target)).toBe(row);
     expect(target.textContent).not.toContain(texts.journey.voiceStep.failed);
     void unmount(fixture);
   });
 
   it("keeps the focus on a choice while it is sent, marking it aria-disabled", async () => {
-    for (const [selector, name] of [
-      [".language", "Anglais"],
-      [".voice", "Claire"],
-    ] as const) {
+    for (const choose of [
+      (root: HTMLElement) => {
+        const button = named<HTMLButtonElement>(root, ".language", "Anglais");
+        button.focus();
+        button.click();
+        return button;
+      },
+      (root: HTMLElement) => {
+        list(root).focus();
+        pick(root, "claire");
+        return list(root);
+      },
+    ]) {
       const { send, release } = holdingCore();
       const root = render(VoiceStep, { settings: SETTINGS, send });
       await settled();
 
-      const button = named<HTMLButtonElement>(root, selector, name);
-      button.focus();
-      button.click();
+      const control = choose(root);
       flushSync();
 
-      expect(document.activeElement, name).toBe(button);
-      expect(button.getAttribute("aria-disabled"), name).toBe("true");
-      expect(button.disabled, name).toBe(false);
+      expect(document.activeElement).toBe(control);
+      expect(control.getAttribute("aria-disabled")).toBe("true");
+      expect(control.disabled).toBe(false);
 
       release();
       await settled();
-      expect(button.getAttribute("aria-disabled"), name).toBe("false");
+      expect(control.getAttribute("aria-disabled")).not.toBe("true");
     }
+  });
+
+  it("puts the list back on the core's voice when the change is refused", async () => {
+    const { send } = core(VOICES, {
+      status: "rejected",
+      error: { code: "invalid_argument", reason: "voice is not downloaded" },
+    });
+    const root = render(VoiceStep, { settings: SETTINGS, send });
+    await settled();
+
+    pick(root, "claire");
+    await settled();
+
+    expect(held(root)).toBe("Estelle");
+  });
+
+  it("puts the list back on the core's voice when one is picked during a change", async () => {
+    const { send, release } = holdingCore();
+    const root = render(VoiceStep, { settings: SETTINGS, send });
+    await settled();
+
+    named<HTMLButtonElement>(root, ".language", "Anglais").click();
+    flushSync();
+    pick(root, "claire");
+    await settled();
+
+    expect(held(root)).toBe("Estelle");
+    release();
+    await settled();
   });
 
   it("says why the core refused the test listen", async () => {

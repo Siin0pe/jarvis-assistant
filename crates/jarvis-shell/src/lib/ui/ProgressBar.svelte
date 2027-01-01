@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A progress bar (the first launch's download): a 6 px track and its fill,
+  // A progress bar (the first launch's download): a 4 px track and its fill,
   // with the mockups' light sweep while it runs. `value` is a share from 0 to
   // 1; without one, the bar says the end is unknown. `valueText` says the
   // progress in words (« 8,1 Go sur 13,4 Go »). With `meter`, the bar shows a
