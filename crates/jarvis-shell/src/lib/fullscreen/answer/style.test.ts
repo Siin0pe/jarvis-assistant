@@ -47,7 +47,7 @@ describe("the answer's style", () => {
   // `lineChars` counts the lines on the box's width: a box narrower than the
   // reading width, beside a card, holds shorter lines.
   it("counts the answer's lines on the width it is given, the reading width at rest", () => {
-    expect(declarations(".answer-frame")["max-width"]).toBe("var(--width-prose)");
+    expect(declarations(".answer-frame.compact")["max-width"]).toBe("var(--width-prose)");
     expect(screen).toContain("perLine={lineChars(at.unit, at.talk.width)}");
     for (const [width, height] of [[1440, 900], [1920, 1080], [1280, 800], [960, 600]]) {
       const at = places({ ...REST, width, height });
@@ -73,6 +73,19 @@ describe("the answer's style", () => {
     expect(declarations(".answer").color).toBeUndefined();
     expect(declarations(".text-answer").color).toBeUndefined();
     expect(declarations(".request").color).toBe("var(--color-text-muted)");
-    expect(declarations(".partial")["font-style"]).toBe("italic");
+    expect(declarations(".request.live").color).toBe("var(--color-text-soft)");
+  });
+
+  it("writes how a turn ended on a line of its own", () => {
+    expect(declarations(".text-answer > :global(.ending:not(:empty))").display).toBe("block");
+  });
+
+  it("hides the suggestions under a long answer, which takes their room", () => {
+    expect(screen).toContain(".bottom:has(:global(.answer.compact)) > :global(.suggestions),");
+  });
+
+  it("bounds a long answer to the whole lines left under the core", () => {
+    expect(declarations(".answer.compact.bounded")["max-height"]).toBe("calc(var(--long-lines) * var(--line))");
+    expect(screen).toContain("under={height - at.talk.top - at.talk.bottom - (chooseModel ?");
   });
 });

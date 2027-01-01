@@ -42,6 +42,10 @@
   import FunctionWindow from "../function-window/FunctionWindow.svelte";
   import { GAP, inside, type Point, type Size } from "../function-window/place";
   import NoticeStack from "../notices/NoticeStack.svelte";
+  import { isRunning } from "../stores/hud";
+  import { sized } from "../design/scale";
+  import { texts } from "../texts";
+  import Button from "../ui/Button.svelte";
   import { readyVersion } from "../notices/update";
   import { currentKeySystem } from "../platform";
   import { keyHints, startsPushToTalk, togglesMinimalView } from "../fullscreen/keys";
@@ -237,6 +241,16 @@
       (mode === "rest" || mode === "paused") &&
       suggestions.length > 0,
   );
+  // A model given up: the way to another one, unless the turn says how it ended.
+  const chooseModel = $derived(
+    !minimal &&
+      hud?.model?.state === "down" &&
+      turn?.status !== "failed" &&
+      turn?.status !== "interrupted" &&
+      !isRunning(turn),
+  );
+  // That link and its gap take their room from a long answer.
+  let chooseHeight = $state(0);
   // What the view hides or drops may hold the focus.
   $effect(() => {
     void voiceMode;
@@ -343,6 +357,12 @@
     const kept = showSuggestions ? offered : [];
     const buttons = [...(root?.querySelectorAll(".suggestions button") ?? [])];
     if (buttons.indexOf(document.activeElement as Element) >= kept.length) void tick().then(focusHeading);
+  });
+
+  // The model's link too, as it goes.
+  $effect.pre(() => {
+    const link = root?.querySelector(".choose-model");
+    if (!chooseModel && link && link === document.activeElement) void tick().then(focusHeading);
   });
 
   function openAt(id: PluginId): void {
@@ -470,7 +490,25 @@
     style:bottom="{at.talk.bottom}px"
   >
     {#if store !== null}
-      <Answer {turn} {partial} clock={store.clock} {reducedMotion} lines={answerLines(height)} perLine={lineChars(at.unit, at.talk.width)} />
+      <Answer
+        {turn}
+        {partial}
+        clock={store.clock}
+        {reducedMotion}
+        lines={answerLines(height)}
+        perLine={lineChars(at.unit, at.talk.width)}
+        under={height - at.talk.top - at.talk.bottom - (chooseModel ? chooseHeight + sized("--space-8", at.unit) : 0)}
+        unit={at.unit}
+      />
+      {#if chooseModel}
+        <div bind:offsetHeight={chooseHeight}>
+          <Button
+            variant="quiet"
+            class="choose-model"
+            onclick={() => nav.open({ name: "settings", section: "model" })}>{texts.answer.chooseModel}</Button
+          >
+        </div>
+      {/if}
       {#if showSuggestions}
         <Suggestions suggestions={offered} send={send ?? coreSend} />
       {/if}
@@ -611,7 +649,9 @@
     margin: calc(-1 * var(--space-8));
   }
 
-  /* Nothing follows an answer that may run past the zone. */
+  /* Nothing follows an answer that may run past the zone, nor a long one,
+     which takes the room under it. */
+  .bottom:has(:global(.answer.compact)) > :global(.suggestions),
   .bottom.squeezed > :global(.suggestions) {
     display: none;
   }

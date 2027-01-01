@@ -64,8 +64,8 @@ describe("the receipts of a turn", () => {
     );
     const root = render(Answer, { turn, clock: { now: () => 100 } });
     expect(lines(root)).toEqual([
-      "✓ Rappel annulé : appeler le garage",
-      "✕ Écrire notes.txt, refusé",
+      "Rappel annulé : appeler le garage",
+      "Écrire notes.txt, refusé",
     ]);
   });
 
@@ -79,7 +79,7 @@ describe("the receipts of a turn", () => {
   it("show before the first word, and take their room in the size of the answer", () => {
     const turn = turnWith(ended("a", "done", "Rappel annulé"));
     expect(turn.text).toBe("");
-    expect(lines(render(Answer, { turn, clock: { now: () => 100 } }))).toEqual(["✓ Rappel annulé"]);
+    expect(lines(render(Answer, { turn, clock: { now: () => 100 } }))).toEqual(["Rappel annulé"]);
     const words = Array.from({ length: 10 }, () => ({ text: "mot" }));
     expect(answerSize(words, undefined, 20)).not.toBe(answerSize(words));
   });
@@ -92,13 +92,22 @@ describe("the receipts of a turn", () => {
       over,
     );
     expect(lines(render(Answer, { turn, clock: { now: () => 100 } }))).toEqual([
-      "✓ Trois",
+      "Trois",
       "et 2 autres actions, dont 1 en échec ou refusée",
     ]);
     // A short window holds two lines of answer: one is left to the words.
     const short = (shown: TurnView) => lines(render(Answer, { turn: shown, lines: 2, clock: { now: () => 100 } }));
     expect(short(turn)).toEqual(["3 actions, dont 1 en échec ou refusée"]);
-    expect(short(turnWith(ended("a", "done", "Un")))).toEqual(["✓ Un"]);
+    expect(short(turnWith(ended("a", "done", "Un")))).toEqual(["Un"]);
+  });
+
+  it("count the line of how the turn ended in the size of the answer", () => {
+    const text = "mot ".repeat(50);
+    const written = { type: "turn.delta", text } as const;
+    const size = (...events: Event[]) =>
+      render(Answer, { turn: turnWith(...events), clock: { now: () => 100 } }).querySelector(".answer");
+    expect(size(written, over)?.classList.contains("compact")).toBe(false);
+    expect(size(written, { ...over, status: "interrupted" })?.classList.contains("compact")).toBe(true);
   });
 
   it("keep to two lines together, and make the answer open before any word", () => {
@@ -159,13 +168,13 @@ describe("the receipts of a turn", () => {
   it("stay in the whole answer's panel", () => {
     const receipts = [{ id: "a", text: "Rappel annulé", outcome: "done" as const }];
     const root = render(AnswerPanel, { request: "annule", text: "C'est fait.", receipts, lang: "fr", onclose: () => undefined });
-    expect(lines(root)).toEqual(["✓ Rappel annulé"]);
+    expect(lines(root)).toEqual(["Rappel annulé"]);
   });
 
   it("never tick an action refused, failed or cut short, and tell a reader how it ended", () => {
     for (const outcome of ["refused", "failed", "pending"] as const) {
       const root = render(ReceiptLine, { text: "Créer un rappel", lang: "fr", outcome });
-      expect(root.textContent).not.toContain("✓");
+      expect(root.querySelector(".receipt")?.classList.contains("done")).toBe(false);
       expect(root.querySelector(".mark")?.getAttribute("aria-hidden")).toBe("true");
       expect(root.textContent.trim()).not.toMatch(/Créer un rappel$/);
     }

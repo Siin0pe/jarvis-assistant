@@ -8,6 +8,7 @@ import { GAP, KEY_STEP } from "../function-window/place";
 import { STATUS_FADE_MS } from "../fullscreen/panels/motion";
 import { WORD_FADE_MS } from "../fullscreen/answer/reveal";
 import { FADE_MS } from "../orb/motion";
+import { LEADING_BODY, TARGET_INLINE } from "../fullscreen/answer/size";
 import { SIZES, followUnit, sized, unit } from "./scale";
 
 const shell = fileURLToPath(new URL("../../..", import.meta.url));
@@ -107,6 +108,10 @@ describe("the design scale", () => {
       const written = floor > 0 ? `max(${floor}px, ${size} * var(--p))` : `calc(${size} * var(--p))`;
       expect(declaration(token), token).toBe(written);
     }
+    expect([declaration("--leading-body"), declaration("--target-inline")]).toEqual([
+      `${LEADING_BODY}`,
+      `${TARGET_INLINE}px`,
+    ]);
     expect(sized("--text-body", 2)).toBe(28);
     expect(sized("--text-body", 0.5)).toBe(13);
     expect([GAP, KEY_STEP].map((n) => `calc(${n} * var(--p))`)).toEqual([

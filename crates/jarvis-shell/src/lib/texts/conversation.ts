@@ -36,6 +36,8 @@ export const conversation = {
     get region() { return msg("conversation-answer-region"); },
     /** How the answer opens whole in a large panel, read by a screen reader. */
     get open() { return msg("conversation-answer-open"); },
+    /** The link under the core once the model is down. */
+    get chooseModel() { return msg("conversation-answer-chooseModel"); },
     /** The link under a long answer. */
     get readAll() { return msg("conversation-answer-readAll"); },
     /** The link under an answer that read pages of the web. */

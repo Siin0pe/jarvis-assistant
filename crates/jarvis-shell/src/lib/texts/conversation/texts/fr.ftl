@@ -15,6 +15,7 @@ conversation-approval-refused = La réponse n'a pas été prise. Réessaie dans 
 conversation-approval-unsent = Jarvis n'a pas reçu ta réponse.
 conversation-answer-region = Réponse de Jarvis
 conversation-answer-open = Entrée pour l'ouvrir en grand
+conversation-answer-chooseModel = Choisir un modèle
 conversation-answer-readAll = Lire en entier
 conversation-answer-seeSources = Voir les sources
 conversation-answer-sources = Sources
