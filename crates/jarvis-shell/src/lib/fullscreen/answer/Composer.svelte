@@ -374,6 +374,11 @@
     z-index: calc(var(--layer-dialog) - 1);
   }
 
+  /* The line's tooltips open upwards, over the tray. */
+  .composer > :global(.action > .tooltip) {
+    z-index: var(--layer-dialog);
+  }
+
   /* Read over what a window shows under them. */
   .tray :global(.chip),
   .tray :global(.composer-error) {
