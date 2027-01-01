@@ -9,7 +9,6 @@ use jarvis_protocol::{
 };
 use tokio_util::sync::CancellationToken;
 
-use super::super::calls;
 use super::super::earlier_ids::ReplayedNames;
 use super::super::pending;
 use super::super::ports::RegisteredTool;

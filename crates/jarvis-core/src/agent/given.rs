@@ -12,8 +12,8 @@
 //! hold text from outside (ADR-0030). Nor does the name of an attached file,
 //! which came with the file.
 //!
-//! The address of a person, in a call to a connection or a mail a plugin
-//! sends, is not made up either: the user gave it, or a tool found it (`people.rs`).
+//! The address of a person, in a call to a connection or to a plugin's tool
+//! that reaches someone, is not made up either: the user gave it, or a tool found it (`people.rs`).
 //!
 //! Nor does a call run whose text goes on with the model's own markup
 //! (`markup.rs`).

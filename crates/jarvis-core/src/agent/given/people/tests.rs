@@ -352,7 +352,10 @@ fn a_declared_people_field_under_other_names_is_checked() {
 #[test]
 fn a_non_sending_tool_allows_omitted_or_empty_people_and_checks_given_ones() {
     let messages = [user("Invite paul@example.com")];
-    let card = [people("/attendees", "Guests", "Invités")];
+    let card = [CardField {
+        required: false,
+        ..people("/attendees", "Guests", "Invités")
+    }];
     let event = |arguments: Value| {
         let mut event = call("acme.calendar", arguments);
         event.tool = "calendar.create".to_owned();

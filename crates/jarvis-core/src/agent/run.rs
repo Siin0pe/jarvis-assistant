@@ -170,7 +170,7 @@ async fn turn(
             let (calls, earlier_ids) = paired(model_ids, read);
             deferred.set_room(budget.tools_share(), &request.tools);
             let messages = &request.messages;
-            let aside = set_aside(parts, context, &deferred, calls, messages, &reader, &seen);
+            let aside = set_aside(parts, context, &deferred, calls, messages, &seen);
             let files = reading.within(with_tools);
             let within = Within::new(&context.turn, &deferred, files, &earlier_ids);
             let messages = &mut request.messages;
@@ -279,7 +279,6 @@ fn set_aside(
     deferred: &Deferred,
     calls: Vec<(String, ToolCall)>,
     messages: &[ChatMessage],
-    reader: &CallReader<'_>,
     seen: &Seen,
 ) -> SetAside {
     let counted = repeat::tries(&calls);

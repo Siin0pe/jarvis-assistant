@@ -317,7 +317,8 @@ async fn a_plugins_session_words_no_card() {
     });
     let plan = next_card(&mut events).await;
     assert!(!plan.calls[0].summary.contains("Contrat"));
-    assert_eq!(plan.calls[0].value, None);
+    // No declared card: the arguments are shown raw, never the session's words.
+    assert_eq!(plan.calls[0].value.as_deref(), Some("fileId : f1"));
     decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
     review.await.unwrap();
 }

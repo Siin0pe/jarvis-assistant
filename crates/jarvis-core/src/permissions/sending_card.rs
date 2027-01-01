@@ -418,12 +418,12 @@ mcp = [{ name = "post", bin = "jarvis-post" }]
 [[engine.tools]]
 name = "post.deliver"
 effect = { changes = true, reversible = false, leaves = true, ask = "each-time" }
-mail = "sends"
 label = { en = "Post it", fr = "Poster" }
 receipt = { en = "Posted", fr = "Posté" }
 [[engine.tools.card]]
 at = "/recipients"
 kind = "people"
+required = true
 label = { en = "To", fr = "À" }
 [[engine.tools.card]]
 at = "/copy"
@@ -630,7 +630,10 @@ label = { en = "Title", fr = "Titre" }
         let (call, said) = worded_for(
             "jarvis.files",
             "files.delete",
-            EACH_TIME,
+            ToolEffect {
+                leaves: false,
+                ..EACH_TIME
+            },
             json!({ "path": "notes.txt" }),
         );
         assert_eq!((call.value, said.as_str()), (None, "Utiliser un outil"));
