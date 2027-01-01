@@ -14,7 +14,7 @@ What the repository carries for now and has to drop later, each with the event t
 
 - **Why they are here**: they depended on `paste`, unmaintained ([RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436)). The copies take `pastey`.
 - **When**:
-  - [x] `tokenizers`: 1.0.1, stable since 2026-12-24, no longer depends on `paste`. `vendor/xn-ptts/` and `vendor/pocket-tts/` still ask for 0.23: move both to 1.0, then try the French and English voices in the app.
+  - [ ] [`tokenizers`](https://crates.io/crates/tokenizers): 1.0.1, the latest on 2027-01-01, left `paste` but brings `fxhash`, unmaintained too ([RUSTSEC-2025-0057](https://rustsec.org/advisories/RUSTSEC-2025-0057)), through [`ptr_hash`](https://crates.io/crates/ptr_hash) 2.1.5. Wait for a release without it, then move `vendor/xn-ptts/` and `vendor/pocket-tts/` to 1.0 and try the French and English voices in the app.
   - [ ] [`pulp`](https://crates.io/crates/pulp): 0.22.3, the latest on 2026-12-27, still depends on `paste`.
   - [ ] [`xn-gemm`](https://crates.io/crates/xn-gemm): 0.20.2, the latest on 2026-12-27, still depends on `paste`.
 - **How**: delete the folder and its `[patch.crates-io]` lines, then check that `cargo tree -i paste --target all --all-features` finds nothing.

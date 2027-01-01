@@ -43,7 +43,7 @@ To update a folder: copy the new upstream commit over it, apply the changes belo
 
 ## Crates of crates.io without `paste`: `pulp/`, `xn-gemm/`, `tokenizers/`
 
-`paste` is unmaintained ([RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436)). On 2026-12-06 no published stable version of these crates had left it: `pulp` uses it from 0.22.1 to 0.22.3, the latest; `xn-gemm` 0.20.2 is its latest; only the release candidates of `tokenizers` 1.0 drop it. The project patches them itself (ADR-0244). Each crate is copied from its crates.io package at the version `Cargo.lock` had, and takes [`pastey`](https://github.com/as1100k/pastey) 0.2.3 (MIT OR Apache-2.0), the maintained fork of `paste` with the same macro, in place of `paste`. They keep their names and versions and replace the crates.io ones through `[patch.crates-io]` in the root `Cargo.toml`. `cargo tree -i paste` is empty.
+`paste` is unmaintained ([RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436)). On 2026-12-06 no published stable version of these crates had left it: `pulp` uses it from 0.22.1 to 0.22.3, the latest; `xn-gemm` 0.20.2 is its latest; only the release candidates of `tokenizers` 1.0 dropped it. The project patches them itself (ADR-0244). Each crate is copied from its crates.io package at the version `Cargo.lock` had, and takes [`pastey`](https://github.com/as1100k/pastey) 0.2.3 (MIT OR Apache-2.0), the maintained fork of `paste` with the same macro, in place of `paste`. They keep their names and versions and replace the crates.io ones through `[patch.crates-io]` in the root `Cargo.toml`. `cargo tree -i paste` is empty.
 
 | Folder | Crate and version | Upstream commit (`.cargo_vcs_info.json`) | License |
 |---|---|---|---|
@@ -56,7 +56,7 @@ To update a folder: copy the new upstream commit over it, apply the changes belo
 - **Changed**, each marked « Jarvis: »:
   - `Cargo.toml`: `pastey = "0.2.3"` in place of `paste = "1"`, in `pulp`, `xn-gemm-common`, `xn-gemm-c32`, `xn-gemm-c64` (whose `gemm_cplx_def!` call expands to `paste!`) and `tokenizers`. `xn-gemm`, `-f16`, `-f32`, `-f64` declared `paste` without using it: the dependency is removed.
   - Source: `paste::paste!` and `use paste::paste` become `pastey::paste!` and `use pastey::paste`: `pulp/src/lib.rs` (one import for its 80 uses), `xn-gemm-common/src/gemm.rs` (one), `tokenizers/src/utils/mod.rs` (two).
-- **To update**: when a release of these crates drops `paste` (`pulp`, `xn-gemm`, or `tokenizers` 1.0 once stable), remove the folder and its `[patch.crates-io]` line. Until then, a version bump copies the new package and applies the same change.
+- **To update**: when a release of these crates drops `paste` (`pulp`, `xn-gemm`, or `tokenizers` 1.0 once it no longer brings `fxhash`, unmaintained too: [TODO.md](../TODO.md)), remove the folder and its `[patch.crates-io]` line. Until then, a version bump copies the new package and applies the same change.
 
 ## `rolling-file/`: the log rotation, without `chrono`
 
