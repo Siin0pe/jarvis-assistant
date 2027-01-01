@@ -58,7 +58,7 @@ pub(crate) fn list() -> Vec<Tool> {
         ),
         Tool::new(
             MailTool::Thread.name(),
-            "Read a mail and the other mails of its conversation, sent ones included when the server marks a sent folder, oldest first, with their text and attachment names and sizes. Call it when the user asks what a mail or a conversation says or asks for its summary, then answer from it.",
+            "Read a mail and the other mails of its conversation, sent ones included when the server marks a sent folder, oldest first, with their text and attachment names and sizes.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
@@ -71,7 +71,7 @@ pub(crate) fn list() -> Vec<Tool> {
         ),
         Tool::new(
             MailTool::Send.name(),
-            "Send a mail from the user's mailbox, with exactly these recipients, subject and text. Call it when the user asks to send or to answer a mail: they read the whole mail on a card and approve it before it leaves. An answer goes to the mail's Reply-To address when mail.thread gives one.",
+            "Send a mail from the user's mailbox, with exactly these recipients, subject and text. The user reads the whole mail on a card and approves it before it leaves. An answer goes to the mail's Reply-To address when mail.thread gives one.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
@@ -92,4 +92,20 @@ pub(crate) fn list() -> Vec<Tool> {
             }),
         ),
     ]
+}
+
+#[cfg(test)]
+#[path = "../../../../crates/jarvis-protocol/tests/support/descriptions.rs"]
+mod descriptions;
+
+#[cfg(test)]
+mod tests {
+    use super::list;
+
+    #[test]
+    fn no_description_quotes_a_user_or_orders_another_tool() {
+        for tool in list() {
+            super::descriptions::assert_described(&serde_json::json!(tool));
+        }
+    }
 }
