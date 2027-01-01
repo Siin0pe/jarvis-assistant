@@ -11,7 +11,7 @@ use jarvis_protocol::{McpSession, ToolCall};
 
 pub use jarvis_protocol::PathLookup;
 
-/// Resolves paths for the protected folder check (ADR-0239, input handling
+/// Resolves paths for the protected folder check (ADR-0240, input handling
 /// §3): links followed, `..` and alternate spellings removed, so a path
 /// cannot reach a protected folder another way.
 pub trait PathResolver: Send + Sync + Debug {

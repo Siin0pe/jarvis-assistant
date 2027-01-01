@@ -70,7 +70,7 @@ export const MAX_BYTES = new Map([
   ["docs/rules/code.md", 14644],
   ["docs/rules/concurrency.md", 9058],
   ["docs/rules/dependencies.md", 3865],
-  ["docs/rules/numbers.md", 28155],
+  ["docs/rules/numbers.md", 28281],
   ["docs/rules/security.md", 5124],
   ["docs/rules/tests.md", 10772],
   ["plugins/AGENTS.md", 5064],

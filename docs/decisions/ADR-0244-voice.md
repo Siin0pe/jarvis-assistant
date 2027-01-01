@@ -14,3 +14,4 @@ A voice assistant that sends audio away, or that waits behind other programs, is
 - Never the voice of another language.
 - A failed voice part stays off and says so; it never blocks typing.
 - Vendored voice code stays as its authors wrote it, each change marked.
+- Pocket TTS needs the vendored `ptts` at 0.4.0-rc.3: the one pre-release allowed.

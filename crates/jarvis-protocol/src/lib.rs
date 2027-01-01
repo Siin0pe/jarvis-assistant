@@ -22,7 +22,7 @@
 //! let command: Command = serde_json::from_str(r#"{"type":"status"}"#)?;
 //! assert_eq!(command, Command::Status);
 //!
-//! // Unknown fields are refused (ADR-0239).
+//! // Unknown fields are refused (ADR-0240).
 //! let extra = r#"{"type":"turn.interrupt","turnId":"t1","x":1}"#;
 //! assert!(serde_json::from_str::<Command>(extra).is_err());
 //! # Ok::<(), serde_json::Error>(())

@@ -42,7 +42,7 @@ pub use status::CoreStatus;
 // `name()`: the command's `type` on the wire (`memory.list`), read from each variant's `rename`;
 // it names a command in an error or a log line without its arguments, which may be private.
 #[wire_name(get = "name")]
-// Unknown fields are refused (ADR-0239). ts-rs does not read `deny_unknown_fields` on an enum
+// Unknown fields are refused (ADR-0240). ts-rs does not read `deny_unknown_fields` on an enum
 // (`no-serde-warnings` keeps it quiet); serde applies it, except on unit variants (`status`…),
 // whose extra fields are ignored: they carry no data, so nothing can be smuggled through them.
 #[serde(tag = "type", rename_all_fields = "camelCase", deny_unknown_fields)]

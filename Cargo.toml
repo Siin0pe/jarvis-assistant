@@ -222,7 +222,7 @@ png = "0.18"
 base64 = "0.22"
 
 # Voice (JAR-81): speech detection, recognition and synthesis on ONNX
-# Runtime. Linked statically (ADR-0239); CI gives the verified libraries in
+# Runtime. Linked statically (ADR-0250); CI gives the verified libraries in
 # `SHERPA_ONNX_LIB_DIR` (.github/scripts/sherpa-onnx.mjs).
 sherpa-onnx = { version = "2.0.3", default-features = false, features = ["static"] }
 

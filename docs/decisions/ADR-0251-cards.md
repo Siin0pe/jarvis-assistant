@@ -14,5 +14,6 @@ A confirmation is only worth what the user saw or heard of it. A longer list of 
 - A spoken yes counts only if the whole announcement was said, and never if it may be Jarvis's own echo.
 - After outside text, what leaves the computer is answered on screen.
 - A sending action that names nobody is refused; its addresses are checked.
+- Keeping a procedure takes its yes on screen.
 - A typed text answers no card.
 - A cancelled or closed card runs nothing.

@@ -11,7 +11,7 @@ Services change faster than Jarvis: they are data and plugins, and one OAuth flo
 ## Safeguards
 
 - Only your click adds a server or links an account.
-- A local program is confirmed exactly as written in a system dialog, started without a shell, with a reduced environment.
+- A local program is confirmed exactly as written in a system dialog (no invisible or reordering character), started without a shell, with a reduced environment.
 - HTTPS and PKCE; the fewest rights, shown before the server is recorded.
 - What a server says about itself is never believed.
 - An address found by a search works for that turn only.

@@ -16,7 +16,7 @@
  * `{ from, to, reason }`, plus `confirm: true` while the edge awaits a
  * decision (see the header). `jarvis-core` depends on `jarvis-protocol` only, so
  * an adapter crate never reaches the use cases (AGENTS.md, « Ports and
- * adapters »; ADR-0236). An entry is removed when the
+ * adapters »; ADR-0235). An entry is removed when the
  * dependency it names is gone.
  */
 export const ALLOWED = [

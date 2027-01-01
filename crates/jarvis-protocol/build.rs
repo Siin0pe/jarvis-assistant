@@ -7,7 +7,7 @@
 //!    into JSON and TypeScript.
 //! 2. **`deny_unknown_fields` on every type read with named fields.** Input
 //!    from the model, the webview, a plugin or a file is parsed into types
-//!    that refuse a field they do not know (ADR-0239).
+//!    that refuse a field they do not know (ADR-0240).
 //! 3. **No `#[serde(default)]` outside the plugin manifest.** A default
 //!    filled by serde lets a message that leaves a field out reset it
 //!    silently: the defaults of a file are

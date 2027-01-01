@@ -17,7 +17,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Listening after Jarvis spoke, without the wake word | 20 s (`followUpMs`) | project default | confirmed |
 | Journey's « Dis Jarvis » wait before offering retry or pass | 8 s (`WAKE_WAIT_MS`), then « Réessayer » and « Passer » | `idleTimeoutMs` (§6.1) | proposed |
 | Requests in a row heard without the wake word, after the one said with it | 3 (`FOLLOW_UPS_WITHOUT_WAKE`), then « Jarvis » is needed again | unsourced, unmeasured: bounds turns a television starts | proposed |
-| A follow-up heard as a reply | 200 characters at most (`FLOW_CHARS`) | project default | proposed |
+| A follow-up heard as a reply | 200 characters at most (`FLOW_CHARS`) | the call rule's own bound | proposed |
 | A step's announcement said whole | 200 characters at most (`ANNOUNCEMENT_CHARS`, `FLOW_CHARS`); past it, Jarvis names the steps | project default | confirmed |
 | A yes that may be a card's question heard back (`RINGS_FOR`, `NEW_PHRASES`) | ignored until 500 ms after the question; two accepting phrases he did not say count at once | living-room reverberation 0.5 s, unmeasured | proposed |
 | Back to rest without an exchange | 1 min (`autoPauseMs`) | EF-28 | confirmed |
@@ -38,7 +38,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Connection tools before « Fonctions » warns | more than 40 not set to « Jamais » (`MANY_TOOLS`) | Anthropic tool-search docs: choice drops past 30–50 tools | proposed |
 | Model cold start | < 60 s | §6.3 | confirmed |
 | Model server start | `/health` every 500 ms, 120 s at most, `starting` shown | project default | confirmed |
-| Server slots | 4 (`--parallel 4`), `--kv-unified`, full `--ctx-size` | project default | confirmed |
+| Server slots | 4 (`--parallel 4`), `--kv-unified`, full `--ctx-size` | llama.cpp b13551: without `--kv-unified`, each slot gets a quarter of the context | confirmed |
 | Short intent request (`JUDGE_TIMEOUT`, `orchestrator/judge.rs`) | 3 s at most, then the sentence is given up and said on screen | ENF-01's 90th percentile for a first word; not measured on this request | proposed |
 | Model server's device list | 10 s at most for `llama-server --list-devices`; past it launch leaves the card to llama-server (`Timings::device_listing`) | project default: it loads backends, no model | proposed |
 | Card's counters on Windows | read again when 5 s old (`gpu/latest.rs`) | WMI slower than a tick; PR review | proposed |
@@ -60,7 +60,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Outlook events (`DEFAULT_EVENTS`, `MAX_EVENTS`, `SEVEN_DAYS_MS`) | 10, 25 max, 7 days | 25: no source | proposed |
 | Sign-in redirect | request head 8 KiB, 10 s to send, 8 connections at once | nginx `large_client_header_buffers`; round bounds | proposed |
 | `jarvis.files` limits | text write/compare 256 KiB, file opened 8 MiB; 1,000 entries listed; 100 search results; 100,000 entries visited | round bounds | proposed |
-| Files attached to a request | 10, of which 4 images; a long one: 24,000-byte parts, 256 KiB a turn | project default | proposed |
+| Files attached to a request | 10, of which 4 images; a long one: 24,000-byte parts, 256 KiB a turn | 12 steps a turn (§6.2); images take half the conversation's room | proposed |
 | `jarvis.files` journal | last 50 changes (`JOURNAL_MAX`), oldest dropped | round bound | proposed |
 | Mail | `jarvis.mail`: one IMAP session a call, 27 s max (`CALL_LIMIT`); listing 10 (`LIST_DEFAULT`), 50 max (`LIST_MAX`); thread keeps 20 mails (`THREAD_MAILS`), each 256 KiB (`MAIL_BYTES`), text cut at 96 KiB (`THREAD_TEXT_BYTES`), header line 491 bytes (`LINE_BYTES`); response 1 MiB, commands 10 MiB (`COMMAND_MAX`); autoconfig 2 MiB (`AUTOCONFIG_BYTES`); Outlook search 10 | tool 30 s less margin (§6.2); 10 MiB: twice a thread fetch at most; 10: web search and Graph pages; 256 KiB / 96 KiB: files / web text; 491 bytes: six lines of 20 mails under two thirds text; 2 MiB: web page; rest: no source | proposed |
 | Mail sent (`jarvis.mail`) | 20 recipients incl. copies (`RECIPIENTS_MAX`); subject 400 characters (`SUBJECT_MAX_CHARS`), text 96 KiB (`BODY_MAX_BYTES`); login + send wait 20 s together (`EXCHANGE_LIMIT`) within 27 s | 96 KiB: thread text; 20 s leaves IMAP read of an answer inside tool time (§6.2); recipients and subject: no source | proposed |

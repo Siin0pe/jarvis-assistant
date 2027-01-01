@@ -17,7 +17,7 @@ A new capability must cost its own folder, not changes in the core, the protocol
 - A plugin you turned off comes back only with your yes on a card.
 - No tool call carries your words.
 - A plugin's text never reaches a log.
-- A released build reads only its own plugin folder and runs no program outside a plugin's folder.
+- A released build reads only its own plugin folder, and runs a server's program only from its installation, named without a path.
 - A plugin never keeps the turn waiting on its question.
 - Mail goes over TLS, its password stays in the vault, and nothing deletes mail.
 - What prepares a draft or a template sends nothing.

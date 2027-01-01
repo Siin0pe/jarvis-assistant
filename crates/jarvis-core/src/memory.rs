@@ -6,7 +6,7 @@
 //! (`memory.list`, `memory.update`, `memory.forget`, `memory.clear`).
 //!
 //! The items live behind the [`MemoryStore`] port, which `jarvis-storage`
-//! implements: the core holds no SQL (ADR-0246, ADR-0236).
+//! implements: the core holds no SQL (ADR-0246, ADR-0235).
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};

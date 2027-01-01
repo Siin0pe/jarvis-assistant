@@ -26,7 +26,7 @@ pub const TURN_SPAN: &str = "turn";
 /// Built by the core: `turn.submit` carries only text and attached files
 /// ([`Command::TurnSubmit`](crate::Command::TurnSubmit)).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-// Unknown fields are refused (ADR-0239); every variant has fields, so
+// Unknown fields are refused (ADR-0240); every variant has fields, so
 // serde applies `deny_unknown_fields` to all of them.
 #[serde(
     tag = "source",

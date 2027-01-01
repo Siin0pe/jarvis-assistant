@@ -2,7 +2,7 @@
 
 ## Decision
 
-Updates come from GitHub Releases, on two channels, installed at closing or on request, never during a turn. The team's plugins can be installed afterwards from a signed list.
+Updates come from GitHub Releases, on two channels, installed at closing or on request, never during a turn. The team's plugins are published in a signed list; installing them from it is planned.
 
 ## Why
 

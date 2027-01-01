@@ -31,7 +31,7 @@ Design principles (spec §5):
 
 1. **Minimal core.** Orchestration, agent engine, permissions and plugin hosting only. No business features in the core.
 2. **Depend on interfaces.** The core talks to the engine, the voice, the model server and the model through the `Engine`, `VoiceLink`, `ModelServer` and `ChatModel` traits, so each implementation can be replaced.
-   `jarvis-core` depends on `jarvis-protocol` only, never on `jarvis-model` ([ADR-0236](../decisions/ADR-0236-the-model-decides.md)).
+   `jarvis-core` depends on `jarvis-protocol` only, never on `jarvis-model` ([ADR-0235](../decisions/ADR-0235-core-and-adapters.md)).
 3. **Process isolation.** The model and the plugins run in separate processes: a crash in one does not stop the others.
 4. **Few checks, well placed.** Every tool call goes through the PermissionGate ([ADR-0239](../decisions/ADR-0239-permissions.md)).
 5. **Local by default.** No online model. Only web search, updates, mail and agenda reach the internet.

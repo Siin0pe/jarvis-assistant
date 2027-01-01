@@ -58,7 +58,7 @@ let found = skills::from_docs(std::mem::take(&mut plugin.skills)).map_err(|reaso
 })?;
 ```
 
-Fine as defaults: an optional field of a wire format (`id` missing from an OpenAI tool-call piece), and a plain `lock()`: shared data sits behind `parking_lot`'s `Mutex` and `RwLock`, which have no poisoning, so there is no `PoisonError` to handle (ADR-0243).
+Fine as defaults: an optional field of a wire format (`id` missing from an OpenAI tool-call piece), and a plain `lock()`: shared data sits behind `parking_lot`'s `Mutex` and `RwLock`, which have no poisoning, so there is no `PoisonError` to handle.
 
 A library error type uses `thiserror`, with a lowercase message and no trailing punctuation (C-GOOD-ERR):
 
@@ -132,7 +132,7 @@ pub struct EventEnvelope {
 
 ## Untrusted input
 
-*Sketch.* Arguments from the model or the webview are parsed into a strict type before anything runs ([ADR-0239](decisions/ADR-0239-permissions.md)):
+*Sketch.* Arguments from the model or the webview are parsed into a strict type before anything runs ([ADR-0240](decisions/ADR-0240-untrusted-data.md)):
 
 ```rust
 #[derive(Debug, Deserialize)]
@@ -286,7 +286,7 @@ When a library already describes the capability, pick its implementation behind 
 
 ## Ports and adapters
 
-A trait the core depends on uses the contract's types, in `jarvis-protocol`; the implementation lives in its own crate and the application wires them ([ADR-0236](decisions/ADR-0236-the-model-decides.md)):
+A trait the core depends on uses the contract's types, in `jarvis-protocol`; the implementation lives in its own crate and the application wires them ([ADR-0235](decisions/ADR-0235-core-and-adapters.md)):
 
 ```rust
 // Wrong: the port uses the HTTP client's types and the adapter lives in the core,

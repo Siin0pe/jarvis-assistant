@@ -110,7 +110,7 @@ fn malformed_command_is_refused() {
 
 #[test]
 fn unknown_command_fields_are_refused() {
-    // ADR-0239: what the webview sends is checked strictly.
+    // ADR-0240: what the webview sends is checked strictly.
     let typo = json!({ "type": "turn.interrupt", "turnId": "t1", "force": true });
     assert!(serde_json::from_value::<Command>(typo).is_err());
     let ok = json!({ "type": "turn.interrupt", "turnId": "t1" });
