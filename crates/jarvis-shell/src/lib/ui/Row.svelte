@@ -41,6 +41,8 @@
     expanded?: boolean;
     /** The id of what shows under the line. */
     controls?: string;
+    /** The id of what else describes the button that opens the line. */
+    describedby?: string;
     stacked?: boolean;
   }
 
@@ -59,6 +61,7 @@
     current = false,
     expanded,
     controls,
+    describedby,
     stacked = false,
     class: extra,
     ...rest
@@ -88,7 +91,7 @@
   <svelte:element this={as} class={["row text-body", extra]} {...rest}>
     <div class="text">
       {#if onchoose && expanded !== undefined}
-        <ListItem bare class="choose disclosure" aria-expanded={expanded} aria-controls={expanded ? controls : undefined} onclick={onchoose}>
+        <ListItem bare class="choose disclosure" aria-expanded={expanded} aria-controls={expanded ? controls : undefined} aria-describedby={describedby} onclick={onchoose}>
           <span class="chevron"><Icon name="next" /></span>
           <span>{@render heading()}</span>
         </ListItem>
@@ -177,12 +180,6 @@
 
   .text :global(.disclosure[aria-expanded="true"] .chevron) {
     transform: rotate(90deg);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .chevron {
-      transition: none;
-    }
   }
 
   .field {

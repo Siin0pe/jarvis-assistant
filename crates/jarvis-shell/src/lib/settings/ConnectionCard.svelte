@@ -116,7 +116,7 @@
   {/if}
   <Message tone="error" class="connection-refusal" role="status">{refusal ?? ""}</Message>
 
-  <h4 class="text-body weight-semibold">{texts.functions.tabs.tools}</h4>
+  <h3 class="text-body weight-semibold">{texts.functions.tabs.tools}</h3>
   {#if connected}
     {#if manyTools !== null}
       <p class="note text-caption" role="status">{manyTools}</p>
@@ -133,7 +133,7 @@
     border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
-  h4,
+  h3,
   p,
   dl,
   dd {
@@ -200,7 +200,7 @@
     padding-top: var(--space-8);
   }
 
-  h4 {
+  h3 {
     margin: var(--space-24) 0 var(--space-8);
   }
 

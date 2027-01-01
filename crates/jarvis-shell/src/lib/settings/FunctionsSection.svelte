@@ -72,10 +72,12 @@
 
   let listed = $state<Listed>({ kind: "loading" });
   let permissions = $state<Permissions>({ kind: "loading" });
+  /** The line a link names: it changes only with the name, not with each screen. */
+  const named = $derived(opened ?? null);
   /** The line open: a plugin, a connection or an account. */
-  let open = $derived<string | null>(opened ?? null);
+  let open = $derived<string | null>(named);
   /** The line to scroll to: one a link or the window that adds names. */
-  let reveal = $derived<string | null>(opened ?? null);
+  let reveal = $derived<string | null>(named);
   /** The connections `connection.list` gave, and those added since. */
   let listedConnections = $state<ConnectionInfo[]>([]);
   /** Whether the first read of `connection.list` ended. */

@@ -17,6 +17,7 @@ import { HudStore } from "../stores/hud.svelte";
 import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import FunctionsSection from "./FunctionsSection.svelte";
+import ScreenAgainFixture from "./test/ScreenAgainFixture.svelte";
 
 const tool = (
   name: string,
@@ -284,6 +285,27 @@ describe("FunctionsSection", () => {
     expect(opened(root)).toBe("Fichiers");
     expect(scroll.mock.contexts).toEqual([root.querySelectorAll(".item")[1]]);
     scroll.mockRestore();
+  });
+
+  it("keeps a clicked line in view when the one open above it closes", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+    const { root } = mount({ "plugin.list": LIST });
+    await settle();
+    openLine(root, "Fichiers");
+    await settle();
+    expect(scroll.mock.contexts).toEqual([row(root, "Fichiers").closest(".row")]);
+    expect(scroll.mock.calls).toEqual([[{ block: "nearest" }]]);
+    scroll.mockRestore();
+  });
+
+  it("leaves the open line open when the same screen is asked for again", async () => {
+    const { send } = core({ "plugin.list": LIST });
+    const root = render(ScreenAgainFixture, { hud: new HudStore({ now: () => 0 }).state, send });
+    await settle();
+    openLine(root, "Fichiers");
+    find<HTMLButtonElement>(root, "button.again").click();
+    flushSync();
+    expect(opened(root)).toBe("Fichiers");
   });
 
   it("puts the switch back and says why on its line when the core refuses", async () => {

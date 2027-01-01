@@ -2,7 +2,7 @@
   // One line of « Fonctions »: the name, opening under the line what it names,
   // and what it says of itself; on the right its switch, or a connection's
   // state. A line a link names is scrolled to.
-  import type { Snippet } from "svelte";
+  import { tick, type Snippet } from "svelte";
   import CoreSwitch from "../ui/CoreSwitch.svelte";
   import Message from "../ui/Message.svelte";
   import Row from "../ui/Row.svelte";
@@ -51,6 +51,13 @@
   $effect(() => {
     if (reveal) element?.scrollIntoView({ block: "start" });
   });
+
+  /** The line open above closes and the list moves up: the clicked one stays in view. */
+  async function choose(): Promise<void> {
+    onchoose();
+    await tick();
+    element?.firstElementChild?.scrollIntoView({ block: "nearest" });
+  }
 </script>
 
 {#snippet toggle()}
@@ -64,7 +71,7 @@
 
 {#snippet holds()}
   {#if status !== null}
-    <Message as="span" tone={status.ok ? "ok" : "neutral"}>{status.text}</Message>
+    <Message as="span" tone={status.ok ? "ok" : "neutral"} id="{id}-state">{status.text}</Message>
   {/if}
 {/snippet}
 
@@ -78,7 +85,8 @@
     problem={Boolean(refusal)}
     expanded={open}
     controls="{id}-pane"
-    {onchoose}
+    onchoose={() => void choose()}
+    describedby={status === null ? undefined : `${id}-state`}
     control={on === null ? undefined : toggle}
     actions={status === null ? undefined : holds}
   />

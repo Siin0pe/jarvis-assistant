@@ -157,6 +157,9 @@ describe("connections in « Fonctions »", () => {
     expect(root.textContent).toContain("2 activées sur 2");
     expect(root.querySelectorAll(".row")[1].textContent).toContain("Connexion · 1 outil");
     expect(root.querySelectorAll(".row")[1].textContent).toContain("Connectée");
+    // The state sits outside the line's button, which still reads it out.
+    const described = root.querySelectorAll(".row")[1].querySelector("button.choose")?.getAttribute("aria-describedby");
+    expect(document.getElementById(described ?? "")?.textContent).toBe("Connectée");
   });
 
   it("reads a local program as a program, in the list and on its page", async () => {
