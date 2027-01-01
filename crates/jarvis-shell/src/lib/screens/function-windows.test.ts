@@ -248,6 +248,21 @@ describe("a function's window", () => {
     expect(windowOf(root)).toBeNull();
   });
 
+  it("leaves Escape to a tooltip or a dialog that takes it first, and ignores a held key", async () => {
+    const { root } = await mount();
+    icon(root).click();
+    flushSync();
+    const press = (repeat: boolean) =>
+      icon(root).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, repeat }));
+    const layer = (event: KeyboardEvent) => event.stopPropagation();
+    window.addEventListener("keydown", layer, true);
+    press(false);
+    window.removeEventListener("keydown", layer, true);
+    press(true);
+    flushSync();
+    expect(windowOf(root)).not.toBeNull();
+  });
+
   it("stops above the bottom bar when dragged down", async () => {
     const { root } = await mount();
     icon(root).click();

@@ -393,7 +393,7 @@
   function onescape(event: KeyboardEvent): void {
     // A function turned off keeps its window for later, out of reach.
     const last = stack.filter((id) => shown.some((w) => w.id === id)).at(-1);
-    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || last === undefined) return;
+    if (event.key !== "Escape" || event.repeat || event.defaultPrevented || event.isComposing || last === undefined) return;
     if (minimal || card) return;
     // Only from where nothing else takes Escape: the page itself, its title
     // and the bar the window opened from.

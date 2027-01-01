@@ -270,6 +270,10 @@ describe("lookOf", () => {
     expect([...read].filter((token) => !sent.has(token))).toEqual([]);
   });
 
+  it("keeps room under the last control for its focus ring", () => {
+    expect(KIT).toMatch(/\nbody \{[^}]*padding-bottom: var\(--space-4\);/);
+  });
+
   it("gives the page the frame's colour scheme, the sheet and the fonts it names", () => {
     const element = document.createElement("div");
     element.style.setProperty("color-scheme", "light");

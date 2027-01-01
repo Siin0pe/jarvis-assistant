@@ -60,6 +60,8 @@ describe("connect", () => {
     expect(blur).toHaveBeenCalled();
     expect(post).not.toHaveBeenCalled();
     field.value = "";
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, repeat: true }));
+    expect(post).not.toHaveBeenCalled();
     field.dispatchEvent(escape());
     expect(post).toHaveBeenCalledWith({ type: "close" });
   });

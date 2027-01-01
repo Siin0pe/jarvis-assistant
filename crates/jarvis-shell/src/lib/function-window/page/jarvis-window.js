@@ -58,7 +58,8 @@ export function connect(port, doc, { onhello, onchanged }) {
   };
   // The HUD hears no key of the frame.
   doc.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+    // A held key would leave a field, then close the window with its draft.
+    if (event.key !== "Escape" || event.repeat || event.defaultPrevented || event.isComposing) return;
     // From a filled field, the first press only leaves it, as in the HUD.
     const field = /** @type {Partial<HTMLInputElement>} */ (event.target);
     if (field.matches?.(TEXT_FIELDS) && field.value !== "") {
