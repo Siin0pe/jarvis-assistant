@@ -369,6 +369,15 @@
     max-height: min(var(--size-entry-height), calc(2 * var(--target-min) + var(--space-8)));
     overflow-y: auto;
     padding-bottom: var(--space-12);
+    /* Over the function windows, which stop at the line: a file's cross
+       stays reachable. Under the dialogs and the card. */
+    z-index: calc(var(--layer-dialog) - 1);
+  }
+
+  /* Read over what a window shows under them. */
+  .tray :global(.chip),
+  .tray :global(.composer-error) {
+    background: var(--color-bg);
   }
 
   :global(.composer-error) {
