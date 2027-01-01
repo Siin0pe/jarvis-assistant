@@ -176,8 +176,7 @@ impl Jarvis {
         let recorded = connections::recorded(&config)?;
         let (mut settings, saved_profiles) = config.into_parts();
         // A choice written in the file; a first start seeds the catalogue
-        // without writing one, so the journey still records the user's
-        //.
+        // without writing one, so the journey still records the user's.
         let profile_chosen = saved_profiles.active.is_some();
         let chosen_profile = saved_profiles.active.clone();
         let builtin_catalogue = saved_profiles.profiles.is_empty();

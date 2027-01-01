@@ -178,8 +178,7 @@ impl TransducerSettings {
     ///   load of 4 cores with the voice above it, under real time;
     /// - 800 ms of silence end an utterance (the bench's; a
     ///   longer one gave the final text later for little accuracy);
-    /// - utterances cut at 20 s, the speech detector's longest speech
-    ///  ;
+    /// - utterances cut at 20 s, the speech detector's longest speech;
     /// - 2.4 s of silence end an utterance without text (rule 1, the
     ///   bench's);
     /// - 1 s replayed after an end with text and after one without: without
@@ -189,8 +188,6 @@ impl TransducerSettings {
     ///   user's language setting, never the model's guess;
     /// - the name boosted (ADR-0245): a recognizer that writes « Travis »
     ///   for « Jarvis » does not wake Jarvis.
-    ///
-    /// [ADR-0244]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0244-voice.md
     pub const NEMOTRON: Self = Self {
         threads: 2,
         end_silence: Duration::from_millis(800),

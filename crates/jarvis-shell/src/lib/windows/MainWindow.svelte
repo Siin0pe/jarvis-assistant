@@ -3,8 +3,7 @@
   // by the core's `ui.show`; Escape reduces the full screen. Its colors are
   // the theme the core says is in use. The full screen asks, at the
   // first launch, whether Jarvis starts with the computer. The
-  // journey opens when the core's `onboarding.state` says so, and only then
-  //.
+  // journey opens when the core's `onboarding.state` says so, and only then.
   import { type Snippet, untrack } from "svelte";
   import { send as coreSend, type Send } from "../bridge/send";
   import { systemClock, type Clock } from "../clock";

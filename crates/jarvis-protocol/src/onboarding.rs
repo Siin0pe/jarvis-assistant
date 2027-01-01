@@ -170,8 +170,8 @@ pub struct OnboardingState {
     /// with what the core judged of the card it found.
     pub models: Vec<CatalogueModel>,
     /// The active profile is written in `config.toml`: a choice of the
-    /// user's, never the default the first start seeded
-    ///. The model step preselects the proposed profile
+    /// user's, never the default the first start seeded.
+    /// The model step preselects the proposed profile
     /// until this is true, and the recorded one after.
     pub profile_chosen: bool,
     /// Where the models go on a first launch, the free space of its disk and

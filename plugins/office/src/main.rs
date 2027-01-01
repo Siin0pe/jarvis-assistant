@@ -17,8 +17,8 @@
 //! A `.docx` file that is not open is read and edited by `docx.read_file`
 //! and `docx.edit_file`, as `OOXML` in `ooxml`, on every system and
 //! with no Office. They take a `path`, declared in the manifest so that the
-//! permission gate canonicalizes it and applies the protected folders
-//!, as `xlsx.read_file`, `xlsx.write_file` and
+//! permission gate canonicalizes it and applies the protected folders,
+//! as `xlsx.read_file`, `xlsx.write_file` and
 //! `xlsx.write_formula_file` do for an Excel
 //! file (ADR-0240), `pptx.read_file` and `pptx.edit_file` for a `PowerPoint`
 //! one (ADR-0240); `docx.read` and `docx.edit` take a window name and are never

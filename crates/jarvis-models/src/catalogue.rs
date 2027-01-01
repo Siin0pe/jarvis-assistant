@@ -98,8 +98,8 @@ const TIERS: [Tier; 7] = [
         strength: ModelStrength::Precision,
         retired: true,
     },
-    // Retired (ADR-0243): Qwen4-35B-A3B in ISTA-DASLab's GSQ-RCO IQ3_XXS
-    //, the same model as `32gb` in a smaller build. The 27B dense
+    // Retired (ADR-0243): Qwen4-35B-A3B in ISTA-DASLab's GSQ-RCO IQ3_XXS,
+    // the same model as `32gb` in a smaller build. The 27B dense
     // model under `16gb` is the 16 GB card's model.
     Tier {
         name: "16gb-qwen4",

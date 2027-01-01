@@ -10,8 +10,8 @@ use std::fmt;
 use crate::messages;
 use jarvis_protocol::{Lang, ModelProfile, ModelProfileId, ProfileOrigin};
 
-/// The name of a profile as the user knows it, the only name a notice says
-///. Only [`shown`] makes one, so a catalogue id (« 8gb ») cannot
+/// The name of a profile as the user knows it, the only name a notice says.
+/// Only [`shown`] makes one, so a catalogue id (« 8gb ») cannot
 /// reach a notice.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct ShownName(String);
