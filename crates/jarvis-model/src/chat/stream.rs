@@ -12,8 +12,8 @@ use reqwest::{Body, Response};
 use sse_stream::{Sse, SseStream};
 use tokio::time::{Instant, timeout_at};
 
+use super::silence::{SILENCE_LIMIT, silent};
 use super::wire::{Chunk, Timings, ToolCallDelta, Usage};
-use super::{SILENCE_LIMIT, silent};
 
 /// The server-sent events of a response body.
 type Events = BoxStream<'static, Result<Sse, sse_stream::Error>>;
