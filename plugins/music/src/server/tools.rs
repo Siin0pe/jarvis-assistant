@@ -26,29 +26,17 @@ impl MusicTool {
     /// What the tool does, as the model reads it.
     const fn description(self) -> &'static str {
         match self {
-            Self::Playing => {
-                "Give the song or video playing, its artist and its player. \
-                 Example: \"c'est quoi ce titre ?\" → {}."
-            }
+            Self::Playing => "Give the song or video playing, its artist and its player.",
             Self::Play => {
-                "Play again the music or video that is paused. It cannot look for a song, an \
-                 artist or a playlist: asked for one, say so and do not call it. \
-                 Example: \"remets la musique\" → {}."
+                "Play again the music or video that is paused. It cannot look for a song, \
+                an artist or a playlist."
             }
             Self::Pause => {
-                "Pause the music or video that plays. For Jarvis's own listening, this is not \
-                 the tool. \
-                 Example: \"mets la musique en pause\" → {}."
+                "Pause the music or video that plays. It does not pause Jarvis's own \
+                listening."
             }
-            Self::Next => {
-                "Skip to the next song. \
-                 Example: \"change de musique sur Spotify stp\" → {\"player\":\"Spotify\"}; \
-                 \"chanson suivante\" → {}."
-            }
-            Self::Previous => {
-                "Go back to the previous song. \
-                 Example: \"remets celle d'avant\" → {}."
-            }
+            Self::Next => "Skip to the next song.",
+            Self::Previous => "Go back to the previous song.",
         }
     }
 }
