@@ -14,6 +14,9 @@ jarvis-process.workspace = true
 async-trait.workspace = true
 futures.workspace = true
 getrandom.workspace = true
+# The graphics card's memory and load (JAR-166): NVML is loaded from the
+# driver at run time, so a machine without an NVIDIA card only gets `None`.
+nvml-wrapper.workspace = true
 parking_lot.workspace = true
 reqwest.workspace = true
 sse-stream.workspace = true
@@ -27,6 +30,12 @@ tracing.workspace = true
 # launch checks a URL without reaching the network (AGENTS.md, « Edges hold
 # the outside », JAR-281).
 url.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# Windows' own counters of a graphics card (JAR-509, ADR-0242): the memory
+# and load of the card Vulkan computes on. Without `chrono`, which only its
+# dates need.
+wmi = { version = "0.18", default-features = false }
 
 [dev-dependencies]
 proptest.workspace = true

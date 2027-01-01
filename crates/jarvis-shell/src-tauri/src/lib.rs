@@ -15,7 +15,6 @@ mod connection_consent;
 mod cpu;
 mod feed;
 mod folders;
-mod gpu;
 mod hud_windows;
 mod i18n;
 mod pasted_image;

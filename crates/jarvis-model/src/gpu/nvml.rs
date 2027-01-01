@@ -1,4 +1,4 @@
-//! NVIDIA's NVML on Windows and Linux: the graphics card's
+//! NVIDIA's NVML: the graphics card's
 //! memory and load, through the driver's library, loaded when the first
 //! reading asks for it.
 //!
