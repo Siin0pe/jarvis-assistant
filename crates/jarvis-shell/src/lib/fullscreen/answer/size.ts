@@ -2,8 +2,8 @@
 // the request and the answer each show before they scroll. The
 // full screen writes the answer in the subtitle's size on lines of the reading
 // width, and its box holds `ANSWER_LINES` of them; a longer answer is written
-// in the body's size, so more of it reads without scrolling, and the box never
-// grows over the footer. The size follows the words received: it changes once,
+// in the body's size, on as many lines as the room under the core holds
+// (`Answer.svelte`), and the box never grows over the footer. The size follows the words received: it changes once,
 // when they pass what the box's lines hold, the text easing to its new size.
 
 import { SIZES, sized } from "../../design/scale";
@@ -52,7 +52,7 @@ export type AnswerSize = "full" | "compact";
  * in the same box; a line holds `perLine` characters.
  */
 export function answerSize(
-  words: readonly { text: string; line?: boolean }[],
+  words: readonly { text: string; line?: boolean; gap?: boolean }[],
   lines = ANSWER_LINES,
   receipts = 0,
   perLine = LINE_CHARS,
@@ -60,7 +60,7 @@ export function answerSize(
   let chars = receipts * perLine;
   for (const [i, word] of words.entries()) {
     // A space between two words, or a whole line before a line break.
-    if (i > 0) chars += word.line ? perLine : 1;
+    if (i > 0) chars += word.line ? perLine * (word.gap ? 2 : 1) : 1;
     chars += word.text.length;
     // Decided: the rest of a long answer is not read.
     if (chars > lines * perLine) return "compact";

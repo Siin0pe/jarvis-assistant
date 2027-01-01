@@ -37,6 +37,18 @@ describe("an answer is put together from its deltas", () => {
     ]);
   });
 
+  it("marks a word that follows a blank line, split over deltas too", () => {
+    const answer = emptyAnswer();
+    addDelta(answer, "Un\n\ndeux\ntrois\n", 0);
+    addDelta(answer, "\nquatre", 10);
+    expect(answer.words.map((w) => [w.text, w.gap ?? false])).toEqual([
+      ["Un", false],
+      ["deux", true],
+      ["trois", false],
+      ["quatre", true],
+    ]);
+  });
+
   it("ignores a delta of spaces only, except for ending the word", () => {
     const answer = emptyAnswer();
     addDelta(answer, "a", 0);

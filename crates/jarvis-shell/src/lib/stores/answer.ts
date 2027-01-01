@@ -17,6 +17,8 @@ export interface AnswerWord {
   atMs: number;
   /** A line break comes before it. */
   line: boolean;
+  /** A blank line comes before it. */
+  gap?: boolean;
   /** Where it ends in the answer's text, in UTF-16 code units, as `speech.sentence` counts. */
   end: number;
 }
@@ -37,6 +39,8 @@ export interface Answer {
   open: boolean;
   /** A line break came after the last word, for the next one. */
   breakPending: boolean;
+  /** A blank line did. */
+  gapPending?: boolean;
   /** The length of its text, in UTF-16 code units. */
   length: number;
   /** Read aloud: its words wait for the voice. `null`: they show as they come. */
@@ -74,7 +78,10 @@ export function addDelta(answer: Answer, text: string, atMs: number): void {
     if (space !== undefined) {
       answer.open = false;
       // A break before the first word is the model's leading blank line.
-      if (piece.includes("\n") && answer.words.length > 0) answer.breakPending = true;
+      if (piece.includes("\n") && answer.words.length > 0) {
+        if (answer.breakPending || piece.indexOf("\n") !== piece.lastIndexOf("\n")) answer.gapPending = true;
+        answer.breakPending = true;
+      }
       continue;
     }
     const last = answer.words.at(-1);
@@ -82,8 +89,11 @@ export function addDelta(answer: Answer, text: string, atMs: number): void {
       last.text += piece;
       last.end = answer.length;
     } else {
-      answer.words.push({ text: piece, atMs, line: answer.breakPending, end: answer.length });
+      const word: AnswerWord = { text: piece, atMs, line: answer.breakPending, end: answer.length };
+      if (answer.gapPending) word.gap = true;
+      answer.words.push(word);
       answer.breakPending = false;
+      answer.gapPending = false;
     }
     answer.open = true;
   }

@@ -47,7 +47,7 @@ describe("the answer's style", () => {
   // `lineChars` counts the lines on the box's width: a box narrower than the
   // reading width, beside a card, holds shorter lines.
   it("counts the answer's lines on the width it is given, the reading width at rest", () => {
-    expect(declarations(".answer-frame")["max-width"]).toBe("var(--width-prose)");
+    expect(declarations(".answer-frame.compact")["max-width"]).toBe("var(--width-prose)");
     expect(screen).toContain("perLine={lineChars(at.unit, at.talk.width)}");
     for (const [width, height] of [[1440, 900], [1920, 1080], [1280, 800], [960, 600]]) {
       const at = places({ ...REST, width, height });
@@ -73,6 +73,13 @@ describe("the answer's style", () => {
     expect(declarations(".answer").color).toBeUndefined();
     expect(declarations(".text-answer").color).toBeUndefined();
     expect(declarations(".request").color).toBe("var(--color-text-muted)");
-    expect(declarations(".partial")["font-style"]).toBe("italic");
+    expect(declarations(".request.live").color).toBe("var(--color-text-soft)");
+  });
+
+  it("gives a long answer the whole lines left under the request, two at least", () => {
+    const bounded = declarations(".answer.compact.bounded")["max-height"].replace(/\s+/g, " ");
+    expect(bounded).toContain("round( down, var(--under) - var(--request-height)");
+    expect(bounded).toContain("2 * var(--line)");
+    expect(screen).toContain("under={height - at.talk.top - at.talk.bottom}");
   });
 });

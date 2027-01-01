@@ -6,9 +6,9 @@
   // word shows, and how it ended when it was stopped or failed. Each has its
   // own box with a height of whole lines (`size.ts`), so a long request never runs into the answer
   // and a long answer never falls under the footer: the request
-  // shows its first lines and scrolls; a long answer is written smaller and
-  // scrolls in place, following the last word unless the user scrolled up
-  // (`follow.ts`). The model's text is shown as plain text, its Markdown
+  // shows its first lines and scrolls; a long answer is written smaller, on as
+  // many lines as the room under the core holds, and scrolls in place,
+  // following the last word unless the user scrolled up (`follow.ts`). The model's text is shown as plain text, its Markdown
   // marks hidden (`shownWord`): never `{@html}`. Once it has text or a receipt, the
   // answer lights up under the pointer; a click, or Enter while it has the
   // focus, opens it whole in a large window (`AnswerPanel`), which follows
@@ -43,6 +43,7 @@
     reducedMotion = false,
     lines = ANSWER_LINES,
     perLine = undefined,
+    under = undefined,
   }: {
     turn: TurnView | null;
     clock: Clock;
@@ -54,6 +55,8 @@
     lines?: number;
     /** The characters one of those lines holds (`size.ts`'s `lineChars`). */
     perLine?: number;
+    /** The height under the core in px, which a long answer may fill. */
+    under?: number;
   } = $props();
 
   // The clock of a window does not change: read once.
@@ -140,6 +143,11 @@
     scrolled = box.scrollTop > 0;
   }
 
+  // What the request takes of the room, its files included: a whole px more
+  // would cost a long answer its last line.
+  let requestSize: readonly ResizeObserverSize[] | undefined = $state();
+  const requestHeight = $derived(requestSize?.[0]?.blockSize ?? 0);
+
   // The request: its first lines, then a fade where more is below.
   let requestBox: HTMLElement | null | undefined = $state();
   let requestScrolled = $state(false);
@@ -200,19 +208,26 @@
   }
 </script>
 
-{#snippet word(i: number, opacity?: number)}{#if words[i].line && i > 0}<br />{/if}<span
+{#snippet word(i: number, opacity?: number)}{#if words[i].line && i > 0}<br />{#if words[i].gap}<br />{/if}{/if}<span
     class="word"
     style:opacity>{shownWord(words[i].text)}</span
   >{" "}{/snippet}
 
 {#if turn !== null || partial !== ""}
-  <div class="conversation" style:--request-lines={REQUEST_LINES} style:--answer-lines={lines}>
+  <div
+    class="conversation"
+    style:--request-lines={REQUEST_LINES}
+    style:--answer-lines={lines}
+    style:--under={under === undefined ? null : `${under}px`}
+    style:--request-height="{requesting ? requestHeight : 0}px"
+  >
     {#if requesting}
-      <div class="frame request-frame">
+      <div class="frame request-frame" bind:borderBoxSize={requestSize}>
         <!-- Focusable once it scrolls, so a long request scrolls with the keyboard too. -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (the box scrolls: the keyboard must reach it) -->
         <div
           class="request scroll text-section weight-regular leading-body"
+          class:live={partial !== ""}
           class:scrolled={requestScrolled}
           class:below={requestBelow}
           bind:this={requestBox}
@@ -230,7 +245,7 @@
       </div>
     {/if}
     {#if answerShown && (openable || running || ending !== null)}
-      <div class="frame answer-frame">
+      <div class="frame answer-frame" class:compact={size === "compact"}>
         <!-- Focusable so a long answer scrolls with the keyboard too, and opens
              large with Enter: a region keeps its words read, which a button's
              role would hide behind its label. -->
@@ -240,6 +255,7 @@
           class:scrolled
           class:below={!following}
           class:compact={size === "compact"}
+          class:bounded={size === "compact" && under !== undefined}
           class:openable
           bind:this={box}
           {onscroll}
@@ -267,7 +283,7 @@
               >
           </p>
           <!-- Mounted before its first line, so a screen reader hears it. -->
-          <ul class="receipts text-body" style:--receipt-lines={receiptClamp} aria-label={texts.answer.receipts} aria-live="polite">
+          <ul class="receipts text-caption" style:--receipt-lines={receiptClamp} aria-label={texts.answer.receipts} aria-live="polite">
             {#each brief.shown as receipt (receipt.id)}
               <li><ReceiptLine text={receipt.text} lang={turn?.lang} outcome={receipt.outcome} /></li>
             {/each}
@@ -302,7 +318,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--space-12);
+    gap: var(--space-8);
     width: 100%;
     text-align: center;
   }
@@ -323,12 +339,13 @@
     outline-offset: var(--space-4);
   }
 
-  .request-frame {
-    width: 100%;
+  .request-frame,
+  .answer-frame {
+    max-width: 100%;
   }
 
-  .answer-frame {
-    /* `size.ts` counts what the box's lines of this width hold. */
+  /* A long answer keeps the reading width; `size.ts` counts its lines on it. */
+  .answer-frame.compact {
     max-width: var(--width-prose);
   }
 
@@ -393,8 +410,8 @@
     overflow-wrap: anywhere;
   }
 
-  .partial {
-    font-style: italic;
+  .request.live {
+    color: var(--color-text-soft);
   }
 
   .answer {
@@ -422,9 +439,29 @@
     text-shadow: 0 0 var(--space-12) var(--color-line-strong);
   }
 
-  /* A long answer: the body's size, so more of it fits in the same box. */
+  /* A long answer: the body's size, read from the left. */
   .answer.compact {
     --line: calc(var(--leading-body) * var(--text-body));
+    text-align: left;
+  }
+
+  /* The whole lines left under the request, above a row of links; two at
+     least, and a line short by less than a hairline counts. */
+  .answer.compact.bounded {
+    max-height: max(
+      2 * var(--line),
+      round(
+        down,
+        var(--under) - var(--request-height) - 2 * var(--space-8) - var(--target-inline) + var(--stroke-hairline),
+        var(--line)
+      )
+    );
+  }
+
+  /* How it ended, on its own line under the words. */
+  .text-answer > :global(.ending:not(:empty)) {
+    display: block;
+    text-align: center;
   }
 
   .text-answer {
@@ -435,10 +472,18 @@
   }
 
   .receipts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-4) var(--space-12);
     margin: 0;
     padding: 0;
     list-style: none;
-    color: var(--color-text-soft);
+    color: var(--color-text-muted);
+  }
+
+  .receipts:has(> li) {
+    margin-top: var(--space-8);
   }
 
   /* A long one (a mail to many people) never pushes the answer out: whole in
@@ -451,9 +496,7 @@
     overflow: hidden;
   }
 
-  /* Close under the box whose answer they open. */
   .links {
-    margin-top: calc(var(--space-4) - var(--space-8));
     display: flex;
     justify-content: center;
     gap: var(--space-16);

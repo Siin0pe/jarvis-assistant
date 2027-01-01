@@ -3,6 +3,7 @@
   // and how it ended otherwise. The mark is drawn for the eye; a screen
   // reader hears the words, which say the same.
   import { texts } from "../texts";
+  import Icon from "./Icon.svelte";
   import type { Lang } from "../protocol/Lang";
   import type { ActionOutcome } from "../texts";
 
@@ -12,7 +13,7 @@
   const done = $derived(outcome === "done" || outcome === "agreed");
 </script>
 
-<span class="receipt" class:done><span class="mark" aria-hidden="true">{done ? "✓" : "✕"}</span> <span {lang}>{text}</span>{texts.history.action[outcome]}</span>
+<span class="receipt" class:done><span class="mark" aria-hidden="true"><Icon name={done ? "check" : "close"} /></span> <span {lang}>{text}</span>{texts.history.action[outcome]}</span>
 
 <style>
   .receipt {
@@ -20,7 +21,12 @@
   }
 
   .mark {
-    color: var(--color-warning);
+    display: inline-block;
+    width: var(--icon-small);
+    height: var(--icon-small);
+    margin-right: var(--space-4);
+    vertical-align: middle;
+    color: var(--color-danger);
   }
 
   .done .mark {

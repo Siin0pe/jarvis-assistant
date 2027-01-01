@@ -42,6 +42,9 @@
   import FunctionWindow from "../function-window/FunctionWindow.svelte";
   import { GAP, inside, type Point, type Size } from "../function-window/place";
   import NoticeStack from "../notices/NoticeStack.svelte";
+  import { isRunning } from "../stores/hud";
+  import { texts } from "../texts";
+  import Button from "../ui/Button.svelte";
   import { readyVersion } from "../notices/update";
   import { currentKeySystem } from "../platform";
   import { keyHints, startsPushToTalk, togglesMinimalView } from "../fullscreen/keys";
@@ -236,6 +239,14 @@
       canAnswer(hud.model) &&
       (mode === "rest" || mode === "paused") &&
       suggestions.length > 0,
+  );
+  // A model given up: the way to another one, unless the turn says how it ended.
+  const chooseModel = $derived(
+    !minimal &&
+      hud?.model?.state === "down" &&
+      !isRunning(turn) &&
+      turn?.status !== "failed" &&
+      turn?.status !== "interrupted",
   );
   // What the view hides or drops may hold the focus.
   $effect(() => {
@@ -470,7 +481,22 @@
     style:bottom="{at.talk.bottom}px"
   >
     {#if store !== null}
-      <Answer {turn} {partial} clock={store.clock} {reducedMotion} lines={answerLines(height)} perLine={lineChars(at.unit, at.talk.width)} />
+      <Answer
+        {turn}
+        {partial}
+        clock={store.clock}
+        {reducedMotion}
+        lines={answerLines(height)}
+        perLine={lineChars(at.unit, at.talk.width)}
+        under={height - at.talk.top - at.talk.bottom}
+      />
+      {#if chooseModel}
+        <Button
+          variant="quiet"
+          class="choose-model"
+          onclick={() => nav.open({ name: "settings", section: "model" })}>{texts.answer.chooseModel}</Button
+        >
+      {/if}
       {#if showSuggestions}
         <Suggestions suggestions={offered} send={send ?? coreSend} />
       {/if}
@@ -611,7 +637,9 @@
     margin: calc(-1 * var(--space-8));
   }
 
-  /* Nothing follows an answer that may run past the zone. */
+  /* Nothing follows an answer that may run past the zone, nor a long one,
+     which takes the room under it. */
+  .bottom:has(:global(.answer.compact)) > :global(.suggestions),
   .bottom.squeezed > :global(.suggestions) {
     display: none;
   }
