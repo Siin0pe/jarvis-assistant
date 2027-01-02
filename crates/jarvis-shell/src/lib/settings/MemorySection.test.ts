@@ -13,6 +13,7 @@ import type { MemoryCursor } from "../protocol/MemoryCursor";
 import type { MemoryItem } from "../protocol/MemoryItem";
 import settingsFixture from "../protocol/fixtures/outcomes/settings.get.json";
 import { HudStore } from "../stores/hud.svelte";
+import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import { MEMORY_PAGE_SIZE } from "./memory";
 import MemorySection from "./MemorySection.svelte";
@@ -400,6 +401,59 @@ describe("MemorySection", () => {
 
     expect(sent.filter((c) => c.type === "settings.update").at(-1)?.settings).toEqual({ ...SETTINGS, memory: false } satisfies CoreSettings);
     expect(setting(root).checked).toBe(false);
+  });
+
+  it("applies a second press of the switch made before the first one is answered", async () => {
+    const { send, sent } = core();
+    const root = await mounted(send);
+    setting(root).click();
+    setting(root).click();
+    await settle();
+    await settle();
+    const updates = sent.filter((c): c is Extract<Command, { type: "settings.update" }> => c.type === "settings.update");
+    expect(updates.map((u) => u.settings.revision)).toEqual([SETTINGS.revision, SETTINGS.revision + 1]);
+  });
+
+  it("takes « turned off » back when the switch is on again before the first press ends", async () => {
+    const answers = core().send;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let reads = 0;
+    const send: Send = async (command) => {
+      if (command.type === "settings.get" && ++reads === 2) await held;
+      return answers(command);
+    };
+    const root = await mounted(send);
+    setting(root).click();
+    await settle();
+    setting(root).click();
+    release();
+    await settle();
+    await settle();
+    expect(setting(root).checked).toBe(true);
+    expect(find(root, ".live").textContent).not.toContain(texts.memory.turnedOff);
+  });
+
+  it("keeps a refusal said when the press queued behind it is taken", async () => {
+    let updates = 0;
+    let settings: CoreSettings = { ...SETTINGS, memory: false };
+    const answers = core().send;
+    const send: Send = async (command) => {
+      if (command.type === "settings.get") return { status: "settings", settings };
+      if (command.type !== "settings.update") return answers(command);
+      if (++updates === 1) return { status: "rejected", error: { code: "invalid_argument", reason: "x" } };
+      settings = { ...command.settings, revision: settings.revision + 1 };
+      return { status: "accepted" };
+    };
+    const root = await mounted(send);
+    setting(root).click();
+    // The switch is put back on screen before the second press.
+    flushSync();
+    setting(root).click();
+    await settle();
+    await settle();
+    expect(setting(root).checked).toBe(true);
+    expect(find(root, ".live").textContent).toContain(texts.memory.refused.invalid);
   });
 
   it("puts the switch back and says so when the core refuses the setting", async () => {

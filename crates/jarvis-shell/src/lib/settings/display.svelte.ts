@@ -81,13 +81,13 @@ export class DisplayChoice {
   }
 
   /** Sends `change`, made on the row of `field`; a change asked meanwhile follows it at the revision it made. */
-  choose(field: DisplayField, change: Partial<DisplaySettings>): Promise<void> {
-    return this.#choice.choose(field, { display: change });
+  async choose(field: DisplayField, change: Partial<DisplaySettings>): Promise<void> {
+    await this.#choice.choose(field, { display: change });
   }
 
   /** As `choose`, for a setting beside `display`. */
-  place(field: keyof Placement, change: Partial<Placement>): Promise<void> {
-    return this.#choice.choose(field, change);
+  async place(field: keyof Placement, change: Partial<Placement>): Promise<void> {
+    await this.#choice.choose(field, change);
   }
 }
 

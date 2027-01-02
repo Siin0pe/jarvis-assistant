@@ -1,7 +1,8 @@
 // What a `ChoiceRow` shows and what a settings choice does: the field a row
-// changes, its words, and the optimistic change shared by the HUD's rows.
+// changes, its words, and the optimistic change shared by the HUD's settings.
 
 import type { Send } from "../bridge/send";
+import type { CommandError } from "../protocol/CommandError";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { CoreSettings } from "../protocol/CoreSettings";
 import type { Sentence } from "../texts";
@@ -21,12 +22,14 @@ export interface ChoiceWords<Value extends string> {
   unreachable: string;
 }
 
-/** The words of a refused change. */
-export interface RefusedWords {
-  conflict: string;
-  other: string;
-  unreachable: string;
-}
+/**
+ * The words of a refused change, read where they are shown: a sentence for a
+ * conflict and one for any other refusal, or a sentence per error.
+ */
+export type RefusedWords = { readonly unreachable: string } & (
+  | { readonly conflict: string; readonly other: string }
+  | { readonly refusal: (error: CommandError) => string }
+);
 
 /**
  * One choice of the core's settings, sent whole with `settings.update` at
@@ -38,7 +41,7 @@ export class SettingChoice<Field extends string, Change> {
   #read: CoreSettings | null = $state(null);
   /** The settings sent and accepted, shown until the core reports a newer revision. */
   #asked: { settings: CoreSettings; revision: number } | null = $state(null);
-  #pending: { field: Field; change: Change; finish: () => void }[] = [];
+  #pending: { field: Field; change: Change; finish: (refusal: Sentence | null) => void }[] = [];
   #draining = false;
 
   get #core(): CoreSettings | null {
@@ -56,6 +59,8 @@ export class SettingChoice<Field extends string, Change> {
   busy = $state(false);
   /** Whether the settings could not be read. */
   failed = $state(false);
+  /** How many changes were not taken; a control is drawn again at each one. */
+  refusals = $state(0);
   #problem: { field: Field; text: Sentence } | null = $state(null);
 
   /** Why the last change was not taken, and the row it was made on. */
@@ -79,6 +84,7 @@ export class SettingChoice<Field extends string, Change> {
 
   /** Reads the settings; a failure is told only while none are known. */
   async load(): Promise<void> {
+    this.failed = false;
     try {
       const outcome = await this.send({ type: "settings.get" });
       if (outcome.status === "settings") this.#read = outcome.settings;
@@ -88,10 +94,15 @@ export class SettingChoice<Field extends string, Change> {
     this.failed = this.#core === null;
   }
 
-  /** Sends `change`, made on the row of `field`; changes close together follow one another. */
-  choose(field: Field, change: Change): Promise<void> {
+  /**
+   * Sends `change`, made on the row of `field`; changes close together follow
+   * one another. Answers why this change was not taken, or `null`. A change
+   * queued behind another keeps that one's refusal shown.
+   */
+  choose(field: Field, change: Change): Promise<Sentence | null> {
+    if (!this.#draining) this.#problem = null;
     this.busy = true;
-    return new Promise<void>((finish) => {
+    return new Promise((finish) => {
       this.#pending.push({ field, change, finish });
       if (!this.#draining) void this.#drain();
     });
@@ -103,11 +114,11 @@ export class SettingChoice<Field extends string, Change> {
       while (this.#pending.length > 0) {
         const next = this.#pending.shift();
         if (next === undefined) break;
-        this.#problem = null;
+        let refusal: Sentence | null = null;
         try {
-          await this.#sendOne(next.field, next.change);
+          refusal = await this.#sendOne(next.field, next.change);
         } finally {
-          next.finish();
+          next.finish(refusal);
         }
       }
     } finally {
@@ -116,9 +127,9 @@ export class SettingChoice<Field extends string, Change> {
     }
   }
 
-  async #sendOne(field: Field, change: Change): Promise<void> {
+  async #sendOne(field: Field, change: Change): Promise<Sentence | null> {
     const [core, shown] = [this.#core, this.shown];
-    if (core === null || shown === null) return;
+    if (core === null || shown === null) return null;
     const settings = this.merge(shown, change);
     let outcome: CommandOutcome | null = null;
     try {
@@ -130,13 +141,26 @@ export class SettingChoice<Field extends string, Change> {
       this.#asked = { settings, revision: core.revision };
       this.accepted?.();
       await this.load();
-    } else if (outcome === null) {
-      this.#problem = { field, text: () => this.words.unreachable };
-    } else if (outcome.status === "rejected" && outcome.error.code === "conflict") {
-      this.#problem = { field, text: () => this.words.conflict };
-      await this.load();
-    } else {
-      this.#problem = { field, text: () => this.words.other };
+      return null;
     }
+    const error: CommandError | null =
+      outcome === null
+        ? null
+        : outcome.status === "rejected"
+          ? outcome.error
+          : { code: "unavailable", command: "settings.update" };
+    const text = () => this.#refusedText(error);
+    this.#problem = { field, text };
+    this.refusals += 1;
+    if (error?.code === "conflict") await this.load();
+    return text;
+  }
+
+  /** The sentence of a refusal; `null` is a core out of reach. */
+  #refusedText(error: CommandError | null): string {
+    const words = this.words;
+    if (error === null) return words.unreachable;
+    if ("refusal" in words) return words.refusal(error);
+    return error.code === "conflict" ? words.conflict : words.other;
   }
 }

@@ -57,6 +57,28 @@ it("applies two close changes in turn, at the revision each one made", async () 
   expect(choice.busy).toBe(false);
 });
 
+it("keeps a refusal shown while the change queued behind it is taken", async () => {
+  let updates = 0;
+  const send: Send = async (command: Command): Promise<CommandOutcome> => {
+    if (command.type === "settings.get") return { status: "settings", settings: settings({ revision: 4 }) };
+    updates += 1;
+    return updates === 1 ? { status: "rejected", error: { code: "invalid_argument", reason: "x" } } : { status: "accepted" };
+  };
+  const choice = new SettingChoice<"functionBar", FunctionBar>(
+    send,
+    () => null,
+    (shown, side) => ({ ...shown, functionBar: side }),
+    { conflict: "changed", other: "refused", unreachable: "unreachable" },
+  );
+  await choice.load();
+
+  await Promise.all([choice.choose("functionBar", "right"), choice.choose("functionBar", "top")]);
+  expect(choice.problem).toEqual({ field: "functionBar", text: "refused" });
+
+  await choice.choose("functionBar", "left");
+  expect(choice.problem).toBeNull();
+});
+
 it("releases busy only once the settings are read again after an accepted change", async () => {
   const first = settings({ revision: 4 });
   let reads = 0;

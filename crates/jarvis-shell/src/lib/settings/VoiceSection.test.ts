@@ -11,6 +11,7 @@ import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { CoreSettings } from "../protocol/CoreSettings";
 import type { Event } from "../protocol/Event";
 import { HudStore } from "../stores/hud.svelte";
+import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import VoiceSection from "./VoiceSection.svelte";
 
@@ -269,6 +270,37 @@ describe("VoiceSection", () => {
     expect(updates.at(-1)?.settings).toMatchObject({ wakeWord: false, inputDevice: "mic-b" });
     expect(control<HTMLSelectElement>(root, MICROPHONE).value).toBe("mic-b");
     expect(root.textContent).not.toContain("ont changé ailleurs");
+  });
+
+  it("applies a second change made before the first one is answered", async () => {
+    const { send, sent } = advancingCore();
+    const { root } = await mounted(send);
+    toggle(control(root, WAKE));
+    choose(control(root, MICROPHONE), "mic-b");
+    await settle();
+    await settle();
+    expect(last(sent, "settings.update")?.settings).toMatchObject({
+      revision: SETTINGS.revision + 1,
+      wakeWord: false,
+      inputDevice: "mic-b",
+    });
+    expect(root.textContent).not.toContain("ont changé entre-temps");
+  });
+
+  it("shows the newest of a refused spoken answers' switch and a refused setting", async () => {
+    const answers = advancingCore().send;
+    const send: Send = async (command) => {
+      if (command.type === "voice.output") return { status: "rejected", error: { code: "unavailable", command: command.type } };
+      if (command.type === "settings.update") return { status: "rejected", error: { code: "invalid_argument", reason: "x" } };
+      return answers(command);
+    };
+    const { root } = await mounted(send);
+    toggle(control(root, OUTPUT));
+    toggle(control(root, WAKE));
+    await settle();
+    await settle();
+    expect(root.textContent).toContain(texts.voice.refused.invalid);
+    expect(root.textContent).not.toContain(texts.voice.refused.other);
   });
 
   it("sends a change at the revision the spoken answers' switch made, with no event", async () => {

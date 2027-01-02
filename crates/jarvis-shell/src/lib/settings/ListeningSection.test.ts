@@ -225,6 +225,34 @@ describe("ListeningSection", () => {
     expect(find<HTMLSelectElement>(root, "select").value).toBe("300000");
   });
 
+  it("drops the load failure once the core reports the settings", async () => {
+    const answers = core().send;
+    const send: Send = async (command) => {
+      if (command.type === "settings.get") throw new Error("unreachable");
+      return answers(command);
+    };
+    const store = new HudStore({ now: () => 0 });
+    const root = await mounted(send, store);
+    expect(root.querySelector(".listening-problem")).not.toBeNull();
+    publisher(store)({ type: "settings.changed", settings: SETTINGS });
+    expect(root.querySelector("select")).not.toBeNull();
+    expect(root.querySelector(".listening-problem")).toBeNull();
+  });
+
+  it("applies a second pause chosen before the first one is answered", async () => {
+    const { send, sent } = core();
+    const root = await mounted(send);
+    const select = find<HTMLSelectElement>(root, "select");
+    for (const ms of ["300000", "120000"]) {
+      select.value = ms;
+      select.dispatchEvent(new window.Event("change", { bubbles: true }));
+    }
+    await settle();
+    await settle();
+    expect(last(sent, "settings.update")?.settings).toMatchObject({ revision: SETTINGS.revision + 1, autoPauseMs: 120_000 });
+    expect(root.textContent).not.toContain("ont changé entre-temps");
+  });
+
   it("puts the core's value back when it refuses the automatic pause", async () => {
     const { send } = core([{ status: "rejected", error: { code: "invalid_argument", reason: "autoPauseMs cannot be 0" } }]);
     const root = await mounted(send);

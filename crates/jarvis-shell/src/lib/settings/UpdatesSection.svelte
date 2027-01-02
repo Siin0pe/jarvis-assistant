@@ -5,13 +5,12 @@
   // to the project's releases, and « Vérifier automatiquement ». The section
   // only reads `update.state`, the first snapshot's version and
   // `CoreSettings.autoUpdateCheck`, and acts through `update.check`,
-  // `update.install` and `settings.update` (ADR-0247, ADR-0249). The beta
+  // `update.install` and `SettingChoice` (ADR-0247, ADR-0249). The beta
   // channel and « Installer au prochain redémarrage » are not shown: the
   // first is not offered, the second has no setting.
   import { untrack } from "svelte";
   import { externalClick } from "../bridge/external";
   import type { Send } from "../bridge/send";
-  import type { CoreSettings } from "../protocol/CoreSettings";
   import type { HudState } from "../stores/hud";
   import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
@@ -19,6 +18,7 @@
   import ProgressBar from "../ui/ProgressBar.svelte";
   import Row from "../ui/Row.svelte";
   import Message from "../ui/Message.svelte";
+  import { SettingChoice } from "./choice.svelte";
   import {
     checkedAtText,
     commandRefusal,
@@ -31,32 +31,27 @@
 
   let { hud, send }: { hud: HudState; send: Send } = $props();
 
-  type Loaded = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; settings: CoreSettings };
-
-  let loaded = $state<Loaded>({ kind: "loading" });
-  /** The automatic check sent and accepted, shown until the core reports a newer revision. */
-  let asked = $state<{ autoUpdateCheck: boolean; revision: number } | null>(null);
-  /** A `settings.update` refused, or the core out of reach. */
-  let refusal = $state<Sentence | null>(null);
   /** A `update.check` or `update.install` refused, or the core out of reach. */
   let commandError = $state<Sentence | null>(null);
   let pendingCheck = $state(false);
   let pendingInstall = $state(false);
-  /** The automatic check is on its way: a second press would be sent at the old revision. */
-  let pendingAutoCheck = $state(false);
 
   const update = $derived(hud.update);
   const version = $derived(hud.version);
-  const core = $derived.by((): CoreSettings | null => {
-    const fromHud = hud.settings;
-    if (loaded.kind !== "ready") return fromHud;
-    if (fromHud === null) return loaded.settings;
-    return fromHud.revision >= loaded.settings.revision ? fromHud : loaded.settings;
-  });
-  const autoCheck = $derived.by(() => {
-    if (core === null) return null;
-    return asked !== null && core.revision <= asked.revision ? asked.autoUpdateCheck : core.autoUpdateCheck;
-  });
+  // The section stays mounted on one core: `send` never changes.
+  // svelte-ignore state_referenced_locally (the first value alone is meant)
+  const choice = new SettingChoice<"autoUpdateCheck", boolean>(
+    send,
+    () => hud.settings,
+    (settings, autoUpdateCheck) => ({ ...settings, autoUpdateCheck }),
+    {
+      get unreachable() {
+        return texts.updates.refused.unreachable;
+      },
+      refusal: settingsRefusal,
+    },
+  );
+  const autoCheck = $derived(choice.shown?.autoUpdateCheck ?? null);
   const progress = $derived(update?.phase === "downloading" ? downloadProgress(update) : null);
   const notes = $derived.by(() => {
     if (update === null) return [];
@@ -120,40 +115,9 @@
     }
   });
 
-  async function loadSettings(): Promise<void> {
-    if (loaded.kind !== "ready") loaded = { kind: "loading" };
-    try {
-      const read = await send({ type: "settings.get" });
-      if (read.status === "settings") loaded = { kind: "ready", settings: read.settings };
-      else if (loaded.kind !== "ready") loaded = { kind: "failed" };
-    } catch {
-      if (loaded.kind !== "ready") loaded = { kind: "failed" };
-    }
-  }
-
+  /** A press while the change is on its way is not taken: the switch shows it pending. */
   async function setAutoCheck(on: boolean): Promise<void> {
-    const base = core;
-    if (base === null || pendingAutoCheck) return;
-    pendingAutoCheck = true;
-    refusal = null;
-    let text: Sentence | null;
-    try {
-      const outcome = await send({ type: "settings.update", settings: { ...base, autoUpdateCheck: on } });
-      text = outcome.status === "rejected" ? () => settingsRefusal(outcome.error) : null;
-      if (outcome.status === "rejected" && outcome.error.code === "conflict") await loadSettings();
-    } catch {
-      text = () => texts.updates.refused.unreachable;
-    }
-    if (text === null) {
-      asked = { autoUpdateCheck: on, revision: base.revision };
-      // The revision went up: read it again, so the next change is sent at
-      // the revision the core now holds.
-      await loadSettings();
-    } else {
-      asked = null;
-      refusal = text;
-    }
-    pendingAutoCheck = false;
+    if (!choice.busy) await choice.choose("autoUpdateCheck", on);
   }
 
   async function checkNow(): Promise<void> {
@@ -190,7 +154,7 @@
     }
   }
 
-  void loadSettings();
+  void choice.load();
 </script>
 
 {#snippet notesOf(blocks: ReturnType<typeof noteBlocks>)}
@@ -257,15 +221,15 @@
   {/if}
 
   <div class="options">
-    {#if autoCheck === null && loaded.kind === "failed"}
+    {#if autoCheck === null && choice.failed}
       <Message tone="error" role="alert">{texts.updates.settingsFailed}</Message>
-      <Button size="compact" onclick={() => void loadSettings()}>{texts.updates.retry}</Button>
+      <Button size="compact" onclick={() => void choice.load()}>{texts.updates.retry}</Button>
     {:else if autoCheck === null}
       <p class="note text-caption" role="status">{texts.updates.loadingSettings}</p>
     {:else}
-      <Row title={texts.updates.autoCheck} status={refusal?.() ?? null} problem>
+      <Row title={texts.updates.autoCheck} status={choice.problem?.text ?? null} problem>
         {#snippet control(id, helpId)}
-          <CoreSwitch {id} aria-describedby={helpId} checked={autoCheck} pending={pendingAutoCheck} onchange={(on) => void setAutoCheck(on)} />
+          <CoreSwitch {id} aria-describedby={helpId} checked={autoCheck} pending={choice.busy} onchange={(on) => void setAutoCheck(on)} />
         {/snippet}
       </Row>
     {/if}
