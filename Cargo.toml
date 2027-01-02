@@ -178,7 +178,7 @@ uuid = { version = "1", features = ["v7"] }
 # The plugins' MCP servers and their client (ADR-0237, JAR-7): the official
 # Rust SDK. No feature here: each crate lists the ones it uses, and `chrono`,
 # a default one, stays out (RUSTSEC-2026-0543, rmcp's README).
-rmcp = { version = "3.12", default-features = false }
+rmcp = { version = "3.17", default-features = false }
 # Outlook's sign-in (ADR-0238): no HTTP client of its own, its defaults bring
 # an older `reqwest`.
 oauth2 = { version = "5.0", default-features = false }
