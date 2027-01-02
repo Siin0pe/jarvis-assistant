@@ -6,11 +6,13 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
+use image::ImageFormat;
 use renamore::rename_exclusive;
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::bin::{self, Recycled};
+use crate::document::Document;
 use crate::error::FilesError;
 use crate::path::{TEXT_MAX_BYTES, absolute, found, free_for, name};
 use crate::save::{Current, Edited, save};
@@ -35,7 +37,8 @@ const LONG_BYTES: usize = 2_000;
 /// Writes `content` to the file and returns what changed. The previous
 /// version goes to the recycle bin, under its own name: a text replaced can
 /// always be found again. A file that is not small UTF-8 text is left alone:
-/// its change could not be shown, nor undone. So is a long one that would lose
+/// its change could not be shown, nor undone. A name that says another kind of
+/// file, a PDF or an image, is refused: text under it opens nowhere. So is a long one that would lose
 /// more than half of its text: a model given a part of a file, or a few sentences of it, writes
 /// that part back as the whole (ADR-0236).
 ///
@@ -54,6 +57,9 @@ fn write_keeping(
     recycle: impl FnOnce(&Path) -> Result<Recycled, FilesError>,
 ) -> Result<Edited, FilesError> {
     let target = absolute(path)?;
+    if !holds_text(target) {
+        return Err(FilesError::NotPlainText(target.to_owned()));
+    }
     if content.len() as u64 > TEXT_MAX_BYTES {
         return Err(FilesError::TooLarge {
             path: target.to_owned(),
@@ -70,6 +76,13 @@ fn write_keeping(
         return Err(FilesError::LosesText(target.to_owned()));
     }
     save(target, old, content, recycle)
+}
+
+/// Whether a file of this name may be plain text: not an image, nor a document
+/// with a format of its own. An RTF file is text, its markup included.
+fn holds_text(path: &Path) -> bool {
+    ImageFormat::from_path(path).is_err()
+        && Document::of(path).is_none_or(|kind| kind == Document::RichText)
 }
 
 /// Renames files of one folder. The whole batch is checked first; no file is

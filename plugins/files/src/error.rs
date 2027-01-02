@@ -77,6 +77,9 @@ pub enum FilesError {
     /// A long file would lose more than half of its text.
     #[error("{}", not_written(.0, "the file is long, and would lose more than half of its text"))]
     LosesText(PathBuf),
+    /// A text to write under the name of an image or of a document.
+    #[error("{}", not_written(.0, "a file of this kind is not plain text: it would not open"))]
+    NotPlainText(PathBuf),
     /// The passage to replace is not in the file.
     #[error("{}", not_written(.0, "the passage is not in the file"))]
     NoPassage(PathBuf),
