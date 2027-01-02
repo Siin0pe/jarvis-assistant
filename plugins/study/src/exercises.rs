@@ -230,9 +230,8 @@ impl ExerciseArgs {
 /// Writes the exercises at `path` and their correction beside it, named
 /// `<stem><suffix>.<extension>`, both in `format`.
 ///
-/// Both documents are checked before either file is written. The correction
-/// is written first and replaces no file, since the card names the exercises
-/// only. When the exercises then fail, that new correction is removed, so the
+/// Both documents are checked before either file is written. Neither
+/// replaces a file. The correction is written first. When the exercises then fail, that new correction is removed, so the
 /// same call can be tried again. A cancel before the first write writes
 /// nothing; once it is written the call goes on to the exercises.
 ///
@@ -241,10 +240,10 @@ impl ExerciseArgs {
 /// The errors of [`ExercisesArgs::documents`], [`StudyError::Invalid`] when
 /// the path does not suit the format, [`StudyError::Cancelled`] when the call
 /// is cancelled before the first file is written,
-/// [`StudyError::CorrectionExists`] when the correction's path is taken,
-/// [`StudyError::Save`] when the correction cannot be written,
+/// [`StudyError::FileExists`] when one of the two paths is taken,
+/// [`StudyError::Save`] when one of them cannot be written,
 /// [`StudyError::Partial`] when the exercises cannot be written and the new
-/// correction cannot be removed, and the errors of [`output::write`].
+/// correction cannot be removed, and the errors of [`output::write_new`].
 pub(crate) fn write(
     args: &ExercisesArgs,
     cancel: &CancellationToken,
@@ -257,7 +256,7 @@ pub(crate) fn write(
         return Err(StudyError::Cancelled);
     }
     output::write_new(&correction_path, args.format, &correction)?;
-    let Err(error) = output::write(&args.path, args.format, &exercises) else {
+    let Err(error) = output::write_new(&args.path, args.format, &exercises) else {
         return Ok(correction_path);
     };
     Err(discard(correction_path, error))
@@ -449,15 +448,30 @@ mod tests {
         std::fs::write(&correction, "écrit à la main").expect("a correction");
         let error = write(&args(&path, &two_exercises()), &CancellationToken::new())
             .expect_err("the correction's path is taken");
-        assert!(
-            matches!(error, StudyError::CorrectionExists { .. }),
-            "{error:?}"
-        );
+        assert!(matches!(error, StudyError::FileExists { .. }), "{error:?}");
         assert_eq!(
             std::fs::read_to_string(&correction).expect("the correction reads"),
             "écrit à la main"
         );
         assert!(!std::path::Path::new(&path).exists());
+    }
+
+    #[test]
+    fn existing_exercises_are_kept_and_no_correction_stays() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let path = path_in(dir.path(), "exercices.md");
+        std::fs::write(&path, "écrit à la main").expect("the exercises");
+        let error = write(&args(&path, &two_exercises()), &CancellationToken::new())
+            .expect_err("the path is taken");
+        assert!(
+            matches!(&error, StudyError::FileExists { path: taken } if *taken == path),
+            "{error:?}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("the exercises read"),
+            "écrit à la main"
+        );
+        assert!(!dir.path().join("exercices-corrige.md").exists());
     }
 
     #[test]
@@ -483,7 +497,7 @@ mod tests {
         std::fs::create_dir(&path).expect("a folder");
         let error = write(&args(&path, &two_exercises()), &CancellationToken::new())
             .expect_err("the exercises cannot be written");
-        assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
+        assert!(matches!(error, StudyError::FileExists { .. }), "{error:?}");
         assert!(!dir.path().join("exercices-corrige.md").exists());
         std::fs::remove_dir(&path).expect("the folder goes");
         write(&args(&path, &two_exercises()), &CancellationToken::new())

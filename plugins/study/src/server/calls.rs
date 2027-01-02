@@ -170,7 +170,7 @@ async fn write(args: SheetArgs, cancel: CancellationToken) -> Result<CallToolRes
         if cancel.is_cancelled() {
             return Err(StudyError::Cancelled);
         }
-        output::write(&args.path, args.format, &document)?;
+        output::write_new(&args.path, args.format, &document)?;
         Ok(Written {
             what: "the revision sheet",
             title: document.title,

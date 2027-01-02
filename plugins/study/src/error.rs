@@ -55,10 +55,10 @@ pub enum StudyError {
     /// The arguments do not name a usable sheet, exercises or quiz.
     #[error("{0}")]
     Invalid(String),
-    /// A file already stands where the correction goes.
-    #[error("{}", correction_exists(.path))]
-    CorrectionExists {
-        /// The correction's path.
+    /// A file already stands where a document goes.
+    #[error("{}", file_exists(.path))]
+    FileExists {
+        /// The path that is taken.
         path: String,
     },
     /// The exercises could not be written and their new correction could not
@@ -88,8 +88,8 @@ fn unsupported(path: &str) -> String {
         .to_string()
 }
 
-fn correction_exists(path: &str) -> String {
-    json!({ "written": false, "reason": "correction_exists", "path": path }).to_string()
+fn file_exists(path: &str) -> String {
+    json!({ "written": false, "reason": "file_exists", "path": path }).to_string()
 }
 
 impl From<jarvis_ooxml::Error> for StudyError {
