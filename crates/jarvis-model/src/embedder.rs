@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Embedding, GraphicsChoice, LaunchSettings, ModelError, ModelProfile, ModelProfileId,
-    ModelServer, ProfileOrigin, TextEmbedder,
+    Embedding, GraphicsChoice, LaunchSettings, ModelError, ModelHealth, ModelProfile,
+    ModelProfileId, ModelServer, ProfileOrigin, TextEmbedder,
 };
 
 use crate::chat::LlamaClient;
@@ -19,6 +19,7 @@ use crate::launch::ServerRole;
 use crate::manager::{LlamaServerConfig, LlamaServerManager};
 use crate::process::Launcher;
 use tokio::sync::Mutex;
+use tokio::time::Instant;
 
 /// The model's whole context, which a text and its batch fit: 512 tokens for
 /// each of the four slots llama-server shares it between.
@@ -48,9 +49,14 @@ struct Search {
     file: String,
     path: PathBuf,
     on: AtomicBool,
-    /// Whether the server was asked to start: it restarts by itself then.
-    /// Held while it starts or stops, so that the last choice wins.
-    started: Mutex<bool>,
+    /// When the server was last asked to start: it restarts by itself then,
+    /// until it is given up. Held while it starts or stops, so that the last
+    /// choice wins.
+    started: Mutex<Option<Instant>>,
+    /// How long after its start a server given up is started again, at a
+    /// request: the time its own count of restarts is kept
+    /// (`Timings::stable_after`).
+    retry_after: Duration,
 }
 
 impl LocalEmbedder {
@@ -66,6 +72,7 @@ impl LocalEmbedder {
         file: &str,
     ) -> Result<Self, ModelError> {
         let path = config.models_dir.join(model_id).join(file);
+        let retry_after = config.timings.stable_after;
         let server =
             LlamaServerManager::with_launcher(config.with_role(ServerRole::Embeddings), launcher)?;
         server.launch_with(LaunchSettings {
@@ -81,7 +88,8 @@ impl LocalEmbedder {
                 file: file.to_owned(),
                 path,
                 on: AtomicBool::new(false),
-                started: Mutex::new(false),
+                started: Mutex::new(None),
+                retry_after,
             }),
         })
     }
@@ -113,11 +121,15 @@ impl Search {
     async fn follow(&self) {
         let mut started = self.started.lock().await;
         let on = self.on.load(Ordering::Acquire);
+        let running = match *started {
+            Some(since) => since.elapsed() < self.retry_after || !self.given_up().await,
+            None => false,
+        };
         // The installer puts a file at this path only once it is checked.
-        if on == *started || (on && !self.path.is_file()) {
+        if on == running || (on && !self.path.is_file()) {
             return;
         }
-        *started = on;
+        *started = on.then(Instant::now);
         let followed = if on {
             self.start().await
         } else {
@@ -127,6 +139,14 @@ impl Search {
             Ok(()) | Err(ModelError::Cancelled) => {}
             Err(error) => tracing::warn!(%error, on, "the tools' search did not follow its switch"),
         }
+    }
+
+    /// Whether the server does not run and will not start by itself.
+    async fn given_up(&self) -> bool {
+        matches!(
+            self.server.health().await,
+            ModelHealth::Down { .. } | ModelHealth::Stopped
+        )
     }
 
     async fn start(&self) -> Result<(), ModelError> {

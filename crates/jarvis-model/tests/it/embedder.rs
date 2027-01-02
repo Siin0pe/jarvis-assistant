@@ -121,6 +121,30 @@ async fn a_frozen_server_does_not_hold_the_turn_and_starts_again() {
 }
 
 #[tokio::test]
+async fn a_server_given_up_starts_again_at_a_request_after_a_while() {
+    let models = tempfile::tempdir().unwrap();
+    install(models.path());
+    let fake = FakeLauncher::new();
+    fake.state().answer = Answer::Embeddings;
+    fake.state().fail_launch = true;
+    let mut config = LlamaServerConfig::new("llama-server.exe", models.path());
+    config.timings = timings();
+    config.timings.stable_after = Duration::from_millis(500);
+    let embedder = LocalEmbedder::new(config, Arc::new(fake.clone()), MODEL, FILE).unwrap();
+    let two = ["un".to_owned(), "deux".to_owned()];
+    embedder.switch(true);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+
+    fake.state().fail_launch = false;
+    let launches = fake.launches();
+    assert_eq!(embedder.embed(&two).await, None);
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(fake.launches(), launches, "not at every request");
+    assert_eq!(meanings(&embedder, &two).await, 2);
+    embedder.close().await.unwrap();
+}
+
+#[tokio::test]
 async fn nothing_starts_after_the_close() {
     let models = tempfile::tempdir().unwrap();
     install(models.path());
