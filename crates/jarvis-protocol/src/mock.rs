@@ -1,11 +1,12 @@
 //! Mock implementations of the traits, behind the `mock` feature.
 //!
 //! They let the voice, HUD and plugin projects work before the real core.
-//! One module per role: `engine`, `voice`, `server` and `chat` for the trait
-//! mocks, `stores` and `memory` for the stores, `registry` for the MCP registry, `history`, `models`, `feed`,
+//! One module per role: `engine`, `voice`, `server`, `chat` and `embedder` for the
+//! trait mocks, `stores` and `memory` for the stores, `registry` for the MCP registry, `history`, `models`, `feed`,
 //! `outcomes` and `scenarios` for the HUD's demo data.
 
 mod chat;
+mod embedder;
 mod engine;
 pub mod feed;
 pub mod history;
@@ -25,6 +26,7 @@ mod voice;
 mod fixtures;
 
 pub use chat::{MockAnswer, MockChatModel};
+pub use embedder::MockTextEmbedder;
 pub use engine::{MOCK_NOTICES_KEPT, MockEngine};
 pub use judge::MockSpeechJudge;
 pub use known::known_services;

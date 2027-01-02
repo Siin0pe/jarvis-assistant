@@ -39,6 +39,7 @@ const SETTINGS: CoreSettings = {
   screenReading: "fast",
   contextSize: "automatic",
   graphics: "automatic",
+  toolSearch: true,
   memory: true,
   shortcuts: { wake: "Control+Space", pause: "Control+Shift+KeyP", stop: "Control+Shift+KeyS" },
 };

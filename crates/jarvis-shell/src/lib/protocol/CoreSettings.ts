@@ -152,6 +152,13 @@ contextSize: ContextSize,
  */
 graphics: GraphicsChoice, 
 /**
+ * A small model finds the tools close to a request and gives them to the
+ * language model from the start (« Recherche des outils », ADR-0236),
+ * `true` by default. Off, its server stops and the language model loads
+ * the tools that wait by itself. Applied at once.
+ */
+toolSearch: boolean, 
+/**
  * The keys of the global shortcuts. Read at start; only
  * `shortcut.set` changes them, once the system accepts the keys, so
  * `settings.update` must leave them as they are.

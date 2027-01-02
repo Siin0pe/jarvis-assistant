@@ -11,7 +11,7 @@
 #
 # `app` names what a model is for when the application installs it itself
 # at first start, and again only when its SHA-256 changes (JAR-37):
-# `listening`, `voice`, `language` or `vision`. A model with no `app` is
+# `listening`, `voice`, `language`, `vision` or `tools`. A model with no `app` is
 # for the benches only, and a voice always has `app = "voice"`: the settings
 # list only voices Jarvis installs itself. A language model and its
 # vision projector are installed for the selected profile only (JAR-253);
@@ -576,3 +576,19 @@ name = "mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf"
 url = "https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF/resolve/4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf"
 size = 2055298080
 sha256 = "c4710bf65bd1434e801932207a8912944b0b00153c748949fd76b266f7e5eb48"
+
+# The search for the tools close to a request (JAR-911, ADR-0236), run on the
+# processor by a second llama-server.
+
+[[models]]
+id = "granite-embedding-107m-multilingual-q8-0"
+description = "Granite-Embedding-107M-Multilingual, Q8_0, 12 languages: finds the tools close to a request (JAR-911)"
+license = "Apache-2.0"
+homepage = "https://huggingface.co/ibm-granite/granite-embedding-107m-multilingual"
+app = "tools"
+
+[[models.files]]
+name = "granite-embedding-107m-multilingual-Q8_0.gguf"
+url = "https://huggingface.co/bartowski/granite-embedding-107m-multilingual-GGUF/resolve/52fed1c818636b7cb8c4e4e3ae73189efeb78081/granite-embedding-107m-multilingual-Q8_0.gguf"
+size = 121020096
+sha256 = "15691dfe830257f569a1e3521977351d16eac18e48e414908dc98ed9b8455e07"

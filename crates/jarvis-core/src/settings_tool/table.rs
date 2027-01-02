@@ -230,6 +230,12 @@ pub(crate) const SETTINGS: &[Setting] = &[
         messages::setting_graphics,
     ),
     direct(
+        "toolSearch",
+        Target::Core("/toolSearch"),
+        ValueKind::Switch,
+        messages::setting_tool_search,
+    ),
+    direct(
         "wakeWord",
         Target::Core("/wakeWord"),
         ValueKind::Switch,

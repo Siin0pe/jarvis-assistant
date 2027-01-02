@@ -31,6 +31,7 @@ mod agent_refused;
 mod agent_repeat;
 mod agent_skills;
 mod agent_slow;
+mod agent_tool_search;
 mod context_size;
 mod first_launch_recognition;
 mod first_word;

@@ -12,6 +12,59 @@ use super::paths::{folder, model_file};
 use crate::devices::Placement;
 use crate::server_log::LOG_FORMAT_ARGS;
 
+/// What a `llama-server` is launched for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ServerRole {
+    /// Answering: the language model of a profile.
+    #[default]
+    Chat,
+    /// Reading what short texts mean (`/v1/embeddings`).
+    Embeddings,
+}
+
+impl ServerRole {
+    /// The arguments of this role alone, for a context of `ctx_size` tokens.
+    fn args(self, ctx_size: u32) -> Vec<OsString> {
+        let ctx_size = ctx_size.to_string();
+        let args: &[&str] = match self {
+            Self::Chat => &[
+                "--jinja",
+                "--ctx-size",
+                &ctx_size,
+                "--cache-type-k",
+                "q8_0",
+                "--cache-type-v",
+                "q8_0",
+                "--flash-attn",
+                "on",
+                "--moe-cache-fit",
+                "--parallel",
+                "4",
+                "--kv-unified",
+                "--no-webui",
+            ],
+            Self::Embeddings => &[
+                "--embeddings",
+                "--ctx-size",
+                &ctx_size,
+                "--batch-size",
+                &ctx_size,
+                "--ubatch-size",
+                &ctx_size,
+                "--threads",
+                EMBEDDING_THREADS,
+                "--no-webui",
+            ],
+        };
+        args.iter().map(OsString::from).collect()
+    }
+}
+
+/// The threads of a server that reads short texts on the processor: the turn
+/// waits for it, and the voice runs beside it (measure:
+/// `docs/architecture/core.md`).
+const EMBEDDING_THREADS: &str = "4";
+
 /// One checked launch of `llama-server`: program, arguments and API key.
 ///
 /// Its `Debug` output hides the key.
@@ -73,6 +126,9 @@ impl LaunchSpec {
     ///   and the main turn would lose three quarters of its context.
     /// - the log's line shape that `server_log` reads.
     ///
+    /// For [`ServerRole::Embeddings`], a text must fit one batch, so the batch
+    /// is as large as the context.
+    ///
     /// # Errors
     ///
     /// A [`ProfileError`] when the profile is not local, its base URL is not
@@ -80,6 +136,7 @@ impl LaunchSpec {
     /// or is missing from `models_dir`, the GGUF path the user brought is not
     /// absolute or is missing, or the context size is zero.
     pub fn new(
+        role: ServerRole,
         profile: &ModelProfile,
         reading: ScreenReading,
         program: &Path,
@@ -153,25 +210,7 @@ impl LaunchSpec {
                 reading.image_max_tokens().to_string().into(),
             ]);
         }
-        args.extend(
-            [
-                "--jinja",
-                "--ctx-size",
-                &profile.ctx_size.to_string(),
-                "--cache-type-k",
-                "q8_0",
-                "--cache-type-v",
-                "q8_0",
-                "--flash-attn",
-                "on",
-                "--moe-cache-fit",
-                "--parallel",
-                "4",
-                "--kv-unified",
-                "--no-webui",
-            ]
-            .map(OsString::from),
-        );
+        args.extend(role.args(profile.ctx_size));
         args.extend(LOG_FORMAT_ARGS.map(OsString::from));
         Ok(Self {
             // A copy: the spec owns its program.

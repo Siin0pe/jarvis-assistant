@@ -143,6 +143,11 @@ pub struct CoreSettings {
     /// What the language model runs on (« Carte graphique »), chosen by
     /// Jarvis by default. A change starts the model server again.
     pub graphics: GraphicsChoice,
+    /// A small model finds the tools close to a request and gives them to the
+    /// language model from the start (« Recherche des outils », ADR-0236),
+    /// `true` by default. Off, its server stops and the language model loads
+    /// the tools that wait by itself. Applied at once.
+    pub tool_search: bool,
     /// The keys of the global shortcuts. Read at start; only
     /// `shortcut.set` changes them, once the system accepts the keys, so
     /// `settings.update` must leave them as they are.
@@ -176,6 +181,7 @@ impl Default for CoreSettings {
             screen_reading: ScreenReading::default(),
             context_size: ContextSize::default(),
             graphics: GraphicsChoice::default(),
+            tool_search: true,
             shortcuts: Shortcuts::default(),
         }
     }

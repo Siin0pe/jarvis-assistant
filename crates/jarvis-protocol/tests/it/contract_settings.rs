@@ -91,6 +91,12 @@ fn core_settings_take_a_graphics_choice_and_nothing_else() {
 }
 
 #[test]
+fn the_tools_are_searched_by_default() {
+    let value = serde_json::to_value(CoreSettings::default()).unwrap();
+    assert_eq!(value["toolSearch"], true);
+}
+
+#[test]
 fn core_settings_refuse_a_missing_field() {
     // `settings.update` comes from the webview: a field it left out is an
     // error, never a reset to the default. `config.toml` fills its own gaps.

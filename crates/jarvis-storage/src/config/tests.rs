@@ -208,6 +208,13 @@ reducedMotion = false
             },
         ),
         (
+            "[settings]\ntoolSearch = false\n",
+            CoreSettings {
+                tool_search: false,
+                ..CoreSettings::default()
+            },
+        ),
+        (
             "[settings]\nmemory = false\n",
             CoreSettings {
                 memory: false,

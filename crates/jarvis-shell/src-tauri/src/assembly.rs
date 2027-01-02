@@ -25,7 +25,7 @@ use jarvis_core::{
     PermissionGate, PluginHost, ProfileManager, Profiles, RecognitionChoice, ServerSearch,
     SessionManager, StatusBoard, Telemetry, ToolRegistry, UpdateManager,
 };
-use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager, SystemGpu};
+use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager, LocalEmbedder, SystemGpu};
 use jarvis_protocol::{
     Catalogues, CoreSettings, CoreStatus, CpuProbe, Engine, GpuProbe, LaunchSettings, ModelServer,
     ModelStore, ModelsLocation, PluginStore, ProfileStore, ServerHost, SettingsStore, Updater,
@@ -65,6 +65,7 @@ mod plugins;
 mod sidecar;
 mod stop;
 mod telemetry;
+mod tool_search;
 mod updates;
 
 /// Jarvis assembled: the orchestrator that runs the turns, the bus of its
@@ -83,6 +84,8 @@ pub struct Jarvis {
     bus: EventBus,
     profiles: Arc<ProfileManager>,
     server: Arc<LlamaServerManager>,
+    /// Finds the tools close to a request, on a server of its own.
+    tool_search: Option<Arc<LocalEmbedder>>,
     permissions: PermissionGate,
     /// The conversations, recorded in `jarvis.db`.
     sessions: Arc<SessionManager>,
@@ -200,10 +203,11 @@ impl Jarvis {
         let server = Arc::new(
             LlamaServerManager::with_launcher(
                 LlamaServerConfig::new(program, &models_dir),
-                launcher,
+                Arc::clone(&launcher),
             )
             .context("model server")?,
         );
+        let tool_search = engine::tool_search(&manifest, program, &models_dir, launcher)?;
         // One store for every record in `config.toml`: they are made one at
         // a time.
         let store = Arc::new(config_store(&config_file));
@@ -260,7 +264,13 @@ impl Jarvis {
         // The profile's files, checked now rather than when the model starts
         // in the background. The key is drawn at each launch: none here.
         journey::check_active_profile(&profiles, program, &models_dir)?;
-        let (engine, links, judge) = agent_loop(&server, &registry, &permissions, &memory)?;
+        let (engine, links, judge) = agent_loop(
+            &server,
+            tool_search.as_ref(),
+            &registry,
+            &permissions,
+            &memory,
+        )?;
         let engine = Arc::new(engine);
         // The agent loop also takes the connections' servers in.
         let servers = Arc::clone(&engine) as Arc<dyn ServerHost>;
@@ -392,6 +402,7 @@ impl Jarvis {
             bus,
             profiles,
             server,
+            tool_search,
             permissions,
             sessions,
             voice,
@@ -531,6 +542,10 @@ impl Jarvis {
         // Returns at once: the folder a move left is cleaned on its own task.
         drop(self.models_folder.start());
         self.models.start().await;
+        // Returns at once; not installed yet, a later request starts it.
+        if let Some(tool_search) = &self.tool_search {
+            tool_search::follow(Arc::clone(tool_search), &self.bus, &self.orchestrator);
+        }
         // The installer follows the profile once the journey lets the
         // language model download.
         self.journey_host.follow_profile(

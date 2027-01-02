@@ -90,8 +90,9 @@ pub struct WantedModels {
 /// launch downloads: a model already installed there counts for nothing.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct MissingModels {
-    /// Listening, with the light recognition model, and the voices.
-    pub speech: u64,
+    /// What every first launch downloads: listening, with the light
+    /// recognition model, the voices and the tools' search.
+    pub common: u64,
     /// Each recognition model that adds to the light one.
     pub recognition: Vec<(RecognitionModel, u64)>,
     /// Each profile of the catalogue: its language model and its vision
@@ -100,8 +101,8 @@ pub struct MissingModels {
 }
 
 impl MissingModels {
-    /// The bytes a first launch downloads for `wanted`, listening and the
-    /// voices; `None` when the profile is unknown.
+    /// The bytes a first launch downloads for `wanted` and what every one
+    /// does; `None` when the profile is unknown.
     #[must_use]
     pub fn needed(&self, wanted: &WantedModels) -> Option<u64> {
         let profile = wanted.profile.as_ref()?;
@@ -113,7 +114,7 @@ impl MissingModels {
             .map_or(0, |(_, bytes)| *bytes);
         Some(
             language
-                .saturating_add(self.speech)
+                .saturating_add(self.common)
                 .saturating_add(recognition),
         )
     }
@@ -159,7 +160,7 @@ mod tests {
 
     fn missing(language: u64) -> MissingModels {
         MissingModels {
-            speech: 1_000,
+            common: 1_000,
             recognition: vec![(RecognitionModel::Medium, 50)],
             profiles: vec![(ModelProfileId::new("8gb"), language)],
         }
@@ -192,7 +193,7 @@ mod tests {
         assert!(!place(Some(7_099), missing(6_000)).has_room(&wanted));
         assert!(place(None, missing(6_000)).has_room(&wanted), "unknown");
         let nothing = MissingModels {
-            speech: 0,
+            common: 0,
             ..missing(0)
         };
         assert!(place(Some(0), nothing).has_room(&wanted), "all installed");

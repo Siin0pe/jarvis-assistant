@@ -96,10 +96,18 @@ pub(super) async fn launch_until_ready(
         let profile = profile.clone();
         let program = inner.config.binary.clone();
         let models_dir = inner.config.models_dir.clone();
+        let role = inner.config.role;
         move || {
-            let spec = LaunchSpec::new(&profile, screen_reading, &program, &models_dir, api_key)
-                .map_err(|err| LaunchFailure::Start(err.to_string()))?
-                .on(placement);
+            let spec = LaunchSpec::new(
+                role,
+                &profile,
+                screen_reading,
+                &program,
+                &models_dir,
+                api_key,
+            )
+            .map_err(|err| LaunchFailure::Start(err.to_string()))?
+            .on(placement);
             ensure_port_free(spec.port)?;
             Ok::<LaunchSpec, LaunchFailure>(spec)
         }

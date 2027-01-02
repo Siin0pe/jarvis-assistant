@@ -42,6 +42,7 @@ fn context() -> TurnContext {
         os: "windows".into(),
         folders: std::sync::Arc::default(),
         thinking: false,
+        tool_search: true,
         action: None,
     }
 }

@@ -80,7 +80,7 @@ impl ModelsLocation for FakeLocation {
 /// The 16gb profile's `bytes`, listening and the voices still to download.
 fn missing(bytes: u64) -> MissingModels {
     MissingModels {
-        speech: 500,
+        common: 500,
         recognition: Vec::new(),
         profiles: vec![(ModelProfileId::new("16gb"), bytes)],
     }

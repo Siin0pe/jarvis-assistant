@@ -28,6 +28,9 @@ pub(crate) const ERROR_LINE: &str = "stderr-marker-7f3a: the user's prompt";
 const STALLED_ANSWER: &str = "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\n\r\n\
     data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Bon\"},\"finish_reason\":null}]}\n\n";
 
+/// The vectors of two texts, out of order.
+const TWO_EMBEDDINGS: &str = r#"{"object":"list","data":[{"index":1,"embedding":[0.0,2.0]},{"index":0,"embedding":[1.0,0.0]}]}"#;
+
 /// The id every fake process gives.
 pub(crate) const FAKE_PROCESS: u32 = 4_242;
 
@@ -48,6 +51,8 @@ pub(crate) enum Answer {
     /// Answers `/health`, and a chat request with one piece of answer, then
     /// nothing.
     Stall,
+    /// Answers every request with the vectors of two texts, the second first.
+    Embeddings,
 }
 
 #[derive(Debug)]
@@ -174,6 +179,7 @@ impl Launcher for FakeLauncher {
                 // do not change the answer.
                 let _arrived = stream.read(&mut request).await;
                 let health = request.starts_with(b"GET /health");
+                let mut body = "{}";
                 let (status, refuse, piece) = {
                     let mut state = state.lock();
                     if state.polls_left > 0 {
@@ -192,6 +198,10 @@ impl Launcher for FakeLauncher {
                                 (None, false, Some(STALLED_ANSWER))
                             }
                             Answer::Ok => (Some("200 OK"), false, None),
+                            Answer::Embeddings => {
+                                body = TWO_EMBEDDINGS;
+                                (Some("200 OK"), false, None)
+                            }
                             Answer::Loading => (Some("503 Service Unavailable"), false, None),
                             Answer::Broken => (Some("500 Internal Server Error"), false, None),
                             Answer::Hang => (None, false, None),
@@ -216,7 +226,8 @@ impl Launcher for FakeLauncher {
                     continue;
                 };
                 let response = format!(
-                    "HTTP/1.1 {status}\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{{}}"
+                    "HTTP/1.1 {status}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
                 );
                 // The client may have gone: nothing to answer then.
                 stream.write_all(response.as_bytes()).await.ok();

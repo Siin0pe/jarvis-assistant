@@ -10,6 +10,7 @@ use parking_lot::{Mutex, RwLock};
 use super::super::earlier_ids::CallNames;
 use super::super::ports::{PlanGate, ToolExecutor};
 use super::super::skills::Skills;
+use super::closest::ClosestTools;
 use crate::connections_tool::ConnectionLink;
 use crate::memory::Memory;
 use crate::memory_tool::MemoryLink;
@@ -39,4 +40,7 @@ pub(crate) struct Parts {
     /// What answers `connections.add`; the tool is not offered until it
     /// is bound.
     pub(crate) connections_tool: ConnectionLink,
+    /// Finds the waiting tools close to the request; without it, they wait
+    /// for the model to ask.
+    pub(crate) closest: Option<Arc<ClosestTools>>,
 }

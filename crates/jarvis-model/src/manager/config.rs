@@ -4,6 +4,8 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use crate::launch::ServerRole;
+
 /// Delays and limits of the supervision.
 ///
 /// [`Timings::default`] holds the values decided for Jarvis (ADR-0242);
@@ -53,6 +55,8 @@ pub struct LlamaServerConfig {
     pub binary: PathBuf,
     /// The models folder, `<data>/models/`.
     pub models_dir: PathBuf,
+    /// What the server is for.
+    pub role: ServerRole,
     /// Delays and limits.
     pub timings: Timings,
 }
@@ -63,8 +67,16 @@ impl LlamaServerConfig {
         Self {
             binary: binary.into(),
             models_dir: models_dir.into(),
+            role: ServerRole::Chat,
             timings: Timings::default(),
         }
+    }
+
+    /// The same, for a server of `role`.
+    #[must_use]
+    pub fn with_role(mut self, role: ServerRole) -> Self {
+        self.role = role;
+        self
     }
 }
 

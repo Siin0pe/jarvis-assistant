@@ -46,7 +46,7 @@ Design principles (spec §5):
 | `jarvis-protocol-derive` | proc-macro | `#[derive(WireName)]`: an enum's variant names as serde writes them, read from its `#[serde]` attributes, so a name lives in one place (`Command::name`, `ModelHealth::kind`, `MemoryKind::as_str`…) | Built |
 | `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, sentence splitter, tool registry, permission gate, plugin host, model profiles, memory | Built: orchestrator and event bus, agent loop, sentence splitter, `ProfileManager`, permission gate, `SessionManager`, `ListenController` with its timers, plugin host and the long-term `Memory` |
 | `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the system credential store, the application's logs | Built: the Windows, Linux and macOS credential stores; the logs; `HistoryStore`, the sessions' port adapter; `MemoryBank`, the memory's, with its word search |
-| `jarvis-model` | lib | `LlamaServerManager`: starts (with `jarvis-process`), watches and restarts the local llama-server ([ADR-0242](../decisions/ADR-0242-model-engine.md)). `LlamaClient`: streamed chat requests to it; `LocalModel`: both behind the `ChatModel` trait. `SystemGpu`: reads the graphics card the server computes on, one module per system (the `GpuProbe` port) | Built |
+| `jarvis-model` | lib | `LlamaServerManager`: starts (with `jarvis-process`), watches and restarts the local llama-server ([ADR-0242](../decisions/ADR-0242-model-engine.md)). `LlamaClient`: streamed chat requests to it; `LocalModel`: both behind the `ChatModel` trait. `LocalEmbedder`: a second llama-server, on the processor, that reads what short texts mean (the `TextEmbedder` port). `SystemGpu`: reads the graphics card the server computes on, one module per system (the `GpuProbe` port) | Built |
 | `jarvis-process` | lib | Child processes killed with their whole tree when Jarvis drops them: job object on Windows, which also covers a Jarvis killed or crashed; process group on Unix, where a killed Jarvis takes only the direct child on Linux (`PR_SET_PDEATHSIG`) and none on macOS (`dropping_the_child_kills_what_it_started`, `dies_with_jarvis`; no test holds the Windows job, a grandchild left on Linux or macOS); the error output's last line kept apart from the status, never logged | Built ([ADR-0237](../decisions/ADR-0237-plugins.md)) |
 | `jarvis-plugins` | lib | `StdioLauncher`: starts a plugin's MCP server with `jarvis-process` and speaks MCP over its stdio with `rmcp` (the `McpLauncher` port of the protocol): tools, calls with the turn id in `_meta`, cancel, notices, prepared cards (`McpSession::prepare`), home reads, crash and stop. `HttpConnector`: reaches a connection's MCP server online over Streamable HTTP and signs in in the browser (the `McpConnector` port), and keeps plugin accounts (`AccountConnector`). `McpRegistry`: reads the official MCP registry (the `ServerRegistry` port) | Built ([ADR-0237](../decisions/ADR-0237-plugins.md), [ADR-0238](../decisions/ADR-0238-connections.md), JAR-728) |
 | `jarvis-ooxml` | lib | `OOXML` for the plugins: a `ZIP` package of XML parts (a part read up to 64 MiB, a write to a temporary file, a sync and a rename), a small XML tree over `quick-xml` (a part nested past 128 levels is refused when it is parsed, proposed), the links between parts, a presentation's slides in order and their paragraph text, a `.docx` read whole or page by page by one walk, a text box once, a new Word sheet written from blocks, and, with its `sheets` feature, a spreadsheet cell's value as text and the mark of a workbook that awaits a calculation. Shared by the office plugin's closed files, the study plugin and the files plugin | Built |
@@ -114,7 +114,7 @@ Each need of the core is a trait of `jarvis-protocol`; an adapter crate implemen
 
 | Port (`jarvis-protocol`) | Adapter |
 |---|---|
-| `ChatModel`, `AnswerStream`, `ModelServer` | `jarvis-model` |
+| `ChatModel`, `AnswerStream`, `ModelServer`, `TextEmbedder` | `jarvis-model` |
 | `McpLauncher`, `McpSession`, `McpConnector` | `jarvis-plugins` |
 | `ServerRegistry` | `jarvis-plugins` (`McpRegistry`), [ADR-0238](../decisions/ADR-0238-connections.md) |
 | `SessionStore`, `SettingsStore`, `ProfileStore`, `PluginStore`, `PermissionStore`, `MemoryStore`, `ConnectionStore`, `ConnectionVault` | `jarvis-storage` |
@@ -138,7 +138,7 @@ The top-level modules of each library (or binary) root, from its `mod` declarati
 
 **`jarvis-storage`** (14 modules; `src/lib.rs`): `config`, `config_store`, `confined`, `database`, `error`, `history_store`, `logs`, `memory_store`, `paths`, `permissions`, `plugins`, `secrets`, `skills`, `toml_file`.
 
-**`jarvis-model`** (8 modules; `src/lib.rs`): `chat`, `devices`, `gpu`, `health`, `launch`, `manager`, `process`, `server_log`.
+**`jarvis-model`** (9 modules; `src/lib.rs`): `chat`, `devices`, `embedder`, `gpu`, `health`, `launch`, `manager`, `process`, `server_log`.
 
 **`jarvis-process`** (6 modules; `src/lib.rs`): `linux`, `unix`, `windows`, `output`, `program`, `system` (the `System` trait of `system/contract.rs`, a leaf each system's adapter implements in `system/{linux,macos,windows}.rs`, selected as `Current`; any other system stops the build in `system/unsupported.rs`).
 

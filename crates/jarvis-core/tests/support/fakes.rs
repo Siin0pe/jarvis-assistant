@@ -455,6 +455,7 @@ pub(crate) fn context(request: &str, history: Vec<Turn>) -> TurnContext {
         os: "freebsd".into(),
         folders: Arc::default(),
         thinking: false,
+        tool_search: true,
         action: None,
     }
 }

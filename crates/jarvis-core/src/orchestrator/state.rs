@@ -167,6 +167,7 @@ impl Shared {
             os: self.config.os.clone(),
             folders: Arc::clone(&self.config.folders),
             thinking: self.config.settings.thinking,
+            tool_search: self.config.settings.tool_search,
             action: None,
         }
     }

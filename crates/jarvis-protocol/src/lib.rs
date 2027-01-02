@@ -37,6 +37,7 @@ pub mod connection;
 pub mod context_size;
 pub mod cpu;
 pub mod display;
+pub mod embedding;
 pub mod event;
 pub mod feed;
 pub mod folder;
@@ -101,6 +102,7 @@ pub use connection::{
 pub use context_size::ContextSize;
 pub use cpu::{CpuProbe, Hardware};
 pub use display::{DisplayMode, DisplaySettings, PixelSize, ScreenInfo};
+pub use embedding::Embedding;
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
 pub use feed::Feed;
 pub use folder::JarvisFolder;
@@ -179,8 +181,8 @@ pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, LaunchSettings, McpServerSpec,
     ModelEndpoint, ModelError, ModelServer, PermissionStore, PluginEngineSpec, PluginNoticeMessage,
     PluginStore, ProfileStore, RecordedSettings, RequestedAction, SecretValues, SessionStore,
-    SettingsStore, SkillDoc, SpeechJudge, SpokenIntent, StoreError, TokenUsage, TurnContext,
-    UserFolders, VoiceError, VoiceLink,
+    SettingsStore, SkillDoc, SpeechJudge, SpokenIntent, StoreError, TextEmbedder, TokenUsage,
+    TurnContext, UserFolders, VoiceError, VoiceLink,
 };
 pub use turn::{LatencyStats, Session, TURN_SPAN, Turn, TurnError, TurnStatus, UserInput};
 pub use units::{Bytes, Gib, Mib, Millis, Timestamp};

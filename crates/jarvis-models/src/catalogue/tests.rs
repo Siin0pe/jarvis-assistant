@@ -7,6 +7,7 @@ use super::{
     CUSTOM_PROFILE, DEFAULT_PROFILE, Manifest, ModelProfile, ModelProfileId, ModelStrength, Path,
     ProfileOrigin, RecognitionModel, SavedProfiles, TIERS, Thinking, advised_sampling,
     custom_profile, download_bytes, missing, models, or_catalogue, size_profiles, tiers,
+    tool_search_model,
 };
 use jarvis_protocol::WantedModels;
 
@@ -450,11 +451,11 @@ fn the_brought_gguf_sits_beside_the_catalogue_and_can_be_the_active_one() {
 }
 
 #[test]
-fn listening_and_the_voices_count_only_the_light_recognition_model() {
+fn a_first_launch_counts_only_the_light_recognition_model() {
     let manifest = Manifest::bundled().unwrap();
     let every: u64 = manifest
         .needed()
-        .filter(|(_, part)| matches!(part, ModelPart::Listening | ModelPart::Voice))
+        .filter(|(_, part)| !matches!(part, ModelPart::Language | ModelPart::Vision))
         .flat_map(|(model, _)| &model.files)
         .map(|file| file.size)
         .sum();
@@ -466,9 +467,18 @@ fn listening_and_the_voices_count_only_the_light_recognition_model() {
     assert!(chosen_later > 0);
     let empty = tempfile::tempdir().unwrap();
     let missing = missing(&manifest, empty.path());
-    assert_eq!(missing.speech, every - chosen_later);
+    assert_eq!(missing.common, every - chosen_later);
     let others: u64 = missing.recognition.iter().map(|(_, bytes)| bytes).sum();
     assert_eq!(others, chosen_later);
+}
+
+#[test]
+fn the_bundled_manifest_names_the_tools_search_in_one_file() {
+    let manifest = Manifest::bundled().unwrap();
+    let (id, file) = tool_search_model(&manifest).unwrap();
+    let model = manifest.model(id).unwrap();
+    assert_eq!(model.files.len(), 1);
+    assert_eq!(Path::new(file).extension().unwrap(), "gguf");
 }
 
 #[test]

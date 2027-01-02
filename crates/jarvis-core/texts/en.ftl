@@ -154,6 +154,7 @@ setting-recognition-model = recognition model
 setting-screen-reading = screen reading
 setting-context-size = context size
 setting-graphics = model's graphics card
+setting-tool-search = tool search
 setting-wake-word = "Jarvis" wake word
 setting-push-to-talk = push to talk
 setting-idle-timeout-ms = wait after a wake by shortcut or on screen
