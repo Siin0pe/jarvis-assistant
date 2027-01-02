@@ -1,5 +1,5 @@
 //! A binary Word document (`.doc`): its text, then its headers, notes and
-//! comments.
+//! comments. A `.doc` that is RTF or plain text is read as what it is.
 
 use std::io::Cursor;
 use std::path::Path;
@@ -9,6 +9,7 @@ use office_oxide::doc::DocDocument;
 use tokio_util::sync::CancellationToken;
 
 use super::gathered::{Gathered, unreadable, wanted};
+use super::rtf;
 use crate::error::FilesError;
 
 pub(super) fn read(
@@ -18,6 +19,20 @@ pub(super) fn read(
     out: &mut Gathered,
 ) -> Result<(), FilesError> {
     wanted(cancel)?;
+    // Programs also save RTF, HTML or plain text under this name.
+    if bytes.starts_with(br"{\rtf") {
+        return rtf::read(path, &bytes, cancel, out);
+    }
+    if let Ok(text) = std::str::from_utf8(&bytes)
+        && !text.contains('\0')
+    {
+        for line in text.lines() {
+            if !out.line(line) {
+                break;
+            }
+        }
+        return Ok(());
+    }
     let document =
         DocDocument::from_reader(Cursor::new(bytes)).map_err(|error| unreadable(path, &error))?;
     // Said first: a cut at the limit would take a note at the end.
