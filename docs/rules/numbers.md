@@ -32,7 +32,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Context sizes of « Contexte » | 32,768, 131,072 or 262,144 tokens; Automatic: 131,072 when model + 96k + 1,024 MiB free fit the card, else 32,768; tools keep 32k (`onboarding::policy::context_size`) | user request, JAR-586 | proposed |
 | Video memory of the context | bytes per token: 17,408 (`4gb`, `8gb`, `12gb`), 34,816 (`16gb`), 10,880 (`32gb`, `16gb-qwen4`), 7,072 (`32gb-glimmer`) | from GGUF headers, not measured | proposed |
 | Tools' definitions in a request | half the context budget at most (12,000 of 24,000 estimated tokens for the standard profile; `tools_share`) | a single tool result's share, half left to conversation; to measure on tools bench | proposed |
-| Connections' tools deferred | past a tenth of context (3,276 estimated tokens at 32,768; `DEFER_TENTHS`); `tools.load` index within a tenth, line cut at 80 bytes (`INDEX_LINE`); another tenth kept for loaded tools; the 16 closest given at once | Claude Code tool-search threshold; measure: `deferred-bench.mjs` | proposed |
+| Connections' tools deferred | past a tenth of context (3,276 of 32,768 tokens; `DEFER_TENTHS`); `tools.load` index within a tenth, lines of 80 bytes (`INDEX_LINE`); another tenth for loaded ones; 16 closest given | Claude Code tool-search threshold; measure: `deferred-bench.mjs` | proposed |
 | Connection tools before « Fonctions » warns | more than 40 not set to « Jamais » (`MANY_TOOLS`) | Anthropic tool-search docs: choice drops past 30–50 tools | proposed |
 | Model cold start | < 60 s | §6.3 | confirmed |
 | Model server start | `/health` every 500 ms, 120 s at most, `starting` shown | project default | confirmed |
