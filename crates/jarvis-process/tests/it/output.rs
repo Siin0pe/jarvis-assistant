@@ -94,8 +94,8 @@ async fn the_error_output_past_a_pipe_is_read() {
 
 /// A line without a newline stops growing at 64 KiB: the end of the line is
 /// kept, so a child that never writes a newline cannot grow Jarvis's memory
-/// (AGENTS.md, « Read a child's output as bytes … with a bound on what is
-/// kept of a line »).
+/// (AGENTS.md, "Read a child's output as bytes … with a bound on what is
+/// kept of a line").
 #[cfg(unix)]
 #[tokio::test]
 async fn a_line_longer_than_the_bound_keeps_its_end() {

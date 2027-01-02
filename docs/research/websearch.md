@@ -113,7 +113,7 @@ apply.
 
 crates.io on 2026-12-08:
 
-| Crate | Version | License | Last release | Recent downloads | Rust | Verdict |
+| Crate | Version | Licence | Last release | Recent downloads | Rust | Verdict |
 |---|---|---|---:|---:|---|---|
 | `duckduckgo` | 0.3.5 | MIT | 2026-11-16 | 2.9 k | — | Instant Answer API, not web results; a CLI/SDK |
 | `duckduckgo_search` | 0.1.3 | MIT | 2024-07-20 | 183 | — | stale, two releases |
@@ -124,7 +124,7 @@ crates.io on 2026-12-08:
 | `dom_smoothie` | 0.20.0 | MIT | 2026-11-21 | 834 k | 1.85 | readability port, maintained; chosen |
 | `dom_query` | 0.30.0 | MIT | 2026-11-19 | 23.4 M | 1.85 | the HTML parser under `dom_smoothie`; chosen through it |
 | `htmd` | 0.7.0 | Apache-2.0 | 2026-11-29 | 10.6 M | — | HTML→Markdown; not needed, `dom_smoothie` gives formatted text |
-| `scraper` | 0.29.0 | ISC | 2026-10-21 | 12.5 M | — | would need a `deny.toml` license exception; avoided |
+| `scraper` | 0.29.0 | ISC | 2026-10-21 | 12.5 M | — | would need a `deny.toml` licence exception; avoided |
 
 ## What was built
 
@@ -177,9 +177,9 @@ crates.io on 2026-12-08:
 - crates.io API metadata and versions, 2026-12-08.
 - HTTP Archive, page weight (median HTML document): the 2 MiB proposal's
   reference point.
-- Wikimedia, « Wikimedia APIs/Rate limits » and the API access policy (read
+- Wikimedia, "Wikimedia APIs/Rate limits" and the API access policy (read
   2026-12-14): tiers, 200 requests a minute with a compliant `User-Agent`.
-- Mojeek, terms of service and API page; Marginalia, « API » article; Brave,
+- Mojeek, terms of service and API page; Marginalia, "API" article; Brave,
   Search API pages (read 2026-12-14).
 - Project specification §6.2 (30 s per tool); JAR-95 (400-character request);
   JAR-170 (`resource_link`); JAR-201 (token estimate and the half result cut).

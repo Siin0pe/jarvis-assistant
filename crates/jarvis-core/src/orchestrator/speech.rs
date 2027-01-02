@@ -41,7 +41,7 @@ impl SpeechFilter {
     /// with the line of the one ahead of it. See [`Self::said_of`].
     pub(super) fn speakable_next(&mut self, sentence: &Sentence) -> Option<String> {
         if sentence.breaks == 0 {
-            // The splitter trimmed it: « 1. » then a fence is still one.
+            // The splitter trimmed it: "1." then a fence is still one.
             self.lines.pass(' ');
         }
         // Two of them end a quoted block left open, as on screen.

@@ -38,7 +38,7 @@ struct Advice {
 }
 
 /// Every Qwen of the catalogue when it does not think, from their model cards
-/// (`https://huggingface.co/Qwen/Qwen3.5-9B`, « Best Practices »).
+/// (`https://huggingface.co/Qwen/Qwen3.5-9B`, "Best Practices").
 const QWEN_ANSWERING: SamplingValues = SamplingValues {
     temperature: 0.7,
     top_p: 0.8,
@@ -83,7 +83,7 @@ const GLIMMER: Advice = Advice {
 /// A rung of the catalogue: its profile's name, the `models.lock`
 /// ids of its language model and its vision projector, and the size of the
 /// card it is for. The research measured each model's use at a 32k context
-/// with vision (ADR-0243, « Est. VRAM at 32k (text / + vision) »); the card's
+/// with vision (ADR-0243, "Est. VRAM at 32k (text / + vision)"); the card's
 /// size less that estimate is the margin the catalogue leaves for the
 /// desktop.
 struct Tier {

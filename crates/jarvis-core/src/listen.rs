@@ -187,7 +187,7 @@ impl ListenController {
     /// `voice.wake` comes once that utterance ended, and the request it
     /// carried (« Jarvis, quelle heure est-il ? ») comes right after as
     /// `voice.final`, inside the window just opened. A request is the whole
-    /// transcript, the name included, « Jarvis » said alone too.
+    /// transcript, the name included, "Jarvis" said alone too.
     ///
     /// Each wake is published as `listen.woke`, after the `listen.state` it
     /// caused if any: a wake in a conversation already listening changes no

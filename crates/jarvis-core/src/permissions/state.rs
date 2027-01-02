@@ -353,7 +353,7 @@ mod tests {
         assert!(nothing("jarvis.some", "files.list"));
         assert!(nothing("jarvis.some", "mail.fill"));
         assert!(!nothing("jarvis.some", "reminders.cancel"));
-        // No manifest: not known. A core read may act (« pause »).
+        // No manifest: not known. A core read may act ("pause").
         assert!(!nothing("jarvis.some", "other.tool"));
         assert!(!nothing(CORE_PLUGIN, "listen.pause"));
     }

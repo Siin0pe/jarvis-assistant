@@ -271,7 +271,7 @@ async fn a_close_after_the_finish_is_fine_before_it_an_error() {
 #[tokio::test]
 async fn an_event_on_several_data_lines_is_one_chunk() {
     // SSE joins the `data:` lines of one event with a line feed (WHATWG
-    // spec, « interpreting an event stream »): a JSON chunk may span them.
+    // spec, "interpreting an event stream"): a JSON chunk may span them.
     let body = "data: {\"choices\": [{\"index\": 0,\n\
                 data: \"delta\": {\"content\": \"Bonjour\"}, \"finish_reason\": \"stop\"}]}\n\n";
     let (endpoint, _) = serve("200 OK", body.into(), 7).await;

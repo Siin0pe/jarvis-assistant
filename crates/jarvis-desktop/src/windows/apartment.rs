@@ -41,7 +41,7 @@ impl Apartment {
 
 impl Drop for Apartment {
     fn drop(&mut self) {
-        // SAFETY: this thread initialized COM once, and this balances it.
+        // SAFETY: this thread initialised COM once, and this balances it.
         unsafe { CoUninitialize() };
     }
 }

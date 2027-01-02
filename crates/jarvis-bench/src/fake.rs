@@ -161,7 +161,7 @@ fn say(words: &[(String, usize)], is_final: bool) -> Hypothesis {
 }
 
 /// The words of an utterance as written, each ending where the reference
-/// ends its last normalized word: the same [`word_ends`] as the reference.
+/// ends its last normalised word: the same [`word_ends`] as the reference.
 fn script(utterance: &Utterance) -> ScriptedUtterance {
     let raw: Vec<&str> = utterance.text.split_whitespace().collect();
     let lengths: Vec<usize> = raw
@@ -241,7 +241,7 @@ mod tests {
         for _ in 0..10 {
             out.push(engine.accept(&frame).unwrap());
         }
-        // Positions 0.2 … 2.0 s: « Bonjour » at 0.6, « Jarvis. » at 1.2,
+        // Positions 0.2 … 2.0 s: « Bonjour » at 0.6, "Jarvis." at 1.2,
         // the final at 1.5.
         let at = |k: usize| out[k].iter().map(|h| (h.text.as_str(), h.is_final));
         assert!(out[..2].iter().all(Vec::is_empty));

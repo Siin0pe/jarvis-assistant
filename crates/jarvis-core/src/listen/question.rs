@@ -1,5 +1,5 @@
 //! The window a card's question opens: the turn waits for the user, so the
-//! answer needs no « Jarvis », however many requests came without it.
+//! answer needs no "Jarvis", however many requests came without it.
 
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -18,9 +18,9 @@ impl ListenController {
     /// ([`ListenTimeouts::auto_pause`](super::ListenTimeouts::auto_pause)),
     /// as the user may read the card first. Past
     /// [`ListenTimeouts::follow_up`](super::ListenTimeouts::follow_up), or
-    /// past 3 requests without « Jarvis » (`FOLLOW_UPS_WITHOUT_WAKE`), where
+    /// past 3 requests without "Jarvis" (`FOLLOW_UPS_WITHOUT_WAKE`), where
     /// an answer has no window, it hears only a direct command (« oui »,
-    /// « non », « stop »): a television takes the card's place no more.
+    /// « non », "stop"): a television takes the card's place no more.
     ///
     /// A question cut by `listen.wake` leaves the window that wake opened:
     /// the user is about to speak, of the card or of anything else.
@@ -99,7 +99,7 @@ impl Timers {
     /// Whether `said`, heard in the window, is no request: no word of one;
     /// a flow of speech in a window Jarvis opened, unless it cut his voice
     /// (`cut_jarvis`); or, in a question's window opened longer than
-    /// `follow_up` ago or past the bound of requests without « Jarvis »,
+    /// `follow_up` ago or past the bound of requests without "Jarvis",
     /// anything but a direct command.
     pub(super) fn ignores(&self, said: &Said, cut_jarvis: bool, follow_up: Duration) -> bool {
         match said.follow_up {

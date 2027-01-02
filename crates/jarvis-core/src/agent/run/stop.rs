@@ -7,7 +7,7 @@ use tokio_util::sync::CancellationToken;
 
 /// Why a turn stopped before its answer.
 pub(super) enum Stop {
-    /// Cancelled: barge-in, « stop », a new request.
+    /// Cancelled: barge-in, "stop", a new request.
     Interrupted,
     /// Something failed; the message goes to `turn.ended`.
     Failed(String),

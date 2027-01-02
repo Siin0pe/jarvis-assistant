@@ -10,6 +10,6 @@ A single turn keeps the screen, the voice and the card about the same request. A
 
 ## Safeguards
 
-- « Stop » cuts the voice and the turn without waiting for the model.
+- "Stop" cuts the voice and the turn without waiting for the model.
 - A cancelled turn's card is closed and runs nothing.
 - The voice never waits on the core to be silenced.

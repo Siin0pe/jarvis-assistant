@@ -24,8 +24,8 @@ export function isUsable(state: PluginState): boolean {
 
 /**
  * The state the page draws while the core has not yet followed the switch:
- * a switch turned on reads « starting » until the core's first `plugin.state`,
- * one turned off reads « off ». Otherwise the core's state.
+ * a switch turned on reads "starting" until the core's first `plugin.state`,
+ * one turned off reads "off". Otherwise the core's state.
  */
 export function drawnState(state: PluginState, on: boolean): PluginState {
   if (on && !isOn(state)) return { status: "starting" };

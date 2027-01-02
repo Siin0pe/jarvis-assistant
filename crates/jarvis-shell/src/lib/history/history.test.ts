@@ -457,7 +457,7 @@ describe("History", () => {
   it("opens the first one listed when the deleted one was not in the list", async () => {
     const { root, sent } = await screen("history");
     const rows = () => [...root.querySelectorAll<HTMLElement>("[data-history-list] li[data-session-id]")];
-    // « Affiche le graphique des ventes », which « build » does not find.
+    // « Affiche le graphique des ventes », which "build" does not find.
     const sales = rows()[1];
     const deleted = sales.dataset.sessionId;
     find<HTMLButtonElement>(sales, "button").click();

@@ -1,5 +1,5 @@
 // Keeps the decision records few, short and correctly cited (docs/AGENTS.md,
-// « Change an ADR in place »; ADR-0250):
+// "Change an ADR in place"; ADR-0250):
 //
 // - `docs/decisions/` holds at most `MAX_DECISIONS` files besides its index;
 // - each of them has at most `MAX_WORDS` words, counted as `wc -w` does;
@@ -22,7 +22,7 @@ const FOLDER = "docs/decisions/";
 const INDEX = `${FOLDER}README.md`;
 
 /**
- * A citation of a decision: « ADR-N », also written with a space, and the
+ * A citation of a decision: "ADR-N", also written with a space, and the
  * four-digit numbers a list or a range adds to it.
  */
 const CITATION = /\bADRs?[- ](\d+(?:(?:,? (?:and|or|to|et|ou|à) | ?[/,&–-] ?)(?:ADR[- ])?0\d{3}\b)*)/g;

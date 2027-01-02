@@ -200,7 +200,7 @@ impl QuizStore {
     }
 }
 
-/// The plural of « question » for `count`.
+/// The plural of "question" for `count`.
 fn plural(count: usize) -> &'static str {
     if count == 1 { "" } else { "s" }
 }

@@ -16,7 +16,7 @@ static ADDED: LazyLock<Result<Regex, regex::Error>> =
     LazyLock::new(|| Regex::new(r"\+\s*(\d{1,2}):([0-5]\d)\b"));
 
 /// The result of `expression`, written in figures and symbols, such as
-/// « 17% * 2349 » or « 26 mi → km ».
+/// « 17% * 2349 » or "26 mi → km".
 ///
 /// # Errors
 ///
@@ -32,7 +32,7 @@ pub fn calculate(expression: &str) -> Result<String, SystemError> {
     Ok(format!("{expression} {}", shown(&answer)))
 }
 
-/// `= 07:15 the next day`: a bare « +1 d » made the model add an hour.
+/// `= 07:15 the next day`: a bare "+1 d" made the model add an hour.
 fn shown(answer: &Answer) -> String {
     let sign = if answer.is_exact() { '=' } else { '≈' };
     let day = match answer.days() {

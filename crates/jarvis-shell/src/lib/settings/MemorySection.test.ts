@@ -2,7 +2,7 @@
 // « Mémoire » against a fake core (mockup « Écoute et mémoire »'s
 // right column): the items of `memory.list` with their dates, the count of
 // the page against the core's total, « Modifier » at the keyboard, « Oublier »,
-// the confirmed « Tout effacer », and « Retenir tes demandes ».
+// the confirmed « Tout effacer », and "Retenir tes demandes".
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -542,7 +542,7 @@ describe("MemorySection, correcting a memory", () => {
   });
 });
 
-/** The checkbox of « Retenir tes demandes », by its label. */
+/** The checkbox of "Retenir tes demandes", by its label. */
 function setting(root: HTMLElement): HTMLInputElement {
   const label = [...root.querySelectorAll("label")].find((l) => l.textContent?.trim() === "Retenir tes demandes");
   if (!label) throw new Error("no setting row");

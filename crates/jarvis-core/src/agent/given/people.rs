@@ -93,7 +93,7 @@ pub(super) fn made_up(call: &ToolCall, goes_out: bool, messages: &[ChatMessage])
 /// `source` does not name: in a tool's result, it would pass for one a tool
 /// found.
 pub(in crate::agent) fn adds_address(written: &str, source: &str) -> bool {
-    // « = » and « | » are trimmed, never split at: a local part may hold them.
+    // "=" and "|" are trimmed, never split at: a local part may hold them.
     let around = |c: char| ".!?'’“”„…–—«»*`[]{}=|".contains(c);
     listed(written).any(|word| {
         word.split(':')
@@ -155,8 +155,8 @@ fn lists_unknown(value: &Value, known: &dyn Fn(&str) -> bool) -> bool {
     }
 }
 
-/// Every word of `text` that holds an « @ », lowercase: « Paul
-/// <paul@example.com>, lea@example.com » gives both addresses. A word that
+/// Every word of `text` that holds an "@", lowercase: "Paul
+/// <paul@example.com>, lea@example.com" gives both addresses. A word that
 /// is no address is checked too, so none slips through.
 fn listed(text: &str) -> impl Iterator<Item = String> {
     text.split(|c: char| c.is_whitespace() || ",;<>()\"".contains(c))
@@ -175,7 +175,7 @@ fn holds_unknown(value: &Value, known: &dyn Fn(&str) -> bool) -> bool {
     }
 }
 
-/// The address `text` is, alone or as « Paul <paul@example.com> », lowercase.
+/// The address `text` is, alone or as "Paul <paul@example.com>", lowercase.
 fn address(text: &str) -> Option<String> {
     let text = text.trim();
     let bare = text
@@ -225,7 +225,7 @@ fn says(text: &str, address: &str) -> bool {
     said.contains(&letters(address).collect::<String>())
 }
 
-/// Whether `word` says « @ » in either language.
+/// Whether `word` says "@" in either language.
 fn is_at_word(word: &str) -> bool {
     fr::SAID_AT.contains(&word) || en::SAID_AT.contains(&word)
 }

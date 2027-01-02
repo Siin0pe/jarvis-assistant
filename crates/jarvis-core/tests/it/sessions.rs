@@ -218,7 +218,7 @@ async fn closing_a_session_without_turns_records_nothing() {
     assert_eq!(s.history.sessions(), Vec::<Session>::new());
 }
 
-/// Records each turn's context, answers « ok » at once.
+/// Records each turn's context, answers "ok" at once.
 #[derive(Default)]
 struct RecordingEngine {
     contexts: Mutex<Vec<TurnContext>>,

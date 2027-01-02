@@ -15,7 +15,7 @@ Services change faster than Jarvis: they are data and plugins, and one OAuth flo
 - HTTPS and PKCE; the fewest rights, shown before the server is recorded.
 - What a server says about itself is never believed.
 - An address found by a search works for that turn only.
-- « Official » requires the registry entry and the exact domain.
+- "Official" requires the registry entry and the exact domain.
 - A token is lent only to a team plugin, for the rights it declared; wider rights ask again.
 - Secrets and local variable values stay in the system's vault.
 - A client secret compiled into official builds is never in the public code or a published manifest.

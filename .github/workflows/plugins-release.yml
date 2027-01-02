@@ -3,7 +3,7 @@ name: Plugins release
 # A `plugins-v*` tag on a commit of `main` packages every plugin for Windows
 # and Linux, then enters the `release` environment once to sign the list of
 # plugins and publish it (ADR-0249). Everything goes to the fixed `plugins`
-# Release, a prerelease, so it is never « latest » and the application's update
+# Release, a prerelease, so it is never "latest" and the application's update
 # files do not move. A version once published is never replaced.
 on:
   push:
@@ -58,7 +58,7 @@ jobs:
           PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
         run: |
           if [ -z "$PUBKEY" ]; then
-            echo "::error::The repository variable TAURI_UPDATER_PUBKEY is missing (docs/setup.md, « Publishing the plugins »)."
+            echo "::error::The repository variable TAURI_UPDATER_PUBKEY is missing (docs/setup.md, \"Publishing the plugins\")."
             exit 1
           fi
 
@@ -186,7 +186,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ] || [ -z "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" ]; then
-            echo "::error::The signing secrets of the release environment are not set (docs/setup.md, « Cutting a release »)."
+            echo "::error::The signing secrets of the release environment are not set (docs/setup.md, \"Cutting a release\")."
             exit 1
           fi
           ./node_modules/.bin/tauri signer sign "$RUNNER_TEMP/list/plugins.json"

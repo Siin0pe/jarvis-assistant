@@ -225,10 +225,15 @@ test("a reference by file and title must name a heading or a rule", () => {
     "docs/rules/code.md, « Module layout »",
     "docs/rules/code.md, « Split by dependency too »",
     "crates/a/AGENTS.md's « Module layout »",
+    'docs/rules/code.md, "Module layout"',
     ["AGENTS.md,", "« Gone »"].join(" "), // not one literal: the check reads this file too
+    ["AGENTS.md,", '"Gone too"'].join(" "),
   ].join("\n");
   const found = brokenReferences("x.rs", text, known);
-  assert.deepEqual(found, ["x.rs:5: « Gone » names no heading or rule of the rule files"]);
+  assert.deepEqual(found, [
+    'x.rs:6: "Gone" names no heading or rule of the rule files',
+    'x.rs:7: "Gone too" names no heading or rule of the rule files',
+  ]);
 });
 
 test("Commands block verifies cited node files, globs and npm scripts", () => {

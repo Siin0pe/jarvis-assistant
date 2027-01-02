@@ -90,13 +90,13 @@ jobs:
 
       - name: Check the dependencies between the workspace's crates
         if: steps.changes.outputs.code == 'true'
-        # AGENTS.md, « Ports and adapters »: the core depends on the protocol
+        # AGENTS.md, "Ports and adapters": the core depends on the protocol
         # only; the allowed edges and why are in the script.
         run: node .github/scripts/check-crate-graph.mjs
 
       - name: Check that no Rust file passes 800 lines
         if: steps.changes.outputs.code == 'true'
-        # docs/rules/code.md, « Module layout »; exceptions and why in the script.
+        # docs/rules/code.md, "Module layout"; exceptions and why in the script.
         run: node .github/scripts/check-file-length.mjs
 
       - name: Check the files agents read
@@ -282,12 +282,12 @@ jobs:
 
       - name: Check that no module imports one that imports it back
         if: steps.changes.outputs.code == 'true'
-        # docs/rules/code.md, « Split by dependency too »: no cycle in any library or binary.
+        # docs/rules/code.md, "Split by dependency too": no cycle in any library or binary.
         run: node .github/scripts/check-module-cycles.mjs
 
       - name: Check that each outside crate stays in the module that owns it
         if: steps.changes.outputs.code == 'true'
-        # docs/rules/code.md, « Edges hold the outside »: the map and its pending
+        # docs/rules/code.md, "Edges hold the outside": the map and its pending
         # violations are in the script.
         run: node .github/scripts/check-crate-responsibilities.mjs
 
@@ -389,7 +389,7 @@ jobs:
 
       - name: Check that no provider or plugin name returns to the core, the protocol or the HUD
         if: steps.changes.outputs.code == 'true'
-        # crates/jarvis-core/AGENTS.md, « The core holds no business features »:
+        # crates/jarvis-core/AGENTS.md, "The core holds no business features":
         # the names and their exceptions are in the script.
         run: node .github/scripts/check-core-names.mjs
 
@@ -408,6 +408,13 @@ jobs:
         # ADR-0250: runs unconditionally, a documentation-only pull request is
         # the one that changes them.
         run: node .github/scripts/check-adr.mjs
+
+      - name: Install codespell
+        run: python -m pip install --require-hashes -r .github/scripts/check-spelling/requirements.txt
+
+      - name: Check the British spelling of the prose
+        # Runs unconditionally: documentation-only pull requests change prose.
+        run: node .github/scripts/check-spelling.mjs
 
       - name: Check Tauri versions
         if: steps.changes.outputs.code == 'true'
@@ -609,14 +616,14 @@ jobs:
 
       - name: Check that each outside crate stays in the module that owns it
         if: steps.changes.outputs.code == 'true'
-        # docs/rules/code.md, « Edges hold the outside »: this job checks the Linux
+        # docs/rules/code.md, "Edges hold the outside": this job checks the Linux
         # entries (`platforms: ["linux"]`) and their dead-entry rule; macOS is
         # out of CI (ADR-0234).
         run: node .github/scripts/check-crate-responsibilities.mjs
 
       - name: Check the dependencies between the workspace's crates
         if: steps.changes.outputs.code == 'true'
-        # AGENTS.md, « Ports and adapters »: the core depends on the protocol
+        # AGENTS.md, "Ports and adapters": the core depends on the protocol
         # only; the allowed edges and why are in the script.
         run: node .github/scripts/check-crate-graph.mjs
 

@@ -97,7 +97,7 @@ fn snap(handle: &HWND, half: Half, what: &'static str) -> Result<(), DesktopErro
 }
 
 /// Moves `handle` to the next screen in `EnumDisplayMonitors`'s order,
-/// keeping its relative place and maximized state.
+/// keeping its relative place and maximised state.
 fn move_to_other_screen(handle: &HWND, what: &'static str) -> Result<(), DesktopError> {
     let screens = monitors(what)?;
     if screens.len() < 2 {
@@ -126,9 +126,9 @@ fn move_to_other_screen(handle: &HWND, what: &'static str) -> Result<(), Desktop
     Ok(())
 }
 
-/// Restores `handle` until it is neither minimized nor maximized, bounded by
-/// `FRONT_WAIT`, and reports whether it was maximized. `ShowWindowAsync` does
-/// not wait, and a window minimized while maximized restores as maximized, so
+/// Restores `handle` until it is neither minimised nor maximised, bounded by
+/// `FRONT_WAIT`, and reports whether it was maximised. `ShowWindowAsync` does
+/// not wait, and a window minimised while maximised restores as maximised, so
 /// it may need a second restore.
 fn restore_for_move(handle: &HWND, what: &'static str) -> Result<bool, DesktopError> {
     let deadline = Instant::now() + FRONT_WAIT;

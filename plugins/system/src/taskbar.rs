@@ -75,7 +75,7 @@ fn one_line(text: &str) -> String {
     let mut letters = line.chars();
     let mut short: String = letters.by_ref().take(TITLE_MAX).collect();
     if letters.next().is_some() {
-        // In brackets: a bare « … » before the closing « » » ends a sentence
+        // In brackets: a bare "…" before the closing « » » ends a sentence
         // for the permission card, which then refuses a spoken « oui ».
         short.push_str("[…]");
     }
@@ -181,7 +181,7 @@ mod tests {
     }
 
     /// What Windows 11 says of its own applications: Paint names itself
-    /// « mspaint.exe », the notepad « Notepad.exe » (JAR-648).
+    /// "mspaint.exe", the notepad "Notepad.exe" (JAR-648).
     #[test]
     fn an_application_of_the_store_is_found_whatever_its_program_says() {
         let mut windows = [
@@ -222,7 +222,7 @@ mod tests {
         let beta = [window("Nova Beta Internet Browser", "Inbox")];
         let both = [app("Navigateur Nova"), app("Navigateur Nova Beta")];
         assert_eq!(meant(&beta, &both, Some("Navigateur Nova"), "nova"), None);
-        // « Word » is not a word of « WordPad ».
+        // "Word" is not a word of "WordPad".
         let pad = [window("WordPad", "Notes")];
         assert_eq!(meant(&pad, &[app("Word")], Some("Word"), "word"), None);
     }

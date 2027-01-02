@@ -16,7 +16,7 @@ and stays out of the repository (JAR-76).
 16 kHz, mono, 16-bit. Each file has 0.5 s of silence before the speech and
 1.0 s after; `reference.jsonl` gives the bounds of the speech.
 
-## Origin and licenses
+## Origin and licences
 
 Synthesized on 2026-12-05 by `../generate.sh` with
 [Piper](https://github.com/rhasspy/piper) 2023.11.14-2 and two voices of
@@ -24,7 +24,7 @@ Synthesized on 2026-12-05 by `../generate.sh` with
 (MIT), then trimmed and resampled with sox. No real person's voice is
 recorded here.
 
-| Voice | Used for | Training data and its license |
+| Voice | Used for | Training data and its licence |
 |---|---|---|
 | `fr_FR-siwis-medium` | French | [SIWIS French Speech Synthesis Database](https://datashare.is.ed.ac.uk/handle/10283/2353), CC BY 4.0; fine-tuned from Piper's `en_US-lessac-medium` |
 | `en_US-kristin-medium` | English | Recordings from [LibriVox](https://librivox.org), public domain; trained from scratch |

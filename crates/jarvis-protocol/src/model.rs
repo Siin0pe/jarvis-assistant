@@ -202,7 +202,7 @@ pub const LOCAL_MODEL_SERVER: &str = "http://127.0.0.1:8080";
 /// model are sized for (spec §6.3).
 pub const CATALOGUE_CONTEXT: u32 = 32_768;
 
-/// The « 128k » of the context setting, which Automatic takes when the card
+/// The "128k" of the context setting, which Automatic takes when the card
 /// holds it (ADR-0242).
 pub const LARGE_CONTEXT: u32 = 4 * CATALOGUE_CONTEXT;
 
@@ -233,7 +233,7 @@ impl ModelProfile {
 
 /// State of the model server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, WireName)]
-// `kind()`: the state's name as serialized, without its fields, for a log or
+// `kind()`: the state's name as serialised, without its fields, for a log or
 // a one-line display, read from the serde attributes.
 #[wire_name(get = "kind")]
 #[serde(

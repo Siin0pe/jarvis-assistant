@@ -13,7 +13,7 @@ Search provider: open point of the spec ("Brave or a free alternative").
 
 ## JAR-25 · jarvis.files: screen capture
 
-- Confirmed: [`xcap`](https://github.com/nashaofu/xcap): `monitor.capture_region(x, y, w, h)`, window capture on Windows 8.1+; minimized windows are skipped. Caution: docs.rs fails to build recent versions: read the README.
+- Confirmed: [`xcap`](https://github.com/nashaofu/xcap): `monitor.capture_region(x, y, w, h)`, window capture on Windows 8.1+; minimised windows are skipped. Caution: docs.rs fails to build recent versions: read the README.
 - Confirmed: Analysis goes to the model's vision projector (spec §6.3), so no OCR is needed. For reference: `Windows.Media.Ocr` requires package identity (MSIX), which an NSIS-installed app does not have ([Microsoft](https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr)).
 - To prototype: Image size and resolution sent to the model: to tune for latency.
 
@@ -22,7 +22,7 @@ Search provider: open point of the spec ("Brave or a free alternative").
 The spec imposes COM through the `windows` crate when Office is available, and direct OOXML editing (`zip` + `quick-xml`) for closed files without Office (§6.4.1).
 
 - Confirmed: [`wincom`](https://docs.rs/wincom): thin `IDispatch` late-binding wrapper; `ComObject` is `!Send`/`!Sync`, every thread must call `CoInitialize`. Use a dedicated STA thread, with or without this crate.
-- Caution: [`rs-word`](https://github.com/mwmi/rs-word) has no stars and no license, and is only tested on WPS, never on Microsoft Word. Read it for ideas (STA worker, revisions API), do not depend on it.
+- Caution: [`rs-word`](https://github.com/mwmi/rs-word) has no stars and no licence, and is only tested on WPS, never on Microsoft Word. Read it for ideas (STA worker, revisions API), do not depend on it.
 - To prototype: Track changes through the Word object model (`Document.TrackRevisions`, `Revisions`) against real Word.
 - To prototype: Rendering a page or slide to an image for the model to check (`office.render`).
 - To prototype: Office version of the target user (Microsoft 365, 2021…): spec open point.

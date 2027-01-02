@@ -33,8 +33,8 @@ pub struct Mixing {
     pub room: Room,
     /// Power of the voice over the power of the echo, in dB. The ICASSP
     /// 2021 AEC Challenge mixes its synthetic set between -10 and +10 dB
-    /// (Sridhar et al., « ICASSP 2021 Acoustic Echo Cancellation
-    /// Challenge », 2021): 0 dB is a loudspeaker as loud as the person.
+    /// (Sridhar et al., "ICASSP 2021 Acoustic Echo Cancellation
+    /// Challenge", 2021): 0 dB is a loudspeaker as loud as the person.
     pub voice_to_echo_db: f64,
     /// A white noise under everything, in dBFS: the microphone's own noise.
     pub noise_floor_dbfs: f64,

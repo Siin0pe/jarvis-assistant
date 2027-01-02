@@ -1,5 +1,5 @@
 //! The processor's load for the HUD's telemetry (`telemetry.tick`, spec
-//! §6.7), and the processor and memory the journey's « The machine » step
+//! §6.7), and the processor and memory the journey's "The machine" step
 //! shows: what the core asks of the system, through [`CpuProbe`].
 //! [`Hardware`] stays inside the core process: the HUD reads it in
 //! [`MachineState`](crate::MachineState).

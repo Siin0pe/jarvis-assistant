@@ -26,7 +26,7 @@ pub enum ListenState {
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum WakeSource {
-    /// The wake word « Jarvis » (`voice.wake`).
+    /// The wake word "Jarvis" (`voice.wake`).
     WakeWord,
     /// The activation shortcut, or `listen.wake` from the HUD.
     Shortcut,
@@ -64,7 +64,7 @@ pub enum Lang {
 
 /// The speech recognition model the user chooses (« Modèle de
 /// reconnaissance », ADR-0244). Nemotron 3.5 ASR Streaming always follows
-/// the microphone: it ends each utterance, hears « Jarvis » and lets the
+/// the microphone: it ends each utterance, hears "Jarvis" and lets the
 /// user cut Jarvis. The medium and heavy models add a second pass: once a
 /// request has ended, an offline model transcribes its audio again, more
 /// accurately, and its text is the request. The light model is installed
@@ -122,7 +122,7 @@ pub struct VoiceInfo {
     pub id: String,
     /// The language it reads.
     pub lang: Lang,
-    /// The name to show, from the manifest (« Estelle »).
+    /// The name to show, from the manifest ("Estelle").
     pub name: String,
     /// Its model is downloaded: a voice that is not cannot be chosen yet.
     pub installed: bool,

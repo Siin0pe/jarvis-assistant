@@ -39,7 +39,7 @@ async function encodeAt(page, frames, fps, width) {
   const delay = Math.round(1000 / fps);
   for (const frame of frames) {
     const { height, rgba } = await scaledPixels(page, frame, width);
-    // One palette per frame: a HUD frame holds few colors, and a shared
+    // One palette per frame: a HUD frame holds few colours, and a shared
     // palette would band the glows of the frames it was not built from.
     const palette = quantize(rgba, 256);
     encoder.writeFrame(applyPalette(rgba, palette), width, height, { palette, delay });

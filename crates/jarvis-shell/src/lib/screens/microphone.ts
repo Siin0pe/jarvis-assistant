@@ -1,6 +1,6 @@
 // The microphone and wake-word step's view logic: which
 // microphone the list shows chosen, how long the step waits for one
-// « Jarvis », whether a `listen.woke` is the one it counts, and the level it
+// "Jarvis", whether a `listen.woke` is the one it counts, and the level it
 // draws. Pure: the step only renders these.
 
 import type { AudioDevice } from "../protocol/AudioDevice";
@@ -10,7 +10,7 @@ import { SYSTEM_MICROPHONE } from "../settings/voice";
 import type { Since } from "../stores/hud";
 
 /**
- * How long the step waits for one « Jarvis » before it offers to retry or
+ * How long the step waits for one "Jarvis" before it offers to retry or
  * pass: 8 s, **proposed** (docs/rules/numbers.md), the spec's default of
  * `idleTimeoutMs` (§6.1).
  */

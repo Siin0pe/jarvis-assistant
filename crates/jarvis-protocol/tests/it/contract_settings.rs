@@ -27,7 +27,7 @@ fn core_settings_listening_delays() {
 
 #[test]
 fn core_settings_wake_on_the_name_by_default() {
-    // « Jarvis » wakes him unless the user turns it off.
+    // "Jarvis" wakes him unless the user turns it off.
     let value = serde_json::to_value(CoreSettings::default()).unwrap();
     assert_eq!(value["wakeWord"], true);
     let mut value = value;

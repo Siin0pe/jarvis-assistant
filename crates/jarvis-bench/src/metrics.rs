@@ -178,7 +178,7 @@ mod tests {
             wall_seconds: 6.0,
             busy_seconds: 1.0,
             emissions: vec![
-                // Cut at a pause after « Claire », then the rest after the end.
+                // Cut at a pause after "Claire", then the rest after the end.
                 final_at("Rappelle-moi d'appeler Claire.", 3.0),
                 final_at("", 3.5),
                 final_at("Demain.", 4.8),

@@ -141,7 +141,7 @@ fn a_workbook_gives_a_formula_with_no_saved_result_as_written() {
     let path = dir.path().join("budget.xlsx");
     let mut workbook = Workbook::new();
     let sheet = workbook.add_worksheet();
-    // No saved result: the library writes « 0 » otherwise.
+    // No saved result: the library writes "0" otherwise.
     sheet.set_formula_result_default("");
     sheet.write(0, 0, "Loyer").expect("written");
     sheet.write(0, 1, 700).expect("written");

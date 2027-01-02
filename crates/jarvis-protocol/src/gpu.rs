@@ -4,7 +4,7 @@
 //! tick's own fields.
 //!
 //! The card itself, its memory and its driver are read once, for the
-//! first-launch journey's « The machine » step: [`GraphicsCard`]. The user
+//! first-launch journey's "The machine" step: [`GraphicsCard`]. The user
 //! chooses what the language model runs on with [`GraphicsChoice`]
 //! (ADR-0242).
 
@@ -25,7 +25,7 @@ pub enum GpuBackend {
     Vulkan,
 }
 
-/// What the language model runs on (« Carte graphique » in the settings).
+/// What the language model runs on ("Carte graphique" in the settings).
 ///
 /// [`Cuda`](Self::Cuda) and [`Vulkan`](Self::Vulkan) are preferences: a
 /// machine that has no such card is served as by

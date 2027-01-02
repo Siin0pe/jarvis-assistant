@@ -416,7 +416,7 @@ impl Thread {
     /// Mid-session, this runs on the listening thread (17.5 s measured for
     /// Nemotron on the reference machine), which reads neither commands
     /// nor the microphone meanwhile: muting (the microphone stays open,
-    /// unread), push-to-talk, spoken « stop » and barge-in all wait, while
+    /// unread), push-to-talk, spoken "stop" and barge-in all wait, while
     /// the Stop button (`VoiceLink::stop`, `VoiceLink::stop_turn`) calls
     /// `Speaker` directly and acts straight away. Only the first 4 s of
     /// audio stay in the capture ring (later audio is dropped and

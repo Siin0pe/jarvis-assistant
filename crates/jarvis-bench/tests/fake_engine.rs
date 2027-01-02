@@ -44,7 +44,7 @@ fn known_errors_and_delays_come_out_exact() {
     let recordings = corpus::load(dir.path()).unwrap();
     assert_eq!(recordings.len(), 2);
 
-    // Word for word, but « minutes » heard as « minute »: one substitution
+    // Word for word, but "minutes" heard as "minute": one substitution
     // in 6 + 4 + 3 = 13 words. Partials 0.1 s and finals 0.4 s after the
     // speech; the engine costs a quarter of real time.
     let clock = Arc::new(ManualClock::new());

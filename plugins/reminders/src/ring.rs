@@ -30,7 +30,7 @@ use crate::store::file::FILE_NAME;
 use crate::store::{Due, Store};
 use crate::words;
 
-/// The minutes « Plus tard » waits, from the design's example (« dans dix
+/// The minutes "Plus tard" waits, from the design's example (« dans dix
 /// minutes »); proposed.
 pub(crate) const SNOOZE_MINUTES: u32 = 10;
 
@@ -74,13 +74,13 @@ pub(crate) struct Reminders {
     folder: PathBuf,
     /// The reminders, changed one call at a time.
     pub(crate) state: Mutex<Store>,
-    /// Serializes the saves: each writes the latest state.
+    /// Serialises the saves: each writes the latest state.
     saving: Mutex<()>,
     /// The clock the scheduler and a snooze read.
     pub(crate) clock: Arc<dyn Clock>,
     /// Wakes the scheduler when a tool changed what comes due.
     wake: tokio::sync::Notify,
-    /// Where a notice goes once the client is initialized.
+    /// Where a notice goes once the client is initialised.
     pub(crate) notices: parking_lot::Mutex<Option<mpsc::Sender<PluginNoticeMessage>>>,
 }
 
@@ -397,7 +397,7 @@ fn notification(message: &PluginNoticeMessage) -> Option<CustomNotification> {
     };
     match params {
         Ok(params) => Some(CustomNotification::new(method, Some(params))),
-        // These types always serialize; a value that cannot is dropped
+        // These types always serialise; a value that cannot is dropped
         // rather than keep the scheduler waiting.
         Err(_unserializable) => None,
     }

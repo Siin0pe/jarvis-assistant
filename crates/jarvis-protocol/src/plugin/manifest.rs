@@ -4,7 +4,7 @@
 //! `plugin/validate.rs` checks it, and `plugin/manifest_error.rs` says why one
 //! is refused.
 //!
-//! Field names are `camelCase` in TOML and JSON alike, like every serialized
+//! Field names are `camelCase` in TOML and JSON alike, like every serialised
 //! type of the protocol (`defaultEnabled`, `untrustedOutput`, `confirmWhen`; the
 //! spec's example used `snake_case`, see ADR-0246). Unknown fields are
 //! refused so a typo never silently drops a setting.

@@ -45,14 +45,14 @@ pub(super) enum Unit {
 }
 
 impl Unit {
-    /// A currency: « 12,50 € » is « douze euros cinquante ».
+    /// A currency: « 12,50 € » is "douze euros cinquante".
     pub(super) const fn money(self) -> bool {
         matches!(self, Self::Euro | Self::Dollar | Self::Pound)
     }
 }
 
 /// Each symbol and its unit. A symbol is matched whole, case included:
-/// « m » is a metre, « M » nothing.
+/// "m" is a metre, "M" nothing.
 static SYMBOLS: &[(&str, Unit)] = &[
     ("%", Unit::Percent),
     ("°C", Unit::Celsius),

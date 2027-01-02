@@ -5,7 +5,7 @@ use jarvis_protocol::{Decision, PermissionRule, ToolCall};
 
 use super::untrusted;
 
-/// The rule « always allow » adds for `call`: its whole tool allowed, the
+/// The rule "always allow" adds for `call`: its whole tool allowed, the
 /// user's choice being the tool's, not one recipient's or one path's.
 /// Nothing for `memory.remember`: each preference is the user's words, and
 /// a card asked after text from outside (ADR-0240) is asked again next

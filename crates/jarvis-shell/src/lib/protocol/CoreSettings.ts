@@ -32,7 +32,7 @@ revision: number,
 language: Lang, 
 /**
  * Silence after a wake by the shortcut or on screen before listening
- * goes back to rest (§6.1), 8 000 by default. A wake by « Jarvis »
+ * goes back to rest (§6.1), 8 000 by default. A wake by "Jarvis"
  * comes with its request (ADR-0245).
  */
 idleTimeoutMs: Millis, 
@@ -47,7 +47,7 @@ autoPauseMs: Millis,
  */
 followUpMs: Millis, 
 /**
- * Saying « Jarvis » wakes Jarvis, `true` by default: his
+ * Saying "Jarvis" wakes Jarvis, `true` by default: his
  * name is looked for in the transcript at rest (ADR-0245). When off,
  * only the shortcut and the HUD wake him, and nothing is transcribed
  * at rest.
@@ -94,8 +94,8 @@ recognitionModel: RecognitionModel,
 thinking: boolean, 
 /**
  * Jarvis keeps what the model chooses to remember and recalls the newest
- * preferences and procedures in each turn (EF-29, « Retenir tes
- * demandes »), `true` by default. Off, nothing new is kept and nothing is
+ * preferences and procedures in each turn (EF-29, "Retenir tes
+ * demandes"), `true` by default. Off, nothing new is kept and nothing is
  * recalled; what was kept stays listed until it is erased.
  */
 memory: boolean, 
@@ -147,7 +147,7 @@ screenReading: ScreenReading,
  */
 contextSize: ContextSize, 
 /**
- * What the language model runs on (« Carte graphique »), chosen by
+ * What the language model runs on ("Carte graphique"), chosen by
  * Jarvis by default. A change starts the model server again.
  */
 graphics: GraphicsChoice, 

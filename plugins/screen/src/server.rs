@@ -92,7 +92,7 @@ impl Screen {
         // Listing and capturing call the system and block the current
         // thread (Windows runs a message loop and reads the frame on the
         // capture thread), so the work goes to the blocking pool, never to an
-        // async thread. The token goes with it, so a « stop » frees that
+        // async thread. The token goes with it, so a "stop" frees that
         // thread too.
         let work = tokio::task::spawn_blocking(move || match tool {
             ScreenTool::List => list(capturer.as_ref(), arguments.as_ref()),

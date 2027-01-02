@@ -111,8 +111,8 @@ impl Voices {
     /// Loads and warms up the voice of each language, Pocket TTS's models
     /// through Kyutai's code (ADR-0244), from `choices`
     /// (`CoreSettings.voices`); a language without a choice, or whose
-    /// choice the catalog does not list, gets its first voice in the
-    /// catalog. Each language loads on
+    /// choice the catalogue does not list, gets its first voice in the
+    /// catalogue. Each language loads on
     /// its own: a voice that fails (a model not downloaded yet) leaves its
     /// language without a voice, listed in
     /// [`unavailable`](StartedVoices::unavailable), and the others speak.

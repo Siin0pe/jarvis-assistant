@@ -8,7 +8,7 @@ use tokio::time::Instant;
 /// Restarts of a plugin that crashes before it is given up (spec §6.4).
 pub(crate) const RESTARTS: u8 = 3;
 
-/// The longest a plugin's start may take, its servers' initialization and
+/// The longest a plugin's start may take, its servers' initialisation and
 /// tool lists included; past it, the start counts as a crash. Proposed:
 /// the 30 s a tool call gets (§6.2).
 pub const PLUGIN_START_LIMIT: Duration = Duration::from_secs(30);

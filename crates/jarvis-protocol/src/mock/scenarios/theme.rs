@@ -9,7 +9,7 @@ use crate::theme::{Appearance, Theme};
 
 use super::script::Script;
 
-/// The Jarvis colors, in `appearance`.
+/// The Jarvis colours, in `appearance`.
 fn changed(appearance: Appearance) -> Event {
     Event::ThemeChanged {
         theme: Theme {

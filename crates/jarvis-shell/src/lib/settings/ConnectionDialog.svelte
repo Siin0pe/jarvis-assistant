@@ -4,8 +4,8 @@
   // and how it ended. A name the catalogue does not hold is searched for
   // (`connection.search`, ADR-0238), and the server chosen is read before it
   // is shown. Connected, a known service offers a request
-  // that « Essayer » sends. Nothing is recorded before « Se
-  // connecter » (`connection.add`, then `connection.connect`). After a failure
+  // that « Essayer » sends. Nothing is recorded before "Se
+  // connecter" (`connection.add`, then `connection.connect`). After a failure
   // « Réessayer » only connects; after a refused command it repeats that one.
   // « Annuler » and « Rouvrir la page » sign out first. A program installed on
   // the computer has its own form (`connection.add_local`, ADR-0238), which a
@@ -119,7 +119,7 @@
     const { connection, state } = view.info;
     return states[connection.id] ?? connections.find((info) => info.connection.id === connection.id)?.state ?? state;
   });
-  // The removal publishes « disconnected » before it answers, which reads as a wait.
+  // The removal publishes "disconnected" before it answers, which reads as a wait.
   const shown = $derived(held ?? (followed === null ? null : following(followed, before, reopening)));
   const step = $derived(
     view.kind === "rights" ? 1 : view.kind === "unsupported" ? 2 : shown === null ? 0 : shown.kind === "connected" ? 3 : 2,
@@ -129,7 +129,7 @@
   const screen = $derived(`${view.kind} ${refusal === null ? (shown?.kind ?? "") : "refused"}`);
 
   // Each new screen starts at its top and takes the focus: its field, else its
-  // main button. The wait takes it on the title: a second Enter after « Se connecter » must
+  // main button. The wait takes it on the title: a second Enter after "Se connecter" must
   // not press « Annuler ».
   $effect(() => {
     const waiting = screen === "follow waiting";

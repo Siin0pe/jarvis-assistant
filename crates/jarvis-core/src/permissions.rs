@@ -377,7 +377,7 @@ impl PermissionGate {
         })
     }
 
-    /// Adds the « always allow » rules of the calls the user allowed;
+    /// Adds the "always allow" rules of the calls the user allowed;
     /// `true` when there is a new one to record.
     fn always_allow(&self, calls: &[&ToolCall]) -> bool {
         let added = self

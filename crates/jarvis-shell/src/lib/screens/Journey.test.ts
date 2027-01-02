@@ -851,7 +851,7 @@ describe("the journey's frame", () => {
       { action: "M'arrêter", keys: ["Ctrl", "Maj", "K"], spoken: "Raccourci : Ctrl + Maj + K" },
     ]);
     // The visible keys are decoration for a screen reader: it hears the
-    // joined line above, never « CtrlShiftQ » run together.
+    // joined line above, never "CtrlShiftQ" run together.
     const visible = [...root.querySelectorAll(".shortcuts .kbds")];
     expect(visible.every((keys) => keys.getAttribute("aria-hidden") === "true")).toBe(true);
   });

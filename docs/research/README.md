@@ -20,11 +20,11 @@ Each lead was checked against primary sources (official docs, repository READMEs
 | [vad-bench.md](vad-bench.md) | JAR-84: speech detection bench, Silero v5, Silero v6, TEN VAD |
 | [stt-bench.md](stt-bench.md) | JAR-85: streaming speech recognition measured on CPU |
 | [s2-voice-chain.md](s2-voice-chain.md) | JAR-42, JAR-88: summary of the S2 spike, the chain measured, the gap with ENF-01, the English voice options |
-| [voice-chain-synthetic.md](voice-chain-synthetic.md) | JAR-139: the whole voice chain on the real models through a file microphone, synthetic speech: wake rate, WER, delays, « stop », false wakes; estimates to replace with JAR-117, JAR-118 and JAR-91 |
-| [english-voice.md](english-voice.md) | JAR-123: English voices without a GPL phonemizer, their lexicons and licenses, Kokoro measured |
-| [voice-pocket.md](voice-pocket.md) | JAR-123: Kyutai's Pocket TTS for French and English ([ADR-0244](../decisions/ADR-0244-voice.md)): its licenses, why not through sherpa-onnx, measured on the reference machine |
+| [voice-chain-synthetic.md](voice-chain-synthetic.md) | JAR-139: the whole voice chain on the real models through a file microphone, synthetic speech: wake rate, WER, delays, "stop", false wakes; estimates to replace with JAR-117, JAR-118 and JAR-91 |
+| [english-voice.md](english-voice.md) | JAR-123: English voices without a GPL phonemizer, their lexicons and licences, Kokoro measured |
+| [voice-pocket.md](voice-pocket.md) | JAR-123: Kyutai's Pocket TTS for French and English ([ADR-0244](../decisions/ADR-0244-voice.md)): its licences, why not through sherpa-onnx, measured on the reference machine |
 | [stt-models.md](stt-models.md) | JAR-419: the recognition models to choose from, French and English on two threads: Nemotron's exports, Canary 180M Flash and Parakeet TDT 0.6B v3 as a second pass |
-| [wake-by-transcript.md](wake-by-transcript.md) | JAR-91: the wake on « Jarvis » read in Nemotron's transcript, `blank_penalty`, the synthetic measure |
+| [wake-by-transcript.md](wake-by-transcript.md) | JAR-91: the wake on "Jarvis" read in Nemotron's transcript, `blank_penalty`, the synthetic measure |
 | [plugins.md](plugins.md) | JAR-23 to JAR-34 |
 | [connections.md](connections.md) | JAR-394: Google's MCP servers for Agenda and Gmail, their scopes, Google's verification and quotas, the steps the user follows; the Outlook servers read and the one chosen |
 | [distribution.md](distribution.md) | JAR-3, JAR-35 to JAR-37 |
@@ -36,7 +36,7 @@ Each lead was checked against primary sources (official docs, repository READMEs
 
 Projects read for ideas; Jarvis depends on none of them. Stars as counted when checked.
 
-| Project | Stars, license | What is useful |
+| Project | Stars, licence | What is useful |
 |---|---|---|
 | [Handy](https://github.com/cjpais/Handy) | about 41,000, MIT | Offline speech-to-text in Tauri 2. Rust does transcription, shortcuts and paste; the frontend only displays. Uses its own crates (`transcribe-cpp`, `handy-recorder`, `earshot` for VAD). |
 | [local-jarvis](https://github.com/Sycatle/local-jarvis) | 6, alpha | Closest concept: Rust workspace, wake on "Jarvis" with openWakeWord, Whisper, Qwen2.5, Kokoro TTS. Linux only. |

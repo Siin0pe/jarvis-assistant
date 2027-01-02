@@ -144,7 +144,7 @@ fn within<T: Send + 'static>(
 }
 
 /// Asks the system to put the window numbered `id` in front, restored when
-/// it is minimized. What it refuses, a window of a program run as
+/// it is minimised. What it refuses, a window of a program run as
 /// administrator for one, is read by the caller: the window does not come.
 /// Nothing new is asked of a window not restored [`FRONT_WAIT`] before
 /// `deadline`: one that came after the answer would take the focus from what
@@ -157,7 +157,7 @@ fn ask_front(id: usize, deadline: Instant) {
     if handle.IsIconic() {
         // Asked, not waited for: the program may no longer answer.
         let _asked: SysResult<()> = handle.ShowWindowAsync(co::SW::RESTORE);
-        // A minimized window is refused the front.
+        // A minimised window is refused the front.
         while handle.IsIconic() {
             // The rest of the time is for the front.
             if Instant::now() + FRONT_WAIT >= deadline {
@@ -195,7 +195,7 @@ pub(super) fn let_the_next_one_in_front() {
     let _allowed: SysResult<()> = AllowSetForegroundWindow(None);
 }
 
-/// Whether the window numbered `id` is still open, minimized or not. A window
+/// Whether the window numbered `id` is still open, minimised or not. A window
 /// the system cloaks counts as open, as one on another virtual desktop is. A
 /// Store application closed at this very moment may be cloaked too, and is
 /// then said to be open: an accepted limit.
@@ -203,7 +203,7 @@ fn is_shown(id: usize) -> bool {
     handle_of(id).is_some_and(|handle| handle.IsWindowVisible())
 }
 
-/// Whether the window numbered `id`, no longer minimized, or a dialog it owns
+/// Whether the window numbered `id`, no longer minimised, or a dialog it owns
 /// has the focus.
 fn is_in_front(id: usize) -> bool {
     // A window with no owner is its own root owner.
@@ -273,7 +273,7 @@ fn place(handle: &HWND) -> Place {
         return Place::Minimized;
     }
     let monitor = handle.MonitorFromWindow(co::MONITOR::DEFAULTTONEAREST);
-    // The screen without the taskbar, which a maximized window leaves visible.
+    // The screen without the taskbar, which a maximised window leaves visible.
     let covers = handle
         .GetWindowRect()
         .and_then(|window| Ok(area_of(window).covers(area_of(monitor.GetMonitorInfo()?.rcWork))))
@@ -293,7 +293,7 @@ fn image_of(process: u32) -> Option<String> {
         .ok()
 }
 
-/// What the program at `image` says it is (« Nova Internet Browser »),
+/// What the program at `image` says it is ("Nova Internet Browser"),
 /// as the Task Manager shows it.
 fn description(image: &str) -> Option<String> {
     let version = HVERSIONINFO::GetFileVersionInfo(image).ok()?;
@@ -340,7 +340,7 @@ mod tests {
         sync_channel, within,
     };
 
-    /// Paint's program calls itself « mspaint.exe » (JAR-648).
+    /// Paint's program calls itself "mspaint.exe" (JAR-648).
     #[test]
     fn a_window_has_the_menu_s_name_then_its_program_s() {
         let text = |name: &str| Some(name.to_owned());
@@ -362,7 +362,7 @@ mod tests {
             named(STORE_FRAME, "Calculator", None, text("Frame Host")),
             (AppName::Title("Calculator".to_owned()), None)
         );
-        // The whole title, never the part after its last « - ».
+        // The whole title, never the part after its last "-".
         assert_eq!(
             named("", "Report - Client X", None, None),
             (AppName::Title("Report - Client X".to_owned()), None)

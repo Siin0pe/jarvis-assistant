@@ -84,7 +84,7 @@ fn transport(err: &(dyn Error + 'static)) -> ConnectError {
     )
 }
 
-/// An MCP initialization that failed.
+/// An MCP initialisation that failed.
 pub(super) fn initialization(err: &ClientInitializeError) -> ConnectError {
     match err {
         ClientInitializeError::TransportError { error, .. } => transport(error),
@@ -96,7 +96,7 @@ pub(super) fn initialization(err: &ClientInitializeError) -> ConnectError {
     }
 }
 
-/// A request that failed after the initialization: the tool list.
+/// A request that failed after the initialisation: the tool list.
 pub(super) fn request(err: &ServiceError) -> ConnectError {
     let detail = describe::request(err);
     match err {

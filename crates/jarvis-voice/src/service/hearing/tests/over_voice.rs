@@ -89,7 +89,7 @@ fn a_request_over_jarvis_s_echo_in_a_conversation_arrives_whole() {
 
 #[test]
 fn a_word_of_jarvis_misheard_arrives_whole() {
-    // « bo » for « beau », alone between his words: no longer dropped.
+    // "bo" for « beau », alone between his words: no longer dropped.
     let mut rig = over_jarvis("demain il fera bo sur toute la région avec un vent léger");
     let mut events: Vec<VoiceEvent> = replay(&mut rig, 3_000, true)
         .into_iter()

@@ -3,7 +3,7 @@
   // the core reports them (`shortcuts.state`, never a key written here), the
   // start with the computer (the settings' switch), a sentence to
   // try, and — when the microphone step was passed without a
-  // « Jarvis » — the word that the wake word was not tried. The step ends
+  // "Jarvis" — the word that the wake word was not tried. The step ends
   // nothing of its own: the frame's « Terminer » ends the journey through
   // `onboarding.finish`, and the core then opens the HUD.
   import type { Send } from "../../bridge/send";
@@ -26,7 +26,7 @@
     shortcuts?: ShortcutStatus[] | null;
     /** Sends the start with the computer's commands. */
     send: Send;
-    /** The microphone step was passed without one « Jarvis ». */
+    /** The microphone step was passed without one "Jarvis". */
     wakeSkipped?: boolean;
   } = $props();
 
@@ -61,7 +61,7 @@
           {#snippet actions()}
             <span class="keys">
               <!-- One readable line for a screen reader; the drawn keys, read
-                   apart, would run together as « CtrlShiftQ ». -->
+                   apart, would run together as "CtrlShiftQ". -->
               <span
                 class="visually-hidden"
                 >{texts.listening.keys(row.labels.join(" + "))}</span

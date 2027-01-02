@@ -197,7 +197,7 @@ fn clear_notice(tag: &str) -> Option<CustomNotification> {
 }
 
 fn notification(method: &str, params: &impl serde::Serialize) -> Option<CustomNotification> {
-    // These types always serialize.
+    // These types always serialise.
     let params = serde_json::to_value(params).ok()?;
     Some(CustomNotification::new(method, Some(params)))
 }

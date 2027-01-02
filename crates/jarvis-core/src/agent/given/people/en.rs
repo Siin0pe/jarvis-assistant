@@ -1,6 +1,6 @@
 //! English words the e-mail address rule reads.
 
-/// How « @ » is said.
+/// How "@" is said.
 pub(super) const SAID_AT: &[&str] = &["at"];
 
 /// How the other signs of an address are said.

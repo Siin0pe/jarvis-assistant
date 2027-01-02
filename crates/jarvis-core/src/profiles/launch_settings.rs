@@ -1,5 +1,5 @@
 //! The settings each launch of the model server reads (`LaunchSettings`):
-//! « Lecture de l'écran » (ADR-0242) and « Carte graphique » (ADR-0242). A
+//! « Lecture de l'écran » (ADR-0242) and "Carte graphique" (ADR-0242). A
 //! change starts the active profile's server again, through the restart a
 //! profile choice uses.
 

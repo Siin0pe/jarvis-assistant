@@ -2,7 +2,7 @@
 //! CI machines have no sound device. A voice that fails to start says so in
 //! `voice.health` and refuses to speak; one that starts speaks a turn and
 //! ends it; an utterance heard while the conversation is active reaches the
-//! recognizer and the core; a voice over Jarvis cuts him on « stop », his own
+//! recognizer and the core; a voice over Jarvis cuts him on "stop", his own
 //! echo does not; the wake word wakes him at rest.
 
 #![expect(

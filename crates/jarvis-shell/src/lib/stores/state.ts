@@ -204,7 +204,7 @@ export interface HudState {
   accounts: Record<string, AccountState | null>;
   /** Model profile in use. */
   profile: ModelProfileId | null;
-  /** Theme in use: a plugin's colors or Jarvis's, dark or light. */
+  /** Theme in use: a plugin's colours or Jarvis's, dark or light. */
   theme: Theme | null;
   /** Settings last published. */
   settings: CoreSettings | null;

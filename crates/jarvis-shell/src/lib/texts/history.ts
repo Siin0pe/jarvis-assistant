@@ -11,7 +11,7 @@ export const history = {
     get searchHint() { return msg("past-history-searchHint"); },
     get today() { return msg("past-history-today"); },
     get yesterday() { return msg("past-history-yesterday"); },
-    /** A day of the month as French writes it: « 1er », then « 2 ». */
+    /** A day of the month as French writes it: « 1er », then "2". */
     dayOfMonth: (day: string) => msg("past-history-dayOfMonth", { day: Number(day) }),
     /** A time of day, from `Intl`'s hour and minute: « 9 h 42 ». */
     time: (hour: string, minute: string) => msg("past-history-time", { hour, minute }),

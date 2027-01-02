@@ -1,7 +1,7 @@
 // Switching between the main window and the reduced one: the
 // orb's window shows before the main one hides, so the HUD never vanishes
 // in between. The main window comes back as the settings « Affichage » say,
-// full screen by default, from the task bar if it was minimized. Through Tauri's
+// full screen by default, from the task bar if it was minimised. Through Tauri's
 // window API, with exactly the permissions of `capabilities/`
 // (`get-all-windows`, `show`, `hide`, `unminimize`, `set-focus`,
 // `set-simple-fullscreen`, `is-visible`, `is-minimized`).
@@ -30,7 +30,7 @@ export interface WindowSwitch {
 export interface WindowHandle {
   show(): Promise<void>;
   hide(): Promise<void>;
-  /** Takes it back from the task bar; nothing when it is not minimized. */
+  /** Takes it back from the task bar; nothing when it is not minimised. */
   unminimize(): Promise<void>;
   setFocus(): Promise<void>;
   isVisible(): Promise<boolean>;
@@ -73,7 +73,7 @@ export function windowSwitch(
   const restore = async () => {
     const [main, orb] = await Promise.all([get(MAIN_WINDOW), get(ORB_WINDOW)]);
     await main.show();
-    // Showing a minimized window leaves it in the task bar.
+    // Showing a minimised window leaves it in the task bar.
     await main.unminimize();
     // Asked every time, a refusal logged: see `hud_windows::bring_back`.
     if (fills()) {

@@ -1,6 +1,6 @@
 //! The words of a transcript as they are compared: the one cut and fold the
 //! direct commands of `jarvis-core` and the wake, the stop and the short
-//! answers of `jarvis-voice` read, so both hear « oui », « non », « stop » and
+//! answers of `jarvis-voice` read, so both hear « oui », « non », "stop" and
 //! the name alike.
 
 use std::ops::Range;

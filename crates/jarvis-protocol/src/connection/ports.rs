@@ -150,7 +150,7 @@ pub trait McpConnector: Send + Sync {
     async fn inspect(&self, url: &ConnectionUrl) -> Result<ConnectionMetadata, ConnectError>;
 
     /// Connects to `connection`'s server with the tokens kept for it, if
-    /// any, completes MCP's initialization and lists its tools. Opens no
+    /// any, completes MCP's initialisation and lists its tools. Opens no
     /// browser: a server that asks for a sign-in gives
     /// [`ConnectError::AuthorizationRequired`].
     ///
@@ -161,7 +161,7 @@ pub trait McpConnector: Send + Sync {
     ///
     /// [`ConnectError::AuthorizationRequired`], or
     /// [`ConnectError::Failed`] when the server cannot be reached or does
-    /// not complete the initialization or the tool list.
+    /// not complete the initialisation or the tool list.
     async fn connect(&self, connection: &Connection) -> Result<Box<dyn McpSession>, ConnectError>;
 
     /// Signs in to `connection`'s server: opens its authorization server's

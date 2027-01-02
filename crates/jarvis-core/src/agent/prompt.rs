@@ -91,9 +91,9 @@ pub(crate) fn system_prompt(
         Lang::En => en::LANGUAGE,
     };
     // One short rule on the answers' form, no more: Qwen3.5-9B
-    // without thinking read « one or two short sentences… no Markdown, no
-    // lists… » as « answer in text », and called the right tool 3 times in
-    // 21; with « You speak: keep answers brief. » it called it 30 times in
+    // without thinking read "one or two short sentences… no Markdown, no
+    // lists…" as "answer in text", and called the right tool 3 times in
+    // 21; with "You speak: keep answers brief." it called it 30 times in
     // 35 (S1). The voice drops the Markdown marks (`SpeechFilter`), the HUD
     // hides them (`answer.ts`).
     let mut prompt = format!(

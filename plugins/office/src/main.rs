@@ -12,7 +12,7 @@
 //! `deny_unknown_fields`, and every change is planned before an application
 //! is touched. `COM` lives in `com`, behind the traits of `word::ports`,
 //! `powerpoint::ports` and `excel::ports`; Linux and macOS answer
-//! « unavailable on this system ».
+//! "unavailable on this system".
 //!
 //! A `.docx` file that is not open is read and edited by `docx.read_file`
 //! and `docx.edit_file`, as `OOXML` in `ooxml`, on every system and
@@ -25,7 +25,7 @@
 //! given a path to open. The HUD surface is a follow-up.
 
 // What drives an application is used by the Windows implementations alone:
-// the other systems answer « unavailable » before any of it.
+// the other systems answer "unavailable" before any of it.
 #![cfg_attr(
     all(not(windows), not(test)),
     expect(

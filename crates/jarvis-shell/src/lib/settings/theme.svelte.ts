@@ -2,7 +2,7 @@
 // window opens, then each `theme.select` it accepted and each
 // `theme.changed`, the latest winning. The core records the theme and
 // publishes `theme.changed` at once; this only remembers what it
-// said, so the window keeps its colors until the events reach the HUD.
+// said, so the window keeps its colours until the events reach the HUD.
 // It decides nothing: a refused choice changes nothing.
 
 import type { Send } from "../bridge/send";
@@ -68,7 +68,7 @@ export class ThemeChoice {
   }
 
   /**
-   * Asks the core for `appearance`, keeping the plugin colors in use; the
+   * Asks the core for `appearance`, keeping the plugin colours in use; the
    * theme changes once the core accepted it.
    */
   async select(appearance: Appearance): Promise<void> {

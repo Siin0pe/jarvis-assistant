@@ -414,8 +414,8 @@ fn are_twins(one: &Reminder, other: &Reminder) -> Result<bool, RemindersError> {
 }
 
 /// What a reminder is and when it next rings, as said at `now_ms`, for the
-/// model and the list. « rings today » has the day read right more often than
-/// « next today » (JAR-649).
+/// model and the list. "rings today" has the day read right more often than
+/// "next today" (JAR-649).
 pub(crate) fn describe(reminder: &Reminder, now_ms: u64) -> Result<String, RemindersError> {
     let repeat = match reminder.repeat {
         Repeat::Once => "once".to_owned(),
@@ -468,7 +468,7 @@ fn local(ms: u64, zone: &str) -> Result<String, RemindersError> {
     Ok(written(&model::local(ms, zone)?))
 }
 
-/// [`local`], after « today » or « tomorrow » when `ms` is that day at
+/// [`local`], after "today" or "tomorrow" when `ms` is that day at
 /// `now_ms`: the model said « demain » of a reminder postponed by ten
 /// minutes (JAR-526). The day comes first: written after the date, it was
 /// mixed up with the next reminder's (JAR-649).

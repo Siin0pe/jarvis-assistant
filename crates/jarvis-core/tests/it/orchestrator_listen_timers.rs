@@ -266,7 +266,7 @@ async fn the_oldest_of_many_voice_tests_queued_opens_no_follow_up_window() {
 
 #[tokio::test(start_paused = true)]
 async fn a_voice_talking_in_the_room_does_not_hold_the_return_to_rest() {
-    // A television after one « Jarvis ». Its speech starts inside the
+    // A television after one "Jarvis". Its speech starts inside the
     // window and goes on, and none of its utterances gives a transcript:
     // the utterance started in the window is awaited 22 s past its end,
     // never longer, and what it says after is never a request.
@@ -312,7 +312,7 @@ async fn a_pause_keeps_the_conversation() {
     s.voice.emit(VoiceEvent::SpeechStart);
     s.voice.emit(said("Va voir si tu réponds.", Lang::Fr));
     assert_eq!(s.orchestrator.listen_state(), ListenState::Paused);
-    // « Jarvis » takes the same conversation up again.
+    // "Jarvis" takes the same conversation up again.
     s.voice.emit(VoiceEvent::Wake);
     s.voice.emit(said("Quelle heure est-il ?", Lang::Fr));
     turn_for(&mut s, "Quelle heure est-il ?").await;
@@ -328,7 +328,7 @@ async fn after_a_pause_jarvis_said_alone_rests_then_hears_the_request_said_with_
         Ok(CommandOutcome::Accepted)
     );
     assert_eq!(s.orchestrator.listen_state(), ListenState::Paused);
-    // « Jarvis » alone, then a clear pause: back to rest once the window
+    // "Jarvis" alone, then a clear pause: back to rest once the window
     // ends, never awake with requests dropped.
     s.voice.emit(VoiceEvent::Wake);
     eventually(|| s.orchestrator.listen_state() == ListenState::Active).await;
@@ -353,7 +353,7 @@ async fn woken_for(answers: &[&str]) -> (Setup, tokio::task::JoinHandle<()>) {
 
 #[tokio::test(start_paused = true)]
 async fn a_television_answered_in_each_window_stops_after_three_turns_then_rests() {
-    // After one « Jarvis », a television talks in each follow-up window:
+    // After one "Jarvis", a television talks in each follow-up window:
     // Jarvis answers three of its sentences, then goes back to rest.
     let (mut s, _listener) = woken_for(&["Un.", "Deux.", "Trois.", "Quatre.", "Cinq."]).await;
     s.voice.emit(said("Allume la lumière.", Lang::Fr));
@@ -368,7 +368,7 @@ async fn a_television_answered_in_each_window_stops_after_three_turns_then_rests
         s.voice.emit(said(line, Lang::Fr));
         turn_for(&mut s, line).await;
     }
-    // The third request without « Jarvis » closed the window, and its
+    // The third request without "Jarvis" closed the window, and its
     // answer took Jarvis back to rest: the television goes on talking, no
     // turn starts.
     assert_eq!(s.orchestrator.listen_state(), ListenState::Idle);
@@ -390,9 +390,9 @@ async fn a_wake_lets_jarvis_hear_three_requests_without_it_again() {
         s.voice.emit(said(line, Lang::Fr));
         turn_for(&mut s, line).await;
     }
-    // The third request without « Jarvis » closed the window.
+    // The third request without "Jarvis" closed the window.
     s.voice.emit(said("Cinq ?", Lang::Fr));
-    // « Jarvis » again: the request said with it is heard, and the count
+    // "Jarvis" again: the request said with it is heard, and the count
     // starts again, so the next one without it is heard too.
     s.voice.emit(VoiceEvent::Wake);
     s.voice.emit(said("Cinq.", Lang::Fr));
@@ -443,7 +443,7 @@ async fn a_last_request_that_starts_nothing_takes_jarvis_back_to_rest() {
         s.voice.emit(said(line, Lang::Fr));
         turn_for(&mut s, line).await;
     }
-    // The third request without « Jarvis » is a « stop » read once Jarvis
+    // The third request without "Jarvis" is a "stop" read once Jarvis
     // is silent: it closes the window and starts nothing.
     s.voice.emit(said("Stop.", Lang::Fr));
     after(10).await;

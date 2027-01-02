@@ -91,7 +91,7 @@ async fn a_command_two_players_could_take_lists_them_and_asks_none() {
     );
 }
 
-/// Neither « play » nor a skip takes the first of two paused players, and a
+/// Neither "play" nor a skip takes the first of two paused players, and a
 /// name two players bear does not pick one of them.
 #[tokio::test(start_paused = true)]
 async fn the_first_of_several_players_is_never_taken() {
@@ -125,7 +125,7 @@ async fn the_first_of_several_players_is_never_taken() {
     }
 }
 
-/// An empty name is no name: « pause » is still for all that plays.
+/// An empty name is no name: "pause" is still for all that plays.
 #[tokio::test(start_paused = true)]
 async fn an_empty_name_is_no_name() {
     let desk = Desk::playing(&[song("One")], 0).beside_a_video();
@@ -135,7 +135,7 @@ async fn an_empty_name_is_no_name() {
     );
 }
 
-/// « Pause » twice must not play it again.
+/// "Pause" twice must not play it again.
 #[tokio::test(start_paused = true)]
 async fn what_is_already_so_is_not_asked() {
     let desk = Desk::playing(&[song("One")], 0);
@@ -151,7 +151,7 @@ async fn what_is_already_so_is_not_asked() {
     assert_eq!(desk.asked(), []);
 }
 
-/// « Pause » is for all that is heard: stopping one of two leaves the noise.
+/// "Pause" is for all that is heard: stopping one of two leaves the noise.
 #[tokio::test(start_paused = true)]
 async fn pause_stops_all_that_plays() {
     let desk = Desk::playing(&[song("One")], 0).beside_a_video();
@@ -178,7 +178,7 @@ async fn a_player_that_does_not_pause_is_said_beside_those_that_do() {
     );
 }
 
-/// « Remets la musique » with a video on: neither « it plays already », which
+/// « Remets la musique » with a video on: neither "it plays already", which
 /// is not what was asked, nor two sounds at once.
 #[tokio::test(start_paused = true)]
 async fn play_starts_nothing_beside_what_plays_unless_named() {

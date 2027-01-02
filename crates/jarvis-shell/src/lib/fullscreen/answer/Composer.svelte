@@ -1,7 +1,7 @@
 <script lang="ts">
-  // The entry (EF-02), always there: « + », the field and one button
+  // The entry (EF-02), always there: "+", the field and one button
   // (`ActionButton.svelte`). Enter sends `turn.submit`, and any character
-  // typed in the window lands in the field. « + » attaches files, which the
+  // typed in the window lands in the field. "+" attaches files, which the
   // request carries as paths (`attachments.ts`); a paste anywhere in the window
   // lands here, its text in the field, its image in a file the user saves
   // (`clipboard.ts`). The files and what was refused show over the line. While

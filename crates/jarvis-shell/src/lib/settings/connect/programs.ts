@@ -18,7 +18,7 @@ export type ProgramId = KnownProgram["id"];
 
 /**
  * The programs whose name holds `query`; all of them when it is empty. Another
- * word (« web », a publisher) stays a name to search for (ADR-0238).
+ * word ("web", a publisher) stays a name to search for (ADR-0238).
  */
 export function matchingPrograms(query: string): KnownProgram[] {
   const wanted = query.trim().toLowerCase();

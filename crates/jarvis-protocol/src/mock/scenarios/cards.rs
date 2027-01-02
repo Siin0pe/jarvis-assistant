@@ -174,7 +174,7 @@ fn untrusted_send_plan(send: ToolCall) -> ToolPlan {
 
 /// A reply to Paul asked after reading a mail: the card names the reading,
 /// text from outside the step may come from (ADR-0240), and offers no
-/// « always »: a mail is asked each time; the user answers « Non ».
+/// "always": a mail is asked each time; the user answers « Non ».
 #[must_use]
 pub fn permission_untrusted() -> Vec<EventEnvelope> {
     let read = call(
@@ -278,7 +278,7 @@ mod tests {
             .unwrap()
     }
 
-    /// The cards offer « always » as the core would: for the whole tool,
+    /// The cards offer "always" as the core would: for the whole tool,
     /// never after text from outside.
     #[test]
     fn the_cards_offer_always_as_the_core_would() {

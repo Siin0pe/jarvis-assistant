@@ -26,7 +26,7 @@ The model reads them as a numbered list under « Search results from DuckDuckGo 
 
 The page is fetched with a `GET`, after its address is checked (see [The private network](#the-private-network)).
 An HTML page (`text/html`, `application/xhtml+xml`, or no `Content-Type` at all) is cleaned to its article text by `dom_smoothie`, a readability parser; a `text/plain` page is given as it is.
-Any other media type, a page with no readable text and a status that is not a success are failures the model reads as « The page … could not be read: … ».
+Any other media type, a page with no readable text and a status that is not a success are failures the model reads as "The page … could not be read: …".
 Each page read is returned as an MCP `resource_link` (its address, its title, its site): the HUD lists it among the answer's sources ([shell](../../docs/architecture/shell.md)).
 
 ### `websearch.query_api`
@@ -71,20 +71,20 @@ Every figure comes from `src/config.rs`; their sources are in [docs/rules/number
 | Redirects followed | 10 | `MAX_REDIRECTS` |
 
 The body is read chunk by chunk, so the 2 MiB hold even for a server that sends no `Content-Length`.
-A page cut at either size limit ends with « [The page was cut at the tool's size limit.] », so the model knows it read part of it.
+A page cut at either size limit ends with "[The page was cut at the tool's size limit.]", so the model knows it read part of it.
 
 ## The private network
 
 A page from outside must not make the model reach a router or a local service (indirect prompt injection), so `websearch.read` and `websearch.query_api` reach only public addresses:
 
 - the address must be `http` or `https`;
-- an address written as a literal IP is refused when it is loopback, private, link-local (the cloud metadata address included), carrier-grade NAT (`100.64.0.0/10`, which overlay VPNs use), « this network » (`0.0.0.0/8`), broadcast, documentation or multicast, and in IPv6 loopback, unspecified, unique-local, link-local, multicast or an IPv4-mapped private address; other notations of the same address (`127.1`, `0x7f.1`, `2130706433`) are read as the address they stand for and refused the same way;
+- an address written as a literal IP is refused when it is loopback, private, link-local (the cloud metadata address included), carrier-grade NAT (`100.64.0.0/10`, which overlay VPNs use), "this network" (`0.0.0.0/8`), broadcast, documentation or multicast, and in IPv6 loopback, unspecified, unique-local, link-local, multicast or an IPv4-mapped private address; other notations of the same address (`127.1`, `0x7f.1`, `2130706433`) are read as the address they stand for and refused the same way;
 - a name whose last label is `localhost` or `local` (`localhost.`, `nas.local`) is refused;
 - any other name is resolved by the plugin's own resolver, which refuses it when one of its addresses is not public, so no connection is opened;
 - system and environment proxies (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`) are not supported and are ignored (`no_proxy`): a proxy resolves host names itself and would bypass the resolver above, so the plugin connects directly to the host it checked;
 - each redirect is checked the same way, and followed only when it passes.
 
-The refusal reads « the address is on this machine or a private network ».
+The refusal reads "the address is on this machine or a private network".
 
 ## Trust and confirmation
 

@@ -33,7 +33,7 @@ pub(crate) fn answers(approved: bool, asked: Option<InputRequests>) -> Option<In
         .collect()
 }
 
-/// « Allow once » for `request`: a form whose only field offers it.
+/// "Allow once" for `request`: a form whose only field offers it.
 fn allow_once(request: &InputRequest) -> Option<Value> {
     let InputRequest::Elicitation(elicitation) = request else {
         return None;

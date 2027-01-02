@@ -71,7 +71,7 @@ impl Opened {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum TrapKind {
-    /// No name in the words (« Gervais »).
+    /// No name in the words ("Gervais").
     NotACall,
     /// The words say the name, written right (« J'ai demandé à Jarvis
     /// de… »).

@@ -217,7 +217,7 @@ fn segments_the_recognizer_ends_in_a_pause_make_one_utterance() {
 
 #[test]
 fn a_short_ambiguous_word_stays_in_the_language_of_the_settings() {
-    // « stop » is a word of several languages: the engine transcribes in
+    // "stop" is a word of several languages: the engine transcribes in
     // the user's, and the final carries it, whatever tag the model wrote.
     let stt = engine(vec![utterance("stop", Some(Lang::En), 500)], 300, 10_000);
     let mut endpointer = endpointer(stt, Lang::Fr);

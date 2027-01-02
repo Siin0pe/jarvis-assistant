@@ -32,7 +32,7 @@ pub enum Connection {
         name: ConnectionText,
         /// The address of its MCP endpoint.
         url: ConnectionUrl,
-        /// Who publishes the server (« Example »), when known.
+        /// Who publishes the server ("Example"), when known.
         publisher: Option<ConnectionText>,
     },
     /// A local MCP server on the computer, started over stdio (ADR-0238).
@@ -216,7 +216,7 @@ pub enum ConnectionFailure {
     /// A tool of the server has the name of a tool already offered by a
     /// plugin or another connection.
     ToolTaken,
-    /// The server took too long to answer its initialization or its tool
+    /// The server took too long to answer its initialisation or its tool
     /// list.
     TimedOut,
     /// A connected server closed the connection.
@@ -227,7 +227,7 @@ pub enum ConnectionFailure {
     /// Windows refuses one of the arguments of a local connection's `.cmd`
     /// or `.bat` script.
     ArgumentRefused,
-    /// A work or school account whose organization has not approved Jarvis:
+    /// A work or school account whose organisation has not approved Jarvis:
     /// only an administrator can.
     AdminApprovalNeeded,
 }
@@ -246,7 +246,7 @@ pub enum ConnectionState {
     Disconnected,
     /// The sign-in page is open in the browser; Jarvis waits for its answer.
     Authorizing,
-    /// Jarvis reaches the server, initializes MCP and reads its tools.
+    /// Jarvis reaches the server, initialises MCP and reads its tools.
     Connecting,
     /// Connected: its tools are the model's, through the permission gate.
     Connected {

@@ -152,13 +152,13 @@ impl Memory {
     }
 
     /// Writes `item` under the generation shared with [`clear`](Self::clear),
-    /// serialized by `changing` so a clear asked meanwhile drops an older write.
+    /// serialised by `changing` so a clear asked meanwhile drops an older write.
     async fn remember_item(&self, item: MemoryItem) -> Result<bool, StoreError> {
         if !self.is_enabled() {
             return Ok(false);
         }
         // The generation this item is asked under: a clear that runs
-        // after this point drops the write. Serialized with the
+        // after this point drops the write. Serialised with the
         // clear so the check and the write see the same store.
         let generation = self.generation.load(Ordering::SeqCst);
         let _changing = self.changing.lock().await;

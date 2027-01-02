@@ -105,7 +105,7 @@ describe("each state of the orb, from the core's events", () => {
 
   it("thinking while the answer's text arrives before the voice starts", () => {
     // The voice follows the text by a few hundred milliseconds: the orb
-    // keeps thinking rather than flash « listening » in between.
+    // keeps thinking rather than flash "listening" in between.
     expect(orbState(after(active, started, delta))).toBe("thinking");
   });
 

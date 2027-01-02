@@ -1,5 +1,5 @@
 //! English rules for reading a sentence aloud: thousands by a comma, a
-//! decimal point, ISO dates, « 2:30 pm », English decades and units.
+//! decimal point, ISO dates, "2:30 pm", English decades and units.
 
 use num2words::Num2Words;
 
@@ -12,16 +12,16 @@ use super::spell::{Gender, spelled};
 use super::units::Unit;
 use crate::words::{decimal_words, digits_at};
 
-/// Words after which a Roman numeral is a plain number: « World War II ».
+/// Words after which a Roman numeral is a plain number: "World War II".
 pub(super) const NUMBERED: &[&str] = &[
     "chapter", "part", "book", "act", "scene", "appendix", "season", "episode", "level", "class",
     "war", "title", "stage", "step", "type",
 ];
 
-/// Words before which a Roman numeral is an ordinal: « XXI century ».
+/// Words before which a Roman numeral is an ordinal: "XXI century".
 pub(super) const CENTURY: &[&str] = &["century", "centuries", "millennium"];
 
-/// English words after which four digits are a year: « in 1990 ».
+/// English words after which four digits are a year: "in 1990".
 const BEFORE_YEAR: &[&str] = &[
     "in", "since", "from", "until", "till", "by", "of", "year", "around", "circa", "before",
     "after", "during",
@@ -88,7 +88,7 @@ fn separators(chars: &[char]) -> Vec<char> {
     parsed
 }
 
-/// « 2026-12-13 » in English.
+/// "2026-12-13" in English.
 fn date(p: &[Piece], i: usize) -> Option<(String, usize)> {
     let (first, sep, second) = (number(p, i)?, mark(p, i + 1)?, number(p, i + 2)?);
     if sep != '-' || first.text.len() != 4 || second.text.len() != 2 || mark(p, i + 3) != Some(sep)
@@ -114,7 +114,7 @@ fn date(p: &[Piece], i: usize) -> Option<(String, usize)> {
     ))
 }
 
-/// « 2:30 pm », « 3 pm », « 14:30 ».
+/// "2:30 pm", "3 pm", "14:30".
 fn time(p: &[Piece], i: usize) -> Option<(String, usize)> {
     let hours = number(p, i)?.plain(2)?;
     let (minutes, next) = if mark(p, i + 1) == Some(':') {
@@ -129,8 +129,8 @@ fn time(p: &[Piece], i: usize) -> Option<(String, usize)> {
     english_time(p, hours, minutes, next)
 }
 
-/// An English time, its « am » or « pm » read as letters, as the text
-/// normalization of NVIDIA's `NeMo` reads them (« two thirty p m »).
+/// An English time, its "am" or "pm" read as letters, as the text
+/// normalization of NVIDIA's `NeMo` reads them ("two thirty p m").
 fn english_time(
     p: &[Piece],
     hours: u64,
@@ -180,7 +180,7 @@ fn ordinal_word(value: u64, suffix: &str) -> Option<String> {
     }
 }
 
-/// An English decade: « 1990s » is « nineteen nineties ».
+/// An English decade: "1990s" is "nineteen nineties".
 fn decade(p: &[Piece], i: usize, n: &Number) -> Option<(String, usize)> {
     if word(p, i + 1)? != "s" {
         return None;
@@ -201,7 +201,7 @@ fn decade(p: &[Piece], i: usize, n: &Number) -> Option<(String, usize)> {
     Some((said, i + 2))
 }
 
-/// `n` with its unit: « twelve point five kilometres ».
+/// `n` with its unit: "twelve point five kilometres".
 fn quantity(n: &Number, unit: Unit) -> String {
     let int: Option<u64> = n.int.parse().ok();
     if unit.money()
@@ -233,7 +233,7 @@ fn plural(int: Option<u64>, frac: Option<&str>) -> bool {
     int != Some(1) || frac.is_some_and(|f| f.bytes().any(|b| b != b'0'))
 }
 
-/// A number alone in English: a phone number by pairs, a year after « in »,
+/// A number alone in English: a phone number by pairs, a year after "in",
 /// else the cardinal or the decimal.
 fn plain(p: &[Piece], i: usize, n: &Number) -> String {
     if let Some(frac) = &n.frac {
@@ -253,7 +253,7 @@ fn plain(p: &[Piece], i: usize, n: &Number) -> String {
     digits(&n.int, Gender::Masculine)
 }
 
-/// Whether a « + » opens the number at `i`: one written against a number
+/// Whether a "+" opens the number at `i`: one written against a number
 /// before it is an addition.
 fn after_plus_sign(p: &[Piece], i: usize) -> bool {
     i.checked_sub(1).is_some_and(|plus| {
@@ -266,8 +266,8 @@ fn after_plus_sign(p: &[Piece], i: usize) -> bool {
 
 /// A Roman numeral in its English context. Only I, V and X make a sovereign's
 /// or a century's numeral, a single one of them after a reigning first name
-/// only; an « I » is a sovereign's only before a punctuation mark
-/// (« Elizabeth I. »), never in « Then I went ».
+/// only; an "I" is a sovereign's only before a punctuation mark
+/// ("Elizabeth I."), never in "Then I went".
 fn roman_in_context(p: &[Piece], i: usize, w: &str) -> Option<String> {
     use super::roman;
     let value = roman::value(w)?;
@@ -342,8 +342,8 @@ fn unit_name(unit: Unit, plural: bool) -> &'static str {
 /// `n` in words, built by `build` from a `num2words` builder.
 fn words(n: u64, build: impl FnOnce(Num2Words) -> Num2Words) -> String {
     let words = spelled(n, num2words::Lang::English, build).unwrap_or_else(|| n.to_string());
-    // `num2words` writes the British « two hundred and five »; the voice
-    // reads the American form, without « and ».
+    // `num2words` writes the British "two hundred and five"; the voice
+    // reads the American form, without "and".
     words
         .split(' ')
         .filter(|word| *word != "and")
@@ -351,7 +351,7 @@ fn words(n: u64, build: impl FnOnce(Num2Words) -> Num2Words) -> String {
         .join(" ")
 }
 
-/// `n` as a cardinal: « twenty-one ».
+/// `n` as a cardinal: "twenty-one".
 fn cardinal(n: u64, gender: Gender) -> String {
     words(n, |number| match gender {
         Gender::Feminine => number.prefer("feminine"),
@@ -359,18 +359,18 @@ fn cardinal(n: u64, gender: Gender) -> String {
     })
 }
 
-/// `n` as an ordinal: « twenty-first ».
+/// `n` as an ordinal: "twenty-first".
 fn ordinal(n: u64) -> String {
     words(n, Num2Words::ordinal)
 }
 
-/// `n` as a year: « nineteen ninety ».
+/// `n` as a year: "nineteen ninety".
 fn year(n: u64) -> String {
     words(n, Num2Words::year)
 }
 
-/// A whole number written in `digits`: each leading zero said (« 06 » is
-/// « zero six »), and the digits themselves past `u64`.
+/// A whole number written in `digits`: each leading zero said ("06" is
+/// "zero six"), and the digits themselves past `u64`.
 fn digits(digits: &str, gender: Gender) -> String {
     let rest = digits.trim_start_matches('0');
     let mut said = vec!["zero".to_owned(); digits.len() - rest.len()];
@@ -383,7 +383,7 @@ fn digits(digits: &str, gender: Gender) -> String {
     said.join(" ")
 }
 
-/// A phone number or a long reference, read by pairs: « zero six, twelve ».
+/// A phone number or a long reference, read by pairs: "zero six, twelve".
 fn pairs(run: &str) -> String {
     let odd = run.len() % 2 == 1;
     let mut said = Vec::with_capacity(run.len().div_ceil(2));

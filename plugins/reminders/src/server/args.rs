@@ -76,8 +76,8 @@ pub(crate) struct IdArgs {
 pub(crate) struct SnoozeArgs {
     /// The reminder.
     pub(crate) id: String,
-    /// How long to wait; ten minutes when left out, the notice's « Plus
-    /// tard ».
+    /// How long to wait; ten minutes when left out, the notice's "Plus
+    /// tard".
     #[serde(default)]
     pub(crate) minutes: Option<u32>,
 }

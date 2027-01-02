@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use jarvis_protocol::Lang;
 
-/// Text recognized so far in the current utterance.
+/// Text recognised so far in the current utterance.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Transcript {
     /// The text, as the engine writes it, without the model's tags.
@@ -50,13 +50,13 @@ pub trait SttEngine {
 
     /// Transcribes in `lang`, the user's language setting, the stream under
     /// way and every next one: the model is told the language, never left
-    /// to guess it, so a short word heard alone (« stop ») is written in
+    /// to guess it, so a short word heard alone ("stop") is written in
     /// that language, never in another one the model knows.
     fn set_language(&mut self, lang: Lang);
 
     /// Starts transcribing `take` on its own, apart from the stream, which
     /// it leaves as it is: a short take of speech the stream gave no text
-    /// for, such as « oui » or « stop » said alone. `lang` is the
+    /// for, such as « oui » or "stop" said alone. `lang` is the
     /// user's language: a lone word gives the model too little to tell, and
     /// left to guess, Nemotron hears none of the French « oui » of the
     /// short-word clips. A take under way is replaced.
@@ -98,7 +98,7 @@ pub enum ShortStep {
     Done(Option<Transcript>),
 }
 
-/// A boxed engine recognizes as the engine it holds: the listening thread
+/// A boxed engine recognises as the engine it holds: the listening thread
 /// runs whichever engine the voice parts load.
 impl<E: SttEngine + ?Sized> SttEngine for Box<E> {
     fn accept(&mut self, samples: &[f32]) -> Result<Vec<Transcript>, SttError> {

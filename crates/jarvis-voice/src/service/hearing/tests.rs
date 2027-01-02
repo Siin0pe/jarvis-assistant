@@ -547,7 +547,7 @@ fn a_short_word_over_jarvis_is_passed_for_the_model() {
 }
 
 /// A rig whose stream hears nothing and whose short take, held 150 blocks
-/// (4.8 s), reads « Stop ! » while turn `t1` sounds.
+/// (4.8 s), reads "Stop !" while turn `t1` sounds.
 fn stop_read_slowly() -> (Rig, Vec<VoiceEvent>) {
     let mut rig = rig_of(
         ScriptedStt::new(

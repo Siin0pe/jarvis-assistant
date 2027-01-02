@@ -197,7 +197,7 @@ mod tests {
     #[test]
     fn partial_and_final_delays() {
         // « Bonjour » ends at 0.5 s (7 of 13 characters over 0.2 → 1.4 s
-        // gives 0.2 + 1.2 × 7 / 13), « Jarvis » at 1.4 s.
+        // gives 0.2 + 1.2 × 7 / 13), "Jarvis" at 1.4 s.
         let utterances = [utterance(0.2, 1.4, "Bonjour Jarvis")];
         let words = reference_words(&utterances);
         let bonjour_end = 0.2 + 1.2 * 7.0 / 13.0;

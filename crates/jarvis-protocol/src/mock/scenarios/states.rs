@@ -78,7 +78,7 @@ const REST_REMINDER_MS: u64 = 1_796_117_340_000;
 /// The weather line's end: 1 December 2026 at 10:12 in Paris.
 const REST_WEATHER_END_MS: u64 = 1_796_116_320_000;
 
-/// Jarvis at rest: ready, waiting for « Jarvis », with the weather and the
+/// Jarvis at rest: ready, waiting for "Jarvis", with the weather and the
 /// next reminder under the clock.
 #[must_use]
 pub fn rest() -> Vec<EventEnvelope> {
@@ -123,7 +123,7 @@ pub fn paused() -> Vec<EventEnvelope> {
         .done()
 }
 
-/// « Jarvis » heard: listening, the microphone level follows the voice for
+/// "Jarvis" heard: listening, the microphone level follows the voice for
 /// 4 s.
 #[must_use]
 pub fn listening() -> Vec<EventEnvelope> {
@@ -136,7 +136,7 @@ pub fn listening() -> Vec<EventEnvelope> {
     levels(script, 120, 80, 0).done()
 }
 
-/// Ready, then « Jarvis » heard and a spoken request that opens `turn`
+/// Ready, then "Jarvis" heard and a spoken request that opens `turn`
 /// 300 ms later.
 pub(super) fn spoken_request(turn: &str, request: &str) -> Script {
     ready(Script::new(None))
@@ -191,7 +191,7 @@ pub fn speaking() -> Vec<EventEnvelope> {
     levels(script, 90, 0, 70).done()
 }
 
-/// The central core's four states in a row: at rest, « Jarvis »
+/// The central core's four states in a row: at rest, "Jarvis"
 /// heard and a request said, a silent wait (`turn.working`), then the answer
 /// read aloud, its first word measured by the core.
 #[must_use]
@@ -361,7 +361,7 @@ pub fn tool_turn() -> Vec<EventEnvelope> {
         .done()
 }
 
-/// The orb's whole cycle: at rest, « Jarvis » heard, a request
+/// The orb's whole cycle: at rest, "Jarvis" heard, a request
 /// said, the wait, the answer read aloud, then more sound and back to rest.
 #[must_use]
 pub fn orb_cycle() -> Vec<EventEnvelope> {

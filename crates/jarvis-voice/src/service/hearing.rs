@@ -21,7 +21,7 @@
 //! thinks, before the transcript ([`silent_turn`], ADR-0244).
 //!
 //! Barge-in comes from the text: as soon as an utterance heard over
-//! Jarvis's voice opens on « stop », Jarvis stops. Speech alone is not
+//! Jarvis's voice opens on "stop", Jarvis stops. Speech alone is not
 //! enough: what AEC3 leaves of his voice (ADR-0244) still reaches the
 //! speech detector. Every other text heard over him arrives whole: the
 //! words of a transcript are never compared with his own; a lone « oui »
@@ -69,7 +69,7 @@ pub(super) struct Hearing {
     sounding: Option<TurnId>,
     /// The turn the utterance under way is heard over: the one sounding when
     /// it began, or the first to sound during it. Only that turn is cut by
-    /// it: once a « stop » cuts it, the next answer may start while the
+    /// it: once a "stop" cuts it, the next answer may start while the
     /// stop's text is still to come, and the stop is not for that answer.
     over: Option<TurnId>,
     /// The turn that runs, for a stop said while Jarvis is silent.
@@ -382,7 +382,7 @@ impl Hearing {
         }
     }
 
-    /// While Jarvis's voice sounds, a text that opens on « stop » cuts it,
+    /// While Jarvis's voice sounds, a text that opens on "stop" cuts it,
     /// once per utterance.
     fn judge_partial(&mut self, out: &mut Vec<VoiceEvent>) {
         if !self.may_cut() {

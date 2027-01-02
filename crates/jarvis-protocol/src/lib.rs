@@ -4,7 +4,7 @@
 //! HUD boundary derives [`ts_rs::TS`]: `cargo test` regenerates the TypeScript
 //! bindings in the HUD (ADR-0247).
 //!
-//! Serialization conventions:
+//! Serialisation conventions:
 //! - message enums are tagged with `type`, using the names of the spec
 //!   (`turn.started`, `voice.final`…);
 //! - other enums are `snake_case` strings, fields are `camelCase`, in JSON
@@ -196,5 +196,5 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 
 /// Version of the protocol exchanged between components.
 ///
-/// Bump it on any breaking change to a serialized type.
+/// Bump it on any breaking change to a serialised type.
 pub const PROTOCOL_VERSION: u32 = 110;

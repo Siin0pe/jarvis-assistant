@@ -1,4 +1,4 @@
-//! « today » and « tomorrow » before a reminder's date.
+//! "today" and "tomorrow" before a reminder's date.
 
 use super::{Change, RemindersError, Store, at, instant, new};
 

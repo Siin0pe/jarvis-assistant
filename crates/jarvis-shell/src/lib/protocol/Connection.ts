@@ -25,7 +25,7 @@ name: ConnectionText,
  */
 url: ConnectionUrl, 
 /**
- * Who publishes the server (« Example »), when known.
+ * Who publishes the server ("Example"), when known.
  */
 publisher: ConnectionText | null, } | { "kind": "local", 
 /**

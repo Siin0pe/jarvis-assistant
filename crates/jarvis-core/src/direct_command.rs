@@ -2,9 +2,9 @@
 //! sending them to the model, in French and English, on fixed word
 //! families. Only an utterance that is nothing but the
 //! command counts: « stop, en fait cherche-moi… » is a request for the model.
-//! « stop » said several times (« stop, stop ») is still a stop: it is never
-//! a request. Only « oui » or « yes » accepts a card, and only « non » or
-//! « no » refuses it.
+//! "stop" said several times ("stop, stop") is still a stop: it is never
+//! a request. Only « oui » or "yes" accepts a card, and only « non » or
+//! "no" refuses it.
 
 use std::sync::LazyLock;
 
@@ -37,7 +37,7 @@ static SPLIT_PHRASES: LazyLock<Vec<(Vec<String>, DirectCommand)>> = LazyLock::ne
 });
 
 /// The sounds of someone who hesitates, which change no command: « euh,
-/// oui ». « ah » and « oh » are not here: « ah oui ? » is no « oui ».
+/// oui ». "ah" and "oh" are not here: « ah oui ? » is no « oui ».
 static HESITATIONS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
     fr::HESITATIONS
         .iter()
@@ -83,7 +83,7 @@ impl DirectCommand {
 }
 
 /// The command `said` asks for with several phrases one after the other:
-/// « stop, stop ».
+/// "stop, stop".
 fn in_a_row(said: &[String]) -> Option<DirectCommand> {
     let stops = SPLIT_PHRASES
         .iter()
@@ -109,7 +109,7 @@ pub(crate) fn without_hesitations(text: &str) -> Vec<String> {
 }
 
 /// The phrases of `said`, folded words, that accept a card, in order: « oui »
-/// and « yes ». Words that only go with them (« bien sûr », « merci ») are
+/// and "yes". Words that only go with them (« bien sûr », « merci ») are
 /// none.
 pub(crate) fn accepting(mut said: &[String]) -> Vec<&[String]> {
     let mut found = Vec::new();
@@ -132,7 +132,7 @@ pub(crate) fn accepting(mut said: &[String]) -> Vec<&[String]> {
 
 /// `words` without the assistant's name at the start and at the end, said
 /// once or more: the wake word may stay in a transcript that names Jarvis
-/// again (« Jarvis… Jarvis, stop »), in any of its spellings (« Jarvisse »).
+/// again ("Jarvis… Jarvis, stop"), in any of its spellings ("Jarvisse").
 pub(crate) fn without_name(mut words: &[String]) -> &[String] {
     while let [first, rest @ ..] = words
         && is_spoken_name(first)

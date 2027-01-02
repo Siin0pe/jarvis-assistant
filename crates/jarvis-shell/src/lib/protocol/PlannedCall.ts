@@ -53,7 +53,7 @@ value: string | null,
  */
 folder: string | null, 
 /**
- * What « always allow » would keep for this call, so the card offers
+ * What "always allow" would keep for this call, so the card offers
  * it only when the core would (ADR-0239, ADR-0240).
  */
 always: AlwaysOffer, 

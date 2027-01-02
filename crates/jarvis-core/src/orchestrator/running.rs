@@ -13,7 +13,7 @@ use super::turn_log::TurnLog;
 #[derive(Debug)]
 pub(super) struct Running {
     pub(super) turn_id: TurnId,
-    /// When it started, on the core's clock: a « stop » whose speech ends
+    /// When it started, on the core's clock: a "stop" whose speech ends
     /// earlier is for an earlier turn.
     pub(super) started_at_ms: jarvis_protocol::Timestamp,
     /// When it was asked for: the end of the speech of a spoken request,

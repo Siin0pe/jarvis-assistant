@@ -139,7 +139,7 @@ export function sizeOf(value: string): PixelSize | null {
   return width > 0 && height > 0 ? { width, height } : null;
 }
 
-/** « 1920 × 1080 », on one line. */
+/** "1920 × 1080", on one line. */
 export function sizeLabel({ width, height }: PixelSize): string {
   return `${width}\u00a0×\u00a0${height}`;
 }

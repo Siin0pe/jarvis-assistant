@@ -20,7 +20,7 @@ fn with_volume<T>(
     work: impl FnOnce(&IAudioEndpointVolume) -> Result<T, DesktopError>,
 ) -> Result<T, DesktopError> {
     let _apartment = Apartment::init(COINIT_MULTITHREADED)?;
-    // SAFETY: COM is initialized on this thread for the whole block, and
+    // SAFETY: COM is initialised on this thread for the whole block, and
     // every interface is released before the apartment.
     let volume: IAudioEndpointVolume = unsafe {
         let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)

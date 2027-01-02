@@ -80,7 +80,7 @@ fn the_exercises_take_one_path_and_the_quiz_none() {
             .expect("the tool is declared")
     };
     // The correction's path is derived from the exercises', so
-    // « always allow » keeps that one value and no other file.
+    // "always allow" keeps that one value and no other file.
     assert_eq!(tool("study.write_exercises").paths, vec!["/path"]);
     for name in ["study.quiz_start", "study.quiz_answer", "study.quiz_score"] {
         assert!(tool(name).paths.is_empty(), "{name}");

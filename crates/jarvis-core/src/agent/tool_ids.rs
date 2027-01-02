@@ -179,7 +179,7 @@ fn holds_earlier(message: &ChatMessage, id: &str, looks_up: bool, online: bool) 
 }
 
 /// Whether `id` is in `text` with no letter, digit, `-` or `_` right
-/// before or after it: « r1 » is not in « r12 », nor « 1 » in « 2026-12-01 ».
+/// before or after it: "r1" is not in "r12", nor "1" in "2026-12-01".
 fn contains_word(text: &str, id: &str) -> bool {
     if id.trim().is_empty() {
         return false;

@@ -13,7 +13,7 @@
 //! While Jarvis speaks or waits for an answer, or listens for his name
 //! ([`Endpointer::recover_short_words`]), speech that ends with no text is
 //! transcribed again on its own ([`ShortTake`](super::ShortTake)) when an utterance with text
-//! would end: its text goes as `voice.final` as heard, or « Jarvis » at
+//! would end: its text goes as `voice.final` as heard, or "Jarvis" at
 //! rest. The take is decoded a chunk per block while the
 //! stream goes on, so the listening thread never waits for it, but
 //! for its first 3 chunks while Jarvis speaks.
@@ -120,7 +120,7 @@ impl<E: SttEngine> Endpointer<E> {
 
     /// Recovers short words said alone, as `word` says: speech that ends
     /// with no text is transcribed again on its own, and its text gives
-    /// `voice.final` as heard, or « Jarvis » at rest when a copy says the
+    /// `voice.final` as heard, or "Jarvis" at rest when a copy says the
     /// name. `None` stops it, and keeps no audio: call it with `None` when
     /// Jarvis neither speaks nor waits for a request (the « Je continue ? »
     /// card, the follow-up window) nor listens for his name; a take being
@@ -263,11 +263,11 @@ impl<E: SttEngine> Endpointer<E> {
 
     /// Decodes one more chunk of the short take under way, and gives its
     /// text as heard once it is over: in the block that ends it, so a
-    /// « stop » cuts the voice as soon as its text is known (§6.2). `None`
+    /// "stop" cuts the voice as soon as its text is known (§6.2). `None`
     /// while the take goes on, or when it heard no word.
     ///
     /// Speech heard meanwhile does not drop the take: a cough or an echo
-    /// would otherwise cancel a « stop ». A request the stream heard
+    /// would otherwise cancel a "stop". A request the stream heard
     /// meanwhile wins over the short take (« non… mets plutôt un minuteur »),
     /// and its text is kept.
     fn step_recovery(&mut self, block: &Block<'_>) -> Option<Result<Option<VoiceEvent>, SttError>> {

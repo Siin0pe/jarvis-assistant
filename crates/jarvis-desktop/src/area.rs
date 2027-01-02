@@ -12,7 +12,7 @@ pub(crate) struct Area {
 
 impl Area {
     /// Percentage of a screen a window covers to hide it, proposed: a
-    /// maximized window covers all of it, and what a strip of a tenth still
+    /// maximised window covers all of it, and what a strip of a tenth still
     /// shows is not what the user is asking about.
     const COVERING_PERCENT: i64 = 90;
 
@@ -149,7 +149,7 @@ mod tests {
     #[test]
     fn a_window_covers_the_screen_it_hides_nearly_whole() {
         let second = area(1920, 0, 3840, 1040);
-        // Maximized: its borders go past the screen's edges.
+        // Maximised: its borders go past the screen's edges.
         assert!(area(1912, -8, 3848, 1048).covers(second));
         assert!(area(1920, 0, 3840, 940).covers(second));
         assert!(!area(1920, 0, 3840, 930).covers(second));

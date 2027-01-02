@@ -31,7 +31,7 @@ mod tools;
 mod write;
 
 /// The most time a call spends on the mail server: a tool's time (30 s, spec
-/// §6.2) less a margin, so the plugin's answer, « may have been sent » above
+/// §6.2) less a margin, so the plugin's answer, "may have been sent" above
 /// all, arrives before the core gives up on the call.
 pub(crate) const CALL_LIMIT: Duration = Duration::from_secs(27);
 const _: () = assert!(CALL_LIMIT.as_secs() < 30);

@@ -19,7 +19,7 @@ use crate::plugins_tool::{PluginControl, PluginLink, is_id};
 /// plugins it requires) to register their tools within the same turn
 /// (`docs/rules/numbers.md`, JAR-415). Strictly shorter than
 /// [`crate::agent::TOOL_TIMEOUT`] (30 s) so a slow plugin falls back to the
-/// « still starting » reply instead of tripping the outer tool timeout first.
+/// "still starting" reply instead of tripping the outer tool timeout first.
 pub(crate) const PLUGIN_ENABLE_WAIT: Duration = Duration::from_secs(20);
 
 const _: () = assert!(

@@ -1,5 +1,5 @@
 //! English numbers as speech recognition writes them: thousands grouped by a
-//! comma, a decimal point and « point ».
+//! comma, a decimal point and "point".
 
 use num2words::Num2Words;
 
@@ -65,7 +65,7 @@ pub(super) fn integer_words(digits: &str) -> String {
     }
 }
 
-/// A decimal spelled out: « 3.05 » is « three point zero five ».
+/// A decimal spelled out: "3.05" is "three point zero five".
 pub(super) fn decimal_words(int: &str, frac: &str) -> String {
     let mut spelled = integer_words(int);
     spelled.push_str(" point");

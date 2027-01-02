@@ -1,5 +1,5 @@
 // Fails when the core, the protocol or the HUD names a provider or a plugin
-// (crates/jarvis-core/AGENTS.md, « The core holds no business features »:
+// (crates/jarvis-core/AGENTS.md, "The core holds no business features":
 // features go in a plugin under `plugins/`). The provider names are those of
 // `PROVIDERS`; the plugin identifiers are read from
 // `plugins/*/jarvis-plugin.toml`, so a new plugin folder is covered without a
@@ -393,7 +393,7 @@ export function problems(
     found.push(
       `${occurrence.path}:${occurrence.line}: ${what} \`${occurrence.name}\` in the core, the protocol or the HUD ` +
         `(${actual.get(key)} in this file, ${count} allowed): ` +
-        "keep it in its plugin (crates/jarvis-core/AGENTS.md, « The core holds no business features »)",
+        "keep it in its plugin (crates/jarvis-core/AGENTS.md, \"The core holds no business features\")",
     );
   }
   for (const group of exceptions) {

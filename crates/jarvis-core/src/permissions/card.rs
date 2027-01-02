@@ -121,7 +121,7 @@ impl OpenCards {
         pending
     }
 
-    /// Answers the card of `plan_id` (`permission.decide`). « Always » on a
+    /// Answers the card of `plan_id` (`permission.decide`). "Always" on a
     /// card that does not offer it counts once: the card said so.
     pub(super) fn decide(
         &self,

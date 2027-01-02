@@ -1,5 +1,5 @@
 //! The lone short answers the voice keeps from reaching a card by echo:
-//! « stop » alone is always the user's, « oui » and « non » alone are echo
+//! "stop" alone is always the user's, « oui » and « non » alone are echo
 //! while Jarvis speaks and the user's once he has finished.
 
 use jarvis_protocol::TurnId;

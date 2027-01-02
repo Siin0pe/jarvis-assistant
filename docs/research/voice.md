@@ -9,7 +9,7 @@ Where the chain departs from §6.1, and the record of each choice:
 | Stage | Spec §6.1 | Chosen | Record |
 |---|---|---|---|
 | Speech detection | Silero VAD v5 | Silero VAD v6.3 | [ADR-0244](../decisions/ADR-0244-voice.md); bench in [vad-bench.md](vad-bench.md) |
-| Wake word | openWakeWord, trained for « Jarvis » | the name in Nemotron's transcript, read by the call rule | [ADR-0245](../decisions/ADR-0245-listening.md); measure in [wake-by-transcript.md](wake-by-transcript.md) |
+| Wake word | openWakeWord, trained for "Jarvis" | the name in Nemotron's transcript, read by the call rule | [ADR-0245](../decisions/ADR-0245-listening.md); measure in [wake-by-transcript.md](wake-by-transcript.md) |
 | Speech recognition | sherpa-onnx | Nemotron 3.5 ASR Streaming 1.12 s int8, 3 threads, 800 ms end silence | [ADR-0244](../decisions/ADR-0244-voice.md); bench in [stt-bench.md](stt-bench.md) |
 | Speech synthesis | Piper | Kyutai's Pocket TTS, voices estelle (French) and azelma (English) | [ADR-0244](../decisions/ADR-0244-voice.md); measures in [voice-pocket.md](voice-pocket.md) |
 | Thread priority | — | every voice thread above the other applications | [ADR-0244](../decisions/ADR-0244-voice.md); what each system allows is in [s2-voice-chain.md](s2-voice-chain.md#the-voice-threads-priority) |

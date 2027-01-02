@@ -260,7 +260,7 @@ export const settings = {
         get help() { return msg("settings-contextSize-choices-256k-help"); },
       },
     } satisfies Record<ContextSize, { title: string; help: string }>,
-    /** The size the running model was launched with, in thousands of tokens (« 128k »). */
+    /** The size the running model was launched with, in thousands of tokens ("128k"). */
     used: (tokens: number) => msg("settings-contextSize-used", { thousands: String(Math.round(tokens / 1024)) }),
     /** A model the user brought is not sized by this setting. */
     get brought() { return msg("settings-contextSize-brought"); },
@@ -270,7 +270,7 @@ export const settings = {
     get other() { return msg("settings-contextSize-other"); },
     get unreachable() { return msg("settings-contextSize-unreachable"); },
   },
-  /** « Carte graphique » (`CoreSettings::graphics`, ADR-0242): what the model runs on. */
+  /** "Carte graphique" (`CoreSettings::graphics`, ADR-0242): what the model runs on. */
   graphics: {
     get title() { return msg("settings-graphics-title"); },
     choices: {
@@ -361,7 +361,7 @@ export const settings = {
         get help() { return msg("settings-listening-commands-stop-help"); }
       },
     } satisfies Record<ShortcutAction, { say: string; help: string }>,
-    /** The keys of a command, read by a screen reader: « Raccourci : Ctrl + Espace ». */
+    /** The keys of a command, read by a screen reader: "Raccourci : Ctrl + Espace". */
     keys: (keys: string) => msg("settings-listening-keys", { keys }),
     get noKeys() { return msg("settings-listening-noKeys"); },
     get edit() { return msg("settings-listening-edit"); },
@@ -428,9 +428,9 @@ export const settings = {
   },
   memory: {
     get title() { return msg("settings-memory-title"); },
-    /** « Retenir tes demandes » (`CoreSettings::memory`, EF-29). */
+    /** "Retenir tes demandes" (`CoreSettings::memory`, EF-29). */
     get remember() { return msg("settings-memory-remember"); },
-    /** Said once « Retenir tes demandes » is turned off. */
+    /** Said once "Retenir tes demandes" is turned off. */
     get turnedOff() { return msg("settings-memory-turnedOff"); },
     /** When an item was remembered: « Retenu le 28 novembre ». */
     remembered: (day: string) => msg("settings-memory-remembered", { day }),

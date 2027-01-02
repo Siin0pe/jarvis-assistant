@@ -53,7 +53,7 @@ describe("an answer read aloud goes at the pace of the voice", () => {
   it("shows a sentence once the voice starts it, its words still written one by one", () => {
     const read = answer(words(0, 0, 0, 0), true);
     const reveal = new Reveal();
-    // The first sentence is « w0. w1. », which ends at 7.
+    // The first sentence is "w0. w1.", which ends at 7.
     reach(read, 7, 2_000);
     expect(reveal.times(read)).toEqual([2_000, 2_090]);
     // The voice starts the rest 3 s later: the model wrote it long before.

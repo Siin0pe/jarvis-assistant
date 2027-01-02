@@ -276,7 +276,7 @@ pub(crate) struct FakeGate {
     pub(crate) earlier_ids: Mutex<Vec<Vec<ToolCallId>>>,
     /// The plugins each plan turns on that the user left off, by name.
     pub(crate) plugins_off: Mutex<Vec<String>>,
-    /// The slow tools, each saying « {lang:?}: {tool} » as it starts.
+    /// The slow tools, each saying "{lang:?}: {tool}" as it starts.
     pub(crate) slow: Vec<String>,
     /// The tools whose `/id` must come from a tool result (ADR-0239).
     pub(crate) ids: Vec<String>,

@@ -1,5 +1,5 @@
 //! A sentence heard while Jarvis thinks or speaks is judged by the short
-//! intent request: stop, pause, nothing or a new request. « stop » alone still
+//! intent request: stop, pause, nothing or a new request. "stop" alone still
 //! cuts without the model.
 
 #![expect(
@@ -88,7 +88,7 @@ async fn a_judged_request_replaces_the_turn() {
     assert_eq!(s.orchestrator.session().turns.len(), 2);
 }
 
-/// A turn that still thinks once the window after « Jarvis » ended: what is
+/// A turn that still thinks once the window after "Jarvis" ended: what is
 /// said then starts outside a window.
 #[tokio::test(start_paused = true)]
 async fn a_judged_request_is_heard_once_the_window_ended() {
@@ -237,7 +237,7 @@ async fn an_answer_leaves_the_next_utterance_to_be_heard() {
     assert_ne!(started.last().unwrap().turn_id, Some(turn));
 }
 
-/// The bound on requests without « Jarvis » (ADR-0245) holds over a turn
+/// The bound on requests without "Jarvis" (ADR-0245) holds over a turn
 /// too, and the sentence it refuses is told.
 #[tokio::test]
 async fn a_judged_request_past_the_bound_is_refused_on_screen() {
@@ -255,7 +255,7 @@ async fn a_judged_request_past_the_bound_is_refused_on_screen() {
         let turn = started.last().unwrap().turn_id.clone().unwrap();
         until_ended(&mut s.events, &turn).await;
     }
-    // The last one heard without « Jarvis »: its turn runs.
+    // The last one heard without "Jarvis": its turn runs.
     s.voice.emit(said("Quelle heure est-il ?", Lang::Fr));
     eventually(|| s.model.requests().len() == 4).await;
     while s.events.try_recv().is_ok() {}

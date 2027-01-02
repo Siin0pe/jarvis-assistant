@@ -4,8 +4,8 @@
 // in, data out.
 
 /**
- * The name a file takes in the bundle: the OpenMP license is renamed so it
- * cannot collide with another license beside the executable.
+ * The name a file takes in the bundle: the OpenMP licence is renamed so it
+ * cannot collide with another licence beside the executable.
  *
  * @param {string} name The file's name in the archive.
  * @param {object} release The release data.

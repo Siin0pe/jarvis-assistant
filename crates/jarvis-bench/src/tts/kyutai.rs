@@ -241,7 +241,7 @@ fn voice_states(
     Ok(states)
 }
 
-/// Why `path` is not there: Windows answers « not found » for a file inside
+/// Why `path` is not there: Windows answers "not found" for a file inside
 /// a path whose folder is itself a file, so `dir` is asked about too.
 fn not_there(dir: &Path, path: PathBuf) -> KyutaiError {
     match std::fs::metadata(dir) {

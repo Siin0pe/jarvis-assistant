@@ -183,7 +183,7 @@ impl Dispatch {
 }
 
 /// A `VARIANT` this code owns: `windows` clears it when it is dropped, and
-/// reads it. Its readers convert (the text « 12 » reads as 12), so each one
+/// reads it. Its readers convert (the text "12" reads as 12), so each one
 /// here checks the type first and refuses any other.
 pub(crate) struct Value {
     /// The application the value came from, or will go to.

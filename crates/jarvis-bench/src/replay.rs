@@ -14,7 +14,7 @@ pub use jarvis_voice::clock::{Clock, SystemClock};
 /// A speech recognizer under test.
 ///
 /// It gets 16 kHz mono samples as a microphone would give them, and returns
-/// what it recognized since the last call. A partial hypothesis replaces the
+/// what it recognised since the last call. A partial hypothesis replaces the
 /// previous partial one of the same utterance; a final one closes the
 /// utterance and never changes.
 pub trait Recognizer {
@@ -56,7 +56,7 @@ pub struct EngineInfo {
     pub threads: u32,
 }
 
-/// Text recognized so far.
+/// Text recognised so far.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Hypothesis {

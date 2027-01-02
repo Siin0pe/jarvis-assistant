@@ -1,6 +1,6 @@
 // Fails when a Rust source file or a HUD source file (`.ts` / `.svelte`,
 // excluding generated protocol bindings and test files) passes 800 lines
-// (docs/rules/code.md, « Module layout »: split it as soon as it gets there),
+// (docs/rules/code.md, "Module layout": split it as soon as it gets there),
 // and when an exception of `ALLOWED` no longer applies (the file is shorter,
 // or gone): an exception that no longer applies is removed, as `#[expect]`
 // reports a lint that no longer fires. Files are the ones git tracks, so
@@ -14,8 +14,8 @@ import { fileURLToPath } from "node:url";
 export const MAX_LINES = 800;
 
 /**
- * Files allowed past `MAX_LINES`, each with its reason (AGENTS.md, « Checks
- * are never bypassed »):
+ * Files allowed past `MAX_LINES`, each with its reason (AGENTS.md, "Checks
+ * are never bypassed"):
  * `{ path: "crates/x/src/y.rs", reason: "…" }`. None today.
  */
 export const ALLOWED = [];
@@ -50,7 +50,7 @@ export function problems(files, allowed = ALLOWED, max = MAX_LINES) {
   const found = [];
   for (const { path, lines } of files) {
     if (lines > max && !allowed.some((entry) => entry.path === path)) {
-      found.push(`${path}: ${lines} lines, past ${max}: split it (docs/rules/code.md, « Module layout »)`);
+      found.push(`${path}: ${lines} lines, past ${max}: split it (docs/rules/code.md, "Module layout")`);
     }
   }
   for (const { path } of allowed) {

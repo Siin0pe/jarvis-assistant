@@ -101,7 +101,7 @@
   svg {
     display: block;
     overflow: visible;
-    /* A new state's color fades in with its strengths (`FADE_MS`). */
+    /* A new state's colour fades in with its strengths (`FADE_MS`). */
     transition: color var(--duration-fade) var(--ease-fade);
   }
   .ground {

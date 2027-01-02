@@ -24,7 +24,7 @@ const NOT_SHOWN: &str = " (arguments not shown: never guess them)";
 /// [`CARD_LEFT`], then the calls that asked. `None` for a plan that follows
 /// text from outside (ADR-0240): made again in a turn that read none of it,
 /// a step could run without the card it had. A call's arguments are left out
-/// past [`MAX_ARGUMENTS`] in all, or when they hold an « @ » (ADR-0251); an
+/// past [`MAX_ARGUMENTS`] in all, or when they hold an "@" (ADR-0251); an
 /// address read here would give none (ADR-0240).
 fn card_left(plan: &ToolPlan) -> Option<String> {
     if !plan.untrusted_sources.is_empty() {
@@ -104,7 +104,7 @@ impl Orchestrator {
     }
 
     /// Answers the card the running turn waits on with `command`, a « oui » or
-    /// a « non » `spoken`; `None` when no turn runs, or for « stop ».
+    /// a « non » `spoken`; `None` when no turn runs, or for "stop".
     ///
     /// A « oui » whose speech ended before the card asked is for an
     /// earlier one, whose transcript comes late: it answers nothing, as one

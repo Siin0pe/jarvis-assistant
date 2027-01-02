@@ -61,15 +61,15 @@ pub(crate) trait HudWindow {
     fn show(&self) -> Result<(), Self::Error>;
     /// Hides it, out of the task bar too.
     fn hide(&self) -> Result<(), Self::Error>;
-    /// Takes it back from the task bar; nothing when it is not minimized.
+    /// Takes it back from the task bar; nothing when it is not minimised.
     fn unminimize(&self) -> Result<(), Self::Error>;
     /// Makes it fill the screen; nothing when it already does.
     fn fill_screen(&self) -> Result<(), Self::Error>;
     /// Gives it the keyboard focus.
     fn focus(&self) -> Result<(), Self::Error>;
-    /// Whether it is shown, minimized or not.
+    /// Whether it is shown, minimised or not.
     fn is_shown(&self) -> Result<bool, Self::Error>;
-    /// Whether it is minimized.
+    /// Whether it is minimised.
     fn is_minimized(&self) -> Result<bool, Self::Error>;
     /// Tells the window's page whether the window is seen, for a system
     /// whose webview does not learn it (Windows); nothing to do
@@ -132,7 +132,7 @@ fn set_page<W: HudWindow>(label: &str, window: &W, visible: bool) -> bool {
 /// When the window cannot be shown, unminimized or focused.
 pub(crate) fn bring_back<W: HudWindow>(main: &W, mode: DisplayMode) -> Result<(), W::Error> {
     main.show()?;
-    // Showing a minimized window leaves it in the task bar.
+    // Showing a minimised window leaves it in the task bar.
     main.unminimize()?;
     set_page(MAIN_WINDOW, main, true);
     if mode == DisplayMode::Fullscreen {
@@ -219,7 +219,7 @@ fn hide_main<W: HudWindow>(main: &W, presence: Option<&HudPresence>) {
 }
 
 /// Tells `presence` whether `window`, labelled `label`, is on screen: shown
-/// and not minimized. A window that cannot say keeps what was known of it.
+/// and not minimised. A window that cannot say keeps what was known of it.
 /// Answers what it became, when it changed.
 pub(crate) fn look<W: HudWindow>(label: &str, window: &W, presence: &HudPresence) -> Option<Look> {
     let on_screen = match window.is_shown() {
@@ -316,13 +316,13 @@ pub(crate) fn action(label: &str, closing: Closing) -> WindowAction {
 }
 
 /// Applies [`action`] to an event of `window`, and looks at the windows
-/// again after one that comes with a minimize, a restore, a show or a hide.
+/// again after one that comes with a minimise, a restore, a show or a hide.
 pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
     let app = window.app_handle();
     let closing = match event {
         WindowEvent::CloseRequested { .. } => Closing::Requested,
         WindowEvent::Destroyed => Closing::Destroyed,
-        // Windows reports a minimize as a size of zero, and moves the focus.
+        // Windows reports a minimise as a size of zero, and moves the focus.
         WindowEvent::Resized(size) => {
             if window.label() == ORB_WINDOW {
                 display::orb_resized(app, *size);

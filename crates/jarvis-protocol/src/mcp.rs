@@ -29,7 +29,7 @@ pub type NoticeSender = mpsc::Sender<(PluginId, PluginNoticeMessage)>;
 /// Starts the MCP servers of the plugins.
 #[async_trait]
 pub trait McpLauncher: Send + Sync {
-    /// Starts `server`, one of `plugin_id`'s, completes MCP's initialization
+    /// Starts `server`, one of `plugin_id`'s, completes MCP's initialisation
     /// and lists its tools.
     ///
     /// The notices the server sends go to `notices` with `try_send`: one past
@@ -42,7 +42,7 @@ pub trait McpLauncher: Send + Sync {
     /// # Errors
     ///
     /// [`EngineError::Mcp`] when the process cannot start, or the server does
-    /// not complete the initialization or the tool list.
+    /// not complete the initialisation or the tool list.
     async fn start(
         &self,
         plugin_id: &PluginId,

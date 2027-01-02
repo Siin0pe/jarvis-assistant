@@ -83,7 +83,7 @@ pub(super) fn for_tool(server: Option<&KnownServer>, spec: &ToolSpec) -> ToolPol
 
 /// The gate's metadata for a tool of a local connection (ADR-0238): every
 /// one asks each time, and its result is text from outside. Its receipt does
-/// not say « online ».
+/// not say "online".
 pub(super) fn for_local_tool(spec: &ToolSpec) -> ToolPolicy {
     ToolPolicy {
         ids: Vec::new(),

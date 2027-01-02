@@ -2,7 +2,7 @@
 //! [`DirectCommand::recognize`] finds runs here, without the model, and
 //! anything else starts a turn.
 //!
-//! « stop » cuts the voice and the turn (EF-05); the short intent request's
+//! "stop" cuts the voice and the turn (EF-05); the short intent request's
 //! `pause` silences Jarvis and pauses listening (EF-26, ADR-0245);
 //! « oui » and « non » answer the card the running turn waits on (ADR-0239),
 //! for the calls exactly as the card shows them;
@@ -76,7 +76,7 @@ impl Orchestrator {
     /// Runs `command`, `spoken` in `lang`, or says that the model handles it.
     async fn run(&self, command: DirectCommand, lang: Lang, spoken: Spoken) -> Handled {
         match command {
-            // Never sent to the model: it would answer « stop » with a
+            // Never sent to the model: it would answer "stop" with a
             // sentence.
             DirectCommand::Interrupt => {
                 self.interrupt_said(spoken.at.end_ms, None).await;

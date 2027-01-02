@@ -1,5 +1,5 @@
 //! Pausing and stopping through the model, with the
-//! mock voice and the scripted model: « pause » said with more words goes to
+//! mock voice and the scripted model: "pause" said with more words goes to
 //! the model, whose `listen.pause` pauses listening as the short intent
 //! request's `pause` does, the conversation kept; « arrête de parler » worded freely makes it
 //! call `turn.stop`, which cuts the voice and ends the turn interrupted.
@@ -31,7 +31,7 @@ async fn pause_said_with_more_words_pauses_through_the_model_and_keeps_the_conve
     let spoken = s.voice.spoken();
     assert!(spoken.is_empty(), "{spoken:?}");
 
-    // What is said during the pause opens no turn; « Jarvis » takes the
+    // What is said during the pause opens no turn; "Jarvis" takes the
     // same conversation up again: the next turn is the request said after
     // it. The voice's events are read in order.
     s.voice.emit(VoiceEvent::SpeechStart);
@@ -77,6 +77,6 @@ async fn stop_talking_worded_freely_cuts_the_voice_and_ends_the_turn_interrupted
     assert_eq!(turn.output, "");
     assert!(s.voice.stops() > stops, "the voice is cut");
     assert_eq!(s.model.requests().len(), 1, "the model is not asked again");
-    // As after « stop »: listening goes on.
+    // As after "stop": listening goes on.
     assert_eq!(s.orchestrator.listen_state(), ListenState::Active);
 }

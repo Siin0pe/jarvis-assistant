@@ -1,4 +1,4 @@
-// The HUD's « no motion » rule (ENF-07): the system's preference, or the
+// The HUD's "no motion" rule (ENF-07): the system's preference, or the
 // core's `reducedMotion` setting, which the settings screen and the model
 // both change. Every screen that animates reads it through this
 // one function, so the two agree: the docked window, the full screen, the

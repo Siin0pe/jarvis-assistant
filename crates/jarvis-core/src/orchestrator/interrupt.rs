@@ -51,7 +51,7 @@ impl Orchestrator {
         hush.cancel();
     }
 
-    /// Interrupts whatever turn runs (barge-in, « stop », a profile
+    /// Interrupts whatever turn runs (barge-in, "stop", a profile
     /// switch). With no turn running, still stops the voice: the end of an
     /// answer may still be playing.
     pub(super) async fn interrupt_current(&self) {
@@ -59,7 +59,7 @@ impl Orchestrator {
         self.end_turn_in(&mut running).await;
     }
 
-    /// « stop », its speech ended at `said_at_ms`: interrupts the turn said
+    /// "stop", its speech ended at `said_at_ms`: interrupts the turn said
     /// over, as [`interrupt_current`](Self::interrupt_current)
     /// does. A turn asked for after it answers a later request, typed or
     /// said, and goes on: its transcript can come once that turn runs (the
@@ -201,7 +201,7 @@ impl Orchestrator {
     }
 
     /// Waits for every interrupted turn task still draining to finish.
-    /// Serialized on `drain_wait` so concurrent callers cannot reopen the
+    /// Serialised on `drain_wait` so concurrent callers cannot reopen the
     /// tracker while another caller awaits it.
     pub(super) async fn wait_draining(&self) {
         let _one = self.drain_wait.lock().await;

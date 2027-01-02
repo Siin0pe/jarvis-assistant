@@ -70,7 +70,7 @@ pub(super) async fn say_lines_cut(
 
 /// Ends a turn after `listen.pause` or `turn.stop`, without asking the
 /// model again and with no phrase of Jarvis's: a pause ends it done, a stop
-/// interrupted, as « stop » does.
+/// interrupted, as "stop" does.
 pub(super) const fn end_quietly(quiet: Quiet) -> Result<(), Stop> {
     match quiet {
         Quiet::Pause => Ok(()),

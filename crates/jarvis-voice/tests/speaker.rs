@@ -468,7 +468,7 @@ fn a_question_without_sound_ends_the_words_before_it() {
 }
 
 /// A speaker dropped by an async task gives the thread back at once, even
-/// while a synthesis takes long: the turn, a « stop » and the barge-in run
+/// while a synthesis takes long: the turn, a "stop" and the barge-in run
 /// on that thread too.
 #[tokio::test(flavor = "current_thread")]
 async fn dropping_the_speaker_does_not_wait_for_a_synthesis() {

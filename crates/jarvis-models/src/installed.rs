@@ -159,7 +159,7 @@ mod tests {
     #[test]
     fn a_folder_that_cannot_be_read_is_an_error_not_a_missing_model() {
         // A folder where the marker should be: reading it fails with
-        // another error than « not found », on every system.
+        // another error than "not found", on every system.
         let models = tempfile::tempdir().unwrap();
         fs::create_dir_all(models.path().join("packed").join(ARCHIVE_MARKER)).unwrap();
         let manifest = manifest();

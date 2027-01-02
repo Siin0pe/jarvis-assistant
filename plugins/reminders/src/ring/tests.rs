@@ -319,7 +319,7 @@ async fn the_next_reminder_is_pushed() {
     stop.cancel();
 }
 
-/// The core may drop a message: what comes next, « nothing » included, is
+/// The core may drop a message: what comes next, "nothing" included, is
 /// sent again with no change and no reminder to wait for.
 #[tokio::test(start_paused = true)]
 async fn a_lost_nothing_is_sent_again() {

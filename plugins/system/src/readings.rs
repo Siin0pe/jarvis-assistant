@@ -19,7 +19,7 @@ fn unread(err: sysinfo::Error) -> SystemError {
     SystemError::Reading(err.into())
 }
 
-/// `bytes` in binary units, one decimal (« 1.5 GiB »).
+/// `bytes` in binary units, one decimal ("1.5 GiB").
 fn gib(bytes: u64) -> String {
     ByteSize::b(bytes).display().iec().to_string()
 }
@@ -199,7 +199,7 @@ mod tests {
         assert!(machine.contains("Memory: "), "{machine}");
         let named = running().expect("the programs are read");
         assert!(named.lines().count() <= PROGRAMS_MAX + 1, "{named}");
-        // Each size in a binary unit (« 312.4 MiB », « 1.2 GiB »).
+        // Each size in a binary unit ("312.4 MiB", "1.2 GiB").
         assert!(named.contains("iB"), "{named}");
     }
 

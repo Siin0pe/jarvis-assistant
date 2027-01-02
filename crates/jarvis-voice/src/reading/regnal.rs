@@ -1,5 +1,5 @@
 //! First names a reigning I, V or X follows, French and English: after
-//! another capital word, a lone letter stays a letter (« Monsieur X »).
+//! another capital word, a lone letter stays a letter ("Monsieur X").
 
 pub(super) const REGNAL: &[&str] = &[
     "abdallah",

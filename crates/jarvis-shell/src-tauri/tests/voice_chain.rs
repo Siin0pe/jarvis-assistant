@@ -1,6 +1,6 @@
 //! The recette of the whole voice chain on files: Jarvis
 //! assembled by the shell, on the real models (echo cancellation, Silero
-//! VAD v6, Nemotron and its endpointer, « Jarvis » found in its transcript
+//! VAD v6, Nemotron and its endpointer, "Jarvis" found in its transcript
 //! and the look for the name (ADR-0245), the orchestrator, the voice), with a fake llama-server that
 //! answers a fixed text. A [`Room`] plays synthetic clips into a fake
 //! microphone at a sound card's pace and renders the voice in real time,
@@ -57,12 +57,12 @@ const WAKE_PATIENCE: Duration = Duration::from_secs(3);
 const FINAL_PATIENCE: Duration = Duration::from_secs(10);
 /// How long the first sound may take after the turn started.
 const SOUND_PATIENCE: Duration = Duration::from_secs(20);
-/// « Stop » is said this long into the answer.
+/// "Stop" is said this long into the answer.
 const STOP_INTO_ANSWER: Duration = Duration::from_millis(3_000);
 /// How long a stop or an answer can take to end: the fake model's answer
 /// sounds for about 8 s.
 const STOP_PATIENCE: Duration = Duration::from_secs(10);
-/// How long a misheard « stop » takes to start a turn: the end of its
+/// How long a misheard "stop" takes to start a turn: the end of its
 /// utterance (800 ms of silence, `EndpointSettings`) and the transcript.
 const MISHEARD_PATIENCE: Duration = Duration::from_secs(3);
 
@@ -71,7 +71,7 @@ const MISHEARD_PATIENCE: Duration = Duration::from_secs(3);
 async fn a_request_its_follow_up_and_a_stop_go_through_the_real_chain() {
     let clips = clips(&path_from("JARVIS_TEST_VOICE_CLIPS"));
     // The last clip of a kind: « Stop, arrête. » rather than a lone
-    // « Stop. », which Pocket TTS says too short (AGENTS.md).
+    // "Stop.", which Pocket TTS says too short (AGENTS.md).
     let pick = |kind: &str| {
         clips
             .iter()
@@ -105,7 +105,7 @@ async fn a_request_its_follow_up_and_a_stop_go_through_the_real_chain() {
     assert!(spoken.is_some(), "the answer never ended");
     tokio::time::sleep(Duration::from_millis(500)).await;
 
-    // The follow-up, without the wake word, then « stop » while it sounds.
+    // The follow-up, without the wake word, then "stop" while it sounds.
     let follow_up = run_request(&chain, pick("follow-up"), Some(pick("stop"))).await;
     println!("follow-up: {follow_up:#}");
     record(&chain, "scenario-follow-up");
@@ -114,7 +114,7 @@ async fn a_request_its_follow_up_and_a_stop_go_through_the_real_chain() {
         .expect("the follow-up was heard without the wake word");
     assert!(text.to_lowercase().contains("temps"), "{text}");
     // The fake model ends the turn long before its answer has sounded, so
-    // « stop » cuts the voice, not a turn: the cut is what counts.
+    // "stop" cuts the voice, not a turn: the cut is what counts.
     assert!(
         follow_up["stop"]["cutSeconds"].is_number(),
         "the voice was not cut: {follow_up:#}"
@@ -280,7 +280,7 @@ async fn run_request(chain: &Chain, clip: &Clip, stop: Option<&Clip>) -> Value {
     result
 }
 
-/// Says « stop » and measures the cut of the voice and the end of the turn.
+/// Says "stop" and measures the cut of the voice and the end of the turn.
 async fn run_stop(chain: &Chain, stop: &Clip) -> Value {
     let Heard { start, end } = chain.room.say(stop.samples.clone()).await;
     // Cut or not, the answer ends: then the loudspeaker has noted a cut,
@@ -292,7 +292,7 @@ async fn run_stop(chain: &Chain, stop: &Clip) -> Value {
         })
         .await;
     let cut = chain.room.cut(start, Duration::from_millis(200)).await;
-    // A « stop » heard as a request starts a turn once its utterance has
+    // A "stop" heard as a request starts a turn once its utterance has
     // ended: the chain misheard it.
     let misheard = chain
         .bus

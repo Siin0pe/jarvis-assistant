@@ -2,9 +2,9 @@
 //! sherpa-onnx's online recognizer, on one microphone stream.
 //!
 //! Only this module calls sherpa-onnx; its children compute without it
-//! (docs/rules/code.md, « Split by dependency too »): `replay` keeps the audio to
+//! (docs/rules/code.md, "Split by dependency too"): `replay` keeps the audio to
 //! give again after an end of utterance, `text` cleans a hypothesis,
-//! `name_boost` writes « Jarvis » as hotwords, and `fake` holds the tests'
+//! `name_boost` writes "Jarvis" as hotwords, and `fake` holds the tests'
 //! fakes.
 
 #[cfg(test)]
@@ -383,7 +383,7 @@ fn recognizer_config(
     config.rule1_min_trailing_silence = settings.silence_without_text.as_secs_f32();
     config.rule2_min_trailing_silence = settings.end_silence.as_secs_f32();
     config.rule3_min_utterance_length = settings.max_utterance.as_secs_f32();
-    // Without it Nemotron almost never writes « Jarvis », a name outside
+    // Without it Nemotron almost never writes "Jarvis", a name outside
     // its vocabulary: subtracted from the blank's logit before each greedy
     // choice of the NeMo transducer decoder (sherpa-onnx 2.0.3,
     // `online-transducer-greedy-search-nemo-decoder.cc`, passed by

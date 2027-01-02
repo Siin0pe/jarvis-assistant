@@ -19,7 +19,7 @@ export interface ModelRow {
   /** What the user reads first: the model's name, or the file's name for a
    * brought model. */
   title: string;
-  /** « Qwen3.5-9B », or the file's name for a brought model. */
+  /** "Qwen3.5-9B", or the file's name for a brought model. */
   name: string;
   /** Minimum VRAM / RAM line (« Dès 8 Go VRAM »), `null` for a brought file. */
   memory: string | null;

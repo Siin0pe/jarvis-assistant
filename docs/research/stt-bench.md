@@ -20,7 +20,7 @@ French accuracy stays far from §6.1's 12 % on this corpus (17.4 % WER), but mos
 - Replay **paced** at real time in 20 ms frames, as a microphone delivers them (`Pace::Paced`). RTF is the engine's compute time over the audio's length; the delays are measured from the end of each reference utterance. A model with RTF > 1 falls behind and its delays grow without bound (the 20 to 40 s delays below).
 - Under load: `stress-ng --cpu 4` started by the bench (`--load-cpu 4`), at the same priority; or at `nice 10` with the bench at `nice 0`, which lowers the load rather than raising the voice: not a measure of any system's setting ([s2-voice-chain.md](s2-voice-chain.md#the-voice-threads-priority)).
 - WER after the bench's normalization (case, punctuation, numbers spelled out). Language: only the label the model gives when it writes one (`metrics/language.rs`); Nemotron in sherpa-onnx 2.0.3 writes no language tag, so the bench counts no language for it.
-- « Early finals »: final texts given while the speaker was still inside a reference utterance, that is, an utterance cut by a pause. An upper bound: a final given late, once the next utterance has started, also counts.
+- "Early finals": final texts given while the speaker was still inside a reference utterance, that is, an utterance cut by a pause. An upper bound: a final given late, once the next utterance has started, also counts.
 
 ### Corpus
 
@@ -69,7 +69,7 @@ WER on the French corpus split by speech kind:
 
 ### Nemotron, threads and load
 
-French corpus, end silence 800 ms, replay 1 s after a text. « After silence » is the replay after an end of utterance without text (next section): the proposed setting is 1 s.
+French corpus, end silence 800 ms, replay 1 s after a text. "After silence" is the replay after an end of utterance without text (next section): the proposed setting is 1 s.
 
 | Model | Threads | Replay after silence | Load | RTF | Final text, median / p90 | Partial, median | CPU |
 |---|--:|--:|---|--:|--:|--:|--:|
@@ -96,7 +96,7 @@ The 1.12 s chunks cost less than the 560 ms ones (0.58 against 0.85 at 3 threads
 
 ### Replay after an end of utterance
 
-When sherpa-onnx finds an end of utterance, the adapter resets the stream. It first gave the fresh stream the last 1 s again after a text and 2.5 s after an end without text (rule 1, 2.4 s of silence, which can fire just as speech starts), on the idea that the reset drops the audio not yet decoded. **It does not**: `OnlineStream::Reset` keeps that audio and only moves its counters, while the recognizer starts the encoder and decoder states afresh (sherpa-onnx's source, 1.13.8 and 2.0.3: « We only update counters. The underlying audio samples are not discarded »). What the replay does is give the fresh encoder left context for the next sentence; it is appended after the audio still waiting, so up to one chunk is decoded twice. Every replayed second costs a decode. Nemotron 1.12 s, 3 threads, French, at rest:
+When sherpa-onnx finds an end of utterance, the adapter resets the stream. It first gave the fresh stream the last 1 s again after a text and 2.5 s after an end without text (rule 1, 2.4 s of silence, which can fire just as speech starts), on the idea that the reset drops the audio not yet decoded. **It does not**: `OnlineStream::Reset` keeps that audio and only moves its counters, while the recognizer starts the encoder and decoder states afresh (sherpa-onnx's source, 1.13.8 and 2.0.3: "We only update counters. The underlying audio samples are not discarded"). What the replay does is give the fresh encoder left context for the next sentence; it is appended after the audio still waiting, so up to one chunk is decoded twice. Every replayed second costs a decode. Nemotron 1.12 s, 3 threads, French, at rest:
 
 | Replay after text / after silence | RTF | WER | Deletions |
 |---|--:|--:|--:|
@@ -133,7 +133,7 @@ JAR-423, 2026-12-24, on the listening chain (`OfflineListening`: Silero v6, Nemo
 | 800 ms for every text | 2 of 30 | 1.07 / 1.08 s |
 | 2 s when the text stops in the middle of a sentence | **19 of 30** | 1.07 / 1.53 s |
 
-The 11 requests still cut end on a word the recognizer changed or left out (« la recette des » written « la recetter ») or on a finished word (« est-ce que tu peux »); the core joins their rest when the model has not answered yet ([ADR-0245](../decisions/ADR-0245-listening.md)), which this chain does not measure. Three finished requests wait longer because the last word is not decoded yet when 800 ms have passed: the text then stops on « à », and the wait brings « Lyon », which the 800 ms rule lost.
+The 11 requests still cut end on a word the recognizer changed or left out (« la recette des » written « la recetter ») or on a finished word (« est-ce que tu peux »); the core joins their rest when the model has not answered yet ([ADR-0245](../decisions/ADR-0245-listening.md)), which this chain does not measure. Three finished requests wait longer because the last word is not decoded yet when 800 ms have passed: the text then stops on « à », and the wait brings "Lyon", which the 800 ms rule lost.
 
 #### An order that ends on its pronoun
 
@@ -155,11 +155,11 @@ JAR-423, 2026-12-24, Qwen3.5 4B and 9B Q4_K_M (the files of `models.lock`) on ll
 | Taken back: « Mets le son à trente », « non attends à cinquante » | 14 of 24 | 11 of 24 | **18 of 24** |
 | Someone else speaks: « tu viens manger c'est prêt » | 3 of 6 | **6 of 6** | 3 of 6 |
 | A second request | 6 of 6 | 6 of 6 | 6 of 6 |
-| Cut in its middle: « Quelle heure est-il à », « Tokyo » | 21 of 24 | 20 of 24 | 20 of 24 |
+| Cut in its middle: « Quelle heure est-il à », "Tokyo" | 21 of 24 | 20 of 24 | 20 of 24 |
 
 - A correction joined to its request gave both calls in 10 answers of 48, and other wrong answers in 13: so it replaces it.
 - No run did the cut start and the whole request both. The start is left out for the second line, where the model that read it was wrong half the time: a call nobody asked for, or none at all.
-- On cut requests the three ways are within one or two answers: a model that reads « Quelle heure est-il à » in the history understands « Tokyo ». The join is worth its other effects: one whole request in the history, and a rest heard when the window has closed.
+- On cut requests the three ways are within one or two answers: a model that reads « Quelle heure est-il à » in the history understands "Tokyo". The join is worth its other effects: one whole request in the history, and a rest heard when the window has closed.
 - Small samples, and written sentences: the list of correction words was written with the same phrases in mind. Real corrections stay to be measured.
 
 Of 248 texts of sentences finished or cut, given alone to the recognizer (sherpa-onnx 1.13.8, the same model), none ended with a punctuation mark; in the chain, 2 of the 36 finished ones did. Its absence says nothing.
@@ -190,7 +190,7 @@ An A/B on the same 74 s of real French speech, unpaced, 3 threads:
 
 ## A short take's recovery off the listening thread (JAR-126)
 
-JAR-98 transcribes a short word the stream gave no text for (« oui », « stop ») again on its own: the take said twice, then three times, in a fresh stream, about 3 to 4 s of audio per try. Decoded at once, it held the listening thread for seconds. Four ways were measured with `jarvis-voice`'s `examples/short_recovery_cost.rs` (removed; last in commit `9e2ca7d0`): 74 s of real French speech fed at the microphone's pace (20 ms frames, 3 threads), a recovery asked at 10 s then every 15 s (5 takes from JAR-98's clips, both tries decoded, the worst case). « Lag » is how far the listening thread falls behind the microphone; « longest block » is the longest the thread spent on one 20 ms frame.
+JAR-98 transcribes a short word the stream gave no text for (« oui », "stop") again on its own: the take said twice, then three times, in a fresh stream, about 3 to 4 s of audio per try. Decoded at once, it held the listening thread for seconds. Four ways were measured with `jarvis-voice`'s `examples/short_recovery_cost.rs` (removed; last in commit `9e2ca7d0`): 74 s of real French speech fed at the microphone's pace (20 ms frames, 3 threads), a recovery asked at 10 s then every 15 s (5 takes from JAR-98's clips, both tries decoded, the worst case). "Lag" is how far the listening thread falls behind the microphone; "longest block" is the longest the thread spent on one 20 ms frame.
 
 | Way | Ambient load (9 to 13, other workers) | + `stress-ng --cpu 4` (load 17) |
 |---|---|---|

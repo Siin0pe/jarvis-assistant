@@ -8,7 +8,7 @@ pub struct Window {
     /// The application it belongs to.
     pub app: AppName,
     /// What its program says of itself, only when the menu names the
-    /// application otherwise (« Windows Terminal Host » for « Terminal »).
+    /// application otherwise ("Windows Terminal Host" for "Terminal").
     pub described: Option<String>,
     /// The name of its program's file, without extension; empty where the
     /// system does not say it.
@@ -55,7 +55,7 @@ pub enum Place {
     OnScreen {
         /// The system's number for that screen.
         screen: usize,
-        /// Whether it hides nearly all of it, maximized or not.
+        /// Whether it hides nearly all of it, maximised or not.
         covers: bool,
     },
 }
@@ -67,13 +67,13 @@ pub enum Arrangement {
     Minimized,
     /// Filling the working area of its screen.
     Maximized,
-    /// Back to its normal size and place, when minimized or maximized.
+    /// Back to its normal size and place, when minimised or maximised.
     Restored,
     /// The left half of its screen's working area.
     Left,
     /// The right half of its screen's working area.
     Right,
-    /// The next screen, keeping its relative place and maximized state.
+    /// The next screen, keeping its relative place and maximised state.
     OtherScreen,
 }
 
@@ -108,13 +108,13 @@ impl Window {
         self.program.eq_ignore_ascii_case(JARVIS)
     }
 
-    /// Whether it is on `screen`, minimized windows being on none.
+    /// Whether it is on `screen`, minimised windows being on none.
     #[must_use]
     pub fn is_on(&self, screen: usize) -> bool {
         self.screen() == Some(screen)
     }
 
-    /// The screen it is on, `None` when it is minimized.
+    /// The screen it is on, `None` when it is minimised.
     #[must_use]
     pub const fn screen(&self) -> Option<usize> {
         match self.place {

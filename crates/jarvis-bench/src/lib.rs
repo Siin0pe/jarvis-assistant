@@ -5,7 +5,7 @@
 //! - [`replay`]: the [`Recognizer`] port an engine implements, and the
 //!   [`Replayer`] that gives it a recording frame by frame, in real time or
 //!   faster, against a [`Clock`].
-//! - [`metrics`]: word error rate on normalized text, delays of the partial
+//! - [`metrics`]: word error rate on normalised text, delays of the partial
 //!   and final text after the speech, real-time factor, CPU and memory.
 //! - [`load`]: a background CPU load (`stress-ng --cpu N`) during a measure.
 //! - [`report`]: the report, in JSON and Markdown, with the engine's and

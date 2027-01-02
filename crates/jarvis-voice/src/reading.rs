@@ -1,6 +1,6 @@
 //! What the voice reads of a sentence: numbers, dates, times, units and
 //! Roman numerals written out in words, in the language of the sentence, so
-//! a voice that reads letters only never skips « XIV » or « 14h30 ». The HUD
+//! a voice that reads letters only never skips "XIV" or « 14h30 ». The HUD
 //! shows the sentence as written; the voice gets this text.
 //!
 //! The shared pipeline cuts the sentence into pieces and reads each number
@@ -32,7 +32,7 @@ fn rules(lang: Lang) -> &'static Reading {
 }
 
 /// Whether a Roman numeral after `word` is a plain number, in any language: a
-/// sentence may quote a title of the other one (« Section IV »).
+/// sentence may quote a title of the other one ("Section IV").
 fn numbered(word: &str) -> bool {
     [fr::NUMBERED, en::NUMBERED]
         .iter()
@@ -58,7 +58,7 @@ pub(crate) fn spoken(text: &str, lang: Lang) -> String {
         } else {
             let start = out.len();
             pieces[i].write(&mut out);
-            // A word written against a number read out: « 4K ».
+            // A word written against a number read out: "4K".
             if out[..start].ends_with(char::is_alphanumeric)
                 && out[start..].starts_with(char::is_alphanumeric)
             {
@@ -114,7 +114,7 @@ fn number_at(p: &[Piece], i: usize, n: &Number, lang: Lang) -> (String, usize) {
 }
 
 /// The unit written from `j`, and the index past it: the longest symbol of
-/// one to three pieces (« km/h » before « km »).
+/// one to three pieces ("km/h" before "km").
 fn unit_after(p: &[Piece], j: usize) -> Option<(Unit, usize)> {
     (1..=3).rev().find_map(|len| {
         let mut symbol = String::new();
@@ -126,7 +126,7 @@ fn unit_after(p: &[Piece], j: usize) -> Option<(Unit, usize)> {
             }
         }
         let unit = units::by_symbol(&symbol)?;
-        // « 1 l'a » is no litre, « 5m2 » no metre.
+        // « 1 l'a » is no litre, "5m2" no metre.
         let next = p.get(j + len);
         let free = !matches!(next, Some(Piece::Mark('\'' | '’') | Piece::Number(_)));
         free.then_some((unit, j + len))
@@ -137,14 +137,14 @@ fn unit_after(p: &[Piece], j: usize) -> Option<(Unit, usize)> {
 fn mark_at(p: &[Piece], i: usize, c: char, lang: Lang) -> Option<(String, usize)> {
     match c {
         // A minus sign against a number, at the start or after a space:
-        // « -5 °C », not « 2020-2026 ».
+        // "-5 °C", not "2020-2026".
         '-' | '−'
             if number(p, i + 1).is_some()
                 && (i == 0 || matches!(p[i - 1], Piece::Space(_) | Piece::Mark('('))) =>
         {
             Some((rules(lang).minus.to_owned(), i + 1))
         }
-        // A currency written first: « $12 », « €5 ».
+        // A currency written first: "$12", « €5 ».
         '$' | '€' | '£' => {
             let n = number(p, i + 1)?;
             let unit = units::by_symbol(c.encode_utf8(&mut [0; 4]))?;
@@ -154,7 +154,7 @@ fn mark_at(p: &[Piece], i: usize, c: char, lang: Lang) -> Option<(String, usize)
     }
 }
 
-/// A word: « n° », a Roman numeral with its suffix or in its context.
+/// A word: "n°", a Roman numeral with its suffix or in its context.
 fn word_at(p: &[Piece], i: usize, w: &str, lang: Lang) -> Option<(String, usize)> {
     if matches!(w, "n" | "N") && mark(p, i + 1) == Some('°') {
         return Some((rules(lang).number_word.to_owned(), i + 2));
@@ -165,7 +165,7 @@ fn word_at(p: &[Piece], i: usize, w: &str, lang: Lang) -> Option<(String, usize)
 }
 
 /// A Roman numeral with an ordinal suffix: `XXe`, `Ier`, `IIIrd`.
-/// A lone L, C, D or M is a word (« Le », « Ces », « Des »).
+/// A lone L, C, D or M is a word (« Le », "Ces", « Des »).
 fn roman_with_suffix(w: &str, lang: Lang) -> Option<String> {
     let end = w.find(|c: char| !matches!(c, 'I' | 'V' | 'X' | 'L' | 'C' | 'D' | 'M'))?;
     let (numeral, suffix) = w.split_at(end);

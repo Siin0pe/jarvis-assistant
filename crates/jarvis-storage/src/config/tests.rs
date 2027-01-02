@@ -121,7 +121,7 @@ fn concurrent_saves_never_corrupt_the_file() {
     // Each save has its own temporary file: two saves at once never
     // write into the same one, so the file is always one save, whole.
     // Windows may refuse a rename while another one replaces the same
-    // file (access denied): the owner of the file serializes its saves.
+    // file (access denied): the owner of the file serialises its saves.
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("config.toml");
     let profiles: Vec<_> = (0..8)

@@ -21,7 +21,7 @@ pub(crate) const FIELD_MAX_CHARS: usize = 40;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Template {
-    /// The name the user gives it, « relance devis »: how the user and the
+    /// The name the user gives it, "relance devis": how the user and the
     /// model call it, unique whatever the case.
     pub(crate) name: String,
     /// The subject, with its fields; empty when the user gave none.

@@ -19,7 +19,7 @@ use parking_lot::Mutex;
 /// Where the models live over `config.toml` and the file system.
 pub(super) struct ShellModelsLocation {
     store: Arc<ConfigStore>,
-    /// The models a first launch downloads, and how each is recognized.
+    /// The models a first launch downloads, and how each is recognised.
     manifest: jarvis_models::Manifest,
     default_models: DefaultFolder,
     forbidden: Vec<PathBuf>,

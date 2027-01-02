@@ -144,7 +144,7 @@ function plainText(tokens: Token[]): string {
       case "list_item_open":
         out += token.info + token.markup;
         break;
-      // Alone, `>` is as likely « greater than » as a quote: it stays.
+      // Alone, `>` is as likely "greater than" as a quote: it stays.
       case "blockquote_open":
         out += token.markup;
         break;

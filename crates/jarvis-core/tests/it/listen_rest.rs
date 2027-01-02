@@ -1,7 +1,7 @@
 //! The return to rest and the conversation's end (ADR-0245), on tokio's
 //! paused clock: the end of a window, « merci », a minute without an
 //! exchange, and the answer to the third request
-//! without « Jarvis », take Jarvis back to rest without a word, the
+//! without "Jarvis", take Jarvis back to rest without a word, the
 //! conversation kept; five minutes without an exchange end it; a pause
 //! keeps it however long it lasts. Each deadline is tested 1 ms before and
 //! after, never at the very instant.
@@ -139,7 +139,7 @@ async fn the_end_of_a_follow_up_window_takes_jarvis_back_to_rest() {
 async fn after_three_requests_without_the_name_the_answer_takes_jarvis_back_to_rest() {
     let mut s = setup();
     woken_by_the_shortcut(&mut s).await;
-    // The request said after the wake, then three without « Jarvis ».
+    // The request said after the wake, then three without "Jarvis".
     for heard in 1..=4 {
         assert!(
             s.listen.hears_final(said(FollowUp::Reply)).await,

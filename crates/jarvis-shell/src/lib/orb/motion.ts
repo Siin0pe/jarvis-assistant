@@ -57,7 +57,7 @@ const WAKE_LOW = 0.25;
 /** A spectrum line's delay after the previous one, in a group of 8 (`.sp`). */
 const PULSE_STAGGER_MS = 120;
 
-/** Colors and strengths of each state: `c`, `so` and `co` of the mockup. */
+/** Colours and strengths of each state: `c`, `so` and `co` of the mockup. */
 export const LOOK: Record<OrbState, { color: string; bar?: string; spectrum: number; core: number }> = {
   rest: { color: "var(--color-accent)", spectrum: 0.35, core: 0.35 },
   paused: { color: "var(--color-text-muted)", spectrum: 0.15, core: 0.3 },

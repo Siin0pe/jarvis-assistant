@@ -12,7 +12,7 @@
 //!    filled by serde lets a message that leaves a field out reset it
 //!    silently: the defaults of a file are
 //!    filled where it is read. The few fields where a missing key can only
-//!    mean « nothing » are listed in [`DEFAULTS_ALLOWED`], each with its
+//!    mean "nothing" are listed in [`DEFAULTS_ALLOWED`], each with its
 //!    reason, and an entry that no longer matches a field fails the build.
 //! 4. **No `Option` a command carries may be left out.** serde reads a
 //!    missing `Option` as `None`, so every such field of `Command`, and of

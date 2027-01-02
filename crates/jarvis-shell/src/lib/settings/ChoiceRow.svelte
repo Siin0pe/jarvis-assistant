@@ -1,6 +1,6 @@
 <script lang="ts" generics="Field extends ChoiceField">
   // One closed choice of the core's settings that starts the model again
-  // (« Contexte », « Carte graphique », « Lecture de l'écran »), as a line
+  // (« Contexte », "Carte graphique", « Lecture de l'écran »), as a line
   // with a list or side-by-side choices. The choice is sent whole with
   // `settings.update` at the revision read last, shown until the core reports
   // a newer one, and the settings are read again after it; a refusal puts the

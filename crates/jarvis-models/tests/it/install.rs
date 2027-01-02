@@ -262,8 +262,8 @@ async fn a_stopped_download_keeps_its_bytes_and_the_next_install_resumes_them() 
 
 /// A stop asked before the run costs nothing, even on a full disk: the call
 /// stops before `check_space`, hashing, records or any partial file
-/// (AGENTS.md, « A cancelled task checks its token before every side
-/// effect »). Without that first check the disk refusal below turns
+/// (AGENTS.md, "A cancelled task checks its token before every side
+/// effect"). Without that first check the disk refusal below turns
 /// the stop into `NotEnoughSpace`.
 #[tokio::test]
 async fn an_install_with_a_cancelled_token_downloads_nothing() {
@@ -309,8 +309,8 @@ async fn an_install_with_a_cancelled_token_downloads_nothing() {
 
 /// A pause that arrives between two files starts nothing for the next one:
 /// the file already done and its record stay, no request is made for the
-/// file after it, and no partial file is created for it (AGENTS.md, « A
-/// cancelled task checks its token before every side effect »).
+/// file after it, and no partial file is created for it (AGENTS.md, "A
+/// cancelled task checks its token before every side effect").
 #[tokio::test]
 async fn a_pause_between_two_files_starts_no_work_on_the_next_one() {
     let server = FileServer::start().await;

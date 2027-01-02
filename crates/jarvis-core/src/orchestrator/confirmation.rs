@@ -30,7 +30,7 @@ pub(super) enum Confirmation {
     /// for.
     NotJudged,
     /// A request said while Jarvis was busy, which the listening no longer
-    /// takes without « Jarvis ».
+    /// takes without "Jarvis".
     NotTaken,
 }
 

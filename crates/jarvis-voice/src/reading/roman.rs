@@ -1,5 +1,5 @@
-//! Roman numerals in their canonical form: « XIV », never « IIII » nor
-//! « IC ». A word that only looks like one (« MIX », « DIV ») is still
+//! Roman numerals in their canonical form: "XIV", never "IIII" nor
+//! "IC". A word that only looks like one ("MIX", "DIV") is still
 //! read as a numeral here; the context rules of the parent decide.
 
 /// The value of each numeral, largest first, with the subtractive pairs.

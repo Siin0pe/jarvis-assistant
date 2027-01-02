@@ -91,7 +91,7 @@ const NAMELESS: &str = "The player";
 
 /// The name to show. On Windows, Firefox's identifier is only digits, a hash
 /// of its folder, which nobody would understand said aloud, and a Store
-/// application is often called « App » in its own package
+/// application is often called "App" in its own package
 /// (`Mozilla.Firefox_n80bbvh6b1yt2!App`): the package says which it is.
 fn shown(source: MediaSource) -> String {
     let package = source
@@ -188,7 +188,7 @@ mod tests {
         assert_eq!(ids, ["C", "A", "B"]);
     }
 
-    /// Windows says « changing » between two songs: that is no pause.
+    /// Windows says "changing" between two songs: that is no pause.
     #[test]
     fn a_state_the_player_does_not_say_is_not_a_pause() {
         let state = |status| player(session("Spotify", status)).state;

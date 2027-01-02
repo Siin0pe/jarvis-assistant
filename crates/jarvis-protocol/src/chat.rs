@@ -3,7 +3,7 @@
 //! trait. `jarvis-model` implements it for llama-server.
 //!
 //! These types stay inside the core process, between the agent loop and the
-//! model client: they are not serialized and not exported to the HUD.
+//! model client: they are not serialised and not exported to the HUD.
 
 use crate::tool::{ToolContent, ToolSpec};
 

@@ -22,7 +22,7 @@ use crate::messages;
 use crate::plugins_tool;
 
 /// Whether `call` is a core step whose answer counts once: it asks a card
-/// after text from outside, and « always » is never offered for it.
+/// after text from outside, and "always" is never offered for it.
 pub(super) fn asked_once(call: &ToolCall) -> bool {
     memory_tool::is_remember(call)
         || plugins_tool::is_enable(call)

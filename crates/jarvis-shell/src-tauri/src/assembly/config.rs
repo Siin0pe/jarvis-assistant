@@ -38,7 +38,7 @@ pub(super) fn system_time_zone() -> anyhow::Result<String> {
         .context("system time zone: it has no IANA name")
 }
 
-/// The recorded theme without a plugin's colors: `theme.select` refuses them
+/// The recorded theme without a plugin's colours: `theme.select` refuses them
 /// until plugins' themes are applied, so a hand-written one is not shown
 /// either.
 pub(super) fn shown_theme(config: &Config) -> Theme {

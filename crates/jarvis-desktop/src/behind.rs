@@ -1,4 +1,4 @@
-//! What the user means by « the screen » while they talk to Jarvis: its own
+//! What the user means by "the screen" while they talk to Jarvis: its own
 //! window has the focus then, and often hides everything else.
 
 use crate::window::Window;
@@ -45,7 +45,7 @@ mod tests {
 
     const JARVIS: &str = "jarvis-shell";
 
-    /// A window of `program` on `screen`, minimized without one.
+    /// A window of `program` on `screen`, minimised without one.
     fn window(id: usize, program: &str, screen: Option<usize>, covers: bool) -> Window {
         Window {
             id,

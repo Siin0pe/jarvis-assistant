@@ -22,7 +22,7 @@ pub(super) fn read_number(chars: &[char], mut i: usize) -> (String, Option<Strin
             int.extend(&chars[i + 1..i + 4]);
             i += 4;
         } else if sep == group && n == 3 && int.len() <= 3 {
-            // « 1.000 »: three digits that end the number, or are followed by
+            // "1.000": three digits that end the number, or are followed by
             // more groups, are thousands.
             let mut k = i;
             let mut groups = String::new();

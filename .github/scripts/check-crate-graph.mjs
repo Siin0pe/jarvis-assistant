@@ -3,12 +3,12 @@
 // exception that no longer applies is removed, as `#[expect]` reports a lint
 // that no longer fires (ADR-0250).
 //
-// It makes the « Ports and adapters » rule of AGENTS.md a check: `jarvis-core`
+// It makes the "Ports and adapters" rule of AGENTS.md a check: `jarvis-core`
 // depends on `jarvis-protocol` only, an adapter never depends on the core, and
 // the plugins share only the protocol and their helpers.
 //
 // The graph is read from `cargo metadata --no-deps`, the manifests the build
-// reads (Cargo reference, « cargo metadata »: `packages[].dependencies` with
+// reads (Cargo reference, "cargo metadata": `packages[].dependencies` with
 // a `kind` of `null` for a normal dependency, `"dev"` or `"build"`). A
 // dependency on a crate that is not a workspace member is not judged here:
 // `cargo deny` judges those.
@@ -57,7 +57,7 @@ export function violations(edges, allowed = ALLOWED, allowedDev = ALLOWED_DEV) {
     const kind = edge.dev ? "a development dependency" : "a dependency";
     const owners = allowed.filter((entry) => entry.from === edge.from).map((entry) => entry.to);
     found.push(
-      `${edge.from} has ${kind} on ${edge.to}, which no entry allows (AGENTS.md, « Ports and adapters »)` +
+      `${edge.from} has ${kind} on ${edge.to}, which no entry allows (AGENTS.md, "Ports and adapters")` +
         (owners.length > 0 ? `; it may use ${owners.join(", ")}` : "") +
         ": remove the dependency, or add the entry with its reason to check-crate-graph/graph.mjs",
     );

@@ -41,7 +41,7 @@ fn message(lang: Lang, id: &str, args: &MessageArgs<'_>) -> String {
 
 /// What writes a reminder's moment in one language.
 pub(crate) struct Words {
-    /// « 14:05 », « 2:05 PM ».
+    /// « 14:05 », "2:05 PM".
     time: NoCalendarFormatter<fieldsets::T>,
     /// « mardi 29 décembre à 14:05 ».
     day: Dates<CompositeDateTimeFieldSet>,

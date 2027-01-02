@@ -4,16 +4,16 @@ The voices measured here are Kyutai's Pocket TTS as Kyutai publishes it: model `
 
 This note reads the sources, looks for a way to run the model from Rust without Python, and measures it on the reference machine.
 
-## Sources and licenses
+## Sources and licences
 
-| Part | License | Source |
+| Part | Licence | Source |
 |---|---|---|
 | Code (`kyutai-labs/pocket-tts`, Python package and its Rust port) | MIT | [LICENSE](https://github.com/kyutai-labs/pocket-tts/blob/main/LICENSE) |
 | Weights of `french`, `english` and the other languages | CC-BY-4.0 | [kyutai/pocket-tts-without-voice-cloning](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning) (not gated) |
-| Voice `estelle` | CC0: Kyutai's own recording `unmute-prod-website/developpeuse-3.wav` | [kyutai/tts-voices README](https://huggingface.co/kyutai/tts-voices/blob/main/README.md), section « unmute-prod-website »: « The others are our own recordings and you may use them as CC0 » |
+| Voice `estelle` | CC0: Kyutai's own recording `unmute-prod-website/developpeuse-3.wav` | [kyutai/tts-voices README](https://huggingface.co/kyutai/tts-voices/blob/main/README.md), section "unmute-prod-website": "The others are our own recordings and you may use them as CC0" |
 | Voice `azelma` | CC BY 4.0: VCTK speaker p303 (`vctk/p303_023_enhanced.wav`) | VCTK corpus, CSTR, University of Edinburgh |
 
-- **Voice cloning is gated.** `kyutai/pocket-tts` holds the weights that can clone a voice from a recording. Its terms must be accepted on Hugging Face, and they forbid « voice impersonation or cloning without explicit and lawful consent ». The repository without voice cloning carries the same CC-BY-4.0 weights and the same prohibited uses, without the gate. The package tries the gated weights first, then falls back to the open ones.
+- **Voice cloning is gated.** `kyutai/pocket-tts` holds the weights that can clone a voice from a recording. Its terms must be accepted on Hugging Face, and they forbid "voice impersonation or cloning without explicit and lawful consent". The repository without voice cloning carries the same CC-BY-4.0 weights and the same prohibited uses, without the gate. The package tries the gated weights first, then falls back to the open ones.
 - **Predefined voices need neither.** A predefined voice is a file, `languages/<language>/embeddings/<voice>.safetensors`. It holds the state of the language model's attention (its KV cache and offsets) after Kyutai read the voice's recording, so no recording is read again (confirmed in `get_predefined_voice`, `_import_model_state` in `pocket_tts/utils/utils.py` and `models/tts_model.py`). A state works only with the weights it was computed with.
 - **No phonemizer.** Text goes through a 4,000-token tokenizer (`tokenizer.json`, Hugging Face `tokenizers`), after a table replaces characters absent from training (quotes, « », `:` into `,`). Neither espeak-ng nor `piper-phonemize` is involved (confirmed).
 
@@ -26,7 +26,7 @@ This note reads the sources, looks for a way to run the model from Rust without 
 | `model.safetensors` (BF16) | 219 MB | 672 MB | 219 MB |
 | Voice state (`estelle`, `azelma`) | 7.6 MB | 30.3 MB | 7.2 MB |
 
-`french` has 6 layers, not 16. `french_24l` is labelled a preview, « not distilled yet ». The flow head decodes each 80 ms frame in one step (Lagrangian Self Distillation), at temperature 0.3. The Mimi codec gives 24 kHz audio at 12.5 frames per second. Generation streams: Mimi decodes each frame on a second thread while the next one is generated.
+`french` has 6 layers, not 16. `french_24l` is labelled a preview, "not distilled yet". The flow head decodes each 80 ms frame in one step (Lagrangian Self Distillation), at temperature 0.3. The Mimi codec gives 24 kHz audio at 12.5 frames per second. Generation streams: Mimi decodes each frame on a second thread while the next one is generated.
 
 ## Running it from Rust
 
@@ -59,7 +59,7 @@ None of this exists upstream today.
 - It loads every current model (`french`, `english`, the 24-layer ones) and the predefined voice states as Kyutai publishes them, with no conversion.
 - Generation streams frame by frame through a callback, and stops on an `AtomicBool`.
 - `--quantize` gives int8 weights at load, from the same `model.safetensors`.
-- Released binaries target x86-64-v3 (AVX2). Kyutai's [PR #430](https://github.com/kyutai-labs/pocket-tts/pull/430) adds `-v2` builds for older CPUs: « `--quantize` is slower there (xn picks its int8 kernels at compile time), the default f32 mode is not ».
+- Released binaries target x86-64-v3 (AVX2). Kyutai's [PR #430](https://github.com/kyutai-labs/pocket-tts/pull/430) adds `-v2` builds for older CPUs: "`--quantize` is slower there (xn picks its int8 kernels at compile time), the default f32 mode is not".
 - Limits for Jarvis:
   - The crate is a program (`publish = false`), not a library.
   - The model depends on a git fork, which `deny.toml` refuses (`allow-git = []`). Jarvis vendors both instead (ADR-0244).
@@ -72,7 +72,7 @@ Other Rust crates (`pocket-tts` 0.6.2 on candle, `unistorm10/pocket-tts-rs`) spe
 
 ## Measures on the reference machine
 
-**Machine.** Intel i5-3470, 4 cores, AVX without AVX2, shared with other workers: load average 5 to 10 before any run. So « ambient » is not at rest. JAR-123's calibration with Coqui VITS FR gave 380/776 ms in these conditions, against 102/536 ms at rest (JAR-86).
+**Machine.** Intel i5-3470, 4 cores, AVX without AVX2, shared with other workers: load average 5 to 10 before any run. So "ambient" is not at rest. JAR-123's calibration with Coqui VITS FR gave 380/776 ms in these conditions, against 102/536 ms at rest (JAR-86).
 
 **Corpus and method.** The corpus of `jarvis-bench tts` (10 French answers, 10 English, of 1 to 4 sentences). Each sentence is synthesized in turn with the voice loaded once. Three figures:
 
@@ -103,7 +103,7 @@ For comparison, from ADR-0244 (JAR-86, at rest): Coqui VITS CSS10, French, 102/5
 
 - **French speaks right.** Its WER, 7.5 to 8.8 %, is that of Coqui VITS (7.0 %), with the same kind of errors:
   - numbers written in digits (« 9h30 », « 17h »);
-  - a lone first word recognized as English (« D'accord » heard « Okay », « Non » heard « No », « C'est fait » heard « Perfect »);
+  - a lone first word recognised as English (« D'accord » heard "Okay", « Non » heard "No", « C'est fait » heard "Perfect");
   - « courriel à Marc » heard « courrier à la marque ».
 
   English loses one word in 205.

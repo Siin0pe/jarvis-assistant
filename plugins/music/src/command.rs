@@ -59,7 +59,7 @@ fn left_out(count: usize, done: &str) -> Option<String> {
 }
 
 /// Asks the players the request is about for `action`, and says what they
-/// show after. With no name, « pause » is for everything that plays; any
+/// show after. With no name, "pause" is for everything that plays; any
 /// other command that could be for several players asks none and lists them.
 /// Given up after [`COMMAND_WAIT`].
 pub(crate) async fn act(
@@ -274,8 +274,8 @@ fn shows(action: Action, before: &Player, after: &Player) -> bool {
 }
 
 /// Whether the song was skipped, read at the end only: the new one may stay
-/// paused, and the same one may have `restarted`, as « previous » does in the
-/// middle of a song. « Next » does not do that: a player back at 0 with the
+/// paused, and the same one may have `restarted`, as "previous" does in the
+/// middle of a song. "Next" does not do that: a player back at 0 with the
 /// same title is still loading the next one, or repeats this one.
 fn skipped(action: Action, before: &Player, after: &Player, restarted: bool) -> bool {
     match action {
@@ -300,7 +300,7 @@ fn changed(before: &Player, after: &Player) -> bool {
 /// The player `before` as it is now, `None` once closed. The system may give
 /// one application twice under the same id, and a command reaches the first
 /// only. That one is read, but for a pause: one that still plays is read
-/// first, so that « paused » is never said while it is heard.
+/// first, so that "paused" is never said while it is heard.
 async fn now(
     players: &impl Players,
     before: &Player,

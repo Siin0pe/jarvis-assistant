@@ -36,7 +36,7 @@ fn tick(vram_used_mib: Option<u32>, tokens_per_second: Option<f32>, context: u32
     }
 }
 
-/// The voice ready and listening for « Jarvis »; the model as `health`.
+/// The voice ready and listening for "Jarvis"; the model as `health`.
 fn with_model(health: ModelHealth) -> Script {
     Script::new(None)
         .after(0, Event::ModelHealth { health })

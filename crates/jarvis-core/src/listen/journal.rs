@@ -34,7 +34,7 @@ pub(super) struct Marks {
     pub(super) in_window: Option<bool>,
     /// Whether the utterance cut Jarvis's voice.
     pub(super) cut_jarvis: Option<bool>,
-    /// Requests heard without « Jarvis » since the last wake.
+    /// Requests heard without "Jarvis" since the last wake.
     pub(super) heard_since_wake: u8,
 }
 
@@ -83,7 +83,7 @@ pub(super) enum OnSpeech {
 pub(super) enum OnTranscript {
     /// A request: its turn starts.
     Heard,
-    /// A request that reached the bound of requests without « Jarvis »:
+    /// A request that reached the bound of requests without "Jarvis":
     /// heard, and the window closed.
     HeardLast,
     /// Said in a window, ignored by its reading ([`FollowUp`](super::FollowUp)).

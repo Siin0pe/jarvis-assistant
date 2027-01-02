@@ -43,7 +43,7 @@ pub(crate) fn listed() -> Result<String, FilesError> {
     Ok(lines.join("\n"))
 }
 
-/// `bytes` in binary units, one decimal (« 12.3 GiB »).
+/// `bytes` in binary units, one decimal ("12.3 GiB").
 fn gib(bytes: u64) -> String {
     ByteSize::b(bytes).display().iec().to_string()
 }

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // The journey's microphone step: the system's microphones, the
-// choice recorded by the core, the level in real time, one « Jarvis » heard,
+// choice recorded by the core, the level in real time, one "Jarvis" heard,
 // and the wait that offers to retry or pass.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";

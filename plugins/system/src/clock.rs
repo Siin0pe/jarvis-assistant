@@ -15,7 +15,7 @@ const HERE: &str = "%A %-d %B %Y, %H:%M (%Q)";
 const THERE: &str = "It is %H:%M in %Q, on %A %-d %B %Y.";
 
 /// The date, time, weekday and time zone: the user's, or those of `zone`,
-/// an IANA name (« Asia/Tokyo »).
+/// an IANA name ("Asia/Tokyo").
 ///
 /// # Errors
 ///

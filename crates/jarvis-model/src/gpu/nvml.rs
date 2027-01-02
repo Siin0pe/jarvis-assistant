@@ -13,7 +13,7 @@ use jarvis_protocol::{GpuBackend, GpuSample, GraphicsCard};
 use nvml_wrapper::Nvml;
 use tokio::sync::OnceCell;
 
-/// NVML, initialized once; `None` once its library was not found or
+/// NVML, initialised once; `None` once its library was not found or
 /// refused to start.
 #[derive(Debug, Default)]
 pub(crate) struct NvmlProbe {

@@ -42,7 +42,7 @@ pub struct Config {
     /// the legacy beta keys (`kind`, `modelId`, `mmprojId`, `modelPath`).
     #[serde(default, deserialize_with = "profiles")]
     pub profiles: Vec<ModelProfile>,
-    /// The HUD's theme (`theme.select`); the Jarvis colors, dark,
+    /// The HUD's theme (`theme.select`); the Jarvis colours, dark,
     /// when missing, and a key the table lacks takes its default.
     #[serde(default, deserialize_with = "table_with_defaults")]
     pub theme: Theme,

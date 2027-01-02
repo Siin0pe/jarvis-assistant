@@ -31,7 +31,7 @@ export const RELEASE = {
       sha256: "4d1b31eda0b33210f3b35a779b6e572f762c55fd638b5b329d5eaf2aa4f9bcaf",
       // What the application needs of the archive: the server's launcher and
       // its library, the ggml backends (CUDA, and the CPU ones it falls back
-      // on), and the OpenMP runtime and its license. Not the other tools.
+      // on), and the OpenMP runtime and its licence. Not the other tools.
       entries: [
         "llama-server.exe",
         "llama-server-impl.dll",
@@ -77,10 +77,10 @@ export const RELEASE = {
       entries: ["ggml-vulkan.dll"],
     },
   ],
-  /** The OpenMP license, which keeps the name the bundle gives it. */
+  /** The OpenMP licence, which keeps the name the bundle gives it. */
   licenseEntry: "LICENSE-LLVM-OpenMP",
   licenseName: "llama-server-LICENSE-LLVM-OpenMP",
-  /** The notice the repository holds (llama.cpp's MIT license, NVIDIA's terms). */
+  /** The notice the repository holds (llama.cpp's MIT licence, NVIDIA's terms). */
   notice: "notices/llama-server-NOTICE.txt",
   noticeName: "llama-server-NOTICE.txt",
 };

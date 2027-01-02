@@ -1,6 +1,6 @@
 // Fails when a word is added to a list Jarvis understands a sentence with: the
-// model decides what a sentence means (docs/rules/code.md, « No new word list
-// reads a sentence »).
+// model decides what a sentence means (docs/rules/code.md, "No new word list
+// reads a sentence").
 //
 // Such words live in the language modules (ADR-0248): `fr.rs`, `en.rs`
 // or a folder of that name, under `crates/jarvis-core`, `jarvis-voice`,
@@ -137,7 +137,7 @@ export function problems(files, languages, exceptions = EXCEPTIONS) {
     // Every entry is given: the number alone does not tell the added one apart.
     for (const { line, word } of entries) {
       found.push(
-        `${path}:${line}: « ${word} » (${entries.length} words in this file, ${allowed} allowed): ` +
+        `${path}:${line}: "${word}" (${entries.length} words in this file, ${allowed} allowed): ` +
           "no new word list reads a sentence, the model decides (docs/rules/code.md)",
       );
     }

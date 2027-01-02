@@ -119,7 +119,7 @@ fn invite(with: &str) -> ToolCall {
     }
 }
 
-/// An invitation asks by default, offering « always » for the whole tool,
+/// An invitation asks by default, offering "always" for the whole tool,
 /// and takes each of the three permissions.
 #[test]
 fn an_invitation_takes_each_of_the_three_permissions() {
@@ -145,7 +145,7 @@ fn an_invitation_takes_each_of_the_three_permissions() {
 }
 
 /// A mail sent is asked each time: « Toujours » does not run it, and the
-/// card offers no « always ».
+/// card offers no "always".
 #[test]
 fn a_mail_sent_is_asked_whatever_its_permission() {
     let call = send("paul@example.org");
@@ -162,7 +162,7 @@ fn a_mail_sent_is_asked_whatever_its_permission() {
 }
 
 /// An Excel formula is asked each time: « Toujours » does not run it, the
-/// card offers no « always », and shows sheet, cell, workbook then formula.
+/// card offers no "always", and shows sheet, cell, workbook then formula.
 #[test]
 fn a_formula_is_asked_whatever_its_permission() {
     let policy = ToolPolicy {

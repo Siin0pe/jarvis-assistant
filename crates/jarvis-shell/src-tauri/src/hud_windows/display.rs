@@ -63,7 +63,7 @@ struct Applied {
 /// Where the main window is, when its settings may change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MainNow {
-    /// Hidden or minimized: it must not change.
+    /// Hidden or minimised: it must not change.
     Away,
     /// On a screen.
     Shown,
@@ -322,7 +322,7 @@ fn main_now<R: Runtime>(main: &WebviewWindow<R>, allowed: &[Screen]) -> MainNow 
     }
 }
 
-/// Whether `window` is shown and not minimized; `false` when it cannot say.
+/// Whether `window` is shown and not minimised; `false` when it cannot say.
 fn on_screen<R: Runtime>(window: &WebviewWindow<R>) -> bool {
     matches!(window.is_visible(), Ok(true)) && matches!(window.is_minimized(), Ok(false))
 }

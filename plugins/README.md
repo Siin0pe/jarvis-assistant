@@ -6,7 +6,7 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
 - `echo/`: the test plugin, never shipped.
 - `system/`: `jarvis.system` tells the time, works out calculations, reads the
   disks and the machine, reads and sets the volume, opens applications and
-  folders, and lists, minimizes, places and closes windows (the windows are
+  folders, and lists, minimises, places and closes windows (the windows are
   Windows only); on by default.
 - `screen/`: `jarvis.screen` looks at a zone of the screen and gives the image
   to the model's vision projector, through Windows Graphics Capture. Windows
@@ -28,12 +28,12 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   ([its README](websearch/README.md)).
 - `reminders/`: `jarvis.reminders` creates, lists, changes and answers
   reminders in the user's local time zone, rings them as spoken notices with
-  « C'est fait » and « Plus tard », and rings the missed ones at start. Its
+  « C'est fait » and "Plus tard", and rings the missed ones at start. Its
   data is its own folder.
 - `office/`: `jarvis.office` reads and edits open Word documents (with Track
   Changes forced on for every edit), reads and edits PowerPoint slides, and
   reads and writes Excel cells, through COM: Windows only, Linux and macOS
-  answer « unavailable on this system ». A `.docx` that is not
+  answer "unavailable on this system". A `.docx` that is not
   open is read and edited as OOXML on every system, as tracked changes, by
   `docx.read_file` and `docx.edit_file`
  , and an Excel
@@ -51,8 +51,8 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
 - `writing/`: `jarvis.writing` reads the text selected in the application that
   has the focus and puts a rewritten version in its place. Windows reads the
   selection through UI Automation and falls back on the clipboard, which it
-  saves and puts back afterwards; Linux and macOS answer « unavailable on
-  this system ».
+  saves and puts back afterwards; Linux and macOS answer "unavailable on
+  this system".
 - `music/`: `jarvis.music` plays, pauses and skips in the player already open
   (Spotify, a browser…) and says what is playing, through the system's media
   controls, with no account

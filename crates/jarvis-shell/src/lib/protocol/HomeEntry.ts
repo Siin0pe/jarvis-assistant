@@ -13,7 +13,7 @@ export type HomeEntry = {
  */
 source: PluginId, 
 /**
- * An optional marker before the text, for example « 19:20 ».
+ * An optional marker before the text, for example "19:20".
  */
 lead: Localized | null, 
 /**

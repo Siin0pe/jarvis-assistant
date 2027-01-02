@@ -8,7 +8,7 @@ pub(crate) fn digits_at(chars: &[char], from: usize) -> usize {
         .count()
 }
 
-/// Thin and narrow no-break spaces that group thousands (« 10 000 »).
+/// Thin and narrow no-break spaces that group thousands ("10 000").
 pub(super) fn is_group_space(c: char) -> bool {
     matches!(c, '\u{a0}' | '\u{202f}' | '\u{2009}')
 }

@@ -11,8 +11,8 @@ name: Release
 # `latest-beta.json` is uploaded to the fixed `beta` Release. A beta build
 # reads that file first, then the live one. Nothing else starts this workflow,
 # and only the single `publish` job sees the signing key, after one approval by
-# the `release` environment's required reviewer (docs/setup.md, « Cutting a
-# release »).
+# the `release` environment's required reviewer (docs/setup.md, "Cutting a
+# release").
 on:
   push:
     tags: ["v*"]
@@ -88,7 +88,7 @@ jobs:
           PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
         run: |
           if [ -z "$PUBKEY" ]; then
-            echo "::error::The repository variable TAURI_UPDATER_PUBKEY is missing: the public key of the update signature, from \`tauri signer generate\` (docs/setup.md, « Cutting a release »)."
+            echo "::error::The repository variable TAURI_UPDATER_PUBKEY is missing: the public key of the update signature, from \`tauri signer generate\` (docs/setup.md, \"Cutting a release\")."
             exit 1
           fi
 
@@ -285,7 +285,7 @@ jobs:
         run: |
           for name in KEY PASSWORD; do
             if [ -z "${!name}" ]; then
-              echo "::error::The secret TAURI_SIGNING_PRIVATE_KEY and its _PASSWORD must be set in the release environment (docs/setup.md, « Cutting a release »); ${name} is empty."
+              echo "::error::The secret TAURI_SIGNING_PRIVATE_KEY and its _PASSWORD must be set in the release environment (docs/setup.md, \"Cutting a release\"); ${name} is empty."
               exit 1
             fi
           done

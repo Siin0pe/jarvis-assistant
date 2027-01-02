@@ -1,7 +1,7 @@
-//! The short answers that count said alone, « oui », « non » and « stop »,
+//! The short answers that count said alone, « oui », « non » and "stop",
 //! and when each counts.
 //!
-//! The rule: while Jarvis speaks, only « stop »
+//! The rule: while Jarvis speaks, only "stop"
 //! counts, and an answer is taken for his echo; once he has finished (the
 //! « Je continue ? » card, the follow-up window), « oui » and « non » count
 //! too. The echo filter reads the answer here for a transcript of one
@@ -42,7 +42,7 @@ impl ShortAnswer {
         Self::of_word(&word.key)
     }
 
-    /// Whether this answer counts while the voice is as `voice` says: « stop »
+    /// Whether this answer counts while the voice is as `voice` says: "stop"
     /// always, « oui » and « non » only once Jarvis has finished speaking.
     #[must_use]
     pub const fn counts(self, voice: JarvisVoice) -> bool {

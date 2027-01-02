@@ -14,7 +14,7 @@ pub enum Action {
 }
 
 impl Action {
-    /// The action in a sentence, after « to ».
+    /// The action in a sentence, after "to".
     pub(crate) const fn as_said(self) -> &'static str {
         match self {
             Self::Play => "play",

@@ -1,4 +1,4 @@
-//! The end of a listening window, on tokio's paused clock: « Jarvis »
+//! The end of a listening window, on tokio's paused clock: "Jarvis"
 //! said alone awaits no transcript (the wake word is read from it,
 //! ADR-0245), and an utterance started in the window that gives none (a
 //! cough, a breath, Jarvis's echo) still ends in rest. An utterance that
@@ -79,7 +79,7 @@ fn rested(s: &mut Setup) {
 async fn jarvis_said_alone_listens_8_s_then_goes_back_to_rest() {
     let mut s = setup();
     assert!(!s.listen.hears_requests());
-    // « Jarvis » alone: `voice.wake` with no `voice.final` after it.
+    // "Jarvis" alone: `voice.wake` with no `voice.final` after it.
     woken(&mut s).await;
     after(7_999).await;
     assert!(s.listen.hears_requests());
@@ -103,7 +103,7 @@ async fn jarvis_called_again_alone_in_a_window_awaits_no_transcript() {
     let mut s = setup();
     woken(&mut s).await;
     after(3_000).await;
-    // « Jarvis » alone, said inside the window: its speech started there,
+    // "Jarvis" alone, said inside the window: its speech started there,
     // and its `voice.wake` ends it.
     s.listen.on_speech_start().await;
     s.listen.wake(WakeSource::WakeWord).await;
@@ -230,7 +230,7 @@ async fn a_wake_over_jarvis_voice_keeps_him_listening() {
         s.listen.on_tts_started().await;
         s.listen.on_turn_ended(&turn).await;
     }
-    // « Jarvis, … » over his voice: the barge-in cuts it, the wake comes,
+    // "Jarvis, …" over his voice: the barge-in cuts it, the wake comes,
     // then the voice's end of speech.
     s.listen.on_speech_start().await;
     s.listen.wake(WakeSource::WakeWord).await;

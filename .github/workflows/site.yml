@@ -2,7 +2,7 @@ name: Site
 
 # Publishes docs/site (the home page and the privacy policy Google asks of a
 # published application) to GitHub Pages. The repository's Pages source must be
-# « GitHub Actions ». The folder is sent as it is: nothing is built, and no
+# "GitHub Actions". The folder is sent as it is: nothing is built, and no
 # code of the repository runs.
 on:
   push:

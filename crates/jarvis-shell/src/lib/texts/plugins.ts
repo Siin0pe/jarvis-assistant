@@ -10,7 +10,7 @@ export type ToolLevel = "always" | "ask" | "never";
 /** What a tool does, read from its manifest. */
 export type ToolRisk = "read" | "change" | "delete";
 
-/** « A », « A et B », « A, B et C », as the current language joins a list. */
+/** "A", « A et B », « A, B et C », as the current language joins a list. */
 function names(list: readonly string[]): string {
   return new Intl.ListFormat(locale(), { type: "conjunction" }).format(list);
 }
@@ -39,7 +39,7 @@ export const pluginTexts = {
     get missing() { return msg("functions-functions-missing"); },
     get none() { return msg("functions-functions-none"); },
     tools: (n: number) => msg("functions-functions-tools", { count: n }),
-    /** A function's state, after « N outils · » and « Version … · ». */
+    /** A function's state, after "N outils ·" and "Version … ·". */
     get on() { return msg("functions-functions-on"); },
     get off() { return msg("functions-functions-off"); },
     get needsSettings() { return msg("functions-functions-needsSettings"); },

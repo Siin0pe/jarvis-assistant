@@ -54,7 +54,7 @@ anyhow = { workspace = true, optional = true }
 # `ModelStore`, the core's port to the models folder (JAR-37).
 async-trait = { workspace = true, optional = true }
 # bzip2 1.0.8 compiled from its C source (`static`): the default pure Rust
-# backend, `libbz2-rs-sys`, is under the bzip2-1.0.6 license, which
+# backend, `libbz2-rs-sys`, is under the bzip2-1.0.6 licence, which
 # `deny.toml` does not allow.
 bzip2 = { version = "0.6", default-features = false, features = ["bzip2-sys", "static"], optional = true }
 # Unicode canonical caseless matching for models folder destination checks (ADR-0240, ADR-0243).
@@ -67,7 +67,7 @@ http-content-range = { version = "0.2", optional = true }
 lexopt = { version = "0.3", optional = true }
 # The system's TLS (SChannel, Security.framework, OpenSSL on Linux, which
 # Tauri already needs): `rustls` brings `aws-lc-rs` or `ring`, whose ISC
-# license `deny.toml` does not allow.
+# licence `deny.toml` does not allow.
 reqwest = { workspace = true, features = ["native-tls", "stream"], optional = true }
 # The models folder reached by another path, never deleted (JAR-684).
 same-file = { workspace = true, optional = true }

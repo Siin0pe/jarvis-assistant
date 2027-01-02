@@ -3,7 +3,7 @@
   // the history screen, answered by the exchanges `jarvis-protocol` recorded
   // (`exchanges.ts`), on the demo's day. On `history`, the demo clock plays
   // the GIF's script: the list scrolls down, loading the older pages, then
-  // « build » is typed in the search. On `history_resume`, « Reprendre la
+  // "build" is typed in the search. On `history_resume`, « Reprendre la
   // conversation » is pressed and the full screen follows; on
   // `history_delete`, « Supprimer » then « Supprimer définitivement ».
   // Each instant is rebuilt from the start, so a capture at `t` always shows

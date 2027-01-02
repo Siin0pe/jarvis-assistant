@@ -131,7 +131,7 @@ export function settingsRefusal(error: CommandError): string {
  */
 export const AUTO_PAUSE_CHOICES_MS: readonly number[] = [10_000, 15_000, 30_000, 60_000, 120_000, 300_000, 600_000];
 
-/** A delay in words: « 30 secondes », « 1 minute », « 1 min 30 s ». */
+/** A delay in words: « 30 secondes », "1 minute", « 1 min 30 s ». */
 export function delayText(ms: number): string {
   // A value set by hand off the second is written exactly, never rounded
   // onto another choice's words.

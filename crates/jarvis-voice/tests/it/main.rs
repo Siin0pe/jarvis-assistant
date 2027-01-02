@@ -27,7 +27,7 @@ mod wake_name;
 /// file or a folder with a `main.rs` beside it would be linked on its own.
 ///
 /// The files left in `tests/` are named by `.config/nextest.toml`, which
-/// bounds or serializes them by binary.
+/// bounds or serialises them by binary.
 #[test]
 fn every_test_file_is_a_module_of_this_binary() {
     let rust_files = |folder: &Path| -> BTreeSet<String> {

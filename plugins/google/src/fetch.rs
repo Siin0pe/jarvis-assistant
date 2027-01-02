@@ -44,7 +44,7 @@ impl Http {
 /// What Jarvis says of itself as it opens a session: the newest version that
 /// opens with `initialize`. rmcp's default is 2026-07-28, which has no
 /// `initialize`: Google's servers refuse that command (-32601,
-/// « Method not supported »).
+/// "Method not supported").
 fn client_info() -> ClientConfig {
     ClientConfig::default().with_protocol_version(ProtocolVersion::LATEST_WITH_INITIALIZE)
 }

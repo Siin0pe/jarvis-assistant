@@ -35,7 +35,7 @@ mod plugin_settings;
 /// `save_shortcut`.
 const SETTINGS_NOT_RECORDED: [&str; 2] = ["revision", "shortcuts"];
 
-/// Every key of a [`Theme`]: `pluginId` is left out of its serialized form
+/// Every key of a [`Theme`]: `pluginId` is left out of its serialised form
 /// when `None`, and must then be removed from the file.
 const THEME_KEYS: [&str; 2] = ["pluginId", "appearance"];
 

@@ -3,11 +3,11 @@
 /// A short answer said alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ShortAnswer {
-    /// « oui », « yes ».
+    /// « oui », "yes".
     Yes,
-    /// « non », « no ».
+    /// « non », "no".
     No,
-    /// « stop »: cuts Jarvis.
+    /// "stop": cuts Jarvis.
     Stop,
 }
 

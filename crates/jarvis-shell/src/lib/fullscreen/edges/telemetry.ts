@@ -1,7 +1,7 @@
 // The footer's telemetry (EF-13): processor, graphics
 // card and speed, read from the last
 // `telemetry.tick`, with the curves of its last minute. A value the core does
-// not know is « — », never 0, and leaves a hole in its curve.
+// not know is "—", never 0, and leaves a hole in its curve.
 
 import type { Lang } from "../../protocol/Lang";
 import { HISTORY_MS, type Reading, type Telemetry } from "../../stores/hud";

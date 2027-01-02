@@ -130,8 +130,8 @@ impl AgentLoop {
 
 /// Engine events waiting for the orchestrator, at most. Past that the loop
 /// waits for it (backpressure), and the model's stream with it: a turn's
-/// events never pile up in memory (Tokio's tutorial, « Backpressure and
-/// bounded channels », whose channel between two tasks holds 32). At about
+/// events never pile up in memory (Tokio's tutorial, "Backpressure and
+/// bounded channels", whose channel between two tasks holds 32). At about
 /// 30 text deltas a second, about one second of answer.
 pub const ENGINE_EVENTS_KEPT: usize = 32;
 

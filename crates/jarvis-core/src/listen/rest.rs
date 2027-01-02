@@ -66,8 +66,8 @@ impl ListenController {
     /// A transcript was handled (its turn started, a direct command ran, or
     /// it was ignored): awake with no window, no transcript awaited, no
     /// turn running and Jarvis silent, nothing would end the listening, so
-    /// Jarvis goes back to rest. The last request without « Jarvis » closes
-    /// the window as it is heard; a « stop » read once Jarvis is already
+    /// Jarvis goes back to rest. The last request without "Jarvis" closes
+    /// the window as it is heard; a "stop" read once Jarvis is already
     /// silent starts no turn and no speech after it.
     pub async fn settle(&self) {
         let _order = self.order.lock().await;

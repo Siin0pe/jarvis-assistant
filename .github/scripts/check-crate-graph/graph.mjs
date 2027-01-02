@@ -1,13 +1,13 @@
 // The allowed dependencies between the workspace's own crates, each with its
 // reason, read by `../check-crate-graph.mjs`; the graph they draw is in
-// `docs/architecture/overview.md` (« Dependencies between crates »).
+// `docs/architecture/overview.md` ("Dependencies between crates").
 //
 // A leaf on purpose: the check's functions take these arrays as parameters
 // with these as defaults, so a test can judge another graph without naming
 // this one.
 //
 // An entry marked `confirm: true` is an adapter that depends on another
-// adapter, or a tool on an adapter: AGENTS.md's « Ports and adapters » does
+// adapter, or a tool on an adapter: AGENTS.md's "Ports and adapters" does
 // not settle it, and it awaits a decision to keep it, move what it needs into
 // the protocol, or forbid it. The check passes on them and says how many wait.
 
@@ -15,8 +15,8 @@
  * The normal and build dependencies one workspace crate may have on another:
  * `{ from, to, reason }`, plus `confirm: true` while the edge awaits a
  * decision (see the header). `jarvis-core` depends on `jarvis-protocol` only, so
- * an adapter crate never reaches the use cases (AGENTS.md, « Ports and
- * adapters »; ADR-0235). An entry is removed when the
+ * an adapter crate never reaches the use cases (AGENTS.md, "Ports and
+ * adapters"; ADR-0235). An entry is removed when the
  * dependency it names is gone.
  */
 export const ALLOWED = [

@@ -9,7 +9,7 @@
 //! the application installs the models it needs (an `app` part in the
 //! manifest) through [`ModelsFolder`], the core's `ModelStore`. A model that is a
 //! voice of speech synthesis says so, with its language
-//! ([`Model::voice`]): `jarvis-voice` builds its catalog of voices from it.
+//! ([`Model::voice`]): `jarvis-voice` builds its catalogue of voices from it.
 //!
 //! The downloads sit behind the default feature `download`; without it the
 //! crate only reads the manifest.

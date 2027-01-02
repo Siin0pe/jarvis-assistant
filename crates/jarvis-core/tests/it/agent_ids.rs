@@ -258,7 +258,7 @@ fn reminders_gate(
 
 /// An id from an earlier turn of a built-in plugin is replayed as `{id: name}`,
 /// accepted for a change without re-listing, and forces a confirmation card
-/// naming the object with no « always », even when the tool is set to
+/// naming the object with no "always", even when the tool is set to
 /// « Toujours » (ADR-0239).
 #[tokio::test]
 async fn an_earlier_plugin_id_is_replayed_and_forces_a_named_card_even_on_always() {

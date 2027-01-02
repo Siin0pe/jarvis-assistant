@@ -12,7 +12,7 @@ use crate::vad::{SAMPLE_RATE, samples_in};
 pub struct EndpointSettings {
     /// Silence after speech with text that ends the utterance.
     pub end_silence: Duration,
-    /// Silence that drops an utterance in which nothing was recognized: a
+    /// Silence that drops an utterance in which nothing was recognised: a
     /// cough, a noise.
     pub silence_without_text: Duration,
     /// Longest utterance, counted from its first speech: longer speech is

@@ -1,7 +1,7 @@
 # Jarvis's reminders plugin (JAR-38, spec §5 principle 1): reminders are a
 # plugin, not the core. It creates, lists, changes and answers reminders in
 # the user's local time zone, rings them as spoken notices with « C'est fait »
-# and « Plus tard », and rings the missed ones together at the start. Its data
+# and "Plus tard", and rings the missed ones together at the start. Its data
 # is its own folder; it needs no path argument. A reminder is changed or
 # cancelled by an id a listing gave (ADR-0239), and a cancel asks first.
 # Its window (`window/`) lists the reminders to come, adds one, marks one done

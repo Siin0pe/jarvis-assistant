@@ -93,7 +93,7 @@ pub(crate) trait WindowManager {
     /// The system has no way to list them here yet, or refuses.
     fn windows(&self) -> Result<Vec<Window>, DesktopError>;
 
-    /// Brings `window` to the front, restored when it is minimized, and says
+    /// Brings `window` to the front, restored when it is minimised, and says
     /// whether it came.
     ///
     /// # Errors

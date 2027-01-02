@@ -32,7 +32,7 @@ pub enum HomeOpen {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct HomeLine {
-    /// An optional marker before the text, for example « 19:20 ».
+    /// An optional marker before the text, for example "19:20".
     pub lead: Option<Localized>,
     /// The short text of the line, in each language. It comes from outside
     /// when the source shows one: never logged nor read as an instruction.
@@ -60,7 +60,7 @@ pub struct PluginHomeLine {
 pub struct HomeEntry {
     /// The source that declared and sent the line.
     pub source: PluginId,
-    /// An optional marker before the text, for example « 19:20 ».
+    /// An optional marker before the text, for example "19:20".
     pub lead: Option<Localized>,
     /// The short text of the line, in each language.
     pub text: Localized,

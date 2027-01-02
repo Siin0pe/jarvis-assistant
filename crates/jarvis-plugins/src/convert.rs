@@ -139,7 +139,7 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
             text: structured.to_string(),
         });
     }
-    // A plugin never says « refused »: that is the core's word.
+    // A plugin never says "refused": that is the core's word.
     let outcome = if result.is_error.unwrap_or(false) {
         ToolOutcome::Failed
     } else {

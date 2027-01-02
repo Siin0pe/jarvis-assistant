@@ -234,8 +234,8 @@ struct SetAside {
 }
 
 /// Sets aside the calls with an address nobody gave (`given`) and those that
-/// link an account already linked (`account_tool`) or one the user said « not
-/// now » to (`declined`); holds those of a tool not loaded yet.
+/// link an account already linked (`account_tool`) or one the user said "not
+/// now" to (`declined`); holds those of a tool not loaded yet.
 fn set_aside(
     parts: &Parts,
     context: &TurnContext,

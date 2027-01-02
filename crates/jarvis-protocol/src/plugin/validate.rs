@@ -4,8 +4,8 @@
 use std::collections::HashSet;
 
 // The manifest's own type, and the vocabulary of the sibling modules it
-// checks: the manifest's `impl` block split by domain (AGENTS.md, « Split by
-// dependency too »), importing the siblings that declare it, never its
+// checks: the manifest's `impl` block split by domain (AGENTS.md, "Split by
+// dependency too"), importing the siblings that declare it, never its
 // parent.
 use super::core::CORE_PLUGIN;
 use super::interface::{HomeSurface, PluginWindow};

@@ -307,7 +307,7 @@ async fn a_remark_after_the_answer_leaves_the_approved_step_alone() {
     s.hears(said("On mange à quelle heure ?", Lang::Fr)).await;
     let turn_id = s.turn_id.clone();
     assert!(!ended(&s.seen(), &turn_id));
-    // « stop » still ends it.
+    // "stop" still ends it.
     s.hears(said("Stop.", Lang::Fr)).await;
     assert!(ended(&s.seen(), &turn_id));
 }

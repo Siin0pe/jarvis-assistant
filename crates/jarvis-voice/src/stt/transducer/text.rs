@@ -35,7 +35,7 @@ pub(super) fn clean_text(raw: &str) -> (String, Option<Lang>) {
                 rest = "";
                 break;
             }
-            // Text, such as « 3 < 5 ».
+            // Text, such as "3 < 5".
             _ => {
                 text.push("<");
                 rest = after;
@@ -126,7 +126,7 @@ mod tests {
 
     #[test]
     fn a_language_tag_reads_its_language_in_lower_case_only() {
-        // Nemotron writes lower-case tags; « FR » is not French.
+        // Nemotron writes lower-case tags; "FR" is not French.
         assert_eq!(clean_text("<FR-FR> Bonjour"), ("Bonjour".to_owned(), None));
     }
 
@@ -146,7 +146,7 @@ mod tests {
 
     #[test]
     fn an_empty_angle_pair_stays_text() {
-        // A tag needs a name: « <> » is what the user said.
+        // A tag needs a name: "<>" is what the user said.
         assert_eq!(clean_text("a <> b"), ("a <> b".to_owned(), None));
     }
 }

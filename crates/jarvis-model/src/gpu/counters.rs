@@ -1,5 +1,5 @@
-//! Windows' own counters of a graphics card (« GPU Adapter Memory » and
-//! « GPU Engine », what the Task Manager shows), read for the card a process
+//! Windows' own counters of a graphics card ("GPU Adapter Memory" and
+//! "GPU Engine", what the Task Manager shows), read for the card a process
 //! computes on, whatever its vendor.
 //!
 //! Windows names a card by the LUID it gives it at start, and each counter

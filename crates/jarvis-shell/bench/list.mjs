@@ -11,7 +11,7 @@ export const BOARD_WIDTH = 1223;
 /** Animation limits (HUD rules § 3). */
 export const ANIMATION = Object.freeze({ minMs: 2000, maxMs: 6000, minFps: 15, maxFps: 30 });
 
-/** A GIF is made narrower until it fits this many bytes (« about 5 MB »). */
+/** A GIF is made narrower until it fits this many bytes ("about 5 MB"). */
 export const GIF_BUDGET_BYTES = 5 * 1024 * 1024;
 
 /** No GIF is made narrower than this: past it, the bench fails instead. */

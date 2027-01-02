@@ -55,7 +55,7 @@ const REQUEST_MAX_BYTES: usize = 1_500;
 const EARLIER_REQUESTS: usize = 2;
 
 /// What the model reads before one part. What helps the request is copied: asked
-/// for notes, the 4B model wrote that « no meeting is mentioned » for the parts
+/// for notes, the 4B model wrote that "no meeting is mentioned" for the parts
 /// without it. What the part is about comes first, whatever the request: left
 /// to choose, the 9B model found nothing to give for « résume ce fichier et
 /// rappelle-moi d'appeler le garage » in 6 readings of 6, over two parts. Told that

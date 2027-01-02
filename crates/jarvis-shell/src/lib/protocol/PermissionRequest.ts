@@ -19,9 +19,9 @@ export type PermissionRequest = {
  */
 plan: ToolPlan, 
 /**
- * Whether the card offers « always allow », and for what
+ * Whether the card offers "always allow", and for what
  * ([`AlwaysOffer::of_card`]); never after text from outside. The core
- * takes « always » on a card that does not offer it as « once ».
+ * takes "always" on a card that does not offer it as "once".
  */
 always: AlwaysOffer, 
 /**

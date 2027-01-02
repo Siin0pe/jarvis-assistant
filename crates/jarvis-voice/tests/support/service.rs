@@ -145,7 +145,7 @@ pub(crate) struct FakeEngine {
 impl TtsEngine for FakeEngine {
     fn synthesize(&mut self, text: &str, _lang: Lang) -> Result<Speech, TtsError> {
         self.synthesized.lock().push(text.to_owned());
-        // « silent »: a sentence the synthesis gives no sound for.
+        // "silent": a sentence the synthesis gives no sound for.
         let samples = if text.contains("silent") {
             0
         } else {

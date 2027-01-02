@@ -218,7 +218,7 @@ pub enum Event {
         /// What woke it.
         source: WakeSource,
     },
-    /// The request being spoken, as the voice recognizes it so far. The
+    /// The request being spoken, as the voice recognises it so far. The
     /// final request replaces it; an empty text clears it.
     #[serde(rename = "listen.partial")]
     ListenPartial {
@@ -242,7 +242,7 @@ pub enum Event {
         /// `None` on the first tick after the HUD is shown.
         cpu_percent: Option<f32>,
         /// Whether the system says the computer reaches the internet.
-        /// `None` when it does not say, which is not « offline ».
+        /// `None` when it does not say, which is not "offline".
         online: Option<bool>,
         /// Generation speed in tokens per second: of the answer being
         /// written, else of the last answer.

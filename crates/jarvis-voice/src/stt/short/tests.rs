@@ -96,7 +96,7 @@ fn an_empty_transcription_gives_nothing_and_other_words_are_kept() {
 
 #[test]
 fn only_the_speech_is_read_not_the_sound_before_it() {
-    // Jarvis's echo, loud, until 1.5 s; silence; « stop » from 2 s to
+    // Jarvis's echo, loud, until 1.5 s; silence; "stop" from 2 s to
     // 2.3 s, which the detector placed there.
     let mut audio: Vec<f32> = tone(1_500).collect();
     audio.extend(vec![0.0; 500 * MS]);

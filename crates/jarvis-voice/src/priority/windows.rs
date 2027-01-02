@@ -5,7 +5,7 @@
 //!
 //! Windows sets the quality of service of a process that owns a window from
 //! that window: high in focus, medium visible without the focus, low
-//! minimized or covered, where it lowers the processor's frequency
+//! minimised or covered, where it lowers the processor's frequency
 //! ([Quality of Service]). The voice is synthesized at about real time, so
 //! a Jarvis on another screen than the window in use would speak slower
 //! than it plays and fall silent. A voice thread therefore asks for

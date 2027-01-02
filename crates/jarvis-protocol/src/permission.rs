@@ -8,8 +8,8 @@ use crate::ids::PlanId;
 use crate::plugin::access::{ToolAsk, ToolEffect};
 use crate::tool::{Localized, ToolCall};
 /// Defined in the leaf `verdict`, which `plugin` and `tool` import too:
-/// none of them imports this module back (AGENTS.md, « Split by dependency
-/// too »).
+/// none of them imports this module back (AGENTS.md, "Split by dependency
+/// too").
 pub use crate::verdict::{Decision, PermissionReason};
 
 /// One tool call of a [`ToolPlan`], as the user sees it.
@@ -44,7 +44,7 @@ pub struct PlannedCall {
     /// The folder it acts in, canonical: its first path argument other than
     /// [`value`](Self::value), for example a command's working folder.
     pub folder: Option<String>,
-    /// What « always allow » would keep for this call, so the card offers
+    /// What "always allow" would keep for this call, so the card offers
     /// it only when the core would (ADR-0239, ADR-0240).
     pub always: AlwaysOffer,
     /// The connection found by a search of this turn, when the call adds
@@ -83,7 +83,7 @@ impl PlannedCall {
     }
 }
 
-/// What « always allow » keeps for a call, as the card offers it.
+/// What "always allow" keeps for a call, as the card offers it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
@@ -99,7 +99,7 @@ pub enum AlwaysOffer {
 }
 
 impl AlwaysOffer {
-    /// What a card offers for all of `calls`: « always » only when every
+    /// What a card offers for all of `calls`: "always" only when every
     /// call to validate offers it, so the button says exactly what the
     /// answer keeps: a card holding one call that cannot be kept offers
     /// nothing.
@@ -173,9 +173,9 @@ pub struct PermissionRequest {
     /// The plan announced just before; the calls with `needsValidation`
     /// wait for the answer, the others run with them.
     pub plan: ToolPlan,
-    /// Whether the card offers « always allow », and for what
+    /// Whether the card offers "always allow", and for what
     /// ([`AlwaysOffer::of_card`]); never after text from outside. The core
-    /// takes « always » on a card that does not offer it as « once ».
+    /// takes "always" on a card that does not offer it as "once".
     pub always: AlwaysOffer,
     /// Whether a « oui » said aloud answers the card. Never when the voice
     /// cannot say the announcement whole, spaces aside (ADR-0251), nor for a
@@ -193,7 +193,7 @@ pub struct PermissionRequest {
 }
 
 impl PermissionRequest {
-    /// The card of `plan`, its « always » offer taken from its calls. A
+    /// The card of `plan`, its "always" offer taken from its calls. A
     /// step that follows text from outside (`untrusted_sources`) runs this
     /// time only: a lasting rule would keep a value that text may have
     /// chosen (ADR-0240).

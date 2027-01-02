@@ -6,7 +6,7 @@
   //
   // `mic` plays the microphone step's states: `empty` (no microphone),
   // `failed` (the list cannot be read), `chosen` (a USB headset chosen),
-  // `heard` (one « Jarvis » was heard) and `timeout` (the 8 s wait elapsed).
+  // `heard` (one "Jarvis" was heard) and `timeout` (the 8 s wait elapsed).
   //
   // « Le modèle » reads `&card=4|16` (the card the core found),
   // `&chosen=1` (a profile recorded by the user), `&custom=1` (a GGUF file
@@ -23,7 +23,7 @@
   // language still to download.
   //
   // `wake=passed` takes the frame through « Le micro » and on to « Prêt »
-  // with no « Jarvis » heard, as the core's next move would: the ready step
+  // with no "Jarvis" heard, as the core's next move would: the ready step
   // then says the wake word was not tried. The shortcuts are the
   // `shortcut.list` fixture, as the core reports them. Dev only.
   import { onMount } from "svelte";
@@ -68,7 +68,7 @@
   const step = STEPS.find((one) => one === asked) ?? STEPS[0];
   /** The microphone step's state, as `&mic=<state>`. */
   const mic = query.get("mic");
-  /** The microphone step was passed without a « Jarvis » (`&wake=passed`). */
+  /** The microphone step was passed without a "Jarvis" (`&wake=passed`). */
   const passed = query.get("wake") === "passed";
   // The app sets this from `theme.changed`; the demo page has no core to ask.
   document.documentElement.dataset.theme = query.get("theme") === "light" ? "light" : "dark";

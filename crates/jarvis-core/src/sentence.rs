@@ -145,7 +145,7 @@ fn boundary(text: &str) -> Option<usize> {
             end += next.len_utf8();
         }
         let single_dot = c == '.' && end == at + c.len_utf8();
-        // Closing quotes, also after a space as French writes « … ».
+        // Closing quotes, also after a space as French writes "…".
         loop {
             let mut next = end;
             while let Some(ch) = text[next..].chars().next() {

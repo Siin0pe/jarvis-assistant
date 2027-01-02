@@ -35,7 +35,7 @@ const CAPTURE_LIMIT: Duration = Duration::from_secs(30);
 const HIDDEN_LIMIT: Duration = Duration::from_secs(2);
 
 /// How often the wait looks at the call's cancel token. Short enough that a
-/// « stop » frees the capture thread and its frame well within the 200 ms a
+/// "stop" frees the capture thread and its frame well within the 200 ms a
 /// turn interruption gets (§6.2).
 const CANCEL_POLL: Duration = Duration::from_millis(100);
 

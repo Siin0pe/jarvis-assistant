@@ -12,9 +12,9 @@ use super::backend::{AudioBackend, InputDevice, SampleSink, StreamFormat};
 use super::error::CaptureError;
 
 /// Words of the names under which the known noise suppressors offer their
-/// virtual microphone, lower case: « Microphone (NVIDIA Broadcast) »,
-/// « Microphone (NVIDIA RTX Voice) », « Microphone (Krisp Microphone) »,
-/// « Microphone (Voicemod Virtual Audio Device (WDM)) ».
+/// virtual microphone, lower case: "Microphone (NVIDIA Broadcast)",
+/// "Microphone (NVIDIA RTX Voice)", "Microphone (Krisp Microphone)",
+/// "Microphone (Voicemod Virtual Audio Device (WDM))".
 const SUPPRESSORS: [&str; 4] = ["nvidia broadcast", "rtx voice", "krisp", "voicemod"];
 
 /// Whether `name` is the virtual microphone of a known noise suppressor,

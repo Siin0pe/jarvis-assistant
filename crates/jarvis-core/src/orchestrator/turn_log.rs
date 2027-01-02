@@ -52,7 +52,7 @@ impl TurnLog {
             TurnStatus::Failed
         };
         let closed = {
-            // One lock for « already closed? », the first token and first word,
+            // One lock for "already closed?", the first token and first word,
             // the end (which records), and publishing `turn.ended`: only one
             // caller closes the turn, a first word heard meanwhile is either in
             // this latency or recorded after it, `session_at` sees both the
@@ -117,7 +117,7 @@ impl TurnLog {
         self.shared.lock().question_cut();
         voice.stop_turn(self.turn_id.clone()).await;
         // The voice takes a stopped turn for an ended one: this one goes on,
-        // and a « stop » heard while it does still ends it (ADR-0244).
+        // and a "stop" heard while it does still ends it (ADR-0244).
         if self.is_open() {
             voice.turn_started(self.turn_id.clone()).await;
         }

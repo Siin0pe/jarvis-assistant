@@ -1,5 +1,5 @@
 //! French rules for reading a sentence aloud: thousands by a dot, a decimal
-//! comma, dates written « 13/12/2026 », « 14h30 », feminine counts, French
+//! comma, dates written "13/12/2026", « 14h30 », feminine counts, French
 //! ordinals and units.
 
 use num2words::Num2Words;
@@ -151,7 +151,7 @@ fn separators(chars: &[char]) -> Vec<char> {
     parsed
 }
 
-/// « 13/12/2026 », « 13/12 » and « 13/12/26 » in French, « 2026-12-13 » too.
+/// "13/12/2026", "13/12" and "13/12/26" in French, "2026-12-13" too.
 fn date(p: &[Piece], i: usize) -> Option<(String, usize)> {
     let (first, sep, second) = (number(p, i)?, mark(p, i + 1)?, number(p, i + 2)?);
     let (day, month, year_value, next) = match sep {
@@ -207,7 +207,7 @@ fn day_of_month(day: u64) -> String {
     }
 }
 
-/// « 14h30 », « 14 h 30 », « 14:30 ».
+/// « 14h30 », « 14 h 30 », "14:30".
 fn time(p: &[Piece], i: usize) -> Option<(String, usize)> {
     let hours = number(p, i)?.plain(2)?;
     let (minutes, next) = if mark(p, i + 1) == Some(':') {
@@ -310,7 +310,7 @@ fn plain(p: &[Piece], i: usize, n: &Number) -> String {
     )
 }
 
-/// Whether a « + » opens the number at `i`: one written against a number
+/// Whether a "+" opens the number at `i`: one written against a number
 /// before it is an addition.
 fn after_plus_sign(p: &[Piece], i: usize) -> bool {
     i.checked_sub(1).is_some_and(|plus| {
@@ -322,8 +322,8 @@ fn after_plus_sign(p: &[Piece], i: usize) -> bool {
 }
 
 /// A Roman numeral in its French context. Only I, V and X make a sovereign's
-/// or a century's numeral, so « Washington DC » stays letters; a single one of
-/// them follows only a reigning first name (« Charles X », not « Génération
+/// or a century's numeral, so "Washington DC" stays letters; a single one of
+/// them follows only a reigning first name ("Charles X", not « Génération
 /// X »).
 fn roman_in_context(p: &[Piece], i: usize, w: &str) -> Option<String> {
     use super::roman;
@@ -432,7 +432,7 @@ fn year(n: u64) -> String {
     words(n, Num2Words::year)
 }
 
-/// A whole number written in `digits`: each leading zero said (« 06 » is
+/// A whole number written in `digits`: each leading zero said ("06" is
 /// « zéro six »), and the digits themselves past `u64`.
 fn digits(digits: &str, gender: Gender) -> String {
     let rest = digits.trim_start_matches('0');
