@@ -21,6 +21,13 @@ jarvis-ooxml = { workspace = true, features = ["sheets"] }
 calamine.workspace = true
 sillstone-pdf = "0.4.1"
 encoding_rs.workspace = true
+# The text of a `.doc`, an EPUB's chapters and an RTF file (JAR-904). Of
+# `rbook`, only reading. A chapter's markup is taken off by `mail-parser`,
+# which the mail plugin already locks.
+office_oxide = "0.1.17"
+rbook = { version = "0.7.13", default-features = false, features = ["prelude"] }
+rtf-parser-tt = "0.7.0"
+mail-parser.workspace = true
 # Tells an image by its first bytes (ADR-0240).
 infer = "0.22.0"
 # Brings an image to a size and a kind the model server reads (ADR-0240). No

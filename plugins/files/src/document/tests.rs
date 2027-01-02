@@ -11,7 +11,8 @@ use tokio_util::sync::CancellationToken;
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
-use super::{Document, text};
+use super::gathered::Gathered;
+use super::{Document, epub, text};
 use crate::error::FilesError;
 use crate::look::{Content, read};
 
@@ -133,6 +134,202 @@ fn a_presentation_gives_its_slides() {
         ],
     );
     assert_eq!(read_text(&path), "[Slide 1]\nLe plan\n");
+}
+
+#[test]
+fn an_open_document_text_gives_its_paragraphs_without_comments_or_deletions() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let content = concat!(
+        r#"<office:document-content xmlns:office="o" xmlns:text="t"><office:body><office:text>"#,
+        r#"<text:tracked-changes><text:p>Retiré</text:p></text:tracked-changes>"#,
+        r#"<text:h>Titre</text:h>"#,
+        r#"<text:p>Un<text:s text:c="2"/>deux<text:tab/><text:span>trois</text:span>"#,
+        r#"<office:annotation><text:p>À revoir</text:p></office:annotation>"#,
+        r#"<text:note><text:note-body><text:p>en note</text:p></text:note-body></text:note></text:p>"#,
+        r#"<text:list><text:list-item><text:p>Point</text:p></text:list-item></text:list>"#,
+        r#"</office:text></office:body></office:document-content>"#,
+    );
+    let path = package(dir.path(), "lettre.odt", &[("content.xml", content)]);
+    assert_eq!(read_text(&path), "Titre\nUn  deux\ttrois en note\nPoint\n");
+}
+
+/// A book of two chapters, listed in its manifest against its reading order.
+/// A hidden element closes itself in each head and body, and the table of
+/// contents nests deep enough to overflow a reader that parses it. The first
+/// chapter is stored as `first_part`.
+fn novel(folder: &Path, first_part: &str) -> PathBuf {
+    let chapter = |words: &str| {
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><script src="a.js"/></head><body><script src="k.js"/><style/><p>{words}</p></body></html>"#
+        )
+    };
+    let (first, second) = (chapter("Le&#160;début"), chapter("La fin"));
+    let contents = format!(
+        r#"<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap>{}{}</navMap></ncx>"#,
+        "<navPoint>".repeat(200_000),
+        "</navPoint>".repeat(200_000),
+    );
+    package(
+        folder,
+        "roman.epub",
+        &[
+            ("mimetype", "application/epub+zip"),
+            (
+                "META-INF/container.xml",
+                r#"<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"#,
+            ),
+            (
+                "content.opf",
+                r#"<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">x</dc:identifier><dc:title>Roman</dc:title><dc:language>fr</dc:language></metadata><manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest><spine toc="ncx"><itemref idref="a"/><itemref idref="b"/></spine></package>"#,
+            ),
+            ("b.xhtml", &second),
+            (first_part, &first),
+            ("toc.ncx", &contents),
+        ],
+    )
+}
+
+#[test]
+fn a_book_gives_its_chapters_in_reading_order() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = novel(dir.path(), "a.xhtml");
+    assert_eq!(
+        read_text(&path),
+        "[Chapter 1]\nLe\u{a0}début\n[Chapter 2]\nLa fin\n"
+    );
+}
+
+#[test]
+fn a_book_stops_at_the_markup_it_may_read_and_says_so() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let within = |first_part: &str| {
+        let bytes = fs::read(novel(dir.path(), first_part)).expect("read");
+        let book = rbook::Epub::options()
+            .skip_toc(true)
+            .read(Cursor::new(bytes))
+            .expect("a book");
+        let mut out = Gathered::new(1_000);
+        // Enough for one chapter, not for both.
+        epub::chapters(&book, 250, &CancellationToken::new(), &mut out).expect("read");
+        out.done()
+    };
+    let stopped = "[the rest of the book is not read: it is too large]\n";
+    assert_eq!(
+        within("a.xhtml"),
+        format!("[Chapter 1]\nLe\u{a0}début\n{stopped}")
+    );
+    // A chapter that cannot be read counts too.
+    assert_eq!(within("gone.xhtml"), stopped);
+}
+
+#[test]
+fn a_rich_text_file_gives_its_text_without_the_markup() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("note.rtf");
+    // All ASCII, so valid UTF-8: the extension must win over the text reader.
+    let source =
+        r"{\rtf1\ansi\ansicpg1252{\fonttbl{\f0 Arial;}}\f0 Caf\'e9 \b fort\b0\par Fin\par}";
+    fs::write(&path, source).expect("written");
+    let text = read_text(&path);
+    assert!(text.starts_with("Café fort\nFin\n"), "{text:?}");
+    assert!(!text.contains("Arial") && !text.contains('\\'), "{text:?}");
+}
+
+/// A Word 97 document holding `text`, one byte per character: the header of
+/// its main stream, then the one-piece table that says where the text is.
+fn binary_word(text: &[u8]) -> Vec<u8> {
+    const TEXT_AT: usize = 0x400;
+    let length = u32::try_from(text.len()).expect("a short text");
+    let mut main = vec![0; TEXT_AT];
+    let mut put = |at: usize, bytes: &[u8]| main[at..at + bytes.len()].copy_from_slice(bytes);
+    put(0x00, &0xA5EC_u16.to_le_bytes());
+    put(0x02, &0x00C1_u16.to_le_bytes());
+    put(0x06, &0x040C_u16.to_le_bytes());
+    // The table stream is "1Table".
+    put(0x0A, &0x0200_u16.to_le_bytes());
+    put(0x4C, &length.to_le_bytes());
+    // The piece table starts the table stream and holds 21 bytes.
+    put(0x01A6, &21_u32.to_le_bytes());
+    main.extend_from_slice(text);
+    let place = 0x4000_0000 | u32::try_from(TEXT_AT * 2).expect("small");
+    let mut table = vec![2];
+    for word in [16, 0, length] {
+        table.extend_from_slice(&word.to_le_bytes());
+    }
+    table.extend_from_slice(&[0, 0]);
+    table.extend_from_slice(&place.to_le_bytes());
+    table.extend_from_slice(&[0, 0]);
+    let mut file = cfb::CompoundFile::create(Cursor::new(Vec::new())).expect("a compound file");
+    for (name, content) in [("WordDocument", main), ("1Table", table)] {
+        let mut stream = file.create_stream(name).expect("a stream");
+        stream.write_all(&content).expect("written");
+    }
+    file.flush().expect("flushed");
+    file.into_inner().into_inner()
+}
+
+#[test]
+fn an_old_word_document_gives_its_text() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("lettre.doc");
+    fs::write(&path, binary_word(b"Caf\xe9\rFin\r")).expect("written");
+    assert_eq!(read_text(&path), "Café\nFin\n");
+}
+
+#[test]
+fn a_doc_that_is_rich_text_or_plain_text_is_still_read() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("export.doc");
+    fs::write(&path, r"{\rtf1\ansi Bonjour\par}").expect("written");
+    let text = read_text(&path);
+    assert!(text.starts_with("Bonjour"), "{text:?}");
+    fs::write(&path, "<html>Bonjour</html>").expect("written");
+    assert_eq!(read_text(&path), "<html>Bonjour</html>\n");
+}
+
+#[test]
+fn a_rich_text_file_says_what_its_text_lacks_or_holds_too_much() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("note.rtf");
+    let source = r"{\rtf1\ansi A{\deleted B}{\shp{\*\shpinst{\shptxt C\par}}}\par}";
+    fs::write(&path, source).expect("written");
+    let text = read_text(&path);
+    assert!(
+        text.starts_with(
+            "[the text boxes of this file are not read]\n\
+             [its tracked deletions are read as part of the text]\nAB"
+        ),
+        "{text:?}"
+    );
+}
+
+#[test]
+fn a_rich_text_file_the_parser_cannot_bound_is_refused() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("deep.rtf");
+    let deep = format!(r"{{\rtf1 {}{}}}", "{".repeat(300), "}".repeat(300));
+    let breaks = format!(r"{{\rtf1 {}}}", "\\\r\n".repeat(300));
+    for source in [deep, breaks] {
+        fs::write(&path, source).expect("written");
+        let refused = read(&path.to_string_lossy(), &CancellationToken::new());
+        assert!(refused.is_err(), "{refused:?}");
+    }
+    // An escaped brace opens no group.
+    let escaped = format!(r"{{\rtf1 {}}}", r"\{".repeat(300));
+    fs::write(&path, escaped).expect("written");
+    assert!(read_text(&path).starts_with("{{{"));
+}
+
+#[test]
+fn a_damaged_document_of_each_new_kind_is_refused() {
+    let dir = tempfile::tempdir().expect("a folder");
+    for name in ["a.doc", "a.odt", "a.epub", "a.rtf"] {
+        let path = dir.path().join(name);
+        // A `\'` without its two digits: broken RTF, and no other kind.
+        fs::write(&path, r"{\rtf1 \'zz}").expect("written");
+        let refused = read(&path.to_string_lossy(), &CancellationToken::new());
+        assert!(refused.is_err(), "{name}: {refused:?}");
+    }
 }
 
 #[test]
