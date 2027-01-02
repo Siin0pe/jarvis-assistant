@@ -88,6 +88,21 @@ fn the_search_says_it_finds_where_a_quote_comes_from() {
     assert!(query.as_str().unwrap().contains("word for word"));
 }
 
+/// With nothing said of it, the model calls a figure cold or high with
+/// nothing to compare it with.
+#[test]
+fn the_figures_come_with_what_a_judgement_of_them_takes() {
+    for fact in [
+        "current=temperature_2m,apparent_temperature,weather_code",
+        "pm2_5 (european_aqi: 0-20 good, 20-40 fair, 40-60 moderate, 60-80 poor, \
+        80-100 very poor, above 100 extremely poor)",
+        "not what is usual for a place or a season",
+        "only against a reference that can be named",
+    ] {
+        assert!(QUERY_API.contains(fact), "{fact}");
+    }
+}
+
 #[test]
 fn a_search_result_holds_only_the_results() {
     let hit = SearchHit {
