@@ -6,10 +6,9 @@
 
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 
 import { channelForTag, isAppVersion } from "./release-channel.mjs";
+import { isEntry } from "./support/entry.mjs";
 
 const HEADING = /^## (.*)$/;
 
@@ -73,7 +72,7 @@ function main(tag, file = "RELEASE_NOTES.md") {
   process.stdout.write(stepOutput("notes", notesForVersion(readFileSync(file, "utf8"), version)));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isEntry(import.meta.url)) {
   try {
     main(process.argv[2], process.argv[3]);
   } catch (error) {

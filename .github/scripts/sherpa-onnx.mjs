@@ -12,10 +12,10 @@
 import { existsSync } from "node:fs";
 import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 
 import { download, extractTarBz2, sha256File } from "./download.mjs";
 import { TEST_FILES, archiveFor } from "./sherpa-onnx/release.mjs";
+import { isEntry } from "./support/entry.mjs";
 
 export { TEST_FILES, VERSION, archiveFor } from "./sherpa-onnx/release.mjs";
 
@@ -73,7 +73,7 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isEntry(import.meta.url)) {
   main().catch((error) => {
     console.error(error.message);
     process.exitCode = 1;

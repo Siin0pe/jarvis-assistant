@@ -23,7 +23,6 @@ import { execFileSync } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 import { sha256File } from "./download.mjs";
@@ -44,6 +43,7 @@ import { verifySignature } from "./plugins-bundle/minisign.mjs";
 import { exeSuffix } from "./plugins-bundle/plan.mjs";
 import { OFFERED, SHIPPED, WITHDRAWN } from "./plugins-bundle/shipped.mjs";
 import { copyWindowScripts } from "./plugins-bundle/window-script.mjs";
+import { isEntry } from "./support/entry.mjs";
 
 /** Every packaged plugin, with what its folder says. */
 export async function listedPlugins() {
@@ -183,7 +183,7 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isEntry(import.meta.url)) {
   main().catch((error) => {
     console.error(error.message);
     process.exitCode = 1;

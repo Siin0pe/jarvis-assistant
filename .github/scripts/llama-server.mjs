@@ -14,11 +14,11 @@
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 
 import { download, extractZip } from "./download.mjs";
 import { archivesToFetch, stagingPlan } from "./llama-server/plan.mjs";
 import { RELEASE, TRIPLE } from "./llama-server/release.mjs";
+import { isEntry } from "./support/entry.mjs";
 
 export { RELEASE, TRIPLE };
 
@@ -99,7 +99,7 @@ async function main() {
   console.log(`llama-server ${RELEASE.tag} (CUDA ${RELEASE.cuda} + Vulkan): ${Object.keys(bundle.resources).length} files staged`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isEntry(import.meta.url)) {
   main().catch((error) => {
     console.error(error.message);
     process.exitCode = 1;

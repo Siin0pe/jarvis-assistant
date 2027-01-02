@@ -13,7 +13,6 @@
 // declares and re-exports), and looks for cycles itself.
 
 import { execFile, execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { cargoMetadata } from "./cargo-metadata.mjs";
@@ -25,6 +24,7 @@ import {
   readGraphs,
   versionGap,
 } from "./module-graph.mjs";
+import { isEntry } from "./support/entry.mjs";
 
 const run = promisify(execFile);
 
@@ -202,6 +202,6 @@ async function main() {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   await main();
 }

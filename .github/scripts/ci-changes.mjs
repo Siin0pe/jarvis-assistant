@@ -21,8 +21,8 @@
 
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+
+import { isEntry } from "./support/entry.mjs";
 
 /** A commit SHA, abbreviated or full. Refs and options are refused. */
 export const SHA_PATTERN = /^[0-9a-f]{7,64}$/i;
@@ -355,8 +355,7 @@ function runCli() {
   }
 }
 
-const isDirectRun =
-  process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+const isDirectRun = isEntry(import.meta.url);
 if (isDirectRun) {
   process.exitCode = runCli();
 }

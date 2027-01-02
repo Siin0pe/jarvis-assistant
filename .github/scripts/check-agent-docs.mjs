@@ -32,9 +32,9 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { posix } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { readNpmManifests } from "./support/npm-workspaces.mjs";
+import { isEntry } from "./support/entry.mjs";
 
 /** The most bytes the root `AGENTS.md` may weigh. */
 export const ROOT_MAX_BYTES = 6 * 1024;
@@ -627,6 +627,6 @@ function main() {
   );
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   main();
 }

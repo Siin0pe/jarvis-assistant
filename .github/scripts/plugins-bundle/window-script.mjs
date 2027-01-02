@@ -10,9 +10,10 @@ import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import { manifestNeeds } from "./plan.mjs";
+import { isEntry } from "../support/entry.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -82,7 +83,7 @@ export async function copyWindowScripts(root = PLUGINS, source = WINDOW_SCRIPT) 
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isEntry(import.meta.url)) {
   copyWindowScripts().catch((error) => {
     console.error(error.message);
     process.exitCode = 1;

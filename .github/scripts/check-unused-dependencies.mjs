@@ -8,10 +8,9 @@
 // `build.rs`. So the tool reads `[dependencies]` only: development, build and
 // `[target.….dependencies]` entries are not judged.
 import { spawnSync } from "node:child_process";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 
 import { cargoMetadata } from "./cargo-metadata.mjs";
+import { isEntry } from "./support/entry.mjs";
 
 /** `vendor/` is other people's code, `.claude/` holds other worktrees. */
 export const MACHETE_ARGUMENTS = ["machete", "--skip-target-dir", "--skip", "vendor", "--skip", ".claude", "."];
@@ -45,8 +44,7 @@ function main() {
   if (failure) throw new Error(failure);
 }
 
-const isDirectRun =
-  process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+const isDirectRun = isEntry(import.meta.url);
 if (isDirectRun) {
   try {
     main();

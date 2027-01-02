@@ -7,9 +7,10 @@
 // with the pushed tag before it builds anything (release.yml).
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import { channelForTag, isAppVersion } from "./release-channel.mjs";
+import { isEntry } from "./support/entry.mjs";
 
 /**
  * The version of `[workspace.package]`, the one source of the app's version:
@@ -70,7 +71,7 @@ function main(args, root) {
   console.log(version);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isEntry(import.meta.url)) {
   try {
     // The repository root, two folders above `.github/scripts/`.
     main(process.argv.slice(2), fileURLToPath(new URL("../../", import.meta.url)));

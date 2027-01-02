@@ -10,7 +10,8 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { posix } from "node:path";
-import { fileURLToPath } from "node:url";
+
+import { isEntry } from "./support/entry.mjs";
 
 /** The language every catalogue has and the fallback of a missing message. */
 export const FALLBACK = "en";
@@ -271,6 +272,6 @@ function main() {
   console.log(`${files.size} catalogues in ${components.size} components, every language aligned`);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   main();
 }

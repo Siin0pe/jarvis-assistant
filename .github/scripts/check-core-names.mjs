@@ -13,9 +13,9 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { EXCEPTIONS, PROVIDERS } from "./check-core-names/names.mjs";
+import { isEntry } from "./support/entry.mjs";
 
 export { EXCEPTIONS, PROVIDERS };
 
@@ -443,6 +443,6 @@ function main() {
   );
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   main();
 }

@@ -3,7 +3,8 @@
 // --untracked-files=all`, so a new, untracked binding fails too.
 
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+
+import { isEntry } from "./support/entry.mjs";
 
 /** The bindings `cargo test` regenerates (`jarvis-protocol`'s `ts-rs`). */
 export const FOLDER = "crates/jarvis-shell/src/lib/protocol/";
@@ -37,6 +38,6 @@ function main() {
   console.log(`${FOLDER}: generated bindings unchanged`);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   main();
 }

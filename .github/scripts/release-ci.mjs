@@ -7,8 +7,8 @@
 // Needs `GH_TOKEN` with `actions: read` in the environment.
 
 import { execFileSync } from "node:child_process";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+
+import { isEntry } from "./support/entry.mjs";
 
 export const WORKFLOW = "ci.yml";
 export const BRANCH = "main";
@@ -117,8 +117,7 @@ function main(argv) {
   console.log(`CI run ${run.id ?? "(unknown)"} succeeded on ${BRANCH} for ${sha}`);
 }
 
-const isDirectRun =
-  process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+const isDirectRun = isEntry(import.meta.url);
 if (isDirectRun) {
   try {
     main(process.argv.slice(2));

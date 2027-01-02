@@ -15,10 +15,10 @@
 //
 // The allowed edges are in `check-crate-graph/graph.mjs`, a leaf.
 
-import { fileURLToPath } from "node:url";
 
 import { cargoMetadata } from "./cargo-metadata.mjs";
 import { ALLOWED, ALLOWED_DEV } from "./check-crate-graph/graph.mjs";
+import { isEntry } from "./support/entry.mjs";
 
 export { ALLOWED, ALLOWED_DEV };
 
@@ -105,6 +105,6 @@ function main() {
   );
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   main();
 }

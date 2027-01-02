@@ -2,9 +2,8 @@
 // publishes on the beta channel, as a prerelease, with `latest-beta.json`;
 // `vX.Y.Z` publishes on the live channel, with `latest.json`. The caller
 // writes the values as the workflow's step outputs.
+import { isEntry } from "./support/entry.mjs";
 
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 
 /** An app version: `X.Y.Z`, or `X.Y.Z-beta.N` for the beta channel. */
 const SEMVER = String.raw`(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)`;
@@ -54,7 +53,7 @@ function main(tag) {
   console.log(`updaterJson=${updaterJson}`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isEntry(import.meta.url)) {
   try {
     main(process.argv[2]);
   } catch (error) {
