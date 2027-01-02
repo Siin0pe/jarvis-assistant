@@ -9,8 +9,10 @@ use jarvis_core::{EventBus, Orchestrator, Telemetry};
 use jarvis_protocol::{CpuProbe, GpuProbe, VoiceLink};
 use jarvis_voice::VoiceServiceClient;
 
+use crate::network::SystemNetwork;
+
 /// The telemetry of `orchestrator`'s turns, with the voice's levels and
-/// `gpu`'s and `cpu`'s measures.
+/// `gpu`'s and `cpu`'s measures, and the system's network.
 pub(super) fn of(
     bus: &EventBus,
     orchestrator: &Arc<Orchestrator>,
@@ -24,5 +26,6 @@ pub(super) fn of(
         Arc::clone(voice) as Arc<dyn VoiceLink>,
         Arc::clone(gpu),
         Arc::clone(cpu),
+        Arc::new(SystemNetwork),
     )
 }

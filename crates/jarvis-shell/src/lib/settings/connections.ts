@@ -10,6 +10,7 @@ import type { CommandError } from "../protocol/CommandError";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { ConnectionFailure } from "../protocol/ConnectionFailure";
 import type { ConnectionId } from "../protocol/ConnectionId";
+import type { Connection } from "../protocol/Connection";
 import type { ConnectionInfo } from "../protocol/ConnectionInfo";
 import type { ConnectionMetadata } from "../protocol/ConnectionMetadata";
 import type { ConnectionState } from "../protocol/ConnectionState";
@@ -104,7 +105,7 @@ export function current(
   return listed.flatMap((info) => {
     const state = published[info.connection.id];
     if (state === null) return [];
-    return [{ connection: info.connection, state: state ?? info.state }];
+    return [{ ...info, state: state ?? info.state }];
   });
 }
 
@@ -180,6 +181,15 @@ export function connectionRefusal(error: CommandError): string {
 }
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** Whether the server runs on this computer: a program, or a loopback address. */
+export function isOnThisComputer(connection: Connection): boolean {
+  if (connection.kind === "local") return true;
+  if (!URL.canParse(connection.url)) return false;
+  const { hostname } = new URL(connection.url);
+  // The core takes the whole of 127.0.0.0/8 as the loopback.
+  return LOOPBACK.has(hostname) || /^127(\.\d+){3}$/.test(hostname);
+}
 
 /**
  * The address typed, when the core can read it as a connection's: an

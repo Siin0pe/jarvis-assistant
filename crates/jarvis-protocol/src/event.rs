@@ -241,6 +241,9 @@ pub enum Event {
         /// CPU load of the whole machine since the previous tick, 0 to 100.
         /// `None` on the first tick after the HUD is shown.
         cpu_percent: Option<f32>,
+        /// Whether the system says the computer reaches the internet.
+        /// `None` when it does not say, which is not « offline ».
+        online: Option<bool>,
         /// Generation speed in tokens per second: of the answer being
         /// written, else of the last answer.
         tokens_per_second: Option<f32>,

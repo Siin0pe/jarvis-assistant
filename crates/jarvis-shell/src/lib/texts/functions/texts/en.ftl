@@ -60,6 +60,7 @@ functions-connections-disconnected = Disconnected
 functions-connections-authorizing = Waiting for you to sign in
 functions-connections-connecting = Connecting…
 functions-connections-connected = Connected
+functions-connections-offline = Offline: Jarvis will read it again when the network is back.
 functions-connections-accountTag = Account
 functions-connections-accountUnlinked = Not linked
 functions-connections-accountLinked = Linked

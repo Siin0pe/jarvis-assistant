@@ -39,6 +39,7 @@
   import { creditUrls } from "../fullscreen/edges/home";
   import Suggestions from "../fullscreen/Suggestions.svelte";
   import { suggestionsFor } from "../fullscreen/suggestions";
+  import { isOffline, offlineConnections, offlineLines, offlinePlugins } from "../offline";
   import FunctionWindow from "../function-window/FunctionWindow.svelte";
   import { GAP, inside, type Point, type Size } from "../function-window/place";
   import NoticeStack from "../notices/NoticeStack.svelte";
@@ -230,8 +231,17 @@
   const plugins = $derived(listed ?? []);
   const states = $derived(hud?.plugins ?? {});
   const connections = $derived(current(listedConnections ?? [], hud?.connections ?? {}));
+  const offline = $derived(isOffline(hud));
   const suggestions = $derived(
-    permissions === null ? [] : suggestionsFor(plugins, states, connections, permissions, lang),
+    permissions === null
+      ? []
+      : suggestionsFor(
+          offline ? offlinePlugins(plugins) : plugins,
+          states,
+          offline ? offlineConnections(connections) : connections,
+          permissions,
+          lang,
+        ),
   );
   const showSuggestions = $derived(
     store !== null &&
@@ -261,7 +271,7 @@
   });
   const entries = $derived(functionEntries(plugins, states, hud?.settings?.language));
   const side = $derived(hud?.settings?.functionBar ?? "left");
-  const homeLines = $derived(hud?.home ?? []);
+  const homeLines = $derived(offline ? offlineLines(hud?.home ?? [], plugins, connections) : (hud?.home ?? []));
   const hiddenHomeLines = $derived(hud?.settings?.display.hiddenHomeLines ?? []);
   const homeCredits = $derived(creditUrls(plugins));
   // A plugin started since the list was read: read it again, once per change.
@@ -350,13 +360,18 @@
   /** A narrowed box holds one suggestion: a second row would reach the footer. */
   const offered = $derived(at.talk.width < READING_WIDTH * at.unit ? suggestions.slice(0, 1) : suggestions);
 
-  // A suggestion holding the focus gives it back to the title as it goes, the
-  // row or its place in a narrowed one: read before it leaves the page, so a
-  // focus elsewhere or nowhere stays there.
+  // A suggestion or a line under the clock holding the focus gives it back to
+  // the title as it goes (the row, its place in a narrowed one, or the network):
+  // read before it leaves the page, so a focus elsewhere or nowhere stays there.
   $effect.pre(() => {
-    const kept = showSuggestions ? offered : [];
-    const buttons = [...(root?.querySelectorAll(".suggestions button") ?? [])];
-    if (buttons.indexOf(document.activeElement as Element) >= kept.length) void tick().then(focusHeading);
+    void showSuggestions;
+    void offered;
+    void homeLines;
+    const held = document.activeElement;
+    if (!held?.closest(".suggestions button, .home-lines") || !root?.contains(held)) return;
+    void tick().then(() => {
+      if (!held.isConnected) focusHeading();
+    });
   });
 
   // The model's link too, as it goes.

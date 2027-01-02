@@ -8,8 +8,9 @@ use async_trait::async_trait;
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
     AudioDevice, CoreSettings, CpuProbe, GpuProbe, GpuSample, GraphicsCard, Hardware, Lang,
-    ListenState, TurnId, VoiceError, VoiceEvent, VoiceLevels, VoiceLink, VoiceMode,
+    ListenState, NetworkProbe, TurnId, VoiceError, VoiceEvent, VoiceLevels, VoiceLink, VoiceMode,
 };
+use parking_lot::Mutex;
 use tokio::sync::{mpsc, watch};
 
 /// A card that reads the same values every time.
@@ -48,6 +49,22 @@ impl GpuProbe for NoGpu {
 
     async fn card(&self) -> Option<GraphicsCard> {
         None
+    }
+}
+
+/// A network the test cuts and brings back.
+pub(crate) struct Network(pub(crate) Mutex<Option<bool>>);
+
+impl Default for Network {
+    fn default() -> Self {
+        Self(Mutex::new(Some(true)))
+    }
+}
+
+#[async_trait]
+impl NetworkProbe for Network {
+    async fn online(&self) -> Option<bool> {
+        *self.0.lock()
     }
 }
 

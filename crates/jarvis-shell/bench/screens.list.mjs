@@ -450,6 +450,14 @@ export default [
     tickets: ["JAR-145"],
   },
   {
+    name: "edges-offline",
+    title: "Plein écran hors ligne : ce qui vient d'internet s'efface (?demo=edges&fixture=rest&net=off)",
+    demo: "edges",
+    query: { fixture: "rest", net: "off" },
+    t: 2000,
+    tickets: ["JAR-903"],
+  },
+  {
     name: "edges-bare",
     title: "Plein écran sans plugins : aucune puce, les deux icônes du coin (?demo=edges_bare)",
     demo: "edges_bare",

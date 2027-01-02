@@ -684,6 +684,80 @@ describe("the suggestions at rest", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(root.querySelector("h1")));
   });
 
+  it("without internet, leaves out what needs it, until it comes back", async () => {
+    const store = restStore("fr");
+    const root = render(Fullscreen, { nav: navigator(), store, send: suggestionsSend() });
+    const line = (source: string): HomeEntry => ({ source, lead: null, text: { en: source, fr: source }, untilMs: null, open: null });
+    const lines = () => [...root.querySelectorAll("header .home-lines .line")].map((one) => one.textContent?.trim());
+    const tick = (seq: number, online: boolean | null) => {
+      const event: Event = {
+        type: "telemetry.tick",
+        vramUsedMib: null,
+        vramTotalMib: null,
+        gpuPercent: null,
+        gpuName: null,
+        cpuPercent: null,
+        online,
+        tokensPerSecond: null,
+        lastFirstTokenMs: null,
+        lastFirstWordMs: null,
+        contextUsedTokens: 0,
+        contextMaxTokens: 32_768,
+      };
+      store.receive({ seq, tsMs: seq, turnId: null, event });
+      flushSync();
+    };
+    const all = ["Cherche les dernières nouvelles", "Quels sont mes rappels ?", "Quelles sont mes notes ?"];
+    await vi.waitFor(() => expect(buttonNames(root)).toEqual(all));
+    store.receive({ seq: 1, tsMs: 1, turnId: null, event: { type: "home.changed", lines: [line("jarvis.weather"), line("jarvis.reminders")] } });
+
+    tick(2, false);
+    expect(buttonNames(root)).not.toContain("Cherche les dernières nouvelles");
+    expect(buttonNames(root)).toContain("Quels sont mes rappels ?");
+    expect(lines()).toEqual(["jarvis.reminders"]);
+
+    // A network the system says nothing about is not « offline ».
+    tick(3, null);
+    expect(buttonNames(root)).toEqual(all);
+    expect(lines()).toEqual(["jarvis.weather", "jarvis.reminders"]);
+  });
+
+  it("gives the title the focus a suggestion or a line held as the network goes", async () => {
+    const store = restStore("fr");
+    const root = render(Fullscreen, { nav: navigator(), store, send: suggestionsSend() });
+    await vi.waitFor(() => expect(buttonNames(root)).toHaveLength(3));
+    const weather: HomeEntry = { source: "jarvis.weather", lead: null, text: { en: "4 °C", fr: "4 °C" }, untilMs: null, open: "window" };
+    store.receive({ seq: 1, tsMs: 1, turnId: null, event: { type: "home.changed", lines: [weather] } });
+    flushSync();
+    const offline = (online: boolean) => {
+      store.state.telemetry = {
+        vramUsedMib: null,
+        vramTotalMib: null,
+        gpuPercent: null,
+        gpuName: null,
+        cpuPercent: null,
+        online,
+        tokensPerSecond: null,
+        lastFirstTokenMs: null,
+        lastFirstWordMs: null,
+        contextUsedTokens: 0,
+        contextMaxTokens: 32_768,
+      };
+      flushSync();
+    };
+    const title = () => root.querySelector("h1");
+
+    // The first of the row goes while two are left.
+    root.querySelector<HTMLButtonElement>(".suggestions button")!.focus();
+    offline(false);
+    await vi.waitFor(() => expect(document.activeElement).toBe(title()));
+
+    offline(true);
+    root.querySelector<HTMLButtonElement>("header .home-lines button")!.focus();
+    offline(false);
+    await vi.waitFor(() => expect(document.activeElement).toBe(title()));
+  });
+
   it("shows at rest and paused, and hides during a response, in minimal view and without a ready model", async () => {
     const store = restStore("fr");
     const root = render(Fullscreen, { nav: navigator(), store, send: suggestionsSend() });

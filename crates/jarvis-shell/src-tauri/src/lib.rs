@@ -17,6 +17,7 @@ mod feed;
 mod folders;
 mod hud_windows;
 mod i18n;
+mod network;
 mod pasted_image;
 mod plugin_windows;
 mod presence;

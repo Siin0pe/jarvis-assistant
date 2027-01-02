@@ -1,5 +1,5 @@
 //! The computer Jarvis runs on, the same on every system: its battery, its
-//! sound volume, its applications, its open windows and its folders.
+//! network, its sound volume, its applications, its open windows and its folders.
 //!
 //! A caller never names a system: it calls the functions below. The system is
 //! chosen once, here, for the whole crate. Each one is a folder that
@@ -50,7 +50,7 @@ use std::path::{Path, PathBuf};
 
 use contract::{
     AppCatalogue as _, BatteryReader as _, FolderOpener as _, GuardedPlaces as _,
-    VolumeControl as _, WindowManager as _,
+    NetworkReader as _, VolumeControl as _, WindowManager as _,
 };
 
 pub use apps::{APPS_MAX, App};
@@ -64,6 +64,13 @@ pub use window::{AppName, Arrangement, CloseOutcome, Place, RaiseOutcome, Window
 #[must_use]
 pub fn read_battery() -> Option<Battery> {
     system::SystemBattery.read()
+}
+
+/// Whether the system says the internet is reached, `None` when it does not
+/// say. Nothing is sent to find out.
+#[must_use]
+pub fn online() -> Option<bool> {
+    system::SystemNetwork.online()
 }
 
 /// The volume of the default output, and whether it is muted.

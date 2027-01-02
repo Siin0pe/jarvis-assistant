@@ -19,6 +19,7 @@
       "gpuPercent": 1.5,
       "gpuName": null,
       "cpuPercent": 2.0,
+      "online": true,
       "tokensPerSecond": 32.0,
       "lastFirstTokenMs": 420,
       "lastFirstWordMs": 780,

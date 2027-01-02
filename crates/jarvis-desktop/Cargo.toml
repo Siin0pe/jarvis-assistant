@@ -16,11 +16,12 @@ open = "5"
 thiserror.workspace = true
 
 # The Start menu's and the system's folders, the sound's volume through the Core Audio API, the
-# battery's state, the Store's applications through the shell, and the open
+# battery's state, the network's, the Store's applications through the shell, and the open
 # windows without unsafe code of this crate's own (exact: 0.0.x breaks at will).
 [target.'cfg(windows)'.dependencies]
 known-folders.workspace = true
 windows = { version = "0.62", features = [
+    "Networking_Connectivity",
     "System_Power",
     "Win32_Media_Audio",
     "Win32_Media_Audio_Endpoints",

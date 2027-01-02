@@ -337,6 +337,32 @@ describe("connections in « Fonctions »", () => {
     expect(root.textContent).not.toContain("Agenda");
   });
 
+  it("says a linked account and a connected service will be read again without internet", async () => {
+    const { root, store } = mount({ "account.list": { status: "accounts", accounts: [ACCOUNT] } });
+    await settle();
+    publish(store, CONNECTED);
+    publishAccount(store, { status: "linked" });
+    const rows = () => [...root.querySelectorAll("button.choose")].map((one) => one.textContent ?? "");
+    const waiting = () => rows().filter((text) => text.includes(texts.connections.offline)).length;
+    expect(waiting()).toBe(0);
+
+    store.state.telemetry = {
+      vramUsedMib: null,
+      vramTotalMib: null,
+      gpuPercent: null,
+      gpuName: null,
+      cpuPercent: null,
+      online: false,
+      tokensPerSecond: null,
+      lastFirstTokenMs: null,
+      lastFirstWordMs: null,
+      contextUsedTokens: 0,
+      contextMaxTokens: 32_768,
+    };
+    flushSync();
+    expect(waiting()).toBe(2);
+  });
+
   it("lists a plugin account under Connexions, links it and unlinks it", async () => {
     const { root, sent, store } = mount({
       "account.list": { status: "accounts", accounts: [ACCOUNT] },

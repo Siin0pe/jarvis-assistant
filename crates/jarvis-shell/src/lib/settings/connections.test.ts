@@ -46,6 +46,8 @@ describe("connections", () => {
     const other: ConnectionInfo = { ...AGENDA, connection: { ...AGENDA.connection, id: "c2" } };
     const shown = current([AGENDA, other], { c1: { status: "connecting" }, c2: null });
     expect(shown).toEqual([{ connection: AGENDA.connection, state: { status: "connecting" } }]);
+    // The line's source stays: the full screen drops it offline.
+    expect(current([{ ...AGENDA, home: "agenda.line" }], {})[0]?.home).toBe("agenda.line");
   });
 
   it("names the published connection ids the list does not hold", () => {

@@ -28,6 +28,7 @@
   import type { PluginInfo } from "../protocol/PluginInfo";
   import type { PluginState } from "../protocol/PluginState";
   import type { ToolPolicy } from "../protocol/ToolPolicy";
+  import { isOffline } from "../offline";
   import type { HudState } from "../stores/hud";
   import { type Sentence, texts } from "../texts";
   import type { ToolLevel } from "../texts/plugins";
@@ -394,6 +395,7 @@
     {connections}
     accounts={listedAccounts}
     publishedAccounts={hud.accounts}
+    offline={isOffline(hud)}
     language={hud.settings?.language ?? "fr"}
     count={texts.functions.count(onCount, plugins.length + connections.length + accountRows.length)}
     {stateOf}
