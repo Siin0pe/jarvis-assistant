@@ -17,7 +17,15 @@ const MANIFESTS: [&str; 4] = [
 ];
 
 /// The prefixes of those plugins' tools.
-const PREFIXES: [&str; 7] = ["study", "office", "docx", "pptx", "xlsx", "files", "websearch"];
+const PREFIXES: [&str; 7] = [
+    "study",
+    "office",
+    "docx",
+    "pptx",
+    "xlsx",
+    "files",
+    "websearch",
+];
 
 /// The tool names `text` holds.
 fn named(text: &str) -> BTreeSet<&str> {
