@@ -11,12 +11,13 @@ use super::names::{QUIZ_ANSWER, QUIZ_SCORE, QUIZ_START};
 pub(super) fn quiz_start() -> Tool {
     Tool::new(
         QUIZ_START,
-        "Start an oral quiz of up to ten short questions on the course you read. The plugin \
-        keeps the questions and the score; you ask one question at a time, in one short \
-        sentence, and wait for the user's answer. Each question holds 'question' (one \
-        short sentence), its expected 'answer' (a few words) and an optional 'explanation' \
-        (half a sentence). Never say an answer before the user gives theirs. A quiz under \
-        an id still in progress is not replaced.",
+        "Start an oral quiz of up to ten short questions, on any subject or on a course you \
+        read: you write the questions, and no course is needed. The plugin keeps the \
+        questions and the score; you ask one question at a time, in one short sentence, and \
+        wait for the user's answer. Each question holds 'question' (one short sentence), its \
+        expected 'answer' (a few words) and an optional 'explanation' (half a sentence). \
+        Never say an answer before the user gives theirs. A quiz under an id still in \
+        progress is not replaced.",
         rmcp::object!({
             "type": "object",
             "properties": {
