@@ -37,10 +37,11 @@ const LONG_BYTES: usize = 2_000;
 /// Writes `content` to the file and returns what changed. The previous
 /// version goes to the recycle bin, under its own name: a text replaced can
 /// always be found again. A file that is not small UTF-8 text is left alone:
-/// its change could not be shown, nor undone. A name that says another kind of
-/// file, a PDF or an image, is refused: text under it opens nowhere. So is a long one that would lose
-/// more than half of its text: a model given a part of a file, or a few sentences of it, writes
-/// that part back as the whole (ADR-0236).
+/// its change could not be shown, nor undone. So is a long one that would lose
+/// more than half of its text: a model given a part of a file, or a few
+/// sentences of it, writes that part back as the whole (ADR-0236). A name that
+/// says another kind of file, a PDF or an image, is refused: text under it
+/// opens nowhere.
 ///
 /// # Errors
 ///

@@ -262,7 +262,12 @@ fn a_doc_saved_as_text_is_read_in_its_encoding() {
     let path = dir.path().join("lettre.doc");
     let page = "<p>L'été coûte 5 €</p>";
     let (western, _, _) = encoding_rs::WINDOWS_1252.encode(page);
-    for bytes in [page.as_bytes(), &western] {
+    // UTF-16 as Windows writes it, its byte order mark first.
+    let wide: Vec<u8> = format!("\u{feff}{page}")
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    for bytes in [page.as_bytes(), &western, &wide] {
         fs::write(&path, bytes).expect("written");
         assert_eq!(read_text(&path), format!("{page}\n"));
     }

@@ -231,9 +231,10 @@ impl ExerciseArgs {
 /// `<stem><suffix>.<extension>`, both in `format`.
 ///
 /// Both documents are checked before either file is written. Neither
-/// replaces a file. The correction is written first. When the exercises then fail, that new correction is removed, so the
-/// same call can be tried again. A cancel before the first write writes
-/// nothing; once it is written the call goes on to the exercises.
+/// replaces a file. The correction is written first. When the exercises then
+/// fail, that new correction is removed, so the same call can be tried again.
+/// A cancel before the first write writes nothing; once it is written the call
+/// goes on to the exercises.
 ///
 /// # Errors
 ///

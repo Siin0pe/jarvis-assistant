@@ -6,6 +6,7 @@ use std::io::Cursor;
 use std::path::Path;
 use std::sync::Arc;
 
+use encoding_rs::Encoding;
 use office_oxide::doc::DocDocument;
 use tokio_util::sync::CancellationToken;
 
@@ -48,9 +49,9 @@ pub(super) fn read(
 }
 
 /// `bytes` as text, UTF-8 or what [`decoded`] reads; `None` for a document
-/// of Word, which holds a NUL.
+/// of Word, which holds a NUL and starts with no byte order mark.
 fn plain<'a>(path: &Path, bytes: &'a [u8]) -> Option<Cow<'a, str>> {
-    if bytes.contains(&0) {
+    if bytes.contains(&0) && Encoding::for_bom(bytes).is_none() {
         return None;
     }
     match std::str::from_utf8(bytes) {
