@@ -305,6 +305,10 @@ const PLUGIN_OLD: &[(&str, OldGuard)] = &[
         old(OldAccess::Change, OldAsk::Default, false, false),
     ),
     (
+        "system.dates",
+        old(OldAccess::Read, OldAsk::Never, false, false),
+    ),
+    (
         "system.disks",
         old(OldAccess::Read, OldAsk::Never, false, false),
     ),

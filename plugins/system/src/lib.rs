@@ -1,7 +1,7 @@
 //! `jarvis.system`: a closed list of typed commands on the computer. It
 //! reads the time, the disks, the processor, memory and battery, the open
-//! programs and windows, and the volume; it works out a calculation or a
-//! duration, opens an application among those the system's menu shows or a folder
+//! programs and windows, and the volume; it works out a calculation, a
+//! duration or a date, opens an application among those the system's menu shows or a folder
 //! the gate checked, sets the volume, and places, minimizes or asks to close
 //! an open window. No argument is ever run as a command.
 //!
@@ -11,6 +11,7 @@
 
 mod calculate;
 mod clock;
+mod dates;
 mod duration;
 mod error;
 mod launch;
@@ -23,6 +24,7 @@ mod window_actions;
 
 pub use calculate::calculate;
 pub use clock::time;
+pub use dates::dates;
 pub use duration::{Asked, duration, when};
 pub use error::SystemError;
 pub use launch::{open_app, open_folder};

@@ -19,6 +19,11 @@ jarvis-desktop.workspace = true
 jarvis-spoken.workspace = true
 jarvis-protocol.workspace = true
 jiff.workspace = true
+# A date written in each of Jarvis's languages, from CLDR.
+icu_calendar.workspace = true
+icu_datetime.workspace = true
+icu_locale_core.workspace = true
+jiff-icu.workspace = true
 calculette.workspace = true
 regex.workspace = true
 rmcp = { workspace = true, features = ["server", "transport-io"] }

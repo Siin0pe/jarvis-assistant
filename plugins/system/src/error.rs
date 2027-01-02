@@ -14,6 +14,12 @@ pub enum SystemError {
     /// Not a time of day, nor a time that passes, in hours and minutes.
     #[error("{}", not_a_time(.0))]
     BadTime(String),
+    /// Not a date, nor a time in days or longer to add to one.
+    #[error("{}", not_a_date(.0))]
+    BadDate(String),
+    /// A date and a duration to add: one is asked.
+    #[error("{}", date_or_add())]
+    DateOrAdd,
     /// A start or an end asked, with no time it lasts: the user gave both.
     #[error("{}", no_lasts())]
     NoLasts,
@@ -63,6 +69,15 @@ fn not_calculated(detail: &str) -> String {
 
 fn not_a_time(given: &str) -> String {
     json!({ "reason": "not_a_time", "given": given, "format": "HH:MM" }).to_string()
+}
+
+fn not_a_date(given: &str) -> String {
+    json!({ "reason": "not_a_date", "given": given, "format": "YYYY-MM-DD, or P45D to add" })
+        .to_string()
+}
+
+fn date_or_add() -> String {
+    json!({ "reason": "one_argument_of", "arguments": ["date", "add"] }).to_string()
 }
 
 fn no_lasts() -> String {

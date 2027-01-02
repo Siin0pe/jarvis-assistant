@@ -18,6 +18,8 @@ pub(super) enum SystemTool {
     Duration,
     #[serde(rename = "system.when")]
     When,
+    #[serde(rename = "system.dates")]
+    Dates,
     #[serde(rename = "system.disks")]
     Disks,
     #[serde(rename = "system.machine")]
@@ -41,10 +43,24 @@ pub(super) enum SystemTool {
 }
 
 /// The arguments a call may leave out.
-const OPTIONAL: &[&str] = &["timeZone", "pauseMinutes", "times", "perHour"];
+const OPTIONAL: &[&str] = &[
+    "timeZone",
+    "pauseMinutes",
+    "times",
+    "perHour",
+    "date",
+    "add",
+    "from",
+];
 
 /// A time in ISO 8601, `06:30`.
 const TIME: &str = "^([01][0-9]|2[0-3]):[0-5][0-9]$";
+
+/// A date in ISO 8601, `2027-07-14`.
+const DATE: &str = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$";
+
+/// A duration in days or longer, in ISO 8601.
+const DURATION: &str = "^-?P([0-9]+Y)?([0-9]+M)?([0-9]+W)?([0-9]+D)?$";
 
 /// What the folder argument accepts, as the model reads it.
 const PATH: &str = "An absolute path, taken as written. Never guess the user's folder.";
@@ -115,6 +131,34 @@ fn when_as_read() -> (&'static str, Value) {
                 "type": "string",
                 "pattern": TIME,
                 "description": "Hours and minutes between them.",
+            },
+        }),
+    )
+}
+
+/// What `system.dates` does and what it takes, as the model reads it. A date
+/// and a duration in one field made the model guess a duration for a date the
+/// user named.
+fn dates_as_read() -> (&'static str, Value) {
+    (
+        "Count the days until a date or since it, from today or from another date, and give its \
+        weekday; or give the date and weekday some days, weeks, months or years away.",
+        json!({
+            "date": {
+                "type": "string",
+                "pattern": DATE,
+                "description": "The date the user names, like \"2027-07-14\". Today when left out.",
+            },
+            "add": {
+                "type": "string",
+                "pattern": DURATION,
+                "description": "With no date named: how far it is, like \"P45D\", \"P2W\" or \
+                                \"-P1M\".",
+            },
+            "from": {
+                "type": "string",
+                "pattern": DATE,
+                "description": "The date to count from. Today when left out.",
             },
         }),
     )
@@ -193,6 +237,7 @@ pub(super) fn tools() -> Vec<Tool> {
                 ),
                 SystemTool::Duration => duration_as_read(),
                 SystemTool::When => when_as_read(),
+                SystemTool::Dates => dates_as_read(),
                 SystemTool::Disks => (
                     "Give each disk's free and total space.",
                     json!({}),

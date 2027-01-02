@@ -19,6 +19,7 @@ use tokio_util::sync::CancellationToken;
 use self::specs::{SystemTool, tools};
 use crate::calculate::calculate;
 use crate::clock::time;
+use crate::dates::dates;
 use crate::duration::{Asked, duration, when};
 use crate::error::SystemError;
 use crate::launch::{open_app, open_folder};
@@ -65,6 +66,14 @@ struct WhenArgs {
     asked: Asked,
     known: String,
     lasts: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DatesArgs {
+    date: Option<String>,
+    add: Option<String>,
+    from: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -157,6 +166,14 @@ fn run(
         SystemTool::When => {
             let args = parse_json_object::<WhenArgs>(arguments)?;
             plain(when(args.asked, &args.known, &args.lasts))
+        }
+        SystemTool::Dates => {
+            let args = parse_json_object::<DatesArgs>(arguments)?;
+            plain(dates(
+                args.date.as_deref(),
+                args.add.as_deref(),
+                args.from.as_deref(),
+            ))
         }
         SystemTool::Disks => parse_json_object::<NoArgs>(arguments).map(|_none| plain(disks()))?,
         SystemTool::Machine => {
