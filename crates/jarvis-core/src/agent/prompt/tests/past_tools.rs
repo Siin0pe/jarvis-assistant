@@ -3,7 +3,7 @@
 use jarvis_protocol::{PluginId, RequestedToolCall, ToolCall, ToolCallId, ToolOutcome, ToolResult};
 use serde_json::{Value, json};
 
-use super::super::past_turn::{MAX_ARGUMENTS, RAN};
+use super::super::past_turn::{MAX_ARGUMENTS, RAN, READ};
 use super::{
     Arc, BTreeMap, ChatMessage, HashMap, ReplayedNames, Turn, UserInput, assistant, context,
     past_turn, text_part, user,
@@ -13,7 +13,8 @@ const REQUEST: &str = "Rappelle-moi demain à 9 heures d'appeler le garage";
 const ANSWER: &str = "Le rappel est bien programmé.";
 
 /// A past turn whose one call, to `tool` with `arguments`, ended as `outcome`
-/// and gave a text that holds an id and an address.
+/// and gave a text that holds an id and an address. Only a reminder created
+/// has a receipt, as the gate gives one to a change alone.
 fn after(tool: &str, arguments: Value, outcome: ToolOutcome) -> Vec<ChatMessage> {
     after_calls(&[(tool, arguments, outcome)])
 }
@@ -48,7 +49,7 @@ fn after_calls(calls: &[(&str, Value, ToolOutcome)]) -> Vec<ChatMessage> {
                 content: vec![text_part("- r1: « appeler le garage », paul@example.com")],
                 outcome: *outcome,
                 undo: None,
-                receipt: None,
+                receipt: (calls[index].0 == "reminders.create").then(|| "Rappel créé".to_owned()),
                 recorded: None,
                 names: None,
             })
@@ -101,7 +102,7 @@ fn an_online_accounts_result_keeps_its_ids_and_a_plugins_none() {
     let online = read_again(&format!("{}1", jarvis_protocol::CONNECTION_OWNER_PREFIX));
     assert!(online.contains("1a2b"), "{online}");
     assert!(!online.contains("Facture"), "{online}");
-    assert_eq!(read_again("jarvis.mail"), RAN);
+    assert_eq!(read_again("jarvis.mail"), READ);
 }
 
 #[test]
@@ -236,6 +237,26 @@ fn a_tool_that_ran_is_given_again_without_what_it_answered() {
             assistant(ANSWER),
         ]
     );
+}
+
+#[test]
+fn a_call_that_only_read_says_its_result_is_not_kept() {
+    let answers: Vec<String> = after_calls(&[
+        (
+            "tools.load",
+            json!({ "tools": ["files.read"] }),
+            ToolOutcome::Done,
+        ),
+        ("files.read", json!({}), ToolOutcome::Done),
+        ("reminders.create", json!({}), ToolOutcome::Done),
+    ])
+    .into_iter()
+    .filter_map(|message| match message {
+        ChatMessage::Tool { text, .. } => Some(text),
+        _ => None,
+    })
+    .collect();
+    assert_eq!(answers, [RAN, READ, RAN]);
 }
 
 #[test]
