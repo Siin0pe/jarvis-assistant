@@ -100,7 +100,7 @@
   }
 
   /* A forced-colors mode paints every ground alike: the held choice takes the
-     system's selection colors. */
+     system's selection colours. */
   @media (forced-colors: active) {
     button[aria-pressed="true"] {
       forced-color-adjust: none;

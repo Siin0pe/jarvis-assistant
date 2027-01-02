@@ -250,7 +250,7 @@
   }
 
   /* The orb at the bottom right, 8 px in from the 96 px window's edges
-     (centered in it); the card above it, as on mockup 02. */
+     (centred in it); the card above it, as on mockup 02. */
   .orb-window {
     /* The mockup's widths on a small screen, without the full screen's floors. */
     --width-card: var(--width-card-unit);

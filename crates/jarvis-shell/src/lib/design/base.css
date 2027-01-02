@@ -300,7 +300,7 @@ textarea {
 }
 
 /* A forced-colors mode paints every ground alike and drops shadows: each frame
-   keeps an edge in the text's color. A line frame's border takes that color by
+   keeps an edge in the text's colour. A line frame's border takes that colour by
    itself. */
 @media (forced-colors: active) {
   .frame-glass::before,

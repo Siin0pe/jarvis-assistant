@@ -22,8 +22,24 @@ const NOT_OURS = /^vendor\//;
 
 const COMMENTED = /(\.(rs|ts|js|mjs|svelte|css|toml|yml|yaml|py|sh|ps1|nsh)|^\.githooks\/[^.]+)$/;
 
-// A comment that opens its line, with its marker.
-const COMMENT_LINE = /^\s*(\/\/[/!]?|\/\*+|\*(?=\s|\/|$)|<!--|#(?![![]))/;
+// A comment that opens its line, with its marker. `#` and `;` are comments in
+// some languages only: elsewhere they open a CSS selector or a private field.
+const COMMENT_LINE = /^\s*(\/\/[/!]?|\/\*+|\*(?=\s|\/|$)|<!--)/;
+const HASH_LANGUAGE = /(\.(toml|yml|yaml|py|sh|ps1|nsh)|^\.githooks\/[^.]+)$/;
+const HASH_LINE = /^\s*#(?![![])/;
+const NSIS_LINE = /^\s*[;#]/;
+
+// A comment left open at the end of its line. Only one that opens its line: a
+// marker inside a string would turn the code below into prose.
+const BLOCKS = [
+  { open: /^\s*\/\*/, close: "*/" },
+  { open: /^\s*<!--/, close: "-->" },
+];
+
+function commentMarker(path) {
+  if (path.endsWith(".nsh")) return NSIS_LINE;
+  return HASH_LANGUAGE.test(path) ? HASH_LINE : COMMENT_LINE;
+}
 
 // A `//` comment after code; `https://` has no space before its slashes.
 const TRAILING_COMMENT = /\s\/\/\s.*$/;
@@ -35,8 +51,11 @@ const TITLE = /(?:\b[A-Z][\w.-]*,? )+(?:License|Center)\b/g;
 // names joined by punctuation (`a.color`, `--color`, `color()`).
 const CODE_IN_PROSE = [TITLE, /\bLICENSE\b/g, /`[^`]*`/g, /\]\([^)]*\)/g, /<[^>\s][^>]*>/g, /\{[^}]*\}/g, /\S*(?:\w[_./\\:=(-]\w|--\w|\w\()\S*/g];
 
+// codespell reads "word's" as one word, which no entry of the list matches.
+const POSSESSIVE = /['’]s\b/g;
+
 function blankCode(line) {
-  return CODE_IN_PROSE.reduce((text, pattern) => text.replace(pattern, " "), line);
+  return CODE_IN_PROSE.reduce((text, pattern) => text.replace(pattern, " "), line).replace(POSSESSIVE, "");
 }
 
 /**
@@ -59,15 +78,16 @@ export function prose(path, text) {
   // The identifier of a Fluent message is code.
   if (path.endsWith("en.ftl")) return lines.map((line) => blankCode(line.replace(/^\s*\.?[\w-]+\s*=/, "")));
   if (!COMMENTED.test(path)) return null;
-  let open = false;
+  const marker = commentMarker(path);
+  let closing = null;
   let fenced = false;
   return lines.map((line) => {
-    const starts = COMMENT_LINE.test(line);
+    const starts = closing !== null || marker.test(line);
     let kept = "";
-    if (open || starts) kept = line.replace(COMMENT_LINE, "");
+    if (starts) kept = line.replace(marker, "");
     else kept = TRAILING_COMMENT.exec(line)?.[0] ?? "";
-    if (line.includes("<!--")) open = true;
-    if (line.includes("-->")) open = false;
+    closing ??= BLOCKS.find((block) => block.open.test(line))?.close ?? null;
+    if (closing !== null && line.includes(closing)) closing = null;
     // A doc comment's code block is code.
     if (/^\s*```/.test(kept)) {
       fenced = !fenced;
