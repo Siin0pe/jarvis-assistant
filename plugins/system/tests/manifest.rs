@@ -34,6 +34,7 @@ fn only_the_readings_are_read_only_and_the_folder_is_a_checked_path() {
             ("system.calculate", true, vec![], vec![], ToolAsk::Never),
             ("system.duration", true, vec![], vec![], ToolAsk::Never),
             ("system.when", true, vec![], vec![], ToolAsk::Never),
+            ("system.dates", true, vec![], vec![], ToolAsk::Never),
             ("system.disks", true, vec![], vec![], ToolAsk::Never),
             ("system.machine", true, vec![], vec![], ToolAsk::Never),
             ("system.programs", true, vec![], vec![], ToolAsk::Never),

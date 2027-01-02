@@ -8,7 +8,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use jarvis_protocol::{
     AnswerStream, ChatError, ChatEvent, ChatMessage, ChatModel, ChatRequest, Lang, ModelEndpoint,
-    ModelServer, Sampling, SpeechJudge, SpokenIntent, Thinking, ToolContent,
+    ModelServer, Sampling, SamplingValues, SpeechJudge, SpokenIntent, Thinking, ToolContent,
 };
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Client, StatusCode};
@@ -59,8 +59,11 @@ impl LlamaClient {
         endpoint: &ModelEndpoint,
         request: &ChatRequest,
     ) -> Result<ChatStream, ChatError> {
-        self.post(endpoint, wire::request_body(request).to_string())
-            .await
+        self.post(
+            endpoint,
+            wire::request_body(request, request.sampling).to_string(),
+        )
+        .await
     }
 
     /// Sends `request` whose answer must be one JSON object holding one of
@@ -132,6 +135,10 @@ fn status_error(status: u16, body: String) -> ChatError {
     }
 }
 
+/// The values the author of a profile's model advises, by the profile's name:
+/// `None` for a model the catalogue does not know.
+pub type AdvisedSampling = fn(&str, Thinking) -> Option<SamplingValues>;
+
 /// The local model for the agent loop: llama-server through
 /// [`LlamaClient`], at the address and key its [`ModelServer`] gives while it
 /// is ready. A server silent on a request is reported, so it is restarted.
@@ -139,6 +146,7 @@ fn status_error(status: u16, body: String) -> ChatError {
 pub struct LocalModel {
     client: LlamaClient,
     server: Arc<dyn ModelServer>,
+    advised: AdvisedSampling,
 }
 
 impl fmt::Debug for LocalModel {
@@ -150,9 +158,28 @@ impl fmt::Debug for LocalModel {
 }
 
 impl LocalModel {
-    /// The model served by `server`.
-    pub fn new(client: LlamaClient, server: Arc<dyn ModelServer>) -> Self {
-        Self { client, server }
+    /// The model served by `server`, whose words are drawn as `advised` says.
+    pub fn new(
+        client: LlamaClient,
+        server: Arc<dyn ModelServer>,
+        advised: AdvisedSampling,
+    ) -> Self {
+        Self {
+            client,
+            server,
+            advised,
+        }
+    }
+}
+
+/// How the words of `request` are drawn: as it asks, or as its model's author
+/// advises when it leaves that to the server.
+fn drawn(request: &ChatRequest, advised: AdvisedSampling) -> Sampling {
+    match request.sampling {
+        Sampling::Server => {
+            advised(&request.model, request.thinking).map_or(Sampling::Server, Sampling::Advised)
+        }
+        asked @ (Sampling::Advised(_) | Sampling::MostLikely) => asked,
     }
 }
 
@@ -164,9 +191,10 @@ impl ChatModel for LocalModel {
             .endpoint()
             .await
             .ok_or_else(|| ChatError::Connection("the model server is not ready".to_owned()))?;
+        let body = wire::request_body(request, drawn(request, self.advised));
         let stream = self
             .client
-            .chat(&endpoint, request)
+            .post(&endpoint, body.to_string())
             .await
             .inspect_err(|error| report_silence(&*self.server, &endpoint, error))?;
         Ok(Box::new(WatchedStream::new(
@@ -249,8 +277,35 @@ impl SpeechJudge for LocalModel {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_intent;
-    use jarvis_protocol::SpokenIntent;
+    use jarvis_protocol::{ChatRequest, Sampling, SamplingValues, SpokenIntent, Thinking};
+
+    use super::{drawn, parse_intent};
+
+    #[test]
+    fn only_what_is_left_to_the_server_takes_the_advised_values() {
+        const VALUES: SamplingValues = SamplingValues {
+            temperature: 0.7,
+            top_p: 0.8,
+            top_k: 20,
+            min_p: 0.0,
+            presence_penalty: 1.5,
+        };
+        let asked = |model: &str, sampling| ChatRequest {
+            model: model.to_owned(),
+            messages: Vec::new(),
+            tools: Vec::new(),
+            thinking: Thinking::Off,
+            sampling,
+        };
+        let advised = |model: &str, _: Thinking| (model == "8gb").then_some(VALUES);
+        for (model, sampling, sent) in [
+            ("8gb", Sampling::Server, Sampling::Advised(VALUES)),
+            ("custom", Sampling::Server, Sampling::Server),
+            ("8gb", Sampling::MostLikely, Sampling::MostLikely),
+        ] {
+            assert_eq!(drawn(&asked(model, sampling), advised), sent, "{model}");
+        }
+    }
 
     #[test]
     fn the_intent_answer_reads_each_label_and_refuses_the_rest() {

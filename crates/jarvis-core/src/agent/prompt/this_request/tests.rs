@@ -88,16 +88,16 @@ fn gives_the_local_time_with_daylight_saving() {
     // 2026-12-04 08:30 UTC: winter in Paris, UTC+1.
     assert_eq!(
         local_datetime(jarvis_protocol::Timestamp::new(1_796_373_000_000), PARIS).unwrap(),
-        "2026-12-04 09:30 (UTC+01:00)"
+        "Friday 2026-12-04 09:30 (UTC+01:00)"
     );
     // 2026-07-14 12:00 UTC: summer in Paris, UTC+2.
     assert_eq!(
         local_datetime(jarvis_protocol::Timestamp::new(1_784_030_400_000), PARIS).unwrap(),
-        "2026-07-14 14:00 (UTC+02:00)"
+        "Tuesday 2026-07-14 14:00 (UTC+02:00)"
     );
     assert_eq!(
         local_datetime(jarvis_protocol::Timestamp::new(1_784_030_400_000), "UTC").unwrap(),
-        "2026-07-14 12:00 (UTC+00:00)"
+        "Tuesday 2026-07-14 12:00 (UTC+00:00)"
     );
 }
 
@@ -106,12 +106,12 @@ fn crosses_days_and_leap_days() {
     // 2000-02-29 12:34 UTC, a leap day.
     assert_eq!(
         local_datetime(jarvis_protocol::Timestamp::new(951_827_640_000), PARIS).unwrap(),
-        "2000-02-29 13:34 (UTC+01:00)"
+        "Tuesday 2000-02-29 13:34 (UTC+01:00)"
     );
     // 2024-12-31 23:59 UTC is already the new year in Paris.
     assert_eq!(
         local_datetime(jarvis_protocol::Timestamp::new(1_735_689_540_000), PARIS).unwrap(),
-        "2025-01-01 00:59 (UTC+01:00)"
+        "Wednesday 2025-01-01 00:59 (UTC+01:00)"
     );
 }
 

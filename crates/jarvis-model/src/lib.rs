@@ -34,7 +34,7 @@ mod manager;
 mod process;
 mod server_log;
 
-pub use chat::{ChatStream, LlamaClient, LocalModel};
+pub use chat::{AdvisedSampling, ChatStream, LlamaClient, LocalModel};
 pub use devices::{Device, DeviceId, DeviceListing, DeviceMemory, Placement};
 pub use gpu::SystemGpu;
 pub use launch::{API_KEY_ENV, LaunchSpec, ProfileError};

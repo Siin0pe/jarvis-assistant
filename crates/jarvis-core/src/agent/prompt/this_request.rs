@@ -78,10 +78,10 @@ pub(super) fn message(
     Ok(ChatMessage::Context(text))
 }
 
-/// The date and time in `zone`, with its offset from UTC, for example
-/// `2026-12-04 09:30 (UTC+01:00)`. Computed here, with the time zone
+/// The weekday, date and time in `zone`, with its offset from UTC, for example
+/// `Friday 2026-12-04 09:30 (UTC+01:00)`. Computed here, with the time zone
 /// database `jiff` bundles: the model is not trusted with daylight saving
-/// time.
+/// time, and guessed the weekday when it was left out.
 ///
 /// # Errors
 ///
@@ -95,7 +95,7 @@ fn local_datetime(now: jarvis_protocol::Timestamp, zone: &str) -> Result<String,
     let local = now
         .in_tz(zone)
         .map_err(|err| format!("unknown time zone {zone:?}: {err}"))?;
-    Ok(local.strftime("%Y-%m-%d %H:%M (UTC%:z)").to_string())
+    Ok(local.strftime("%A %Y-%m-%d %H:%M (UTC%:z)").to_string())
 }
 
 #[cfg(test)]

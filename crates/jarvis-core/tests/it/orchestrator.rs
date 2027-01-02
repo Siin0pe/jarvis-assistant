@@ -103,7 +103,10 @@ async fn the_time_and_the_system_come_from_the_application() {
     );
     let system = text_of(&s.model.requests()[0].messages[0]);
     let told = told(&s.model.requests()[0]);
-    assert!(told.contains("2026-12-04 09:30 (UTC+01:00)"), "{told}");
+    assert!(
+        told.contains("Friday 2026-12-04 09:30 (UTC+01:00)"),
+        "{told}"
+    );
     assert!(system.contains("(freebsd)"), "{system}");
 }
 

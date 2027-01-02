@@ -33,6 +33,7 @@ pub(super) fn agent_loop(
     let model = Arc::new(LocalModel::new(
         LlamaClient::new().context("model client")?,
         Arc::clone(server) as Arc<dyn ModelServer>,
+        jarvis_models::catalogue::advised_sampling,
     ));
     let links = Links::default();
     let chat: Arc<dyn ChatModel> = model.clone();

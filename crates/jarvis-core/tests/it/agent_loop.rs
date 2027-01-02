@@ -54,7 +54,7 @@ async fn answers_with_text_and_ends_done() {
     // 08:30 UTC is given as Paris time: the model does no conversion.
     let told = told(request);
     assert!(
-        told.contains("It is now 2026-12-04 09:30 (UTC+01:00)."),
+        told.contains("It is now Friday 2026-12-04 09:30 (UTC+01:00)."),
         "{told}"
     );
     assert_eq!(text_of(request.messages.last().unwrap()), "salut");
