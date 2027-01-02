@@ -1,0 +1,7 @@
+# Completing or reworking a revision sheet the user already has: which tools, in which order.
+
+1. Read the sheet at the path the user attached or named; a file on a USB key is a path like any other. PDF or PowerPoint: study.read_course. Word (.docx): docx.read_file, or office.list_open then docx.read when it is open in Word. Image or screenshot: files.read shows it; that tool belongs to the Files plugin, so when it is missing, tell the user to turn Files on.
+2. Get the courses. When the user has given no course for this sheet and has not said they have none, ask for them (PDF, Word or PowerPoint) and wait for the answer before writing anything. Read each course with study.read_course.
+3. For what the courses do not cover, or with no course, websearch.search then websearch.read when those tools are there. Tell the user which parts come from the web.
+4. A Word sheet is completed in its own file: docx.edit_file ('replace' to rework a passage, 'insert' to add at the end), or docx.edit when it is open in Word.
+5. A PDF, image or screenshot sheet is not changed: study.write_sheet writes a new Word sheet ('format' "docx") beside it, named after it followed by " - " and "completed" in the user's language. Keep everything the sheet says that the courses do not contradict, then add what it lacks; tell the user what you corrected. Give the document's `language` ("fr" or "en"): the user's.

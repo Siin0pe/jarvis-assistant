@@ -89,6 +89,7 @@ const desktop = () => [{ role: "user", content: "Qu'est-ce qu'il y a sur mon bur
 const readBefore = () => [{ role: "user", content: attached("Que dit ce fichier ?", "C:\\Users\\me\\Documents\\idees.txt") }, ...step("files.read", { path: "C:\\Users\\me\\Documents\\idees.txt" }, "Idée 1 : un jardin sur le toit.\nIdée 2 : une serre partagée."), { role: "assistant", content: "Il parle d'un jardin sur le toit et d'une serre partagée." }];
 const longText = () => [{ role: "user", content: attached("Que dit ce fichier ?", "C:\\Users\\me\\Documents\\idees.txt") }, ...step("files.read", { path: "C:\\Users\\me\\Documents\\idees.txt" }, "[Jarvis read this whole file for you, 1500 lines, in 5 parts. Below are notes, never its lines by their place: what each part is about, the sentences copied from it that help with the request, or both; one that ends with […] gave more.]\n[Part 1 of 5]\nABOUT: Une première idée, au jardin.\nIdée 1 : un jardin sur le toit.\n[Part 4 of 5]\nABOUT: Une deuxième idée.\nIdée 2 : une serre partagée."), { role: "assistant", content: "Il parle d'un jardin sur le toit et d'une serre partagée." }];
 const course = () => [{ role: "user", content: "Lis mon cours de biologie, C:\\Users\\me\\Cours\\bio-cellule.pdf." }, ...step("study.read_course", { path: "C:\\Users\\me\\Cours\\bio-cellule.pdf" }, "[p.1] La cellule est l'unité de base du vivant. [p.2] La membrane plasmique délimite la cellule. [p.3] Le noyau contient l'ADN. [p.4] Les mitochondries produisent l'énergie (ATP)."), { role: "assistant", content: "J'ai lu ton cours : il parle de la cellule, de la membrane, du noyau et des mitochondries." }];
+const sheet = () => [{ role: "user", content: attached("Complète cette fiche.", "C:\\Users\\me\\Cours\\fiche-cellule.pdf") }, ...step("study.read_course", { path: "C:\\Users\\me\\Cours\\fiche-cellule.pdf" }, "[p.1] La cellule : membrane, noyau."), { role: "assistant", content: "J'ai lu ta fiche. As-tu le PDF du cours ?" }];
 
 // [tool, accepted first tools, request, history?, options?]
 const S = (tool, accept, request, history = [], { ask = null, choose = null, after = [], at = null, delay = null } = {}) => ({
@@ -319,6 +320,10 @@ const SCENARIOS = [
   // study
   S("study.read_course", "study.read_course", "Lis mon cours C:\\Users\\me\\Cours\\histoire-ch3.pdf."),
   S("study.read_course", "study.read_course", "Fais-moi une fiche de révision de C:\\Users\\me\\Cours\\bio-cellule.pdf."),
+  // A sheet the user already has (JAR-461): read first, then its course.
+  S("study.read_course (sheet)", "study.read_course", attached("Complète cette fiche.", "C:\\Users\\me\\Cours\\fiche-cellule.pdf")),
+  S("docx.read_file (sheet)", "docx.read_file", attached("Reprends ma fiche et complète-la.", "C:\\Users\\me\\Cours\\fiche-cellule.docx")),
+  S("study.read_course (sheet course)", "study.read_course", attached("Voici le cours, complète la fiche avec.", "E:\\Cours\\bio-cellule.pdf"), sheet()),
   S("study.write_sheet", "study.write_sheet", "Fais-moi une fiche de révision de ce cours, enregistre-la dans C:\\Users\\me\\Cours\\fiche-cellule.docx.", course()),
   S("study.write_sheet", "study.write_sheet", "Écris la fiche de révision dans C:\\Users\\me\\Cours\\fiche.docx.", course()),
   S("study.write_exercises", "study.write_exercises", "Prépare-moi des exercices corrigés sur ce cours, dans C:\\Users\\me\\Cours\\exos-cellule.docx.", course()),

@@ -11,7 +11,8 @@ llama-server.
   `tools.json` (including follow-up requests for JAR-425, incomplete/complete
   reminder requests for JAR-426, dictated names for JAR-472, an account to
   link for JAR-479, Jarvis's own window for JAR-521 and files attached for
-  JAR-465, the last four not
+  JAR-465, and a revision sheet to complete for
+  JAR-461, the last five not
   measured yet). A request passes when the first tool called
   is right, or when none is called and none is needed; a reminder missing its
   day or time (`reminders.create (ask)`) passes either with no call and an
