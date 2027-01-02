@@ -1,6 +1,7 @@
 use super::budget::estimated_tokens;
 use jarvis_protocol::{
-    ModelProfile, ModelProfileId, ProfileOrigin, SessionId, Turn, TurnId, TurnStatus, UserInput,
+    ModelProfile, ModelProfileId, ProfileOrigin, SessionId, Turn, TurnId, TurnStatus, UserFolders,
+    UserInput,
 };
 
 use super::messages::{assistant, text_part};
@@ -59,9 +60,31 @@ pub(super) fn context() -> TurnContext {
         now_ms: jarvis_protocol::Timestamp::new(1_796_373_000_000),
         time_zone: PARIS.to_owned(),
         os: "freebsd".to_owned(),
+        folders: Arc::default(),
         thinking: false,
         action: None,
     }
+}
+
+#[test]
+fn the_users_folders_are_told_as_the_system_gives_them() {
+    let mut context = context();
+    context.folders = Arc::new(UserFolders {
+        home: Some(r"C:\Users\me".to_owned()),
+        desktop: Some(r"D:\OneDrive\Bureau".to_owned()),
+        documents: None,
+        downloads: None,
+    });
+    let prompt = system_prompt(&context, &[], &[], &[], &[]);
+    assert!(
+        prompt.contains(
+            "\nPersonal (home) folder of the user: C:\\Users\\me\n\
+             Desktop folder of the user: D:\\OneDrive\\Bureau\n"
+        ),
+        "{prompt}"
+    );
+    // One the system does not know is never made up.
+    assert!(!prompt.contains("Documents folder"), "{prompt}");
 }
 
 /// The longest system prompt the core writes: the longest time zone name
@@ -81,6 +104,14 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
         .max_by_key(|os| os.len())
         .unwrap()
         .to_owned();
+    // 260 characters, the longest path Windows takes by default.
+    let longest = || Some(r"C:\Users\".to_owned() + &"dossier-long\\".repeat(20));
+    context.folders = Arc::new(UserFolders {
+        home: longest(),
+        desktop: longest(),
+        documents: longest(),
+        downloads: longest(),
+    });
     context.extra_context = vec!["Le presse-papiers contient une adresse.".to_owned()];
     let skills = [SkillEntry {
         name: "mails".to_owned(),

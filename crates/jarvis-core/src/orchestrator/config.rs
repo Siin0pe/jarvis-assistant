@@ -1,6 +1,8 @@
 //! [`OrchestratorConfig`]: the settings the orchestrator starts with.
 
-use jarvis_protocol::CoreSettings;
+use std::sync::Arc;
+
+use jarvis_protocol::{CoreSettings, UserFolders};
 
 /// The orchestrator's settings, from `config.toml` and the system. The
 /// model profile comes from [`Profiles`](crate::Profiles).
@@ -18,4 +20,6 @@ pub struct OrchestratorConfig {
     /// The system Jarvis runs on (`windows`, `linux`, `macos`), given by
     /// the application: the model suggests paths and commands for it.
     pub os: String,
+    /// Where the user's folders are, given by the application.
+    pub folders: Arc<UserFolders>,
 }

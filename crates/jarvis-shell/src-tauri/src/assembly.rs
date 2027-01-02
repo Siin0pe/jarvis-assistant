@@ -283,6 +283,7 @@ impl Jarvis {
                 settings: settings.clone(),
                 time_zone,
                 os: std::env::consts::OS.to_owned(),
+                folders: Arc::new(folders::user_folders()),
             },
         ));
         orchestrator.answer_settings_tools(&links.settings);

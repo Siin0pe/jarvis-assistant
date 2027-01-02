@@ -40,6 +40,7 @@ fn context() -> TurnContext {
         now_ms: jarvis_protocol::Timestamp::new(1_796_302_800_000),
         time_zone: "Europe/Paris".into(),
         os: "windows".into(),
+        folders: std::sync::Arc::default(),
         thinking: false,
         action: None,
     }

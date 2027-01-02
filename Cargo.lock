@@ -3910,6 +3910,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "auto-launch",
+ "dirs 7.0.0",
  "jarvis-bench",
  "jarvis-core",
  "jarvis-desktop",

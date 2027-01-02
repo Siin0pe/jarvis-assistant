@@ -165,6 +165,7 @@ impl Shared {
             now_ms: now,
             time_zone: self.config.time_zone.clone(),
             os: self.config.os.clone(),
+            folders: Arc::clone(&self.config.folders),
             thinking: self.config.settings.thinking,
             action: None,
         }
@@ -456,6 +457,7 @@ mod tests {
                 settings: CoreSettings::default(),
                 time_zone: "Europe/Paris".to_owned(),
                 os: "freebsd".to_owned(),
+                folders: Arc::default(),
             },
             &profile("standard"),
             Arc::new(TestClock(AtomicU64::new(1_000))),

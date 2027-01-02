@@ -180,7 +180,7 @@ pub use traits::{
     ModelEndpoint, ModelError, ModelServer, PermissionStore, PluginEngineSpec, PluginNoticeMessage,
     PluginStore, ProfileStore, RecordedSettings, RequestedAction, SecretValues, SessionStore,
     SettingsStore, SkillDoc, SpeechJudge, SpokenIntent, StoreError, TokenUsage, TurnContext,
-    VoiceError, VoiceLink,
+    UserFolders, VoiceError, VoiceLink,
 };
 pub use turn::{LatencyStats, Session, TURN_SPAN, Turn, TurnError, TurnStatus, UserInput};
 pub use units::{Bytes, Gib, Mib, Millis, Timestamp};

@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use jarvis_protocol::{ChatMessage, Lang, MemoryItem, ToolCallId, TurnContext};
+use jarvis_protocol::{ChatMessage, Lang, MemoryItem, ToolCallId, TurnContext, UserFolders};
 
 use super::earlier_ids::ReplayedNames;
 use super::skills::{LOAD_SKILL, SkillEntry};
@@ -72,6 +72,21 @@ const NO_TOOL_NAME: &str = "Never write a tool's name or a call in your answer: 
 const NO_SPOKEN_PASSWORD: &str =
     "Never ask the user to say a password: it is typed on screen, in Fonctions.";
 
+/// Where the user's folders are, one a line. Facts read from the system: no
+/// name the user says is turned into a path here (ADR-0240). « Home » alone was
+/// read as the documents, for « mon dossier personnel ».
+fn folders(known: &UserFolders) -> String {
+    [
+        ("Personal (home)", &known.home),
+        ("Desktop", &known.desktop),
+        ("Documents", &known.documents),
+        ("Downloads", &known.downloads),
+    ]
+    .into_iter()
+    .filter_map(|(name, path)| Some(format!("{name} folder of the user: {}\n", path.as_ref()?)))
+    .collect()
+}
+
 /// The system prompt. Kept short (at most 2,500 tokens, `docs/rules/numbers.md`): skills
 /// are listed by name with one line each, and read on demand; the plugins
 /// that are off (`off`) with one line each. The same from one request to the
@@ -109,6 +124,7 @@ pub(crate) fn system_prompt(
         zone = context.time_zone,
         os = context.os,
     );
+    prompt.push_str(&folders(&context.folders));
     // Appended piece by piece: no `format!` per line, no `fmt::Result` to
     // ignore.
     if !skills.is_empty() {

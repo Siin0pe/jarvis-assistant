@@ -39,6 +39,8 @@ async-trait.workspace = true
 soft-canonicalize = { workspace = true, features = ["dunce"] }
 # The system's IANA time zone, for the system prompt.
 jiff.workspace = true
+# Where the system keeps the user's folders, told to the model.
+dirs.workspace = true
 # The icon in the notification area and its menu (JAR-186).
 tauri = { workspace = true, features = ["tray-icon"] }
 # The global shortcuts (JAR-108), registered from Rust only: no

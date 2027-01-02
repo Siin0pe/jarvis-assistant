@@ -361,6 +361,7 @@ mod tests {
                 settings: CoreSettings::default(),
                 time_zone: "Europe/Paris".to_owned(),
                 os: "freebsd".to_owned(),
+                folders: Arc::default(),
             },
         ))
     }
