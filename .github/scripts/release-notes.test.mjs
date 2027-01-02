@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import { workspaceVersion } from "./check-release-version.mjs";
 import { notesForVersion, parseNotes, stepOutput } from "./release-notes.mjs";
 
 const FILE = `# Release notes
@@ -57,4 +58,10 @@ test("the step output carries the notes between two delimiters", () => {
 
 test("the repository's notes file parses", () => {
   parseNotes(readFileSync(new URL("../../RELEASE_NOTES.md", import.meta.url), "utf8"));
+});
+
+test("the newest section of the repository's notes is the app version", () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+  const [newest] = parseNotes(read("../../RELEASE_NOTES.md")).keys();
+  assert.equal(newest, workspaceVersion(read("../../Cargo.toml")));
 });
