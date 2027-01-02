@@ -10,14 +10,11 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Embedding, GraphicsChoice, LaunchSettings, ModelEndpoint, ModelError, ModelProfile,
-    ModelProfileId, ModelServer, ProfileOrigin, TextEmbedder,
+    Embedding, GraphicsChoice, LaunchSettings, ModelError, ModelProfile, ModelProfileId,
+    ModelServer, ProfileOrigin, TextEmbedder,
 };
-use reqwest::Client;
-use reqwest::header::CONTENT_TYPE;
-use serde::Deserialize;
-use serde_json::json;
 
+use crate::chat::LlamaClient;
 use crate::launch::ServerRole;
 use crate::manager::{LlamaServerConfig, LlamaServerManager};
 use crate::process::Launcher;
@@ -39,7 +36,7 @@ const ANSWER_LIMIT: Duration = Duration::from_secs(2);
 #[derive(Debug)]
 pub struct LocalEmbedder {
     server: Arc<LlamaServerManager>,
-    client: Client,
+    client: LlamaClient,
     model_id: String,
     file: String,
     path: PathBuf,
@@ -66,12 +63,7 @@ impl LocalEmbedder {
             graphics: GraphicsChoice::Processor,
             ..LaunchSettings::default()
         });
-        // 127.0.0.1 only: never through a system proxy.
-        let client = Client::builder()
-            .no_proxy()
-            .timeout(ANSWER_LIMIT)
-            .build()
-            .map_err(|err| ModelError::Start(format!("cannot build the http client: {err}")))?;
+        let client = LlamaClient::new().map_err(|err| ModelError::Start(err.to_string()))?;
         Ok(Self {
             server: Arc::new(server),
             client,
@@ -111,30 +103,6 @@ impl LocalEmbedder {
     pub async fn close(&self) -> Result<(), ModelError> {
         self.server.close().await
     }
-
-    async fn ask(
-        &self,
-        endpoint: &ModelEndpoint,
-        texts: &[String],
-    ) -> Result<Option<Vec<Embedding>>, reqwest::Error> {
-        let mut request = self
-            .client
-            .post(format!("{}/v1/embeddings", endpoint.base_url))
-            .header(CONTENT_TYPE, "application/json")
-            .body(json!({ "input": texts }).to_string());
-        if let Some(key) = &endpoint.api_key {
-            request = request.bearer_auth(key);
-        }
-        let body = request.send().await?.error_for_status()?.bytes().await?;
-        let Ok(Answer { mut data }) = serde_json::from_slice(&body) else {
-            return Ok(None);
-        };
-        data.sort_by_key(|item| item.index);
-        Ok(data
-            .into_iter()
-            .map(|item| Embedding::new(item.embedding))
-            .collect())
-    }
 }
 
 #[async_trait]
@@ -144,35 +112,26 @@ impl TextEmbedder for LocalEmbedder {
             self.start();
             return None;
         };
-        match self.ask(&endpoint, texts).await {
-            Ok(Some(meanings)) if meanings.len() == texts.len() => Some(meanings),
-            Ok(_) => {
+        let asked = self.client.embeddings(&endpoint, texts);
+        match tokio::time::timeout(ANSWER_LIMIT, asked).await {
+            Ok(Ok(Some(meanings))) => Some(meanings),
+            Ok(Ok(None)) => {
                 tracing::warn!("the tools' search gave an unreadable answer");
                 None
             }
-            Err(error) => {
+            Ok(Err(error)) => {
                 // The address holds no text of the user, and the key is a header.
                 tracing::warn!(%error, "the tools' search did not answer");
-                if error.is_timeout() {
-                    // Its health check may go on answering while it is stuck.
-                    self.server.restart_silent(&endpoint);
-                }
+                None
+            }
+            Err(_elapsed) => {
+                tracing::warn!("the tools' search is stuck");
+                // Its health check may go on answering meanwhile.
+                self.server.restart_silent(&endpoint);
                 None
             }
         }
     }
-}
-
-/// The answer of `/v1/embeddings`. Other fields are llama-server's own.
-#[derive(Deserialize)]
-struct Answer {
-    data: Vec<Item>,
-}
-
-#[derive(Deserialize)]
-struct Item {
-    index: usize,
-    embedding: Vec<f32>,
 }
 
 /// A port nothing listens on now. Another program may take it before
