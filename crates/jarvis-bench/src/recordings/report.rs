@@ -231,6 +231,7 @@ fn delays(delays: &[f64]) -> String {
     if delays.is_empty() {
         return "–".to_owned();
     }
+    // A copy: sorted without reordering the delays lent.
     let mut sorted = delays.to_vec();
     sorted.sort_by(f64::total_cmp);
     let at = |quantile: f64| {

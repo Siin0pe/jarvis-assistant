@@ -51,6 +51,7 @@ pub fn evaluate(recording: &Recording, replay: &Replay) -> RecordingResult {
         .collect::<Vec<_>>()
         .join(" ");
     RecordingResult {
+        // A copy: the report owns the name, the recording is lent.
         name: recording.name.clone(),
         audio_seconds: replay.audio_seconds,
         busy_seconds: replay.busy_seconds,

@@ -39,6 +39,7 @@ impl DelayStats {
         reason = "delay counts stay far below 2^52"
     )]
     pub fn of(samples: &[f64]) -> Option<Self> {
+        // A copy: sorted without reordering the samples lent.
         let mut sorted = samples.to_vec();
         sorted.sort_by(f64::total_cmp);
         let max = *sorted.last()?;

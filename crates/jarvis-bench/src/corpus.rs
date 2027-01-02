@@ -204,6 +204,7 @@ pub fn load(dir: &Path) -> Result<Vec<Recording>, CorpusError> {
     for recording in &mut recordings {
         recording.samples =
             wav::read(&dir.join(&recording.name)).map_err(|source| CorpusError::Wav {
+                // A copy: the result outlives the corpus read.
                 name: recording.name.clone(),
                 source,
             })?;

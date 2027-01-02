@@ -238,6 +238,7 @@ fn jarvis_voice_of(dir: &Path) -> anyhow::Result<Vec<f32>> {
 
 fn measure(scene: &Scene, out: &[f32], audio: String, compute: Duration) -> SceneResult {
     let alone = sample_at(CONVERGED)..scene.voice_span.start;
+    // A copy: a range is two bounds, used several times.
     let voice = scene.voice_span.clone();
     SceneResult {
         audio,
