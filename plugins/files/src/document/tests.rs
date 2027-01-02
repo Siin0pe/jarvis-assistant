@@ -153,6 +153,27 @@ fn an_open_document_text_gives_its_paragraphs_without_comments_or_deletions() {
     assert_eq!(read_text(&path), "Titre\nUn  deux\ttrois en note\nPoint\n");
 }
 
+#[test]
+fn an_open_document_table_gives_one_line_per_row() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let content = concat!(
+        r#"<office:document-content xmlns:office="o" xmlns:text="t" xmlns:table="b"><office:body>"#,
+        r#"<office:text><table:table><table:table-column/><table:table-header-rows><table:table-row>"#,
+        r#"<table:table-cell><text:p>Mot</text:p></table:table-cell>"#,
+        r#"<table:table-cell><text:p>Sens</text:p></table:table-cell>"#,
+        r#"</table:table-row></table:table-header-rows><table:table-row>"#,
+        r#"<table:table-cell><text:p>chat</text:p></table:table-cell><table:covered-table-cell/>"#,
+        r#"<table:table-cell><text:p>un<text:line-break/>animal</text:p><text:p>félin</text:p>"#,
+        r#"</table:table-cell></table:table-row></table:table><text:p>Fin</text:p>"#,
+        r#"</office:text></office:body></office:document-content>"#,
+    );
+    let path = package(dir.path(), "mots.odt", &[("content.xml", content)]);
+    assert_eq!(
+        read_text(&path),
+        "Mot\tSens\nchat\t\tun animal félin\nFin\n"
+    );
+}
+
 /// A book of two chapters, listed in its manifest against its reading order.
 /// A hidden element closes itself in each head and body, and the table of
 /// contents nests deep enough to overflow a reader that parses it. The first
