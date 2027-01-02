@@ -106,7 +106,7 @@ async fn a_server_that_takes_the_request_and_says_nothing_ends_in_an_error() {
     });
     read_rx.await.expect("the fake server read the request");
     tokio::time::pause();
-    tokio::time::advance(Duration::from_mins(10) + Duration::from_millis(1)).await;
+    tokio::time::advance(Duration::from_mins(2) + Duration::from_millis(1)).await;
     for _ in 0..100 {
         if asked.is_finished() {
             break;
@@ -117,6 +117,6 @@ async fn a_server_that_takes_the_request_and_says_nothing_ends_in_an_error() {
     let error = asked.await.unwrap().unwrap_err();
     assert_eq!(
         error,
-        ChatError::Connection("the model server gave nothing for 600 s".into())
+        ChatError::Connection("the model server gave nothing for 120 s".into())
     );
 }

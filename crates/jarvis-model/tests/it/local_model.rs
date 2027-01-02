@@ -60,7 +60,7 @@ async fn the_local_model_passes_the_server_status_through() {
 
 /// The error of a server silent for the whole limit.
 fn silent() -> ChatError {
-    ChatError::Connection("the model server gave nothing for 600 s".into())
+    ChatError::Connection("the model server gave nothing for 120 s".into())
 }
 
 /// A ready server whose manager the model shares with the test.
