@@ -76,8 +76,7 @@ pub(crate) async fn list_tools(
     cancel: &CancellationToken,
 ) -> Result<Vec<Tool>, String> {
     let stop = CancellationToken::new();
-    // A copy: `rmcp` takes an owned address.
-    let config = StreamableHttpClientTransportConfig::with_uri(endpoint.to_owned());
+    let config = StreamableHttpClientTransportConfig::with_uri(endpoint);
     let transport = StreamableHttpClientTransport::with_client(http.client().clone(), config);
     let running = tokio::select! {
         biased;
@@ -123,8 +122,8 @@ pub(crate) async fn call(
     };
     let stop = CancellationToken::new();
     // Copies, here and below: `rmcp` takes owned values.
-    let config = StreamableHttpClientTransportConfig::with_uri(endpoint.to_owned())
-        .auth_header(token.to_owned());
+    let config =
+        StreamableHttpClientTransportConfig::with_uri(endpoint).auth_header(token.to_owned());
     let transport = StreamableHttpClientTransport::with_client(http.client().clone(), config);
     let running = tokio::select! {
         biased;

@@ -44,11 +44,11 @@ pub(super) fn kept(written: &str, part: &str, whole: bool, most: usize) -> Optio
     let copied = lines.join("\n");
     let end = if whole { 0 } else { CUT.len() };
     match about {
-        Some(about) if copied.is_empty() => cut(&about, whole, most),
+        Some(about) if copied.is_empty() => cut(about, whole, most),
         Some(about) if about.len() + 1 + copied.len() + end <= most => {
-            cut(&[&about, "\n", &copied].concat(), whole, most)
+            cut([&about, "\n", &copied].concat(), whole, most)
         }
-        _ => cut(&copied, whole, most.max(COPIED_MIN_BYTES)),
+        _ => cut(copied, whole, most.max(COPIED_MIN_BYTES)),
     }
 }
 
@@ -72,17 +72,16 @@ fn without_label(written: &str) -> (bool, &str) {
 }
 
 /// `text` in `most` bytes, cut at a line when it can be.
-fn cut(text: &str, whole: bool, most: usize) -> Option<String> {
+fn cut(text: String, whole: bool, most: usize) -> Option<String> {
     if whole && text.len() <= most {
-        // A copy: a slice of the notes, kept after them.
-        return (!text.is_empty()).then(|| text.to_owned());
+        return (!text.is_empty()).then_some(text);
     }
     let room = most.saturating_sub(CUT.len());
     let mut kept = &text[..text.floor_char_boundary(room)];
     if kept.len() < text.len() {
         kept = kept
             .rfind('\n')
-            .map_or_else(|| before_address(text, kept.len()), |end| &kept[..end]);
+            .map_or_else(|| before_address(&text, kept.len()), |end| &kept[..end]);
     }
     let kept = kept.trim_end();
     (!kept.is_empty()).then(|| [kept, CUT].concat())

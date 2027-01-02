@@ -81,9 +81,8 @@ impl OfflineListening {
     }
 
     /// `turn` starts to run, silent: the core's `VoiceLink::turn_started`.
-    pub fn turn_started(&mut self, turn: &TurnId) {
-        // A copy: the caller lends the turn.
-        self.hearing.turn_started(turn.clone());
+    pub fn turn_started(&mut self, turn: TurnId) {
+        self.hearing.turn_started(turn);
     }
 
     /// Reads one block of 16 kHz samples, as the thread reads one frame

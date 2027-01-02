@@ -170,7 +170,7 @@ fn run_model(
                 .collect();
             // The series too: a stop heard in it is a wrong one. A turn
             // runs, silent, so a stop may be told ahead of its transcript.
-            listening.turn_started(&TurnId::new("thinking"));
+            listening.turn_started(TurnId::new("thinking"));
             let requests = player.play(&mut listening, &samples, |_| Listen::Requests);
             let stop = stop_heard(&requests);
             let replayed = (clip.section != Section::Series).then_some(requests);
