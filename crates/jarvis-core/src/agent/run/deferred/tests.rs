@@ -278,6 +278,22 @@ fn a_tool_given_and_used_keeps_its_place() {
 }
 
 #[test]
+fn a_tool_called_beside_one_to_load_runs_whatever_their_order() {
+    let (_, deferred) = given();
+    let call = |tool: &str| {
+        let call = ToolCall {
+            tool: tool.to_owned(),
+            ..load_call(&[])
+        };
+        (tool.to_owned(), call)
+    };
+    let (run, _, loading) = deferred.hold(vec![call("linear_9"), call("linear_4")]);
+    assert_eq!(loading, ["linear_9"]);
+    assert_eq!(run.len(), 1);
+    assert_eq!(run[0].0, "linear_4");
+}
+
+#[test]
 fn no_tool_leaves_for_one_that_would_not_fit_anyway() {
     let (mut owners, mut specs) = offered(81, 500);
     owners.insert("linear_big".to_owned(), PluginId::new("mcp:linear"));

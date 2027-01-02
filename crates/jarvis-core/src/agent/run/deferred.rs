@@ -218,6 +218,11 @@ impl Deferred {
         if self.specs.is_empty() {
             return (calls, Vec::new(), Vec::new());
         }
+        // Used from now on, before another call of the answer takes their place.
+        self.loads
+            .lock()
+            .given
+            .retain(|given| calls.iter().all(|(_, call)| call.tool != *given));
         let mut held = Vec::new();
         let mut loading = Vec::new();
         let mut run = Vec::with_capacity(calls.len());
@@ -225,7 +230,6 @@ impl Deferred {
             let waiting = self.specs.iter().any(|spec| spec.name == call.tool)
                 && !self.loads.lock().sent.contains(&call.tool);
             if !waiting {
-                self.loads.lock().given.retain(|given| *given != call.tool);
                 run.push((model_id, call));
                 continue;
             }
