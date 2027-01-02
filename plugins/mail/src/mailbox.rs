@@ -28,7 +28,7 @@ pub(crate) struct Attachment {
     /// Its decoded size in bytes from the bytes read.
     pub(crate) bytes: usize,
     /// Whether this attachment was cut short (a mail cut at [`MAIL_BYTES`] or
-    /// an encoding broken at the end), so its real size is at least `bytes`.
+    /// a boundary that never came), so its real size is at least `bytes`.
     pub(crate) cut: bool,
 }
 
