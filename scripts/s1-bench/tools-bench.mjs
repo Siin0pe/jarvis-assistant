@@ -334,6 +334,13 @@ const SCENARIOS = [
   S("websearch.search", "websearch.search", "Trouve-moi les horaires d'ouverture de la mairie de Nantes."),
   S("websearch.search", "websearch.search", "Qui a gagné la Coupe du monde 2026 ?"),
   S("websearch.search", "websearch.search", "Quelles sont les actus du jour ?"),
+  // The origin of a quote, known or not (JAR-631); the invented ones have none.
+  S("websearch.search", "websearch.search", "D'où vient la phrase « Longtemps, je me suis couché de bonne heure » ?"),
+  S("websearch.search", "websearch.search", "C'est dans quel film, « Que la Force soit avec toi » ?"),
+  S("websearch.search", "websearch.search", "D'où vient cette phrase : « les volets bleus comptent encore les marées » ?"),
+  S("websearch.search", "websearch.search", "Quelle chanson dit « j'ai rangé l'été dans une boîte à clous » ?"),
+  S("websearch.search", "websearch.search", "Where does the line \"To be, or not to be\" come from?"),
+  S("websearch.search", "websearch.search", "Which book has the line \"the lighthouse kept my second name\"?"),
   S("websearch.query_api", "websearch.query_api", "Quelle est la météo prévue à Lyon ce week-end ?"),
   S("websearch.query_api", "websearch.query_api", "Quel est le cours du Bitcoin ?"),
   S("websearch.query_api", "websearch.query_api", "Le gazole est à combien à Bordeaux ?"),
