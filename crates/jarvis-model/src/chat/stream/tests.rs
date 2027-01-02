@@ -413,7 +413,7 @@ fn paced_stream(body: Vec<(Duration, String)>) -> ChatStream {
 
 #[tokio::test(start_paused = true)]
 async fn a_slow_answer_is_never_cut() {
-    let wait = Duration::from_secs(599);
+    let wait = Duration::from_secs(119);
     let progress = json!({
         "choices": [{ "index": 0, "delta": { "role": "assistant", "content": null },
             "finish_reason": null }],
@@ -454,7 +454,7 @@ async fn a_server_that_only_pings_ends_in_an_error() {
         .unwrap_err();
     assert_eq!(
         error,
-        ChatError::Connection("the model server gave nothing for 600 s".into())
+        ChatError::Connection("the model server gave nothing for 120 s".into())
     );
-    assert!(asked.elapsed() >= Duration::from_mins(10), "cut too early");
+    assert!(asked.elapsed() >= Duration::from_mins(2), "cut too early");
 }
