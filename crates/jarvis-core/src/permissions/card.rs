@@ -60,6 +60,7 @@ impl OpenCards {
         cancel: &CancellationToken,
     ) -> Option<UserDecision> {
         let (send, receive) = oneshot::channel();
+        // Copies, here and below: the card, the events and the map each own theirs.
         let mut request = PermissionRequest::new(plan.clone());
         request.links = links;
         request.spoken_yes &= !adds_connection(plan);

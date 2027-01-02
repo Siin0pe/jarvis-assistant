@@ -79,6 +79,7 @@ impl MemoryCursor {
     pub fn after(item: &MemoryItem) -> Self {
         Self {
             created_at_ms: item.created_at_ms,
+            // A copy: the cursor outlives the page.
             id: item.id.clone(),
         }
     }

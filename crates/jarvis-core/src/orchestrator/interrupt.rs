@@ -35,6 +35,7 @@ impl Orchestrator {
             Ok(())
         } else {
             Err(CommandError::UnknownTurn {
+                // A copy: the caller lends the id.
                 turn_id: turn_id.clone(),
             })
         }

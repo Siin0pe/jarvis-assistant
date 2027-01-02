@@ -85,6 +85,7 @@ impl HudPresence {
         // threads and the shell from the main one, and an older value sent
         // after a newer one would stay.
         let mut windows = self.windows.lock();
+        // A copy: the map's key outlives the call.
         change(windows.entry(label.to_owned()).or_default());
         let any = windows.values().any(|seen| seen.page && seen.on_screen);
         let changed = self.visible.send_if_modified(|current| {

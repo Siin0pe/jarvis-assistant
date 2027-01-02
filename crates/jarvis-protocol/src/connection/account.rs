@@ -35,6 +35,7 @@ impl AccountAddress {
             && !address
                 .chars()
                 .any(|c| c.is_whitespace() || c.is_control() || "<>()[],;:\\\"".contains(c));
+        // A copy: the callers lend what they read.
         whole.then(|| Self(address.to_owned()))
     }
 

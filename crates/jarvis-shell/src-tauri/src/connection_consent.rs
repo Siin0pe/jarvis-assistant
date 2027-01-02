@@ -46,6 +46,7 @@ impl NativeConsent {
             .format(lang, id, &MessageArgs::new())
             .unwrap_or_else(|err| {
                 tracing::warn!(error = %err, id, "cannot format a shell text");
+                // A copy, only when the catalogues fail: the id is a constant.
                 id.to_owned()
             })
     }

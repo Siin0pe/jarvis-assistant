@@ -405,6 +405,7 @@ impl ModelsFolderService {
             return;
         }
         state.moving = ModelsFolderMove::Moving {
+            // A copy: the move keeps its destination for the next progress.
             destination: destination.to_owned(),
             done_bytes: progress.done_bytes,
             total_bytes: progress.total_bytes,
@@ -419,6 +420,7 @@ impl ModelsFolderService {
                 Event::ModelsFolderState {
                     state: ModelsFolderState {
                         folder: info.clone(),
+                        // Copies: the event owns them, the state keeps them.
                         moving: state.moving.clone(),
                     },
                 },
@@ -440,6 +442,7 @@ impl ModelsFolderService {
         }
         state.active = None;
         state.moving = ModelsFolderMove::Restarting {
+            // A copy: the caller lends the path it moved to.
             destination: destination.to_owned(),
         };
         self.publish(&state);

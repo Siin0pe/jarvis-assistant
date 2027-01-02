@@ -20,6 +20,7 @@ pub(crate) fn read(folder: &str, uid: u32, seen: bool, raw: &[u8], with_text: bo
     };
     let Some(message) = parsed else {
         return Mail {
+            // Copies, here and below: each message owns its folder.
             folder: folder.to_owned(),
             uid,
             seen,
@@ -171,6 +172,7 @@ fn people(address: &Address<'_>) -> String {
         .map(|person| match (person.name(), person.address()) {
             (Some(name), Some(address)) => format!("{name} <{address}>"),
             (Some(name), None) => name.to_owned(),
+            // A copy: the list of people is owned.
             (None, Some(address)) => address.to_owned(),
             (None, None) => String::new(),
         })

@@ -153,6 +153,7 @@ impl StreamingTransducer {
         Ok(Self {
             recognizer,
             stream,
+            // A copy: the engine keeps its settings, the caller lends them.
             settings: settings.clone(),
             last_partial: String::new(),
             replay: Replay::new(),
@@ -306,6 +307,7 @@ impl SttEngine for StreamingTransducer {
         };
         let stream = short_stream(&self.recognizer, &settings, take, SHORT_COPIES[0]);
         self.short = Some(ShortTranscription {
+            // A copy: the take is retried after the caller's buffer moves on.
             take: take.to_vec(),
             settings,
             attempt: 0,

@@ -43,6 +43,7 @@ const SAME_SHAPE: f64 = 0.01;
 pub(super) fn describe(screen: &Screen, current: bool) -> Option<ScreenInfo> {
     let PhysicalSize { width, height } = screen.area.size;
     Some(ScreenInfo {
+        // A copy: the answer owns its id.
         id: screen.id.clone(),
         size: PixelSize::new(width, height)?,
         primary: screen.primary,

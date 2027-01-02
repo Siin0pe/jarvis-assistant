@@ -69,6 +69,7 @@ pub(crate) struct ReplayedNames {
 impl ReplayedNames {
     /// Records `name` as the latest replayed name for `id` of `plugin`.
     pub(crate) fn record(&mut self, plugin: &PluginId, id: String, name: String) {
+        // A copy: the map's key outlives the call.
         self.entries
             .entry(plugin.clone())
             .or_default()

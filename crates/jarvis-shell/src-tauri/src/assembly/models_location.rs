@@ -51,6 +51,7 @@ impl ShellModelsLocation {
 
     /// The folder, its disk's root and free space, and what it still misses.
     fn place(&self, path: &Path) -> ModelsFolderPlace {
+        // A copy: the place is owned, the caller keeps its path.
         let disk = path
             .ancestors()
             .last()

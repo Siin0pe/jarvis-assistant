@@ -14,6 +14,7 @@ use super::untrusted;
 /// plugin on, add any server, or link an account.
 pub(super) fn always_allow(call: &ToolCall) -> Option<PermissionRule> {
     (!untrusted::asked_once(call)).then(|| PermissionRule {
+        // A copy: the rule outlives the call.
         tool: call.tool.clone(),
         effect: Decision::Allow,
     })

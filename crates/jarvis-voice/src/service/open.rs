@@ -36,6 +36,7 @@ fn catch_up(state: &State, wanted: &Wanted, commands: &CommandSender) {
         commands.send(Command::PushToTalk(state.key));
     }
     if state.device != wanted.device {
+        // A copy: the command owns the device, the state keeps it.
         commands.send(Command::Device(state.device.clone()));
     }
     if state.echo_cancellation != wanted.echo_cancellation {
@@ -85,6 +86,7 @@ pub(super) fn open(
 ) -> VoiceHealth {
     let (wanted, voices, recognition) = {
         let state = state.lock();
+        // Copies, here and below: the parts own theirs, the state keeps changing.
         (state.wanted(), state.voices.clone(), state.recognition)
     };
     // One clock for the listening thread and its command wake.

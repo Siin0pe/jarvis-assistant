@@ -94,6 +94,7 @@ impl HomeBoard {
     /// `source` starts, or starts again: what an earlier run sent goes.
     pub(crate) fn open(&self, source: &PluginId, decl: HomeDecl) {
         let mut state = self.state.lock();
+        // A copy: the map's key outlives the call.
         state
             .sources
             .insert(source.clone(), Source { decl, line: None });

@@ -17,8 +17,9 @@ impl Hearing {
             return;
         }
         let text = self.endpointer.heard();
-        match self.user_partial(&text) {
+        match self.user_partial(text) {
             Some(text) if self.partial.as_deref() != Some(text.as_str()) => {
+                // A copy, only when the text changed: kept to compare the next one.
                 self.partial = Some(text.clone());
                 out.push(VoiceEvent::Partial { text });
             }
@@ -33,9 +34,9 @@ impl Hearing {
 
     /// The user's words in `text`, when the lone-answer rule does not take
     /// them for an echo while Jarvis speaks; `None` otherwise.
-    fn user_partial(&self, text: &str) -> Option<String> {
-        match self.filter.judge(text) {
-            Heard::User => (!text.trim().is_empty()).then(|| text.to_owned()),
+    fn user_partial(&self, text: String) -> Option<String> {
+        match self.filter.judge(&text) {
+            Heard::User => (!text.trim().is_empty()).then_some(text),
             Heard::Echo | Heard::Nothing => None,
         }
     }

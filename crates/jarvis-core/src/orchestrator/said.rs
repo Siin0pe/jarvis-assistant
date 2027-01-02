@@ -91,6 +91,7 @@ impl Said {
     fn reads(&mut self, turn_id: &TurnId) {
         if self.turn_id.as_ref() != Some(turn_id) {
             *self = Self {
+                // A copy: kept past the turn that lends it.
                 turn_id: Some(turn_id.clone()),
                 ..Self::default()
             };
@@ -100,6 +101,7 @@ impl Said {
     /// `plan_id`, a plan of `turn_id`, asks the user on a card from now on.
     pub(super) fn opens_card(&mut self, turn_id: &TurnId, plan_id: &PlanId, now: Timestamp) {
         self.reads(turn_id);
+        // A copy: kept until the card closes.
         self.card = Some((plan_id.clone(), now));
     }
 
@@ -130,6 +132,7 @@ impl Said {
     pub(super) fn asks(&mut self, turn_id: &TurnId, plan_id: &PlanId, speech_id: &TurnId) {
         self.reads(turn_id);
         self.question = Some(Question {
+            // Copies: the question outlives the caller's ids.
             speech_id: speech_id.clone(),
             plan_id: plan_id.clone(),
             cut: false,

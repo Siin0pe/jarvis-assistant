@@ -35,6 +35,7 @@ pub(super) async fn run(
     }
     let call = ToolCall {
         id: ToolCallId::new(format!("{}.1", turn.id.as_str())),
+        // Copies: the turn's context keeps the action.
         plugin_id: action.plugin_id.clone(),
         tool: action.tool.clone(),
         arguments: action.arguments.clone(),

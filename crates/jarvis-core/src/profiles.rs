@@ -288,6 +288,7 @@ impl Profiles for ProfileManager {
                 reason: "the model could not be checked".to_owned(),
             });
         };
+        // A copy: the port lends the path to the blocking task.
         let checked = path.to_owned();
         let max_mib = policy::brought_model_max_mib(self.inner.context.lock().card);
         let added =
@@ -339,6 +340,7 @@ impl Profiles for ProfileManager {
                 .iter()
                 .find(|known| &known.name == profile)
                 .ok_or_else(|| CommandError::UnknownProfile {
+                    // A copy: the event owns the name.
                     profile: profile.clone(),
                 })?
                 .clone();

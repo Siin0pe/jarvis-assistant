@@ -40,6 +40,7 @@ impl State {
         if assess::is_core(call) {
             return assess::core_policy(&call.tool).map(Cow::Owned);
         }
+        // Copies: the map's key is a pair, which two borrowed names cannot look up.
         self.policies
             .get(&(call.plugin_id.clone(), call.tool.clone()))
             .map(Cow::Borrowed)
@@ -116,6 +117,7 @@ impl State {
         known: &KnownServices,
     ) -> Option<String> {
         let policy = self.policy(call).or_else(|| {
+            // Copies: the map's key is a pair, which two borrowed names cannot look up.
             self.left
                 .get(&(call.plugin_id.clone(), call.tool.clone()))
                 .map(Cow::Borrowed)
@@ -130,6 +132,7 @@ impl State {
         if let Some(label) = assess::core_policy(name).and_then(|rules| rules.label) {
             return label.get(lang).to_owned();
         }
+        // A copy: the label or the name, returned as the card's own text.
         self.policies
             .iter()
             .find(|((_, tool), _)| tool == name)

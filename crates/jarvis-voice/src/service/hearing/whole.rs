@@ -86,6 +86,7 @@ impl Whole {
         text: &str,
     ) -> String {
         if self.over || self.audio.is_empty() || only_stops(text) {
+            // A copy: the text is lent by the event that keeps it.
             return text.to_owned();
         }
         endpointer

@@ -58,6 +58,7 @@ pub(super) static RULES: Reading = Reading {
 /// Separators of an English sentence: spaces group thousands, a dot stays a
 /// decimal point and dotted numbers are split.
 fn separators(chars: &[char]) -> Vec<char> {
+    // A copy: edited while the text as written is still read.
     let mut parsed = chars.to_vec();
     pieces::group_by_spaces(chars, &mut parsed);
     let mut i = 0;

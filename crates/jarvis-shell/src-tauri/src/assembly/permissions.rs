@@ -135,6 +135,7 @@ mod texts {
 /// executable; in the Linux `AppImage` they are under `usr/lib`, so the
 /// manifests' folder is named on its own.
 pub(super) fn installation_folders(exe_dir: &Path, plugins: &PluginSources) -> Vec<PathBuf> {
+    // A copy: the list is owned.
     let mut folders = vec![exe_dir.to_path_buf()];
     let programs = &plugins.programs;
     if !programs.is_empty() && programs != exe_dir {

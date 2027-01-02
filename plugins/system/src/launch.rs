@@ -103,6 +103,7 @@ fn choose<'a>(apps: &'a [App], name: &str) -> Result<&'a App, SystemError> {
     apps.iter()
         .find(|app| folded(&app.name) == wanted)
         .ok_or_else(|| SystemError::NoApp {
+            // A copy: the caller lends the name.
             name: name.to_owned(),
             apps: apps.iter().map(|app| app.name.clone()).collect(),
         })

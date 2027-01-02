@@ -36,6 +36,7 @@ impl Names {
     /// Keeps `name` for `id` of `plugin` in the current turn; two names that
     /// differ leave no name.
     pub(super) fn record(&mut self, plugin: &PluginId, id: String, name: String) {
+        // A copy: the map's key outlives the call.
         let by_id = self.entries.entry(plugin.clone()).or_default();
         match by_id.entry(id) {
             Entry::Vacant(entry) => {

@@ -64,7 +64,7 @@ impl McpSession for Session {
         call: &ToolCall,
         _cancel: CancellationToken,
     ) -> ToolResult {
-        crate::agent::error_result(&call.id, "a search calls no tool")
+        crate::agent::error_result(&call.id, "a search calls no tool".to_owned())
     }
 
     async fn stopped(&self) -> ProcessExit {

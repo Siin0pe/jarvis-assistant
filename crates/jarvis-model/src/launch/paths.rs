@@ -18,6 +18,7 @@ fn is_plain(name: &str) -> bool {
 /// `models_dir` itself when there is no id.
 pub(super) fn folder(models_dir: &Path, id: Option<&str>) -> Result<PathBuf, ProfileError> {
     match id {
+        // A copy: the folder is returned owned.
         None => Ok(models_dir.to_owned()),
         Some(id) if is_plain(id) => Ok(models_dir.join(id)),
         Some(id) => Err(ProfileError::BadModelId(id.to_owned())),

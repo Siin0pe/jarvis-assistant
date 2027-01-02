@@ -101,6 +101,7 @@ pub(crate) fn save(
                 match rename_exclusive(&binned, target) {
                     Ok(()) => refused,
                     Err(_taken) => FilesError::LeftInBin {
+                        // Copies, here and below: what is returned owns its path.
                         path: target.to_owned(),
                         source: Box::new(refused),
                     },

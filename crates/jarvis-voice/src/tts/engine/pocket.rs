@@ -100,6 +100,7 @@ impl VoiceLoader for PocketLoader {
     fn load(&self, voice: &CatalogVoice) -> Result<Box<dyn VoiceModel>, VoiceSetupError> {
         if voice.engine != VoiceEngine::Pocket {
             return Err(VoiceSetupError::Engine {
+                // A copy: the loaded voice owns its id, the catalogue keeps it.
                 id: voice.id.clone(),
             });
         }
@@ -179,6 +180,7 @@ impl VoiceFiles {
             })
         };
         load().map_err(|error| VoiceSetupError::Model {
+            // A copy: the loaded voice owns its id, the catalogue keeps it.
             id: voice.id.clone(),
             reason: format!("{error:#}"),
         })

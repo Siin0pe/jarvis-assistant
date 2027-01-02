@@ -40,6 +40,7 @@ pub(crate) fn outcome(target: &Path, answer: io::Result<PathBuf>) -> Result<Recy
     match answer {
         Ok(binned) if there(&binned) => Ok(Recycled::InBin(binned)),
         answer if there(target) => Err(FilesError::NoBin {
+            // A copy: the outcome owns its path.
             path: target.to_owned(),
             source: answer
                 .err()

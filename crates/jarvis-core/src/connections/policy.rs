@@ -61,6 +61,7 @@ pub(super) fn for_tool(server: Option<&KnownServer>, spec: &ToolSpec) -> ToolPol
         .map_or_default(|tool| tool.card.clone());
     ToolPolicy {
         ids: given_ids(server, spec),
+        // A copy: the session keeps its tool's spec.
         name: spec.name.clone(),
         effect: effect(server, &spec.name),
         confirm_when: None,
@@ -86,6 +87,7 @@ pub(super) fn for_tool(server: Option<&KnownServer>, spec: &ToolSpec) -> ToolPol
 pub(super) fn for_local_tool(spec: &ToolSpec) -> ToolPolicy {
     ToolPolicy {
         ids: Vec::new(),
+        // A copy: the session keeps its tool's spec.
         name: spec.name.clone(),
         effect: ONLINE_EACH_TIME,
         confirm_when: None,

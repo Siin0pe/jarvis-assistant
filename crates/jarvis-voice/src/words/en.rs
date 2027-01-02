@@ -60,6 +60,7 @@ pub(super) fn integer_words(digits: &str) -> String {
             .filter(|word| *word != "and")
             .collect::<Vec<_>>()
             .join(" "),
+        // A copy: the words returned are owned.
         _ => digits.to_owned(),
     }
 }

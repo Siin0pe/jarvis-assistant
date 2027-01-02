@@ -159,6 +159,7 @@ pub(crate) fn host_name(key: &'static str, host: &str) -> Result<String, MailErr
             reason: "a host name is ASCII letters, digits, dots and hyphens",
         });
     }
+    // A copy: the checked name is returned owned.
     Ok(host.to_owned())
 }
 

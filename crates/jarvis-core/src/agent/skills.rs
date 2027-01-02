@@ -39,6 +39,7 @@ pub(crate) struct Skills {
 impl Skills {
     /// Sets the skills of `plugin`, replacing its previous ones.
     pub(crate) fn set(&mut self, plugin: &PluginId, skills: Vec<Skill>) {
+        // A copy: the map's key outlives the registration.
         self.by_plugin.insert(plugin.clone(), skills);
     }
 
@@ -104,13 +105,13 @@ fn first_line(text: &str) -> Option<String> {
 /// Runs `load_skill`: returns the Markdown of the skill the call names, from
 /// memory.
 pub(crate) fn load(skills: &RwLock<Skills>, call: &ToolCall) -> ToolResult {
-    let args: LoadSkillArgs = match serde_json::from_value(call.arguments.clone()) {
+    let args: LoadSkillArgs = match LoadSkillArgs::deserialize(&call.arguments) {
         Ok(args) => args,
-        Err(err) => return error_result(&call.id, &format!("bad arguments: {err}")),
+        Err(err) => return error_result(&call.id, format!("bad arguments: {err}")),
     };
     match skills.read().text(&args.name) {
         Some(text) => text_result(&call.id, text.to_owned()),
-        None => error_result(&call.id, &format!("no skill called {:?}", args.name)),
+        None => error_result(&call.id, format!("no skill called {:?}", args.name)),
     }
 }
 

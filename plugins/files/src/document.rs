@@ -221,6 +221,7 @@ fn workbook(
     let mut workbook = if bytes.starts_with(&COMPOUND_FILE) {
         Sheets::Xls(Xls::new(source).map_err(|error| unreadable(path, &error))?)
     } else {
+        // A copy: the package owns its path.
         let package = Package::from_bytes(path.to_owned(), bytes);
         // `calamine` decompresses a part whatever its size and its name.
         package.check_parts(UNPACKED_MAX_BYTES, || wanted(cancel))?;

@@ -188,6 +188,7 @@ impl ModelServer for LlamaServerManager {
             let cancel = CancellationToken::new();
             let task = tokio::spawn(supervise::run(
                 Arc::clone(&self.inner),
+                // A copy: the supervisor owns the profile it restarts.
                 profile.clone(),
                 cancel.clone(),
                 started,

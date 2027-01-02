@@ -101,6 +101,7 @@ impl ConnectionText {
         if text.chars().any(char::is_control) {
             return Err(ConnectionInputError::Control);
         }
+        // A copy of the checked slice: the callers lend it.
         Ok(Self(text.to_owned()))
     }
 
@@ -267,6 +268,7 @@ impl ConnectionCommand {
         if hidden(text) {
             return Err(ConnectionInputError::Hidden);
         }
+        // A copy of the checked slice: the callers lend it.
         Ok(Self(text.to_owned()))
     }
 
@@ -322,6 +324,7 @@ impl ConnectionArgument {
         if hidden(text) {
             return Err(ConnectionInputError::Hidden);
         }
+        // A copy of the checked slice: the callers lend it.
         Ok(Self(text.to_owned()))
     }
 
@@ -373,6 +376,7 @@ impl ConnectionEnvName {
         if !starts || !chars.all(|ch| ch.is_ascii_alphanumeric() || ch == '_') {
             return Err(ConnectionInputError::BadEnvName);
         }
+        // A copy of the checked slice: the callers lend it.
         Ok(Self(text.to_owned()))
     }
 
@@ -424,6 +428,7 @@ impl ConnectionEnvValue {
         if text.contains('\0') {
             return Err(ConnectionInputError::Control);
         }
+        // A copy of the checked slice: the callers lend it.
         Ok(Self(text.to_owned()))
     }
 

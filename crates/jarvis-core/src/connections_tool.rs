@@ -445,6 +445,7 @@ impl ConnectionLink {
     /// Keeps the servers `servers` for `turn_id`, with the service searched.
     fn remember_found(&self, turn_id: &TurnId, service: &ConnectionText, servers: &[FoundServer]) {
         let mut found = self.found.lock();
+        // Copies: the turn keeps its cards, the search its answer.
         let cards = found.entry(turn_id.clone()).or_default();
         for server in servers {
             if !cards.iter().any(|card| card.server.url == server.url) {

@@ -93,6 +93,7 @@ fn publish_state(inner: &Inner, plugin_id: &PluginId, entry: &mut Entry, state: 
     inner.bus.publish(
         None,
         Event::PluginState {
+            // A copy: the event owns the id.
             plugin_id: plugin_id.clone(),
             state,
         },

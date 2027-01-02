@@ -73,6 +73,7 @@ impl Feeds {
         // Registered before the task starts: the page's acknowledgment of
         // the first snapshot finds this feed, not the one it replaces.
         let replaced = self.open.lock().insert(
+            // A copy: the feed keeps the window's label.
             window.to_owned(),
             Subscription {
                 acks: Arc::clone(&acks),

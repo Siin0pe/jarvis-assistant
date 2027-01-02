@@ -312,6 +312,7 @@ impl ConnectionHost {
             .ok_or_else(|| unknown(id))?;
         self.inner.set_state(id, ConnectionState::Disconnected);
         let store = Arc::clone(&self.inner.store);
+        // Copies: the blocking task and the event each own the id, the caller lends it.
         let removed = id.clone();
         blocking(move || store.remove_connection(&removed)).await?;
         let removed = self.inner.entries.lock().remove(id);

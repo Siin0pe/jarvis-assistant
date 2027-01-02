@@ -24,6 +24,7 @@ static CATALOGUES: LazyLock<Option<Catalogues>> =
 /// The message `id` in `lang`; its id if the catalogues lack it, which the
 /// test refuses.
 fn say(lang: Lang, id: &str, args: &MessageArgs<'_>) -> String {
+    // A copy, only when the catalogues fail: the id is a constant.
     CATALOGUES
         .as_ref()
         .and_then(|all| all.format(lang, id, args).ok())

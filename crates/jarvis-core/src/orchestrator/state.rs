@@ -103,6 +103,7 @@ impl Shared {
         sessions: Arc<SessionManager>,
     ) -> Self {
         Self {
+            // A copy: the session owns its profile's name.
             session: OpenSession::new(profile.name.clone(), clock.now()),
             config,
             model: None,
@@ -291,6 +292,7 @@ impl Shared {
         {
             return;
         }
+        // A copy: kept for the turn's measures.
         self.first_token = Some((turn_id.clone(), after_ms));
         self.measures.first_token_ms = Some(after_ms);
     }
@@ -384,6 +386,7 @@ impl Shared {
     /// closed session back: `history.delete` reopens it when the store
     /// cannot delete it.
     pub(super) fn take(&mut self, profile: &ModelProfile) -> OpenSession {
+        // A copy: the session owns its profile's name.
         self.reopen(OpenSession::new(profile.name.clone(), self.clock.now()))
     }
 

@@ -261,6 +261,7 @@ impl Reading {
         let mut kept = String::new();
         for ((number, range), to_come) in (1_u32..).zip(ranges).zip((1..=count).rev()) {
             let progress = EngineEvent::ToolProgress {
+                // A copy: the plan keeps the call.
                 call_id: call.id.clone(),
                 message: None,
                 progress: Some(f64::from(number)),

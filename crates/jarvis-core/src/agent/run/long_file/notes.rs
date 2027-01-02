@@ -74,6 +74,7 @@ fn without_label(written: &str) -> (bool, &str) {
 /// `text` in `most` bytes, cut at a line when it can be.
 fn cut(text: &str, whole: bool, most: usize) -> Option<String> {
     if whole && text.len() <= most {
+        // A copy: a slice of the notes, kept after them.
         return (!text.is_empty()).then(|| text.to_owned());
     }
     let room = most.saturating_sub(CUT.len());

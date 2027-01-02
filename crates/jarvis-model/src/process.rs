@@ -71,6 +71,7 @@ pub struct SystemLauncher;
 impl Launcher for SystemLauncher {
     async fn launch(&self, spec: &LaunchSpec) -> io::Result<Box<dyn ServerProcess>> {
         let program = Program {
+            // Copies: the spec is kept to launch again.
             path: spec.program.clone(),
             args: spec.args.clone(),
             env: vec![
@@ -86,6 +87,7 @@ impl Launcher for SystemLauncher {
 
     async fn list_devices(&self, program: &Path) -> io::Result<DeviceListing> {
         let program = Program {
+            // A copy: the program to run owns its path.
             path: program.to_owned(),
             args: LIST_ARGS.map(Into::into).to_vec(),
             env: vec![(CUDA_ORDER.0.into(), CUDA_ORDER.1.into())],

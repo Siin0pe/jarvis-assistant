@@ -51,6 +51,7 @@ pub(super) fn sentence(error: &Error) -> String {
 /// picks a reading and counts in its head.
 fn worked(reading: &str) -> String {
     calculate(reading, Notation::Point, &[]).map_or_else(
+        // A copy: the reading as written is returned owned.
         |_not_whole| reading.to_owned(),
         |answer| format!("{reading} ({answer})"),
     )

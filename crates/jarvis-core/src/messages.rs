@@ -30,6 +30,7 @@ static CATALOGUES: LazyLock<Option<Catalogues>> = LazyLock::new(|| {
 /// which the tests refuse.
 fn say(lang: Lang, id: &'static str, args: &MessageArgs<'_>) -> String {
     let Some(catalogues) = CATALOGUES.as_ref() else {
+        // A copy, only when the catalogues fail: the id is a constant.
         return id.to_owned();
     };
     catalogues.format(lang, id, args).unwrap_or_else(|error| {

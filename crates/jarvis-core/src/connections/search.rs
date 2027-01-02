@@ -246,6 +246,7 @@ impl ServerSearch {
         // An id of its own: no token is kept under it, none is written.
         let connection = Connection::Online {
             id: ConnectionId::new(Uuid::now_v7().to_string()),
+            // Copies: the search keeps the service and the address it probes.
             name: service.clone(),
             url: url.clone(),
             publisher: None,

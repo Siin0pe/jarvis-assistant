@@ -43,6 +43,7 @@ impl EchoFilter {
     /// voice, or its `tts.started`): a lone « oui » or « non » is his echo
     /// from now on.
     pub fn said(&mut self, turn_id: &TurnId) {
+        // A copy: the filter keeps the turn.
         self.voice = Some(turn_id.clone());
     }
 

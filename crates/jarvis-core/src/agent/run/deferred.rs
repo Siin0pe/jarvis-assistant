@@ -96,9 +96,9 @@ impl Deferred {
     /// the room left, for the loop to add after this step, and says which
     /// are loaded, which do not fit and which are no deferred tool.
     pub(super) fn load(&self, call: &ToolCall) -> ToolResult {
-        let args: LoadArgs = match serde_json::from_value(call.arguments.clone()) {
+        let args: LoadArgs = match LoadArgs::deserialize(&call.arguments) {
             Ok(args) => args,
-            Err(err) => return error_result(&call.id, &format!("invalid arguments: {err}")),
+            Err(err) => return error_result(&call.id, format!("invalid arguments: {err}")),
         };
         let (mut loaded, mut full, mut unknown) = (Vec::new(), Vec::new(), Vec::new());
         for name in args.tools {
@@ -119,7 +119,7 @@ impl Deferred {
             if !unknown.is_empty() {
                 reasons.push(format!("no such tool to load: {}", unknown.join(", ")));
             }
-            return error_result(&call.id, &reasons.join("; "));
+            return error_result(&call.id, reasons.join("; "));
         }
         let mut text = format!("Loaded: {}.", loaded.join(", "));
         if !full.is_empty() {
@@ -154,6 +154,7 @@ impl Deferred {
             return Asked::NoRoom;
         }
         loads.room -= tokens;
+        // A copy: the caller lists the name it asked too.
         loads.asked.push(name.to_owned());
         Asked::Loaded
     }

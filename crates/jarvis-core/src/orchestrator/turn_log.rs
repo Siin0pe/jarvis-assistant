@@ -173,6 +173,7 @@ impl TurnLog {
         if !shared.is_open(&self.turn_id) {
             return false;
         }
+        // Copies, here and below: the turn keeps what the event gives away.
         shared.record_call(&self.turn_id, call.clone());
         self.publish(Event::ToolCall { call });
         if let Some(view) = view {

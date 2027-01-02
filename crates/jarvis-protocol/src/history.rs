@@ -37,6 +37,7 @@ impl HistoryCursor {
     pub fn after(session: &SessionSummary) -> Self {
         Self {
             updated_at_ms: session.updated_at_ms,
+            // A copy: the cursor outlives the page.
             session_id: session.id.clone(),
         }
     }

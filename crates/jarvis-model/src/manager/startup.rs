@@ -51,6 +51,7 @@ impl LaunchFailure {
 pub(super) fn down_reason(reason: &str, last_error_line: Option<&str>) -> String {
     match last_error_line {
         Some(line) => format!("{reason} ({line})"),
+        // A copy: the state owns its reason.
         None => reason.to_owned(),
     }
 }
@@ -91,6 +92,7 @@ pub(super) async fn launch_until_ready(
     // and each restart. They run on the blocking pool, and `stop` cuts the
     // wait.
     let checking = tokio::task::spawn_blocking({
+        // Copies, here and below: the blocking task takes its own.
         let profile = profile.clone();
         let program = inner.config.binary.clone();
         let models_dir = inner.config.models_dir.clone();

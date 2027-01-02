@@ -203,6 +203,7 @@ fn cut(tool: OutlookTool, why: &str) -> String {
         OutlookTool::CreateEvent | OutlookTool::UpdateEvent => {
             format!("{why} {}", calendar::MAYBE_CHANGED)
         }
+        // A copy: a reason short enough is returned as it is.
         _ => why.to_owned(),
     }
 }

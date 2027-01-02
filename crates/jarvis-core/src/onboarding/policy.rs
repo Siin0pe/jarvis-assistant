@@ -166,6 +166,7 @@ pub fn proposals(proposed: &ModelProfileId, tiers: &[CatalogueTier]) -> Vec<Mode
         .collect();
     // Stable: of two tiers for one card size, the first of the catalogue.
     lighter.sort_by_key(|tier| std::cmp::Reverse(tier.size_gib));
+    // Copies: the list is owned, the catalogue keeps its tiers.
     std::iter::once(proposed.clone())
         .chain(lighter.into_iter().map(|tier| tier.profile.clone()))
         .collect()
