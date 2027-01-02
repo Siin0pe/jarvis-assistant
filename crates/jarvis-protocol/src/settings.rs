@@ -140,7 +140,7 @@ pub struct CoreSettings {
     /// The context the model is launched with (« Contexte »), chosen by
     /// Jarvis by default. A change of the size starts the model server again.
     pub context_size: ContextSize,
-    /// What the language model runs on ("Carte graphique"), chosen by
+    /// What the language model runs on (« Carte graphique »), chosen by
     /// Jarvis by default. A change starts the model server again.
     pub graphics: GraphicsChoice,
     /// The keys of the global shortcuts. Read at start; only

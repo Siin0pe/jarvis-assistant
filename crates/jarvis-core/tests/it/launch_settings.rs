@@ -1,5 +1,5 @@
 //! The settings the model server launches with, « Lecture de l'écran »
-//! (ADR-0242) and "Carte graphique" (ADR-0242): another value starts the
+//! (ADR-0242) and « Carte graphique » (ADR-0242): another value starts the
 //! running server again.
 
 #![expect(

@@ -148,7 +148,7 @@ async fn time_is_not_added_to_a_timer_that_has_rung_but_it_may_ring_again() {
     assert!(!snoozed.0 && snoozed.1.contains("13:12"), "{snoozed:?}");
 }
 
-/// « Prolonge », then "cinq minutes", postponed a timer that had twenty
+/// « Prolonge », then « cinq minutes », postponed a timer that had twenty
 /// minutes left: it rang after five.
 #[tokio::test]
 async fn a_timer_that_runs_is_not_postponed_from_now() {

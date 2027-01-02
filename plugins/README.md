@@ -28,7 +28,7 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   ([its README](websearch/README.md)).
 - `reminders/`: `jarvis.reminders` creates, lists, changes and answers
   reminders in the user's local time zone, rings them as spoken notices with
-  « C'est fait » and "Plus tard", and rings the missed ones at start. Its
+  « C'est fait » and « Plus tard », and rings the missed ones at start. Its
   data is its own folder.
 - `office/`: `jarvis.office` reads and edits open Word documents (with Track
   Changes forced on for every edit), reads and edits PowerPoint slides, and

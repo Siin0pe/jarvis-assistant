@@ -127,7 +127,7 @@ pub(crate) struct Reminder {
     /// The last occurrence that rang, so a restart never rings it twice.
     #[serde(default)]
     pub(crate) last_rung_ms: Option<u64>,
-    /// "Plus tard": this instant replaces the schedule until it rings.
+    /// « Plus tard »: this instant replaces the schedule until it rings.
     #[serde(default)]
     pub(crate) snoozed_until_ms: Option<u64>,
 }

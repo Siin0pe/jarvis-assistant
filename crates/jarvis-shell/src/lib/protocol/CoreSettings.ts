@@ -147,7 +147,7 @@ screenReading: ScreenReading,
  */
 contextSize: ContextSize, 
 /**
- * What the language model runs on ("Carte graphique"), chosen by
+ * What the language model runs on (« Carte graphique »), chosen by
  * Jarvis by default. A change starts the model server again.
  */
 graphics: GraphicsChoice, 

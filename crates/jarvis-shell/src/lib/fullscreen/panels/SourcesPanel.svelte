@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Sources panel, "Recherche web" in the mockup: the pages
+  // The Sources panel, « Recherche web » in the mockup: the pages
   // read for the answer, each with its site. A page grows in from nothing
   // as its result comes, on the store's clock (`motion.ts`). Only shown
   // when there is one.

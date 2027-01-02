@@ -3,7 +3,7 @@
   // `profile.list`, `profile.select` on a choice, and each card follows the
   // core: `models.state` for a catalogue profile's download, `model.health`
   // for loading or server failures, and « Actif » only once both the files
-  // and the server are ready. Below the profiles, « Contexte », "Carte graphique" and
+  // and the server are ready. Below the profiles, « Contexte », « Carte graphique » and
   // « Lecture de l'écran » restart the server too. The HUD decides nothing: a refusal puts the
   // choice back where the core says it is.
   import type { Send } from "../bridge/send";

@@ -9,7 +9,7 @@ import { texts } from "../texts";
 export interface DayGroup<T> {
   /** The day, `YYYY-MM-DD` on the local calendar: a stable key. */
   key: string;
-  /** "Aujourd'hui", « Hier », or the date. */
+  /** « Aujourd'hui », « Hier », or the date. */
   label: string;
   items: T[];
 }
@@ -27,7 +27,7 @@ export function dayKey(ms: number): string {
 }
 
 /**
- * The name of the day of `ms`, seen at `nowMs`: "Aujourd'hui", « Hier »,
+ * The name of the day of `ms`, seen at `nowMs`: « Aujourd'hui », « Hier »,
  * else the weekday and date (« Samedi 5 décembre »), with the year when it
  * is not this year's. Calendar days, not 24-hour spans: a conversation at
  * 23 h 50 is « Hier » at 0 h 10.

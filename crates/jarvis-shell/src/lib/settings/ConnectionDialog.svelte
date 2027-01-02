@@ -129,7 +129,7 @@
   const screen = $derived(`${view.kind} ${refusal === null ? (shown?.kind ?? "") : "refused"}`);
 
   // Each new screen starts at its top and takes the focus: its field, else its
-  // main button. The wait takes it on the title: a second Enter after "Se connecter" must
+  // main button. The wait takes it on the title: a second Enter after « Se connecter » must
   // not press « Annuler ».
   $effect(() => {
     const waiting = screen === "follow waiting";

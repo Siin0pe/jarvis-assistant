@@ -270,7 +270,7 @@ export const settings = {
     get other() { return msg("settings-contextSize-other"); },
     get unreachable() { return msg("settings-contextSize-unreachable"); },
   },
-  /** "Carte graphique" (`CoreSettings::graphics`, ADR-0242): what the model runs on. */
+  /** « Carte graphique » (`CoreSettings::graphics`, ADR-0242): what the model runs on. */
   graphics: {
     get title() { return msg("settings-graphics-title"); },
     choices: {

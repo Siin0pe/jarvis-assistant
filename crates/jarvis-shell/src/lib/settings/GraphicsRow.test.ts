@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// "Carte graphique" against a fake core: the core's choice selected,
+// « Carte graphique » against a fake core: the core's choice selected,
 // another one sent in its own field, the keys that move the list sending
 // nothing until Enter, and a refused change put back.
 import { flushSync } from "svelte";

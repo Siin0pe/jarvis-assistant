@@ -15,7 +15,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Silence after a wake by the shortcut or on screen, then back to rest | 8 s (`idleTimeoutMs`) | §6.1 | confirmed |
 | Transcript wait for speech begun in an ended window | 22 s (`TRANSCRIPT_WAIT`), then back to rest | 20 s (`max_utterance`) + end silence + second reading (800 ms + 250 ms), rounded up | proposed |
 | Listening after Jarvis spoke, without the wake word | 20 s (`followUpMs`) | project default | confirmed |
-| Journey's "Dis Jarvis" wait before offering retry or pass | 8 s (`WAKE_WAIT_MS`), then « Réessayer » and « Passer » | `idleTimeoutMs` (§6.1) | proposed |
+| Journey's « Dis Jarvis » wait before offering retry or pass | 8 s (`WAKE_WAIT_MS`), then « Réessayer » and « Passer » | `idleTimeoutMs` (§6.1) | proposed |
 | Requests in a row heard without the wake word, after the one said with it | 3 (`FOLLOW_UPS_WITHOUT_WAKE`), then "Jarvis" is needed again | unsourced, unmeasured: bounds turns a television starts | proposed |
 | A follow-up heard as a reply | 200 characters at most (`FLOW_CHARS`) | the call rule's own bound | proposed |
 | A step's announcement said whole | 200 characters at most (`ANNOUNCEMENT_CHARS`, `FLOW_CHARS`); past it, Jarvis names the steps | project default | confirmed |

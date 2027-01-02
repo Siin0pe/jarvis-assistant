@@ -25,7 +25,7 @@ pub enum GpuBackend {
     Vulkan,
 }
 
-/// What the language model runs on ("Carte graphique" in the settings).
+/// What the language model runs on (« Carte graphique » in the settings).
 ///
 /// [`Cuda`](Self::Cuda) and [`Vulkan`](Self::Vulkan) are preferences: a
 /// machine that has no such card is served as by

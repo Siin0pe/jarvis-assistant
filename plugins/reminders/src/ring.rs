@@ -30,7 +30,7 @@ use crate::store::file::FILE_NAME;
 use crate::store::{Due, Store};
 use crate::words;
 
-/// The minutes "Plus tard" waits, from the design's example (« dans dix
+/// The minutes « Plus tard » waits, from the design's example (« dans dix
 /// minutes »); proposed.
 pub(crate) const SNOOZE_MINUTES: u32 = 10;
 
