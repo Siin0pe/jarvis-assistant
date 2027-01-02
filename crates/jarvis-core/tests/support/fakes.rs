@@ -453,6 +453,7 @@ pub(crate) fn context(request: &str, history: Vec<Turn>) -> TurnContext {
         time_zone: "Europe/Paris".into(),
         // A system no machine of the project runs: it can only come from here.
         os: "freebsd".into(),
+        folders: Arc::default(),
         thinking: false,
         action: None,
     }

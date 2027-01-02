@@ -156,6 +156,7 @@ fn relay_over(
             settings: CoreSettings::default(),
             time_zone: "Europe/Paris".into(),
             os: "freebsd".into(),
+            folders: Arc::default(),
         },
     ));
     // The relay runs as long as the server publishes; its task does not

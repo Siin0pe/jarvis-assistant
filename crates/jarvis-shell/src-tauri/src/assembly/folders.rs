@@ -45,3 +45,15 @@ pub(super) fn models_folder(
     orchestrator.guard_moves(gate);
     service
 }
+
+/// Where the system keeps the user's folders. A path that is not Unicode is
+/// left out: the model could not write it back.
+pub(super) fn user_folders() -> jarvis_protocol::UserFolders {
+    let text = |path: Option<std::path::PathBuf>| path?.into_os_string().into_string().ok();
+    jarvis_protocol::UserFolders {
+        home: text(dirs::home_dir()),
+        desktop: text(dirs::desktop_dir()),
+        documents: text(dirs::document_dir()),
+        downloads: text(dirs::download_dir()),
+    }
+}

@@ -58,12 +58,29 @@ pub struct TurnContext {
     /// The system Jarvis runs on, as Rust names it (`windows`, `linux`,
     /// `macos`): the model suggests paths and commands for it.
     pub os: String,
+    /// Where the user's folders are: the model guessed them.
+    pub folders: Arc<UserFolders>,
     /// Thinking mode (`CoreSettings::thinking`).
     pub thinking: bool,
     /// A plugin's tool the user ran (`tool.run`, from its window or a
     /// button): the turn runs this one call, reviewed by the gate like any
     /// other, and asks the model nothing.
     pub action: Option<RequestedAction>,
+}
+
+/// The user's own folders, as the system gives them: one may be moved to
+/// another drive or named in the user's language. `None` for one the system
+/// does not know.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UserFolders {
+    /// The user's own folder, which usually holds the others.
+    pub home: Option<String>,
+    /// What the desktop shows.
+    pub desktop: Option<String>,
+    /// Where programs save documents by default.
+    pub documents: Option<String>,
+    /// Where browsers save files by default.
+    pub downloads: Option<String>,
 }
 
 /// A tool run by the user from a plugin's surface (`tool.run`).
