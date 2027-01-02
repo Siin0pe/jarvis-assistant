@@ -70,6 +70,24 @@ fn no_description_quotes_a_user_or_orders_another_tool() {
     }
 }
 
+/// With nothing said of it, the model names a quote's title and author from
+/// memory instead of searching, and rewords the quote.
+#[test]
+fn the_search_says_it_finds_where_a_quote_comes_from() {
+    let search = json!(tools()[0]);
+    let described = search["description"].as_str().unwrap();
+    for fact in [
+        "where a quote, song lyrics or a line from a film or a book comes from",
+        "recalled from memory is often wrong",
+        "what no result shows stays unverified",
+        "Searches worded almost alike return the same pages",
+    ] {
+        assert!(described.contains(fact), "{fact}");
+    }
+    let query = &search["inputSchema"]["properties"]["query"]["description"];
+    assert!(query.as_str().unwrap().contains("word for word"));
+}
+
 #[test]
 fn a_search_result_holds_only_the_results() {
     let hit = SearchHit {

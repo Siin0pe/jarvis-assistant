@@ -5,7 +5,7 @@
 id = "jarvis.websearch"
 name = { en = "Web search", fr = "Recherche web" }
 description = { en = "Searches the web and reads a page to cite its sources.", fr = "Cherche sur le web et lit une page pour citer ses sources." }
-version = "0.1.13"
+version = "0.1.14"
 api = "1"
 icon = "icon.svg"
 defaultEnabled = true
