@@ -17,6 +17,8 @@ export default defineConfig((env) =>
     test: {
       include: ["src/**/*.test.ts"],
       environment: "node",
+      // Node 25 and later define an empty `localStorage` of their own, which hides happy-dom's.
+      execArgv: ["--no-experimental-webstorage"],
       // Vitest empties every stylesheet a test imports; the sheet the HUD
       // sends a plugin's page and the tokens are text the tests read.
       css: { include: [/function-window\/kit\.css/, /design\/tokens\.css/] },
