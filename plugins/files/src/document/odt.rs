@@ -1,5 +1,5 @@
-//! An `OpenDocument` text: one line per paragraph or heading, in the order of
-//! `content.xml`. Comments and tracked deletions are not part of the text.
+//! An `OpenDocument` text: one line per paragraph, heading or table row, in the
+//! order of `content.xml`. Comments and tracked deletions are not part of the text.
 
 use jarvis_ooxml::Package;
 use jarvis_ooxml::xml::{Element, Node};
@@ -36,6 +36,10 @@ fn blocks(
                 inline(child, &mut line, out.room());
                 out.line(&line)
             }
+            "table:table-row" => {
+                wanted(cancel)?;
+                out.line(&row(child, out.room()))
+            }
             "text:tracked-changes" | "office:annotation" => true,
             _ => blocks(child, cancel, out)?,
         };
@@ -44,6 +48,29 @@ fn blocks(
         }
     }
     Ok(true)
+}
+
+/// The cells of a table row, a tab between two, each on one line; a cell covered
+/// by a merged one keeps its place. `max` bounds it.
+fn row(element: &Element, max: usize) -> String {
+    let mut line = String::new();
+    for (place, cell) in element.elements().enumerate() {
+        if line.len() >= max {
+            break;
+        }
+        if place > 0 {
+            line.push('\t');
+        }
+        let mut text = String::new();
+        inline(cell, &mut text, max - line.len());
+        for (nth, word) in text.split_whitespace().enumerate() {
+            if nth > 0 {
+                line.push(' ');
+            }
+            line.push_str(word);
+        }
+    }
+    line
 }
 
 /// The text of one paragraph. `max` bounds it: a run of spaces is written as

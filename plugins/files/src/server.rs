@@ -233,7 +233,7 @@ fn tools() -> Vec<Tool> {
                 ),
                 FilesTool::Write => (
                     "Write a UTF-8 text file, replacing it whole; the previous version goes to \
-                    the recycle bin. Returns the diff.",
+                    the recycle bin. It makes no PDF, Office document or image. Returns the diff.",
                     json!({ "path": path(), "content": text() }),
                 ),
                 FilesTool::Edit => (

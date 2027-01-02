@@ -1,8 +1,7 @@
-//! A rendered document written to its file: a temporary file in the same
-//! folder, synced, then renamed over the target, so a failure never leaves a
-//! half-written document. A file that must replace nothing is staged in a
-//! temporary folder beside its target first, then moved, or copied where the
-//! file system cannot move without replacing.
+//! A rendered document written to its file, which never replaces another: it
+//! is staged in a temporary folder beside its target, synced, then moved, or
+//! copied where the file system cannot move without replacing. A failure never
+//! leaves a half-written document.
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -11,8 +10,8 @@ use crate::document::{Document, Format};
 use crate::error::StudyError;
 use crate::render;
 
-/// Renders `document` in `format` and writes it at `path`, replacing the
-/// file there.
+/// Renders `document` in `format` and writes it at `path`, in the staging
+/// folder.
 ///
 /// # Errors
 ///
@@ -21,7 +20,7 @@ use crate::render;
 /// file; [`StudyError::Path`] when its folder cannot be resolved;
 /// [`StudyError::Io`] when the file cannot be written; and the errors of
 /// [`jarvis_ooxml::docx::write`] for a Word document.
-pub(crate) fn write(path: &str, format: Format, document: &Document) -> Result<(), StudyError> {
+fn write(path: &str, format: Format, document: &Document) -> Result<(), StudyError> {
     format.check_path(path)?;
     match format {
         Format::Docx => jarvis_ooxml::docx::write(path, &render::docx::blocks(document))?,
@@ -40,7 +39,7 @@ pub(crate) fn write(path: &str, format: Format, document: &Document) -> Result<(
 ///
 /// # Errors
 ///
-/// [`StudyError::CorrectionExists`] when `path` is taken,
+/// [`StudyError::FileExists`] when `path` is taken,
 /// [`StudyError::Save`] when the file cannot be written, and the other errors
 /// of [`write`].
 pub(crate) fn write_new(path: &str, format: Format, document: &Document) -> Result<(), StudyError> {
@@ -69,7 +68,7 @@ pub(crate) fn write_new(path: &str, format: Format, document: &Document) -> Resu
     };
     copy_unmoved(refused.error, &refused.path, &target).map_err(|source| {
         if source.kind() == std::io::ErrorKind::AlreadyExists {
-            StudyError::CorrectionExists {
+            StudyError::FileExists {
                 path: path.to_owned(),
             }
         } else {
@@ -207,22 +206,6 @@ mod tests {
     }
 
     #[test]
-    fn a_document_replaces_the_file_and_leaves_no_temporary_one() {
-        let dir = tempfile::tempdir().expect("a folder");
-        let path = dir.path().join("fiche.md");
-        std::fs::write(&path, "ancien").expect("the old file is written");
-        let path_text = path.to_str().expect("the path is UTF-8");
-        write(path_text, Format::Md, &document()).expect("the document is written");
-        let written = std::fs::read_to_string(&path).expect("the file reads");
-        assert!(written.starts_with("# Les pointeurs"), "{written}");
-        let names: Vec<_> = std::fs::read_dir(dir.path())
-            .expect("the folder reads")
-            .map(|entry| entry.expect("an entry").file_name())
-            .collect();
-        assert_eq!(names, [std::ffi::OsString::from("fiche.md")]);
-    }
-
-    #[test]
     fn a_new_document_replaces_nothing_and_leaves_no_temporary_one() {
         for (name, format) in [("fiche.md", Format::Md), ("fiche.docx", Format::Docx)] {
             let dir = tempfile::tempdir().expect("a folder");
@@ -231,10 +214,7 @@ mod tests {
             write_new(path_text, format, &document()).expect("the document is written");
             let written = std::fs::read(&path).expect("the file reads");
             let error = write_new(path_text, format, &document()).expect_err("the path is taken");
-            assert!(
-                matches!(error, StudyError::CorrectionExists { .. }),
-                "{error:?}"
-            );
+            assert!(matches!(error, StudyError::FileExists { .. }), "{error:?}");
             assert_eq!(std::fs::read(&path).expect("the file reads"), written);
             let names: Vec<_> = std::fs::read_dir(dir.path())
                 .expect("the folder reads")

@@ -153,6 +153,27 @@ fn an_open_document_text_gives_its_paragraphs_without_comments_or_deletions() {
     assert_eq!(read_text(&path), "Titre\nUn  deux\ttrois en note\nPoint\n");
 }
 
+#[test]
+fn an_open_document_table_gives_one_line_per_row() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let content = concat!(
+        r#"<office:document-content xmlns:office="o" xmlns:text="t" xmlns:table="b"><office:body>"#,
+        r#"<office:text><table:table><table:table-column/><table:table-header-rows><table:table-row>"#,
+        r#"<table:table-cell><text:p>Mot</text:p></table:table-cell>"#,
+        r#"<table:table-cell><text:p>Sens</text:p></table:table-cell>"#,
+        r#"</table:table-row></table:table-header-rows><table:table-row>"#,
+        r#"<table:table-cell><text:p>chat</text:p></table:table-cell><table:covered-table-cell/>"#,
+        r#"<table:table-cell><text:p>un<text:line-break/>animal</text:p><text:p>félin</text:p>"#,
+        r#"</table:table-cell></table:table-row></table:table><text:p>Fin</text:p>"#,
+        r#"</office:text></office:body></office:document-content>"#,
+    );
+    let path = package(dir.path(), "mots.odt", &[("content.xml", content)]);
+    assert_eq!(
+        read_text(&path),
+        "Mot\tSens\nchat\t\tun animal félin\nFin\n"
+    );
+}
+
 /// A book of two chapters, listed in its manifest against its reading order.
 /// A hidden element closes itself in each head and body, and the table of
 /// contents nests deep enough to overflow a reader that parses it. The first
@@ -233,6 +254,23 @@ fn a_rich_text_file_gives_its_text_without_the_markup() {
     let text = read_text(&path);
     assert!(text.starts_with("Café fort\nFin\n"), "{text:?}");
     assert!(!text.contains("Arial") && !text.contains('\\'), "{text:?}");
+}
+
+#[test]
+fn a_doc_saved_as_text_is_read_in_its_encoding() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("lettre.doc");
+    let page = "<p>L'été coûte 5 €</p>";
+    let (western, _, _) = encoding_rs::WINDOWS_1252.encode(page);
+    // UTF-16 as Windows writes it, its byte order mark first.
+    let wide: Vec<u8> = format!("\u{feff}{page}")
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    for bytes in [page.as_bytes(), &western, &wide] {
+        fs::write(&path, bytes).expect("written");
+        assert_eq!(read_text(&path), format!("{page}\n"));
+    }
 }
 
 /// A Word 97 document holding `text`, one byte per character: the header of

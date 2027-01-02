@@ -48,6 +48,28 @@ fn replaced(dir: &tempfile::TempDir, name: &str, content: &str) -> (String, Opti
 }
 
 #[test]
+fn a_text_is_never_written_under_the_name_of_another_kind_of_file() {
+    let dir = folder_with(&[]);
+    for name in ["fiche.pdf", "fiche.DOCX", "notes.xlsx", "photo.png"] {
+        let path = at(&dir, name);
+        let refused = write(&path, "# Fiche")
+            .expect_err("no text in it")
+            .to_string();
+        assert!(refused.contains("not plain text"), "{name}: {refused}");
+        assert!(!Path::new(&path).exists(), "{name}");
+    }
+    for name in [
+        "notes.md",
+        "page.html",
+        "dessin.svg",
+        "lettre.rtf",
+        "LISEZMOI",
+    ] {
+        write(&at(&dir, name), "texte").expect(name);
+    }
+}
+
+#[test]
 fn a_write_keeps_the_previous_version_in_the_bin() {
     let dir = folder_with(&[("a.txt", "one\n"), ("empty.txt", "")]);
     let (_, kept) = replaced(&dir, "a.txt", "two\n");
