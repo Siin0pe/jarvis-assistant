@@ -225,6 +225,20 @@ describe("ListeningSection", () => {
     expect(find<HTMLSelectElement>(root, "select").value).toBe("300000");
   });
 
+  it("applies a second pause chosen before the first one is answered", async () => {
+    const { send, sent } = core();
+    const root = await mounted(send);
+    const select = find<HTMLSelectElement>(root, "select");
+    for (const ms of ["300000", "120000"]) {
+      select.value = ms;
+      select.dispatchEvent(new window.Event("change", { bubbles: true }));
+    }
+    await settle();
+    await settle();
+    expect(last(sent, "settings.update")?.settings).toMatchObject({ revision: SETTINGS.revision + 1, autoPauseMs: 120_000 });
+    expect(root.textContent).not.toContain("ont changé entre-temps");
+  });
+
   it("puts the core's value back when it refuses the automatic pause", async () => {
     const { send } = core([{ status: "rejected", error: { code: "invalid_argument", reason: "autoPauseMs cannot be 0" } }]);
     const root = await mounted(send);

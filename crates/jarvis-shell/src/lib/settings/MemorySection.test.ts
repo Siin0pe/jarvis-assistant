@@ -402,6 +402,17 @@ describe("MemorySection", () => {
     expect(setting(root).checked).toBe(false);
   });
 
+  it("applies a second press of the switch made before the first one is answered", async () => {
+    const { send, sent } = core();
+    const root = await mounted(send);
+    setting(root).click();
+    setting(root).click();
+    await settle();
+    await settle();
+    const updates = sent.filter((c): c is Extract<Command, { type: "settings.update" }> => c.type === "settings.update");
+    expect(updates.map((u) => u.settings.revision)).toEqual([SETTINGS.revision, SETTINGS.revision + 1]);
+  });
+
   it("puts the switch back and says so when the core refuses the setting", async () => {
     const { send } = core({ update: { status: "rejected", error: { code: "conflict", current: SETTINGS.revision + 1 } } });
     const root = await mounted(send);

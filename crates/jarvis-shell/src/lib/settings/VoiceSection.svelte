@@ -1,11 +1,8 @@
 <script lang="ts">
   // The voice section (mockup `Reglages`, right column): waking on
-  // the name and push to talk (`settings.update`), the spoken answers on
-  // or off (`voice.output`, EF-14), the microphone (`audio.devices`). The
-  // screen follows the core: a change shows at once, then the next
-  // `settings.changed` decides; a refusal puts back what the core holds, and
-  // an accepted change reads the settings again so the next one is sent at
-  // the revision the core now holds.
+  // the name and push to talk (`settings.update`, through `SettingChoice`),
+  // the spoken answers on or off (`voice.output`, EF-14), the microphone
+  // (`audio.devices`).
   // The spoken answers' switch is also changed by voice (« coupe ta voix »): it moves only when the core's value does.
   // The voice of the settings' language is chosen among `voice.list`'s,
   // sent as `settings.update`'s `voices`, and « Tester la voix »
@@ -24,7 +21,7 @@
   import Row from "../ui/Row.svelte";
   import Switch from "../ui/Switch.svelte";
   import Message from "../ui/Message.svelte";
-  import { newest } from "./revision";
+  import { SettingChoice } from "./choice.svelte";
   import { playSample as playShippedSample, type PlaySample } from "./voice-sample";
   import {
     inputDevice,
@@ -52,24 +49,28 @@
     playSample?: PlaySample;
   } = $props();
 
-  type Loaded = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; settings: CoreSettings };
-
-  let loaded = $state<Loaded>({ kind: "loading" });
   /** `audio.devices`'s answer, or why it could not be read. */
   let devices = $state<AudioDevice[] | "loading" | "failed">("loading");
   /** `voice.list`'s answer, once it came. */
   let voices = $state<VoiceInfo[] | "loading" | "failed">("loading");
-  /** A change sent and accepted, shown until the core reports a newer revision. */
-  let asked = $state<{ change: VoiceChange; revision: number } | null>(null);
-  let refusal: Sentence | null = $state(null);
-  /** Bumped to draw the controls again from the core's values after a refusal. */
-  let resets = $state(0);
+  /** Why `voice.output` was not taken. */
+  let outputRefusal: Sentence | null = $state(null);
 
-  const core = $derived(newest(loaded.kind === "ready" ? loaded.settings : null, hud.settings));
-  const shown = $derived.by(() => {
-    if (core === null) return null;
-    return asked !== null && core.revision <= asked.revision ? { ...core, ...asked.change } : core;
-  });
+  // The section stays mounted on one core: `send` never changes.
+  // svelte-ignore state_referenced_locally (the first value alone is meant)
+  const choice = new SettingChoice<"voice", VoiceChange>(
+    send,
+    () => hud.settings,
+    (settings, change) => ({ ...settings, ...change }),
+    {
+      get unreachable() {
+        return texts.voice.refused.unreachable;
+      },
+      refusal: refusalText,
+    },
+  );
+  const shown = $derived(choice.shown);
+  const refused = $derived(outputRefusal?.() ?? choice.problem?.text ?? null);
   const voiceOutput = $derived(hud.voiceOutput ?? shown?.voiceOutput ?? true);
   /** The switch's drawn position: a move is put back and only asked for. */
   let outputShown = $derived(voiceOutput);
@@ -137,10 +138,9 @@
   }
 
   async function load(): Promise<void> {
-    loaded = { kind: "loading" };
     void loadVoices();
     void loadDevices();
-    await loadSettings();
+    await choice.load();
   }
 
   /** The microphones, or why they could not be read. */
@@ -154,51 +154,21 @@
     }
   }
 
-  /** Reads the settings again; one already shown stays until the answer. */
-  async function loadSettings(): Promise<void> {
-    if (loaded.kind !== "ready") loaded = { kind: "loading" };
-    try {
-      const read = await send({ type: "settings.get" });
-      if (read.status === "settings") loaded = { kind: "ready", settings: read.settings };
-      else if (loaded.kind !== "ready") loaded = { kind: "failed" };
-    } catch {
-      if (loaded.kind !== "ready") loaded = { kind: "failed" };
-    }
-  }
-
   async function change(change: VoiceChange): Promise<void> {
-    const base = shown;
-    if (base === null) return;
-    refusal = null;
-    let text: Sentence | null;
-    try {
-      const outcome = await send({ type: "settings.update", settings: { ...base, ...change } });
-      text = outcome.status === "rejected" ? () => refusalText(outcome.error) : null;
-      if (outcome.status === "rejected" && outcome.error.code === "conflict") void loadSettings();
-    } catch {
-      text = () => texts.voice.refused.unreachable;
-    }
-    if (text === null) {
-      asked = { change: { ...asked?.change, ...change }, revision: base.revision };
-      // The core's revision went up: read it again, so the next change is sent
-      // at that revision even without its event.
-      void loadSettings();
-      return;
-    }
-    asked = null;
-    refusal = text;
-    resets += 1;
+    outputRefusal = null;
+    await choice.choose("voice", change);
   }
 
   async function setVoiceOutput(enabled: boolean): Promise<void> {
-    refusal = null;
+    outputRefusal = null;
+    choice.clearProblem();
     try {
       const outcome = await send({ type: "voice.output", enabled });
-      if (outcome.status === "rejected") refusal = () => refusalText(outcome.error);
+      if (outcome.status === "rejected") outputRefusal = () => refusalText(outcome.error);
       // `voice.output` raises the revision too.
-      else void loadSettings();
+      else void choice.load();
     } catch {
-      refusal = () => texts.voice.refused.unreachable;
+      outputRefusal = () => texts.voice.refused.unreachable;
     }
   }
 
@@ -216,13 +186,13 @@
 <section aria-labelledby="voice-title">
   <h2 id="voice-title" class="text-title">{texts.voice.title}</h2>
 
-  {#if loaded.kind === "loading" && shown === null}
+  {#if !choice.failed && shown === null}
     <p class="note text-caption" role="status">{texts.voice.loading}</p>
   {:else if shown === null}
     <Message tone="error" class="voice-note" role="alert">{texts.voice.loadFailed}</Message>
     <Button onclick={() => void load()}>{texts.voice.retry}</Button>
   {:else}
-    {#key resets}
+    {#key choice.refusals}
       <div class="rows">
         <Row title={texts.voice.wakeWord} help={wakeWordHelp}>
           {#snippet control(id, helpId)}
@@ -297,8 +267,8 @@
   {/if}
 
   <div class="live" role="status">
-    {#if refusal !== null}
-      <Message tone="error" class="voice-note">{refusal()}</Message>
+    {#if refused !== null}
+      <Message tone="error" class="voice-note">{refused}</Message>
     {/if}
     {#if testSaid !== null}
       <Message tone={testSaid.failed ? "error" : "neutral"} class="voice-note">{testSaid.text}</Message>

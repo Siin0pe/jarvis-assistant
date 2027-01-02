@@ -271,6 +271,21 @@ describe("VoiceSection", () => {
     expect(root.textContent).not.toContain("ont changé ailleurs");
   });
 
+  it("applies a second change made before the first one is answered", async () => {
+    const { send, sent } = advancingCore();
+    const { root } = await mounted(send);
+    toggle(control(root, WAKE));
+    choose(control(root, MICROPHONE), "mic-b");
+    await settle();
+    await settle();
+    expect(last(sent, "settings.update")?.settings).toMatchObject({
+      revision: SETTINGS.revision + 1,
+      wakeWord: false,
+      inputDevice: "mic-b",
+    });
+    expect(root.textContent).not.toContain("ont changé entre-temps");
+  });
+
   it("sends a change at the revision the spoken answers' switch made, with no event", async () => {
     const { send, sent } = advancingCore();
     const { root } = await mounted(send);

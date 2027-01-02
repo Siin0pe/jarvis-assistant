@@ -2,7 +2,7 @@
   // « Mémoire » (mockup `EcouteMemoire`, right column): what Jarvis
   // keeps from one conversation to the next, all on this computer. « Se
   // souvenir de mes demandes » (`CoreSettings::memory`) is sent whole with
-  // `settings.update`, shown until a newer revision; the items come from
+  // `SettingChoice`; the items come from
   // `memory.list`, newest first and by page, are corrected in place by
   // `memory.update` (« Modifier »: Entrée saves, Échap cancels), and are erased
   // by `memory.forget` and — once the confirmation is accepted — `memory.clear`.
@@ -13,7 +13,6 @@
   import type { Send } from "../bridge/send";
   import type { Clock } from "../clock";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
-  import type { CoreSettings } from "../protocol/CoreSettings";
   import type { MemoryCursor } from "../protocol/MemoryCursor";
   import type { MemoryId } from "../protocol/MemoryId";
   import type { MemoryItem } from "../protocol/MemoryItem";
@@ -24,16 +23,14 @@
   import Row from "../ui/Row.svelte";
   import TextField from "../ui/TextField.svelte";
   import Message from "../ui/Message.svelte";
+  import { SettingChoice } from "./choice.svelte";
   import { focusAfterRemoval } from "./focus";
-  import { newest } from "./revision";
   import { countLabel, itemLabel, MEMORY_PAGE_SIZE, memoryRefusal, procedureTask, rememberedLabel, settingRefusal } from "./memory";
 
   let { hud, send, clock }: { hud: HudState; send: Send; clock: Clock } = $props();
 
-  type Loaded = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; settings: CoreSettings };
   type Page = "loading" | "ready" | "failed";
 
-  let loaded = $state<Loaded>({ kind: "loading" });
   let items = $state<MemoryItem[]>([]);
   /** How many items the core holds in all, not how many are listed. */
   let total = $state(0);
@@ -42,10 +39,6 @@
   let page = $state<Page>("loading");
   let moreBusy = $state(false);
   let moreFailed = $state(false);
-  /** The setting sent and accepted, shown until the core reports a newer revision. */
-  let asked = $state<{ memory: boolean; revision: number } | null>(null);
-  /** Bumped to draw the checkbox again from the core's value after a refusal. */
-  let resets = $state(0);
   /** The last change or refusal, read by a screen reader. */
   let announced = $state<Sentence | null>(null);
   let confirming = $state(false);
@@ -60,13 +53,20 @@
   /** Bumped by a clear: a page asked before it would list erased items again. */
   let erased = 0;
 
-  // The core publishes `settings.changed`: once it did, the store holds the
-  // newest state, newer than any answer to `settings.get`.
-  const core = $derived(newest(loaded.kind === "ready" ? loaded.settings : null, hud.settings));
-  const shown = $derived.by(() => {
-    if (core === null) return null;
-    return asked !== null && core.revision <= asked.revision ? { ...core, memory: asked.memory } : core;
-  });
+  // The section stays mounted on one core: `send` never changes.
+  // svelte-ignore state_referenced_locally (the first value alone is meant)
+  const choice = new SettingChoice<"memory", boolean>(
+    send,
+    () => hud.settings,
+    (settings, memory) => ({ ...settings, memory }),
+    {
+      get unreachable() {
+        return texts.memory.refused.unreachable;
+      },
+      refusal: settingRefusal,
+    },
+  );
+  const shown = $derived(choice.shown);
   /** Read once: the dates are named against the day the screen opened. */
   const nowMs = untrack(() => clock.now());
 
@@ -77,14 +77,6 @@
     } catch {
       return { status: "rejected", error: { code: "unavailable", command: command.type } };
     }
-  }
-
-  /** Reads the settings again; one already shown stays until the answer. */
-  async function loadSettings(): Promise<void> {
-    if (loaded.kind !== "ready") loaded = { kind: "loading" };
-    const outcome = await ask({ type: "settings.get" });
-    if (outcome.status === "settings") loaded = { kind: "ready", settings: outcome.settings };
-    else if (loaded.kind !== "ready") loaded = { kind: "failed" };
   }
 
   /** Reads the first page of the memory. */
@@ -125,33 +117,9 @@
   }
 
   async function setMemory(on: boolean): Promise<void> {
-    const base = shown;
-    if (base === null) return;
     announced = null;
-    let outcome: CommandOutcome;
-    try {
-      outcome = await send({ type: "settings.update", settings: { ...base, memory: on } });
-    } catch {
-      asked = null;
-      resets += 1;
-      announced = () => texts.memory.refused.unreachable;
-      return;
-    }
-    if (outcome.status === "accepted") {
-      asked = { memory: on, revision: base.revision };
-      // The revision went up: read it again, so the next change is sent at it
-      // even without the core's event.
-      void loadSettings();
-      announced = on ? null : () => texts.memory.turnedOff;
-      return;
-    }
-    // A conflict reads the core's newer settings; any other refusal leaves the
-    // checkbox on what the core holds.
-    if (outcome.status === "rejected" && outcome.error.code === "conflict") void loadSettings();
-    asked = null;
-    resets += 1;
-    announced =
-      outcome.status === "rejected" ? () => settingRefusal(outcome.error) : () => texts.memory.refused.other;
+    const refused = await choice.choose("memory", on);
+    announced = refused ?? (on ? null : () => texts.memory.turnedOff);
   }
 
   async function forget(id: MemoryId): Promise<void> {
@@ -290,22 +258,22 @@
     announced = () => texts.memory.cleared;
   }
 
-  void loadSettings();
+  void choice.load();
   void load();
 </script>
 
-<section bind:this={section} aria-labelledby="memory-title" aria-busy={page === "loading" || (shown === null && loaded.kind !== "failed")}>
+<section bind:this={section} aria-labelledby="memory-title" aria-busy={page === "loading" || (shown === null && !choice.failed)}>
   <h2 id="memory-title" class="text-title">{texts.memory.title}</h2>
 
   {#if shown === null}
-    {#if loaded.kind === "failed"}
+    {#if choice.failed}
       <Message tone="error" class="memory-problem" role="alert">{texts.memory.settingLoadFailed}</Message>
-      <Button size="compact" onclick={() => void loadSettings()}>{texts.memory.retry}</Button>
+      <Button size="compact" onclick={() => void choice.load()}>{texts.memory.retry}</Button>
     {:else}
       <p class="note text-caption" role="status">{texts.memory.loading}</p>
     {/if}
   {:else}
-    {#key resets}
+    {#key choice.refusals}
       <div class="rows">
         <Row title={texts.memory.remember}>
           {#snippet control(id)}
