@@ -11,7 +11,8 @@ use tokio_util::sync::CancellationToken;
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
-use super::{Document, text};
+use super::gathered::Gathered;
+use super::{Document, epub, text};
 use crate::error::FilesError;
 use crate::look::{Content, read};
 
@@ -152,17 +153,17 @@ fn an_open_document_text_gives_its_paragraphs_without_comments_or_deletions() {
     assert_eq!(read_text(&path), "Titre\nUn  deux\ttrois en note\nPoint\n");
 }
 
-#[test]
-fn a_book_gives_its_chapters_in_reading_order() {
-    let dir = tempfile::tempdir().expect("a folder");
+/// A book of two chapters, listed in its manifest against its reading order.
+/// A hidden element closes itself in each head and body.
+fn novel(folder: &Path) -> PathBuf {
     let chapter = |words: &str| {
         format!(
-            r#"<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><script src="a.js"/></head><body><p>{words}</p></body></html>"#
+            r#"<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><script src="a.js"/></head><body><script src="k.js"/><style/><p>{words}</p></body></html>"#
         )
     };
     let (first, second) = (chapter("Le&#160;début"), chapter("La fin"));
-    let path = package(
-        dir.path(),
+    package(
+        folder,
         "roman.epub",
         &[
             ("mimetype", "application/epub+zip"),
@@ -177,10 +178,30 @@ fn a_book_gives_its_chapters_in_reading_order() {
             ("b.xhtml", &second),
             ("a.xhtml", &first),
         ],
-    );
+    )
+}
+
+#[test]
+fn a_book_gives_its_chapters_in_reading_order() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = novel(dir.path());
     assert_eq!(
         read_text(&path),
         "[Chapter 1]\nLe\u{a0}début\n[Chapter 2]\nLa fin\n"
+    );
+}
+
+#[test]
+fn a_book_stops_at_the_markup_it_may_read_and_says_so() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let bytes = fs::read(novel(dir.path())).expect("read");
+    let book = rbook::Epub::read(Cursor::new(bytes)).expect("a book");
+    let mut out = Gathered::new(1_000);
+    // Enough for the first chapter, not for both.
+    epub::chapters(&book, 250, &CancellationToken::new(), &mut out).expect("read");
+    assert_eq!(
+        out.done(),
+        "[Chapter 1]\nLe\u{a0}début\n[the rest of the book is not read: it is too large]\n"
     );
 }
 
@@ -236,6 +257,50 @@ fn an_old_word_document_gives_its_text() {
     let path = dir.path().join("lettre.doc");
     fs::write(&path, binary_word(b"Caf\xe9\rFin\r")).expect("written");
     assert_eq!(read_text(&path), "Café\nFin\n");
+}
+
+#[test]
+fn a_doc_that_is_rich_text_or_plain_text_is_still_read() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("export.doc");
+    fs::write(&path, r"{\rtf1\ansi Bonjour\par}").expect("written");
+    let text = read_text(&path);
+    assert!(text.starts_with("Bonjour"), "{text:?}");
+    fs::write(&path, "<html>Bonjour</html>").expect("written");
+    assert_eq!(read_text(&path), "<html>Bonjour</html>\n");
+}
+
+#[test]
+fn a_rich_text_file_says_what_its_text_lacks_or_holds_too_much() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("note.rtf");
+    let source = r"{\rtf1\ansi A{\deleted B}{\shp{\*\shpinst{\shptxt C\par}}}\par}";
+    fs::write(&path, source).expect("written");
+    let text = read_text(&path);
+    assert!(
+        text.starts_with(
+            "[the text boxes of this file are not read]\n\
+             [its tracked deletions are read as part of the text]\nAB"
+        ),
+        "{text:?}"
+    );
+}
+
+#[test]
+fn a_rich_text_file_the_parser_cannot_bound_is_refused() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("deep.rtf");
+    let deep = format!(r"{{\rtf1 {}{}}}", "{".repeat(300), "}".repeat(300));
+    let breaks = format!(r"{{\rtf1 {}}}", "\\\r\n".repeat(300));
+    for source in [deep, breaks] {
+        fs::write(&path, source).expect("written");
+        let refused = read(&path.to_string_lossy(), &CancellationToken::new());
+        assert!(refused.is_err(), "{refused:?}");
+    }
+    // An escaped brace opens no group.
+    let escaped = format!(r"{{\rtf1 {}}}", r"\{".repeat(300));
+    fs::write(&path, escaped).expect("written");
+    assert!(read_text(&path).starts_with("{{{"));
 }
 
 #[test]
