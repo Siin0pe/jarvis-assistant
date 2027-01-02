@@ -31,6 +31,9 @@ pub(super) fn read(
     chapters(&book, UNPACKED_MAX_BYTES, cancel, out)
 }
 
+/// What a chapter that cannot be read counts for (proposed).
+const BROKEN_COST: u64 = jarvis_ooxml::MAX_PART_BYTES / 16;
+
 /// The chapters of `book`, at most `left` bytes of markup in all: the reading
 /// order may name one chapter any number of times.
 pub(super) fn chapters(
@@ -41,16 +44,17 @@ pub(super) fn chapters(
 ) -> Result<(), FilesError> {
     for (index, chapter) in book.reader().enumerate() {
         wanted(cancel)?;
+        // A chapter that fails may have been decompressed whole: it counts too.
+        let size = chapter.as_ref().map_or(BROKEN_COST, |chapter| {
+            u64::try_from(chapter.content().len()).unwrap_or(u64::MAX)
+        });
+        let Some(rest) = left.checked_sub(size) else {
+            out.line("[the rest of the book is not read: it is too large]");
+            break;
+        };
+        left = rest;
         let text = match chapter {
-            Ok(chapter) => {
-                let size = u64::try_from(chapter.content().len()).unwrap_or(u64::MAX);
-                let Some(rest) = left.checked_sub(size) else {
-                    out.line("[the rest of the book is not read: it is too large]");
-                    break;
-                };
-                left = rest;
-                body_text(chapter.content())
-            }
+            Ok(chapter) => body_text(chapter.content()),
             Err(error) => format!("[this chapter could not be read: {error}]"),
         };
         if !(out.line(&format!("[Chapter {}]", index + 1)) && out.line(&text)) {
@@ -102,10 +106,9 @@ fn empty_hidden(tag: &str) -> Option<usize> {
             // No attribute holds one: the scan stays linear.
             (_, b'<') => return None,
             (Some(open), _) if byte == open => quote = None,
-            (Some(_), _) => {}
             (None, b'"' | b'\'') => quote = Some(byte),
             (None, b'>') => return slash.then(|| tag.len() - after.len() + at + 1),
-            (None, _) => {}
+            (Some(_) | None, _) => {}
         }
         slash = byte == b'/';
     }

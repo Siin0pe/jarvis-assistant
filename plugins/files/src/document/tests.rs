@@ -154,14 +154,21 @@ fn an_open_document_text_gives_its_paragraphs_without_comments_or_deletions() {
 }
 
 /// A book of two chapters, listed in its manifest against its reading order.
-/// A hidden element closes itself in each head and body.
-fn novel(folder: &Path) -> PathBuf {
+/// A hidden element closes itself in each head and body, and the table of
+/// contents nests deep enough to overflow a reader that parses it. The first
+/// chapter is stored as `first_part`.
+fn novel(folder: &Path, first_part: &str) -> PathBuf {
     let chapter = |words: &str| {
         format!(
             r#"<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><script src="a.js"/></head><body><script src="k.js"/><style/><p>{words}</p></body></html>"#
         )
     };
     let (first, second) = (chapter("Le&#160;début"), chapter("La fin"));
+    let contents = format!(
+        r#"<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap>{}{}</navMap></ncx>"#,
+        "<navPoint>".repeat(200_000),
+        "</navPoint>".repeat(200_000),
+    );
     package(
         folder,
         "roman.epub",
@@ -173,10 +180,11 @@ fn novel(folder: &Path) -> PathBuf {
             ),
             (
                 "content.opf",
-                r#"<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">x</dc:identifier><dc:title>Roman</dc:title><dc:language>fr</dc:language></metadata><manifest><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>"#,
+                r#"<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">x</dc:identifier><dc:title>Roman</dc:title><dc:language>fr</dc:language></metadata><manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest><spine toc="ncx"><itemref idref="a"/><itemref idref="b"/></spine></package>"#,
             ),
             ("b.xhtml", &second),
-            ("a.xhtml", &first),
+            (first_part, &first),
+            ("toc.ncx", &contents),
         ],
     )
 }
@@ -184,7 +192,7 @@ fn novel(folder: &Path) -> PathBuf {
 #[test]
 fn a_book_gives_its_chapters_in_reading_order() {
     let dir = tempfile::tempdir().expect("a folder");
-    let path = novel(dir.path());
+    let path = novel(dir.path(), "a.xhtml");
     assert_eq!(
         read_text(&path),
         "[Chapter 1]\nLe\u{a0}début\n[Chapter 2]\nLa fin\n"
@@ -194,15 +202,24 @@ fn a_book_gives_its_chapters_in_reading_order() {
 #[test]
 fn a_book_stops_at_the_markup_it_may_read_and_says_so() {
     let dir = tempfile::tempdir().expect("a folder");
-    let bytes = fs::read(novel(dir.path())).expect("read");
-    let book = rbook::Epub::read(Cursor::new(bytes)).expect("a book");
-    let mut out = Gathered::new(1_000);
-    // Enough for the first chapter, not for both.
-    epub::chapters(&book, 250, &CancellationToken::new(), &mut out).expect("read");
+    let within = |first_part: &str| {
+        let bytes = fs::read(novel(dir.path(), first_part)).expect("read");
+        let book = rbook::Epub::options()
+            .skip_toc(true)
+            .read(Cursor::new(bytes))
+            .expect("a book");
+        let mut out = Gathered::new(1_000);
+        // Enough for one chapter, not for both.
+        epub::chapters(&book, 250, &CancellationToken::new(), &mut out).expect("read");
+        out.done()
+    };
+    let stopped = "[the rest of the book is not read: it is too large]\n";
     assert_eq!(
-        out.done(),
-        "[Chapter 1]\nLe\u{a0}début\n[the rest of the book is not read: it is too large]\n"
+        within("a.xhtml"),
+        format!("[Chapter 1]\nLe\u{a0}début\n{stopped}")
     );
+    // A chapter that cannot be read counts too.
+    assert_eq!(within("gone.xhtml"), stopped);
 }
 
 #[test]
