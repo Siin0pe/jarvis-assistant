@@ -3837,7 +3837,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
- "syn 2.0.119",
+ "syn 3.0.10",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
@@ -3856,7 +3856,7 @@ dependencies = [
  "quote",
  "serde",
  "serde_json",
- "syn 2.0.119",
+ "syn 3.0.10",
 ]
 
 [[package]]
