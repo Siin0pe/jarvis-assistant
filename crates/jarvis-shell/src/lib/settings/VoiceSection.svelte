@@ -10,7 +10,6 @@
   // is not downloaded plays the sample the HUD ships instead.
   import type { Send } from "../bridge/send";
   import type { AudioDevice } from "../protocol/AudioDevice";
-  import type { CoreSettings } from "../protocol/CoreSettings";
   import type { HudState } from "../stores/hud";
   import type { VoiceInfo } from "../protocol/VoiceInfo";
   import { type Sentence, texts } from "../texts";
@@ -54,7 +53,7 @@
   /** `voice.list`'s answer, once it came. */
   let voices = $state<VoiceInfo[] | "loading" | "failed">("loading");
   /** Why `voice.output` was not taken. */
-  let outputRefusal: Sentence | null = $state(null);
+  let outputRefusal = $state<Sentence | null>(null);
 
   // The section stays mounted on one core: `send` never changes.
   // svelte-ignore state_referenced_locally (the first value alone is meant)
