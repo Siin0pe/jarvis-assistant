@@ -447,6 +447,8 @@ describe("MemorySection", () => {
     };
     const root = await mounted(send);
     setting(root).click();
+    // The switch is put back on screen before the second press.
+    flushSync();
     setting(root).click();
     await settle();
     await settle();
