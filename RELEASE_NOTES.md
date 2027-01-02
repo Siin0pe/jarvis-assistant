@@ -2,6 +2,32 @@
 
 The notes of each release, newest first: the updater shows them in the app, and the Release on GitHub carries them, so they are written in plain English, for the people who use Jarvis. A section says what changes for them, without ticket or pull request numbers. Its heading is the version exactly, without the `v` of the tag (`## 0.2.0`, `## 0.2.0-beta.1`). A tag whose version has no section here, or an empty one, stops the release (`.github/scripts/release-notes.mjs`).
 
+## 1.0.0-beta.3
+
+- Google is now a function of its own, off at first. If you had linked Google, turn on "Google" in "Functions" and link your accounts again.
+- A new "Weather" function shows the weather of your chosen city under the clock. Turn it on and enter the city. Under "Display", choose which lines appear there.
+- The full screen, the orb, the settings and the history have a new look. The request line and its one button stay at the bottom, cards and messages no longer cover the core, long answers open in a window of their own, and Jarvis says when you are offline. The list of last exchanges has gone from the full screen: read them in the history.
+- "Files" can now read PDF, Word, PowerPoint, spreadsheets, CSV, ODT, EPUB, RTF and .doc files without the Office function. It can also change one passage of a text file, and a replaced file's previous version goes to the recycle bin.
+- A new setting, off at first, lets Jarvis put a folder that is not empty in the recycle bin, after you accept the card.
+- Add an MCP server installed on your computer under "Add a connection", including Playwright and Git. It asks you before every step.
+- Tell Jarvis how you do a task and it can remember the steps.
+- Your requests are no longer kept as memories when a conversation ends. Jarvis now brings only your preferences and task steps into a request on its own.
+- Study can complete a revision sheet you already have.
+- Jarvis counts days and gives the weekday of a date, knows where your home, Desktop, Documents and Downloads folders are, and searches the web for where a quote or lyrics come from.
+- Jarvis wakes again whenever it hears its name, and takes the whole sentence as your request.
+- Jarvis now ends a sentence on silence alone. A hesitation may cut your request, and what you say just after is a separate request.
+- By voice, a card is answered only by "yes" or "no" alone. Anything else you say closes it and is read as a new request. Saying no to one lets Jarvis finish the rest of your request.
+- Without a working model, only "stop", "yes" and "no" still act by voice. Closing the window, starting a new conversation or turning the voice off are now requests that need the model.
+- The model now decides more, with fewer fixed rules, so check what matters: Jarvis no longer corrects itself when it wrongly says a mail was sent or an action done, may answer a repeated question from memory, may misread a number written like 2,500, and may not open a file you attached.
+- Write the names of applications and music players in full, and paths as they are on disk.
+- Web search makes one attempt, without falling back on Wikipedia, and Jarvis opens the pages it finds less often.
+- Connected services from outside the catalogue now ask you before every step, reading included. Excel formulas are asked for each time.
+- A change to a file that your system runs at startup now asks you every time.
+- Reminders count "tomorrow" or "in three days" from your computer's clock.
+- A sentence said while Jarvis is still working is no longer lost, and a pause silences it at once. It no longer says "I'm on it" or other set phrases while it works.
+- If the model stays silent for two minutes, the request now ends and the model restarts.
+- Fixes a crash when reading two screens in a row on Windows.
+
 ## 1.0.0-beta.2
 
 - Jarvis now speaks English as well as French: choose the language on first launch or in "Settings", "General". The screens, cards, notices, tray menu and functions follow it at once, and a new installation starts in your system's language.
