@@ -311,6 +311,7 @@ fn sentences(
             step
         }
     };
+    // A copy: the summary is edited, the call keeps its name.
     let summary = policy.summary.as_ref().map_or_else(
         || call.tool.clone(),
         |template| fill(template.get(lang), &call.arguments),

@@ -43,6 +43,7 @@ impl SmtpOutbox {
     /// The outbox of `account`, when its SMTP server is set.
     pub(crate) fn new(account: &Account) -> Option<Self> {
         Some(Self {
+            // Copies: the account goes on to the IMAP side.
             sender: account.sender.clone()?,
             username: account.username.clone(),
             password: account.password.clone(),
@@ -111,6 +112,7 @@ impl SmtpOutbox {
             )));
         }
         let domain = from.email.domain().to_owned();
+        // Copies, here and below: the port lends the mail, `lettre` takes owned parts.
         let mut builder: MessageBuilder = Message::builder()
             .from(from)
             .subject(mail.subject.clone())

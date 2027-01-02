@@ -424,6 +424,7 @@ fn key_label(lang: Lang, key: &str) -> String {
     {
         return messages::key_numpad(lang, digit);
     }
+    // A copy: a key with no other name is its own label.
     key.to_owned()
 }
 

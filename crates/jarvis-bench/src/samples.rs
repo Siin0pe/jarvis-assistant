@@ -144,6 +144,7 @@ pub fn speak_each(
 
 /// Loads `voice` alone, as Jarvis loads it, warm-up included.
 fn load(voice: &CatalogVoice) -> anyhow::Result<Box<dyn TtsEngine>> {
+    // Copies, here and below: the voices own theirs, the caller lends one.
     let choice = BTreeMap::from([(voice.lang, voice.id.clone())]);
     let started = Voices::start(VoiceCatalog::new(vec![voice.clone()]), &choice)?;
     if let Some(error) = started.unavailable.into_values().next() {

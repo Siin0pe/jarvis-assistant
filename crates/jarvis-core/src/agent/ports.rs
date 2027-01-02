@@ -66,6 +66,7 @@ pub trait ToolExecutor: Send + Sync {
     ) -> Result<(), EngineError> {
         session.stop().await;
         Err(EngineError::Mcp {
+            // Copies: the error owns the id, the caller lends it.
             plugin_id: owner.clone(),
             name: owner.to_string(),
             reason: "this executor runs no server online".to_owned(),

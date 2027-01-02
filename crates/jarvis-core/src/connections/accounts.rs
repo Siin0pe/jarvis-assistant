@@ -148,6 +148,7 @@ impl Inner {
         self.bus.publish(
             None,
             Event::AccountState {
+                // Copies: the event owns its ids, the accounts keep theirs.
                 plugin_id: plugin_id.clone(),
                 account_id: account_id.clone(),
                 state,
@@ -180,6 +181,7 @@ impl ConnectionHost {
             {
                 continue;
             }
+            // A copy: each account owns its plugin's id.
             entries.push(AccountEntry::new(plugin_id.clone(), account));
         }
     }
@@ -265,6 +267,7 @@ impl ConnectionHost {
         let cancel = CancellationToken::new();
         let decl = entry.decl.clone();
         let host = self.clone();
+        // Copies: the sign-in task owns its ids, the caller lends them.
         let plugin = plugin_id.clone();
         let account = account_id.clone();
         let task_cancel = cancel.clone();

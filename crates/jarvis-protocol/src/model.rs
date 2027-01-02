@@ -212,6 +212,7 @@ impl ModelProfile {
     /// the local server address and the 32k context of the catalogue.
     #[must_use]
     pub fn custom(path: &str) -> Self {
+        // Copies, here and below: the profile owns its name and its path.
         let model = std::path::Path::new(path).file_name().map_or_else(
             || path.to_owned(),
             |name| name.to_string_lossy().into_owned(),

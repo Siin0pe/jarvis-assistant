@@ -115,6 +115,7 @@ pub(super) static RULES: Reading = Reading {
 /// Separators of a French sentence: spaces group thousands and a single dot
 /// before one or two digits is a decimal comma.
 fn separators(chars: &[char]) -> Vec<char> {
+    // A copy: edited while the text as written is still read.
     let mut parsed = chars.to_vec();
     pieces::group_by_spaces(chars, &mut parsed);
     let mut i = 0;

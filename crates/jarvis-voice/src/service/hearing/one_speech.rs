@@ -24,6 +24,7 @@ impl OneSpeech {
             self.open = true;
         } else if !self.open {
             *self = Self {
+                // Copies, here and below: the turn's id outlives the call.
                 turn: Some(id.clone()),
                 open: true,
                 behind: Vec::new(),

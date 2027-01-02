@@ -4,6 +4,7 @@ use jarvis_protocol::{ChatMessage, ToolContent, UserInput};
 
 /// A part of a message, as text.
 pub(super) fn text_part(text: &str) -> ToolContent {
+    // A copy: most callers pass a literal or a text the history keeps.
     ToolContent::Text {
         text: text.to_owned(),
     }
@@ -11,6 +12,7 @@ pub(super) fn text_part(text: &str) -> ToolContent {
 
 /// An answer that called no tool.
 pub(super) fn assistant(text: &str) -> ChatMessage {
+    // A copy: the history keeps its text.
     ChatMessage::Assistant {
         text: text.to_owned(),
         tool_calls: Vec::new(),

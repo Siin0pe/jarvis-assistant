@@ -41,6 +41,7 @@ pub(crate) fn call_params(
         Value::Null => None,
         _other => return Err("the arguments must be a JSON object".to_owned()),
     };
+    // Copies, here and above: the port lends the call, `rmcp` takes owned values.
     let mut params = CallToolRequestParams::new(call.tool.clone());
     params.arguments = arguments;
     let mut meta = turn_meta(turn_id, lang);
@@ -149,6 +150,7 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
     let recorded = meta.as_mut().and_then(recorded);
     let names = meta.as_mut().and_then(names);
     ToolResult {
+        // A copy: the caller keeps the call, the result owns its id.
         call_id: call_id.clone(),
         content,
         outcome,
@@ -190,6 +192,7 @@ fn names(meta: &mut MetaObject) -> Option<BTreeMap<String, String>> {
 /// An error result with `text`, for the model.
 pub(crate) fn error_result(call_id: &ToolCallId, text: impl Into<String>) -> ToolResult {
     ToolResult {
+        // A copy: the caller keeps the call, the result owns its id.
         call_id: call_id.clone(),
         content: vec![ToolContent::Text { text: text.into() }],
         outcome: ToolOutcome::Failed,

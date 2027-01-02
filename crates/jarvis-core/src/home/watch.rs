@@ -542,8 +542,9 @@ impl Runner {
 fn build_call(owner: &PluginId, request: HomeLineRequest) -> ToolCall {
     ToolCall {
         id: ToolCallId::new("home"),
+        // A copy: the call owns its plugin's id, the source keeps it.
         plugin_id: owner.clone(),
-        tool: request.tool.clone(),
+        tool: request.tool,
         arguments: request.arguments,
         decision: None,
         summary: None,

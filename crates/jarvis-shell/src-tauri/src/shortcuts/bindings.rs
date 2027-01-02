@@ -89,6 +89,7 @@ impl Bindings {
     pub(super) fn plan(&self, action: ShortcutAction, text: &str) -> Result<Change, CommandError> {
         let text = text.trim();
         let parsed = keys::parse(text).ok_or_else(|| CommandError::ShortcutInvalid {
+            // Copies, here and below: the change owns the keys the command lends.
             keys: text.to_owned(),
         })?;
         if let Some(other) = self.holder(parsed).filter(|other| *other != action) {

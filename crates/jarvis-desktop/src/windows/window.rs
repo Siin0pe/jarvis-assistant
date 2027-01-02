@@ -258,6 +258,7 @@ fn named(
             (AppName::Program(menu), described)
         }
         None => (
+            // A copy: used only when the program describes itself by nothing.
             AppName::Program(described.unwrap_or_else(|| program.to_owned())),
             None,
         ),

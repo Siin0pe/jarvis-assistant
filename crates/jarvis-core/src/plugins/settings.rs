@@ -81,6 +81,7 @@ pub(super) async fn launch_spec(
     spec: &PluginEngineSpec,
 ) -> Result<Option<PluginEngineSpec>, String> {
     if decls.is_empty() {
+        // A copy: the registry keeps the spec it launches again.
         return Ok(Some(spec.clone()));
     }
     let recorded = read(store, &spec.plugin_id, decls, SecretValues::Read).await?;
@@ -159,12 +160,12 @@ pub(super) fn check(
 pub(super) async fn save(
     store: &Arc<dyn PluginStore>,
     plugin_id: &PluginId,
-    decls: &[SettingDecl],
+    decls: Vec<SettingDecl>,
     values: BTreeMap<String, Option<SettingValue>>,
 ) -> Result<(), CommandError> {
     let store = Arc::clone(store);
+    // A copy: the blocking task takes its own, the warning keeps the caller's.
     let id = plugin_id.clone();
-    let decls = decls.to_vec();
     let saved =
         tokio::task::spawn_blocking(move || store.save_settings(&id, &decls, &values)).await;
     let error = match saved {
@@ -186,6 +187,7 @@ async fn read(
     secrets: SecretValues,
 ) -> Result<RecordedSettings, String> {
     let store = Arc::clone(store);
+    // Copies: the blocking task takes its own, the store's callers lend them.
     let id = plugin_id.clone();
     let decls = decls.to_vec();
     match tokio::task::spawn_blocking(move || store.settings(&id, &decls, secrets)).await {

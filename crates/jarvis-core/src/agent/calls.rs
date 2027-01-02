@@ -51,6 +51,7 @@ impl<'a> CallReader<'a> {
         match serde_json::from_str::<Value>(raw) {
             Ok(arguments @ Value::Object(_)) => {
                 let plugin_id = plugin_id.clone();
+                // Copies: the history keeps the request as the model wrote it.
                 Ok(self.numbered(plugin_id, requested.name.clone(), arguments))
             }
             Ok(_) => Err(format!(
@@ -92,6 +93,7 @@ pub(crate) fn for_history(mut call: RequestedToolCall) -> RequestedToolCall {
 /// A successful result made of one text.
 pub(crate) fn text_result(call_id: &ToolCallId, text: String) -> ToolResult {
     ToolResult {
+        // A copy: the caller keeps the call, the result owns its id.
         call_id: call_id.clone(),
         content: vec![ToolContent::Text { text }],
         outcome: ToolOutcome::Done,
@@ -103,10 +105,10 @@ pub(crate) fn text_result(call_id: &ToolCallId, text: String) -> ToolResult {
 }
 
 /// A failed result: timed out, bad arguments, no such tool.
-pub(crate) fn error_result(call_id: &ToolCallId, message: &str) -> ToolResult {
+pub(crate) fn error_result(call_id: &ToolCallId, message: String) -> ToolResult {
     ToolResult {
         outcome: ToolOutcome::Failed,
-        ..text_result(call_id, message.to_owned())
+        ..text_result(call_id, message)
     }
 }
 

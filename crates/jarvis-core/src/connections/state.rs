@@ -137,6 +137,7 @@ impl Inner {
         self.bus.publish(
             None,
             Event::ConnectionState {
+                // A copy: the event owns the id.
                 connection_id: id.clone(),
                 state,
             },

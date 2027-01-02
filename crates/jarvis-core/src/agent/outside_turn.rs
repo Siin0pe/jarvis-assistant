@@ -27,6 +27,7 @@ pub(super) async fn run(parts: &Parts, action: &RequestedAction, lang: Lang) -> 
     let id = Uuid::now_v7().to_string();
     let call = ToolCall {
         id: ToolCallId::new(format!("{id}.1")),
+        // Copies: the port lends the action, the call owns its parts.
         plugin_id: action.plugin_id.clone(),
         tool: action.tool.clone(),
         arguments: action.arguments.clone(),
@@ -43,7 +44,7 @@ pub(super) async fn run(parts: &Parts, action: &RequestedAction, lang: Lang) -> 
         result = parts.tools.call(&turn_id, lang, &call, cancel) => result,
         () = tokio::time::sleep(TOOL_TIMEOUT) => error_result(
             &call.id,
-            &format!("the tool did not answer within {} s", TOOL_TIMEOUT.as_secs()),
+            format!("the tool did not answer within {} s", TOOL_TIMEOUT.as_secs()),
         ),
     };
     // No turn, permission card or receipt reads them, and the HUD holds none.

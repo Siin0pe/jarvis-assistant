@@ -190,6 +190,7 @@ fn clear_notice(tag: &str) -> Option<CustomNotification> {
     notification(
         PLUGIN_NOTICE_CLEAR_METHOD,
         &PluginNoticeClear {
+            // A copy: the notice owns its tag.
             tag: tag.to_owned(),
         },
     )

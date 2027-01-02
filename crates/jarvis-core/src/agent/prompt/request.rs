@@ -34,7 +34,9 @@ pub(in crate::agent) fn request_parts(input: &UserInput) -> Result<Vec<ToolConte
     // As JSON: a file's name is text from outside, and a quote or a new line
     // in it stays inside its string.
     let listed = serde_json::to_string(&listed).map_err(|err| err.to_string())?;
-    let note = text_part(&[ATTACHED, &listed, "]"].concat());
+    let note = ToolContent::Text {
+        text: [ATTACHED, &listed, "]"].concat(),
+    };
     Ok(if text.trim().is_empty() {
         vec![note]
     } else {

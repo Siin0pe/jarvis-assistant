@@ -81,6 +81,7 @@ impl GoogleServer {
         Ok(Self {
             inner: Arc::new(Inner {
                 http,
+                // A copy: the server keeps its endpoints, the config is lent.
                 endpoints: config.endpoints.clone(),
                 tools: tokio::sync::Mutex::new(None),
             }),
@@ -116,19 +117,19 @@ impl GoogleServer {
         meta: &MetaObject,
         cancel: CancellationToken,
     ) -> Result<Value, String> {
-        let args: PrepareArgs = serde_json::from_value(arguments.clone())
+        let args = PrepareArgs::deserialize(arguments)
             .map_err(|_unreadable| "bad prepare arguments".to_owned())?;
         match args.phase.as_str() {
-            "card" => prepare_card(&args),
-            "object" => self.prepare_object(&args, meta, cancel).await,
-            "home" => self.prepare_home(&args, meta, cancel).await,
+            "card" => prepare_card(args),
+            "object" => self.prepare_object(args, meta, cancel).await,
+            "home" => self.prepare_home(args, meta, cancel).await,
             _ => Err("unknown prepare phase".to_owned()),
         }
     }
 
     async fn prepare_object(
         &self,
-        args: &PrepareArgs,
+        args: PrepareArgs,
         meta: &MetaObject,
         cancel: CancellationToken,
     ) -> Result<Value, String> {
@@ -140,8 +141,8 @@ impl GoogleServer {
         let call = ToolCall {
             id: ToolCallId::new("lookup"),
             plugin_id: PluginId::new("jarvis.google"),
-            tool: args.tool.clone(),
-            arguments: args.arguments.clone(),
+            tool: args.tool,
+            arguments: args.arguments,
             decision: None,
             summary: None,
             label: None,
@@ -172,7 +173,7 @@ impl GoogleServer {
 
     async fn prepare_home(
         &self,
-        args: &PrepareArgs,
+        args: PrepareArgs,
         meta: &MetaObject,
         cancel: CancellationToken,
     ) -> Result<Value, String> {
@@ -187,7 +188,7 @@ impl GoogleServer {
         let arguments = if args.arguments.is_null() {
             expected.arguments
         } else {
-            args.arguments.clone()
+            args.arguments
         };
         let endpoint = self.endpoint(server.account)?;
         let result = fetch::call(
@@ -285,13 +286,13 @@ struct PrepareArgs {
     now: Option<u64>,
 }
 
-fn prepare_card(args: &PrepareArgs) -> Result<Value, String> {
+fn prepare_card(args: PrepareArgs) -> Result<Value, String> {
     let server = servers::service_of_tool(&args.tool).ok_or_else(|| "unknown tool".to_owned())?;
     let call = ToolCall {
         id: ToolCallId::new("prepare"),
         plugin_id: PluginId::new("jarvis.google"),
-        tool: args.tool.clone(),
-        arguments: args.arguments.clone(),
+        tool: args.tool,
+        arguments: args.arguments,
         decision: Some(Decision::Ask),
         summary: None,
         label: None,
@@ -324,7 +325,7 @@ fn prepare_card(args: &PrepareArgs) -> Result<Value, String> {
             );
         }
     }
-    if let Some(lookup) = servers::lookup_for(&args.tool) {
+    if let Some(lookup) = servers::lookup_for(&call.tool) {
         out.insert(
             "lookup".to_owned(),
             json!({ "tool": lookup.lookup_tool, "kind": kind_name(lookup.kind) }),
@@ -413,7 +414,7 @@ mod tests {
 
     #[test]
     fn a_card_phase_prepares_the_refusal_card_and_lookup_strictly() {
-        let created = prepare_card(&card_args(
+        let created = prepare_card(card_args(
             "create_file",
             json!({ "title": "Notes.txt", "textContent": "Bonjour" }),
             None,
@@ -430,7 +431,7 @@ mod tests {
             })
         );
 
-        let refused = prepare_card(&card_args(
+        let refused = prepare_card(card_args(
             "trash_file",
             json!({}),
             Some("Contrat.pdf"),
@@ -449,7 +450,7 @@ mod tests {
         );
         assert!(refused.get("card").is_none());
 
-        let docs = prepare_card(&card_args(
+        let docs = prepare_card(card_args(
             "append_to_doc",
             json!({ "documentId": "d1", "text": "Suite" }),
             Some("Compte rendu"),
@@ -465,7 +466,7 @@ mod tests {
             "Ajouter du texte à la fin de « Compte rendu » (premier onglet)"
         );
 
-        let invalid = prepare_card(&card_args(
+        let invalid = prepare_card(card_args(
             "append_values",
             json!({ "spreadsheetId": "s1", "range": "A1", "values": [["=1+1"]] }),
             Some("Budget"),

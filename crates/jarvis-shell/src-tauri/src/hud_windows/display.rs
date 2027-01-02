@@ -99,6 +99,7 @@ impl Applied {
             .orb
             .as_ref()
             .is_none_or(|before| (before.area, before.scale) != (screen.area, screen.scale));
+        // A copy: the screen is kept to place the orb again.
         self.orb = Some(screen.clone());
         let before = match main {
             MainNow::Away => {

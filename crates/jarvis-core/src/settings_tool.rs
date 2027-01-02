@@ -123,6 +123,7 @@ fn new_value(setting: &Setting, value: &Value) -> Result<NewValue, ValueError> {
             let settings =
                 with_core(&CoreSettings::default(), pointer, value).map_err(ValueError::Type)?;
             settings.check().map_err(ValueError::Rule)?;
+            // A copy: the change keeps the value as the model gave it.
             Ok(NewValue::Core(pointer, value.clone()))
         }
         Target::VoiceOutput => bool::deserialize(value)
@@ -159,6 +160,7 @@ pub(crate) fn with_core(
         if parent == "/voices" && value.is_null() {
             fields.remove(field);
         } else {
+            // A copy: the caller keeps the value it tries.
             fields.insert(field.to_owned(), value.clone());
         }
     }
@@ -326,6 +328,7 @@ pub(crate) async fn run(
         return Ok(control.read().await);
     }
     let change = change(&call.arguments)?;
+    // A copy: the task that applies the change owns the id.
     tokio::spawn(control.apply(turn_id.clone(), change).in_current_span())
         .await
         .map_err(|err| {

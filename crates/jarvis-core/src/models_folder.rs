@@ -380,7 +380,7 @@ impl ModelsFolderService {
         })
         .await;
         match recorded {
-            Ok(Ok(())) => self.finish_restarting(id, &moved),
+            Ok(Ok(())) => self.finish_restarting(id, moved),
             Ok(Err(err)) => {
                 tracing::error!(error = %err, "cannot record the models folder move");
                 self.finish_failed(id, ModelsFolderFailure::Store).await;
@@ -405,6 +405,7 @@ impl ModelsFolderService {
             return;
         }
         state.moving = ModelsFolderMove::Moving {
+            // A copy: the move keeps its destination for the next progress.
             destination: destination.to_owned(),
             done_bytes: progress.done_bytes,
             total_bytes: progress.total_bytes,
@@ -419,6 +420,7 @@ impl ModelsFolderService {
                 Event::ModelsFolderState {
                     state: ModelsFolderState {
                         folder: info.clone(),
+                        // Copies: the event owns them, the state keeps them.
                         moving: state.moving.clone(),
                     },
                 },
@@ -433,15 +435,13 @@ impl ModelsFolderService {
         }
     }
 
-    fn finish_restarting(&self, id: u64, destination: &str) {
+    fn finish_restarting(&self, id: u64, destination: String) {
         let mut state = self.inner.state.lock();
         if state.active.as_ref().is_none_or(|active| active.id != id) {
             return;
         }
         state.active = None;
-        state.moving = ModelsFolderMove::Restarting {
-            destination: destination.to_owned(),
-        };
+        state.moving = ModelsFolderMove::Restarting { destination };
         self.publish(&state);
     }
 

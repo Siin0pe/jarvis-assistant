@@ -40,6 +40,7 @@ impl PendingSwitch {
         profile: &ModelProfileId,
     ) -> Asked {
         self.revision = self.revision.wrapping_add(1);
+        // Copies: kept until the switch, the caller keeps its own.
         self.asked_in = Some(turn.clone());
         self.unanswered = false;
         if profile == active {

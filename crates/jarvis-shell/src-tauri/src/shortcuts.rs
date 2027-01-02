@@ -223,6 +223,7 @@ impl ShortcutService {
         let keys = keys.trim();
         tracing::info!(action = action.as_str(), keys, "shortcut keys changed");
         self.publish(statuses);
+        // A copy: the listener takes its own, the keys are recorded after.
         (self.changed)(action, keys.to_owned());
         self.record(action, keys);
         CommandOutcome::Accepted

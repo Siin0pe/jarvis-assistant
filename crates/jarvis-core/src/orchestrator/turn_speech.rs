@@ -137,6 +137,7 @@ impl TurnSpeech {
     /// and an `end_turn` is not owed by a task that says no more.
     pub(super) async fn end(&self, log: &TurnLog) {
         if log.muted.is_cancelled() {
+            // Copies, here and below: the voice owns the id, the log keeps it.
             self.voice.release_turn(log.turn_id.clone()).await;
             return;
         }

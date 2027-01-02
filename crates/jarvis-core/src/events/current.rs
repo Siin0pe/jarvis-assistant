@@ -62,6 +62,8 @@ impl Default for Current {
 impl Current {
     /// Applies `event`, published now; any other event changes nothing.
     pub(crate) fn apply(&mut self, event: &Event) {
+        // Copies, here and below: the event goes on to the subscribers, the
+        // current state keeps its own.
         match event {
             Event::VoiceHealth { health } => self.voice = Some(health.clone()),
             Event::ThemeChanged { theme } => self.theme.clone_from(theme),

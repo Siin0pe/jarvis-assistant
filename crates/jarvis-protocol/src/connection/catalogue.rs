@@ -155,6 +155,7 @@ impl ServiceIcon {
         }) {
             return Err(super::ConnectionInputError::BadIcon);
         }
+        // A copy: the callers lend the path.
         Ok(Self(path.to_owned()))
     }
 

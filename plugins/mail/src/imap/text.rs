@@ -72,6 +72,7 @@ pub(super) fn encode_folder(name: &str) -> String {
 /// A folder name as the user reads it; a name that is not valid modified
 /// UTF-7 is kept as the server wrote it.
 pub(super) fn decode_folder(name: &str) -> String {
+    // A copy: a name that does not decode is kept as it is.
     decode(name).unwrap_or_else(|| name.to_owned())
 }
 

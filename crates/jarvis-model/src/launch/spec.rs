@@ -174,6 +174,7 @@ impl LaunchSpec {
         );
         args.extend(LOG_FORMAT_ARGS.map(OsString::from));
         Ok(Self {
+            // A copy: the spec owns its program.
             program: program.to_owned(),
             args,
             port,

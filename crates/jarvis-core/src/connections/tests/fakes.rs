@@ -53,7 +53,7 @@ impl McpSession for FakeSession {
         call: &ToolCall,
         _cancel: CancellationToken,
     ) -> ToolResult {
-        crate::agent::error_result(&call.id, "not called in these tests")
+        crate::agent::error_result(&call.id, "not called in these tests".to_owned())
     }
 
     async fn stopped(&self) -> ProcessExit {

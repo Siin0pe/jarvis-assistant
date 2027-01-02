@@ -10,6 +10,7 @@ pub(super) fn refused(reason: &str) -> String {
 /// `batchUpdate` requests.
 pub(super) fn update_request(id_key: &str, id: String, requests: Vec<Value>) -> Map<String, Value> {
     let mut out = Map::with_capacity(2);
+    // A copy: the map owns its key.
     out.insert(id_key.to_owned(), Value::String(id));
     out.insert("requests".to_owned(), Value::Array(requests));
     out

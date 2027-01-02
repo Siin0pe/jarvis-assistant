@@ -410,6 +410,7 @@ impl Relay {
         let voice_output = self.log.shared.lock().config.settings.voice_output;
         let delivery = Delivery::as_answers(voice_output && !self.log.muted.is_cancelled());
         tracing::debug!(turn_id = %self.log.turn_id.as_str(), "the wait is announced");
+        // A copy: the notice owns the words, the voice reads them after.
         let notice = self.log.notify_wait(text.to_owned(), delivery)?;
         let still_relevant = CancellationToken::new();
         // Shared handle: PendingWait cancels it when the step moves on; the speaker polls it.

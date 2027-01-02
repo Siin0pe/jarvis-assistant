@@ -292,6 +292,7 @@ impl<'a> PlanState<'a> {
                         .names
                         .record(&call.plugin_id, id.clone(), name.clone());
                 }
+                // A copy: the names are recorded under an id of their own.
                 ctx.parts.call_names.lock().record(call.id.clone(), names);
             } else {
                 for (id, name) in names {
@@ -424,6 +425,7 @@ async fn refuse(
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<ToolResult, Stop> {
+    // A copy: the event owns the call, the caller records it too.
     emit(events, cancel, EngineEvent::ToolRefused(call.clone())).await?;
     Ok(refused_result(&call.id, reason))
 }

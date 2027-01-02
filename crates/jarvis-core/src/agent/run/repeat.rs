@@ -57,6 +57,7 @@ pub(super) fn tries(calls: &[(String, ToolCall)]) -> Vec<Tried> {
 
 /// The call `id` and the digest of what it gave, if it succeeded.
 pub(super) fn succeeded(id: &str, result: &ToolResult, text: &str) -> Option<(String, u64)> {
+    // A copy: the count outlives the call.
     (result.outcome == ToolOutcome::Done)
         .then(|| (id.to_owned(), fingerprint(text, &result.content)))
 }

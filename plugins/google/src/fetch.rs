@@ -76,7 +76,7 @@ pub(crate) async fn list_tools(
     cancel: &CancellationToken,
 ) -> Result<Vec<Tool>, String> {
     let stop = CancellationToken::new();
-    let config = StreamableHttpClientTransportConfig::with_uri(endpoint.to_owned());
+    let config = StreamableHttpClientTransportConfig::with_uri(endpoint);
     let transport = StreamableHttpClientTransport::with_client(http.client().clone(), config);
     let running = tokio::select! {
         biased;
@@ -121,8 +121,9 @@ pub(crate) async fn call(
         _ => return Err("The arguments must be a JSON object.".to_owned()),
     };
     let stop = CancellationToken::new();
-    let config = StreamableHttpClientTransportConfig::with_uri(endpoint.to_owned())
-        .auth_header(token.to_owned());
+    // Copies, here and below: `rmcp` takes owned values.
+    let config =
+        StreamableHttpClientTransportConfig::with_uri(endpoint).auth_header(token.to_owned());
     let transport = StreamableHttpClientTransport::with_client(http.client().clone(), config);
     let running = tokio::select! {
         biased;

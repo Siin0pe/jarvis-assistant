@@ -73,6 +73,7 @@ impl Requirements {
         }
         if walking.contains(plugin_id) {
             return Err(RequirementError::Cycle {
+                // Copies, here and below: the order and the errors outlive the manifests.
                 plugin_id: plugin_id.clone(),
             });
         }
@@ -109,6 +110,7 @@ impl Requirements {
         seen: &mut BTreeSet<PluginId>,
         order: &mut Vec<PluginId>,
     ) {
+        // Copies, here and below: the order outlives the manifests.
         if !seen.insert(plugin_id.clone()) {
             return;
         }

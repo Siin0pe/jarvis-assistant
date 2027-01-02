@@ -102,6 +102,7 @@ fn merge_item(slot: &mut Item, next: &Item) {
         (Item::ArrayOfTables(old), Item::ArrayOfTables(next)) => merge_rules(old, next),
         (Item::Value(Value::Array(old)), Item::Value(Value::Array(next))) => merge_list(old, next),
         (Item::Value(old), Item::Value(next)) => edit::replace_value(old, next),
+        // A copy: the new document lends its items.
         (slot, next) => *slot = next.clone(),
     }
 }

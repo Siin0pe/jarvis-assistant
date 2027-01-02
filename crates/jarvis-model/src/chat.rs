@@ -214,6 +214,7 @@ impl SpeechJudge for LocalModel {
     async fn judge(&self, model: &str, text: &str, lang: Lang) -> Option<SpokenIntent> {
         let endpoint = self.server.endpoint().await?;
         let request = ChatRequest {
+            // Copies, here and below: the request owns its text, the caller lends it.
             model: model.to_owned(),
             messages: vec![
                 ChatMessage::System(format!(

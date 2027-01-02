@@ -175,6 +175,7 @@ async fn wait_enabled(inner: &Inner, id: &PluginId, name: &str) -> Result<String
                 error = %err,
                 "could not read required plugins while waiting for enable; waiting for the plugin alone"
             );
+            // A copy: the list is owned, the caller lends the id.
             vec![id.clone()]
         }
     };

@@ -56,6 +56,7 @@ pub(super) fn integer_words(digits: &str) -> String {
     });
     match spelled {
         Some(Ok(words)) => words,
+        // A copy: the words returned are owned.
         _ => digits.to_owned(),
     }
 }

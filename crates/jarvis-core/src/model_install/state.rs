@@ -50,6 +50,7 @@ impl Shared {
         self.bus.publish(
             None,
             Event::ModelsState {
+                // A copy: the event owns it, the installer keeps changing its own.
                 install: install.clone(),
             },
         );

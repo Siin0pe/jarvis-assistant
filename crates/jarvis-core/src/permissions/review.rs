@@ -194,6 +194,7 @@ impl PlanGate for PermissionGate {
         }
         let bus = &self.inner.bus;
         bus.publish(
+            // A copy: the event owns the turn's id.
             Some(turn_id.clone()),
             Event::ToolPlan { plan: plan.clone() },
         );
@@ -331,6 +332,7 @@ impl PlanGate for PermissionGate {
                 // The name moves into the key, the rest into the rules.
                 let name = std::mem::take(&mut tool.name);
                 if let Ok(rules) = ToolRules::try_from(tool) {
+                    // A copy: each tool's key owns its plugin's id.
                     state.policies.insert((plugin_id.clone(), name), rules);
                 }
             }

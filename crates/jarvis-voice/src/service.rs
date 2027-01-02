@@ -427,6 +427,7 @@ impl VoiceLink for VoiceServiceClient {
             let mut state = self.state.lock();
             if state.device != settings.input_device {
                 state.device.clone_from(&settings.input_device);
+                // Copies: the port lends the settings, the thread and the task own theirs.
                 state.send(Command::Device(settings.input_device.clone()));
             }
             if state.echo_cancellation != settings.echo_cancellation {

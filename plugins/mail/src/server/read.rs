@@ -88,6 +88,7 @@ async fn gather(session: &mut dyn Session, folder: &str, uid: u32) -> Result<Thr
             "no mail has the uid {uid} in {folder}"
         )));
     };
+    // A copy: the list of places is owned.
     let mut places: Vec<(String, BTreeSet<u32>)> = vec![(folder.to_owned(), BTreeSet::from([uid]))];
     let mut sent_missing = false;
     if let Some(root) = root {

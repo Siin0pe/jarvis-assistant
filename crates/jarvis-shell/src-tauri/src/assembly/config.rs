@@ -42,6 +42,7 @@ pub(super) fn system_time_zone() -> anyhow::Result<String> {
 /// until plugins' themes are applied, so a hand-written one is not shown
 /// either.
 pub(super) fn shown_theme(config: &Config) -> Theme {
+    // A copy: the config is read again after the theme.
     let mut theme = config.theme.clone();
     if let Some(plugin) = theme.plugin_id.take() {
         tracing::warn!(%plugin, "a plugin's theme is ignored: not applied yet");

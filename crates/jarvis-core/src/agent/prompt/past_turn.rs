@@ -84,17 +84,21 @@ fn push_calls(
             Some((requested, text))
         })
         .collect();
-    for step in
-        ran.chunk_by(|(call, _), (next, _)| loads_tools(&call.name) == loads_tools(&next.name))
-    {
+    let mut ran = ran.into_iter().peekable();
+    while let Some(loads) = ran.peek().map(|(call, _)| loads_tools(&call.name)) {
+        let (tool_calls, answers): (Vec<_>, Vec<_>) =
+            std::iter::from_fn(|| ran.next_if(|(call, _)| loads_tools(&call.name) == loads))
+                .map(|(call, text)| {
+                    // A copy: the call and its answer both own the id.
+                    let call_id = call.id.clone();
+                    (call, ChatMessage::Tool { call_id, text })
+                })
+                .unzip();
         messages.push(ChatMessage::Assistant {
             text: String::new(),
-            tool_calls: step.iter().map(|(call, _)| call.clone()).collect(),
+            tool_calls,
         });
-        messages.extend(step.iter().map(|(call, text)| ChatMessage::Tool {
-            call_id: call.id.clone(),
-            text: text.clone(),
-        }));
+        messages.extend(answers);
     }
 }
 
@@ -161,6 +165,7 @@ fn given_again(call: &ToolCall) -> Option<RequestedToolCall> {
     let arguments = call.arguments.to_string();
     let skill = call.tool == CoreToolName::LoadSkill.as_str();
     (!skill && arguments.len() <= MAX_ARGUMENTS).then(|| RequestedToolCall {
+        // Copies: the history keeps the turn.
         id: call.id.as_str().to_owned(),
         name: call.tool.clone(),
         arguments,

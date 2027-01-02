@@ -56,7 +56,7 @@ pub(super) async fn execute(
                     let mode = settings_tool::display_mode(&parts.settings);
                     text_result(&call.id, ui_show::result(&view, mode))
                 }
-                Err(err) => error_result(&call.id, &format!("unknown view: {err}")),
+                Err(err) => error_result(&call.id, format!("unknown view: {err}")),
             });
         }
     }
@@ -68,7 +68,7 @@ pub(super) async fn execute(
             .await?;
         return Some(match linked {
             Ok(text) => text_result(&call.id, text),
-            Err(reason) => error_result(&call.id, &reason),
+            Err(reason) => error_result(&call.id, reason),
         });
     }
     if connections_tool::is_add(call) {
@@ -77,7 +77,7 @@ pub(super) async fn execute(
             .await?;
         return Some(match added {
             Ok(text) => text_result(&call.id, text),
-            Err(reason) => error_result(&call.id, &reason),
+            Err(reason) => error_result(&call.id, reason),
         });
     }
     let turn_id = &turn.id;
@@ -85,25 +85,25 @@ pub(super) async fn execute(
         if settings_tool::is_settings_tool(call) {
             return match settings_tool::run(&parts.settings, turn_id, call).await {
                 Ok(text) => text_result(&call.id, text),
-                Err(reason) => error_result(&call.id, &reason),
+                Err(reason) => error_result(&call.id, reason),
             };
         }
         if memory_tool::is_remember(call) {
             return match memory_tool::run(&parts.memory_tool, call).await {
                 Ok(text) => text_result(&call.id, text),
-                Err(reason) => error_result(&call.id, &reason),
+                Err(reason) => error_result(&call.id, reason),
             };
         }
         if plugins_tool::is_list(call) {
             return match plugins_tool::list(&parts.plugins_tool) {
                 Ok(text) => text_result(&call.id, text),
-                Err(reason) => error_result(&call.id, &reason),
+                Err(reason) => error_result(&call.id, reason),
             };
         }
         if plugins_tool::is_enable(call) {
             return match plugins_tool::run(&parts.plugins_tool, call).await {
                 Ok(text) => text_result(&call.id, text),
-                Err(reason) => error_result(&call.id, &reason),
+                Err(reason) => error_result(&call.id, reason),
             };
         }
         if connections_tool::is_find(call) {
@@ -111,7 +111,7 @@ pub(super) async fn execute(
                 .await
             {
                 Ok(text) => text_result(&call.id, text),
-                Err(reason) => error_result(&call.id, &reason),
+                Err(reason) => error_result(&call.id, reason),
             };
         }
         parts
@@ -125,7 +125,7 @@ pub(super) async fn execute(
         result = run => Some(result),
         () = tokio::time::sleep(TOOL_TIMEOUT) => Some(error_result(
             &call.id,
-            &format!("the tool did not answer within {} s", TOOL_TIMEOUT.as_secs()),
+            format!("the tool did not answer within {} s", TOOL_TIMEOUT.as_secs()),
         )),
     }
 }

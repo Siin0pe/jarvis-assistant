@@ -343,7 +343,7 @@ impl PluginHost {
         let decls = self.decls(plugin_id)?;
         settings::check(&decls, &values)?;
         let _changing = self.inner.changes.lock().await;
-        settings::save(&self.inner.store, plugin_id, &decls, values).await?;
+        settings::save(&self.inner.store, plugin_id, decls, values).await?;
         let run = {
             let mut plugins = self.inner.plugins.lock();
             let Some(entry) = plugins.get_mut(plugin_id) else {
@@ -409,6 +409,7 @@ impl PluginHost {
     /// notice.
     async fn record(&self, plugin_id: &PluginId, enabled: bool) {
         let store = Arc::clone(&self.inner.store);
+        // A copy: the blocking task takes its own, the warning keeps the caller's.
         let id = plugin_id.clone();
         let saved = tokio::task::spawn_blocking(move || store.save_enabled(&id, enabled)).await;
         let failed = match saved {

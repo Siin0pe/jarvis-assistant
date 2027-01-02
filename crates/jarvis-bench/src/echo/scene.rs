@@ -105,6 +105,7 @@ impl Scene {
             .map(|(a, e)| a + e * scale)
             .collect();
         Self {
+            // A copy: the scene owns what was played.
             played: played.to_vec(),
             mic,
             voice: alone,

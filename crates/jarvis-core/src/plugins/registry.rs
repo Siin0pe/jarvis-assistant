@@ -132,6 +132,7 @@ impl ToolRegistry {
                 }
             }
             if taken.is_none() {
+                // A copy: the map's key outlives the call.
                 previous = plugins.insert(plugin_id.clone(), Arc::clone(&hosted));
             }
         }
@@ -182,6 +183,7 @@ impl ToolRegistry {
                     sessions.push(session);
                     stop_all(&sessions).await;
                     return Err(EngineError::Mcp {
+                        // Copies, here and below: each listed tool owns its plugin's id and spec.
                         plugin_id: plugin.plugin_id.clone(),
                         name: server.name.clone(),
                         reason,
@@ -229,13 +231,13 @@ impl ToolExecutor for ToolRegistry {
         let Some(hosted) = hosted else {
             return error_result(
                 &call.id,
-                &format!("the plugin {} is not enabled", call.plugin_id),
+                format!("the plugin {} is not enabled", call.plugin_id),
             );
         };
         let Some(&index) = hosted.tools.get(&call.tool) else {
             return error_result(
                 &call.id,
-                &format!("the plugin {} has no tool {}", call.plugin_id, call.tool),
+                format!("the plugin {} has no tool {}", call.plugin_id, call.tool),
             );
         };
         hosted.sessions[index]
@@ -267,6 +269,7 @@ impl ToolExecutor for ToolRegistry {
             if tools.insert(spec.name.clone(), 0).is_some() {
                 session.stop().await;
                 return Err(EngineError::Mcp {
+                    // Copies, here and below: the tools, the errors and the server each own the owner's id.
                     plugin_id: owner.clone(),
                     name: owner.to_string(),
                     reason: format!("the server lists the tool {} twice", spec.name),
