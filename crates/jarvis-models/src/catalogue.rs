@@ -10,7 +10,7 @@ use std::path::Path;
 
 use jarvis_protocol::{
     CatalogueModel, CatalogueTier, MissingModels, ModelPart, ModelProfile, ModelProfileId,
-    ModelStrength, ProfileOrigin, RecognitionModel, SavedProfiles,
+    ModelStrength, ProfileOrigin, RecognitionModel, SamplingValues, SavedProfiles, Thinking,
 };
 
 /// The name of the profile a GGUF file the user brought is recorded as
@@ -30,6 +30,55 @@ const CTX_SIZE: u32 = jarvis_protocol::CATALOGUE_CONTEXT;
 /// The profile the first start selects until the onboarding lets
 /// the user choose: the middle of the catalogue.
 pub const DEFAULT_PROFILE: &str = "8gb";
+
+/// How a model's author advises to draw its words.
+struct Advice {
+    answering: SamplingValues,
+    thinking: SamplingValues,
+}
+
+/// Every Qwen of the catalogue when it does not think, from their model cards
+/// (`https://huggingface.co/Qwen/Qwen3.5-9B`, « Best Practices »).
+const QWEN_ANSWERING: SamplingValues = SamplingValues {
+    temperature: 0.7,
+    top_p: 0.8,
+    top_k: 20,
+    min_p: 0.0,
+    presence_penalty: 1.5,
+};
+
+const QWEN_3_5: Advice = Advice {
+    answering: QWEN_ANSWERING,
+    thinking: SamplingValues {
+        temperature: 1.0,
+        top_p: 0.95,
+        ..QWEN_ANSWERING
+    },
+};
+
+/// Qwen3.8 and Qwen4: no penalty when they think.
+const QWEN_3_8: Advice = Advice {
+    answering: QWEN_ANSWERING,
+    thinking: SamplingValues {
+        presence_penalty: 0.0,
+        ..QWEN_3_5.thinking
+    },
+};
+
+/// The same whether it thinks or not
+/// (`https://recipes.vllm.ai/meta-models/Muse-Glimmer-1.5-30B`).
+const GLIMMER_VALUES: SamplingValues = SamplingValues {
+    temperature: 1.0,
+    top_p: 0.95,
+    top_k: 64,
+    min_p: 0.0,
+    presence_penalty: 0.0,
+};
+
+const GLIMMER: Advice = Advice {
+    answering: GLIMMER_VALUES,
+    thinking: GLIMMER_VALUES,
+};
 
 /// A rung of the catalogue: its profile's name, the `models.lock`
 /// ids of its language model and its vision projector, and the size of the
@@ -54,6 +103,7 @@ struct Tier {
     context_bytes_per_token: u32,
     /// What it does best, in the research note's words.
     strength: ModelStrength,
+    sampling: Advice,
     /// Left out of what the catalogue offers (ADR-0243): the profile stays
     /// for the user who recorded it as their choice, so that choice keeps
     /// its model and downloads nothing new.
@@ -71,6 +121,7 @@ const TIERS: [Tier; 7] = [
         vram_mib: 4_301,
         context_bytes_per_token: 17_408,
         strength: ModelStrength::ToolUse,
+        sampling: QWEN_3_5,
         retired: false,
     },
     Tier {
@@ -83,6 +134,7 @@ const TIERS: [Tier; 7] = [
         vram_mib: 6_861,
         context_bytes_per_token: 17_408,
         strength: ModelStrength::Balanced,
+        sampling: QWEN_3_5,
         retired: false,
     },
     // Retired (ADR-0243): the same model as `8gb` in `Q8_0`.
@@ -96,6 +148,7 @@ const TIERS: [Tier; 7] = [
         vram_mib: 10_035,
         context_bytes_per_token: 17_408,
         strength: ModelStrength::Precision,
+        sampling: QWEN_3_5,
         retired: true,
     },
     // Retired (ADR-0243): Qwen4-35B-A3B in ISTA-DASLab's GSQ-RCO IQ3_XXS,
@@ -116,6 +169,7 @@ const TIERS: [Tier; 7] = [
         vram_mib: 15_360,
         context_bytes_per_token: 10_880,
         strength: ModelStrength::FastLarge,
+        sampling: QWEN_3_8,
         retired: true,
     },
     Tier {
@@ -128,6 +182,7 @@ const TIERS: [Tier; 7] = [
         vram_mib: 14_848,
         context_bytes_per_token: 34_816,
         strength: ModelStrength::LargeDense,
+        sampling: QWEN_3_8,
         retired: false,
     },
     // A 24 GB card, though the profile keeps the name `32gb` its recorded
@@ -141,6 +196,7 @@ const TIERS: [Tier; 7] = [
         vram_mib: 21_709,
         context_bytes_per_token: 10_880,
         strength: ModelStrength::MostCapable,
+        sampling: QWEN_3_8,
         retired: false,
     },
     // Second model at 24 GB (ADR-0242, ADR-0243): Muse-Glimmer-1.5-30B Q4_K_M
@@ -159,6 +215,7 @@ const TIERS: [Tier; 7] = [
         vram_mib: 22_016,
         context_bytes_per_token: 7_072,
         strength: ModelStrength::DenseCapable,
+        sampling: GLIMMER,
         retired: false,
     },
 ];
@@ -168,6 +225,17 @@ const TIERS: [Tier; 7] = [
 /// and named for them and for no one else.
 fn offered(tier: &Tier, chosen: Option<&ModelProfileId>) -> bool {
     !tier.retired || chosen.is_some_and(|name| name.as_str() == tier.name)
+}
+
+/// How the author of the model of `profile` advises to draw its words, when it
+/// is one of the catalogue: the server's own values fit no model in particular.
+#[must_use]
+pub fn advised_sampling(profile: &str, thinking: Thinking) -> Option<SamplingValues> {
+    let advice = &TIERS.iter().find(|tier| tier.name == profile)?.sampling;
+    Some(match thinking {
+        Thinking::Off => advice.answering,
+        Thinking::Unlimited => advice.thinking,
+    })
 }
 
 /// The first file of `id`'s entry, when `manifest` holds it.

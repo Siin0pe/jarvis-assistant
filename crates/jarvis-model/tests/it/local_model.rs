@@ -26,7 +26,9 @@ async fn chat_error(model: &LocalModel, request: &ChatRequest) -> ChatError {
 #[tokio::test]
 async fn the_local_model_refuses_a_server_that_is_not_ready() {
     let s = setup(timings());
-    let model = LocalModel::new(LlamaClient::new().unwrap(), Arc::new(s.manager));
+    let model = LocalModel::new(LlamaClient::new().unwrap(), Arc::new(s.manager), |_, _| {
+        None
+    });
     assert_eq!(
         chat_error(&model, &request()).await,
         ChatError::Connection("the model server is not ready".into())
@@ -44,7 +46,9 @@ async fn the_local_model_passes_the_server_status_through() {
     // Every request from now on, a chat one included, answers 500 `{}`.
     s.fake.state().answer = Answer::Broken;
 
-    let model = LocalModel::new(LlamaClient::new().unwrap(), Arc::new(s.manager));
+    let model = LocalModel::new(LlamaClient::new().unwrap(), Arc::new(s.manager), |_, _| {
+        None
+    });
     assert_eq!(
         chat_error(&model, &request()).await,
         ChatError::Status {
@@ -89,7 +93,7 @@ async fn served(answer: Answer) -> Served {
         panic!("no http client");
     };
     Served {
-        model: LocalModel::new(client, server),
+        model: LocalModel::new(client, server, |_, _| None),
         manager,
         fake,
         _models: models,

@@ -14,18 +14,23 @@ use jarvis_protocol::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-/// The request body.
-pub(super) fn request_body(request: &ChatRequest) -> Value {
-    request_body_with_choices(request, None)
+/// The request body, its words drawn by `sampling`: the request's own, or what
+/// its model's author advises.
+pub(super) fn request_body(request: &ChatRequest, sampling: Sampling) -> Value {
+    request_body_with_choices(request, sampling, None)
 }
 
 /// The request body with `response_format` constraining the answer to a
 /// JSON object whose `intent` is one of `choices`.
 pub(super) fn request_body_choices(request: &ChatRequest, choices: &[&str]) -> Value {
-    request_body_with_choices(request, Some(choices))
+    request_body_with_choices(request, request.sampling, Some(choices))
 }
 
-fn request_body_with_choices(request: &ChatRequest, choices: Option<&[&str]>) -> Value {
+fn request_body_with_choices(
+    request: &ChatRequest,
+    sampling: Sampling,
+    choices: Option<&[&str]>,
+) -> Value {
     let mut body = json!({
         "model": request.model,
         "messages": messages(&request.messages),
@@ -39,8 +44,16 @@ fn request_body_with_choices(request: &ChatRequest, choices: Option<&[&str]>) ->
         "return_progress": true,
         "chat_template_kwargs": { "enable_thinking": request.thinking != Thinking::Off },
     });
-    if request.sampling == Sampling::MostLikely {
-        body["temperature"] = Value::from(0);
+    match sampling {
+        Sampling::Server => {}
+        Sampling::Advised(values) => {
+            body["temperature"] = values.temperature.into();
+            body["top_p"] = values.top_p.into();
+            body["top_k"] = values.top_k.into();
+            body["min_p"] = values.min_p.into();
+            body["presence_penalty"] = values.presence_penalty.into();
+        }
+        Sampling::MostLikely => body["temperature"] = Value::from(0),
     }
     if !request.tools.is_empty() {
         body["tools"] = request.tools.iter().map(tool).collect();
@@ -273,6 +286,8 @@ mod tests {
         );
     }
 
+    use jarvis_protocol::SamplingValues;
+
     use super::{
         ChatMessage, ChatRequest, Sampling, Thinking, Timings, ToolContent, ToolSpec, json,
         request_body,
@@ -300,15 +315,39 @@ mod tests {
             false
         );
         assert!(
-            request_body(&request(Vec::new()))
+            request_body(&request(Vec::new()), Sampling::Server)
                 .get("response_format")
                 .is_none()
         );
     }
 
     #[test]
+    fn advised_values_are_sent_and_the_servers_own_are_left_out() {
+        let values = SamplingValues {
+            temperature: 0.7,
+            top_p: 0.8,
+            top_k: 20,
+            min_p: 0.0,
+            presence_penalty: 1.5,
+        };
+        let request = request(Vec::new());
+        let advised = request_body(&request, Sampling::Advised(values));
+        let left = request_body(&request, Sampling::Server);
+        for (field, value) in [
+            ("temperature", json!(0.7)),
+            ("top_p", json!(0.8)),
+            ("top_k", json!(20)),
+            ("min_p", json!(0.0)),
+            ("presence_penalty", json!(1.5)),
+        ] {
+            assert_eq!(advised[field], value, "{field}");
+            assert!(left.get(field).is_none(), "{field}");
+        }
+    }
+
+    #[test]
     fn a_request_without_tools_sends_neither_tools_nor_parallel_calls() {
-        let body = request_body(&request(Vec::new()));
+        let body = request_body(&request(Vec::new()), Sampling::Server);
         assert!(body.get("tools").is_none());
         assert!(body.get("parallel_tool_calls").is_none());
     }
@@ -320,7 +359,7 @@ mod tests {
             text: "Bonjour".into(),
             tool_calls: Vec::new(),
         });
-        let body = request_body(&request);
+        let body = request_body(&request, Sampling::Server);
         assert_eq!(
             body["messages"][1],
             json!({ "role": "assistant", "content": "Bonjour" })
@@ -337,7 +376,7 @@ mod tests {
             }]),
         ];
         assert_eq!(
-            request_body(&request)["messages"],
+            request_body(&request, Sampling::Server)["messages"],
             json!([{ "role": "user", "content": [
                 { "type": "text", "text": "[note]\n" },
                 { "type": "text", "text": "Bonjour" },
@@ -356,7 +395,7 @@ mod tests {
         let note =
             |text: &str| json!({ "role": "user", "content": [{ "type": "text", "text": text }] });
         assert_eq!(
-            request_body(&request)["messages"],
+            request_body(&request, Sampling::Server)["messages"],
             json!([
                 note("[first]\n"),
                 { "role": "system", "content": "system" },

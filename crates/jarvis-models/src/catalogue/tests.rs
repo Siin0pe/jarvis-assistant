@@ -5,8 +5,8 @@ use jarvis_protocol::ModelPart;
 
 use super::{
     CUSTOM_PROFILE, DEFAULT_PROFILE, Manifest, ModelProfile, ModelProfileId, ModelStrength, Path,
-    ProfileOrigin, RecognitionModel, SavedProfiles, TIERS, custom_profile, download_bytes, missing,
-    models, or_catalogue, size_profiles, tiers,
+    ProfileOrigin, RecognitionModel, SavedProfiles, TIERS, Thinking, advised_sampling,
+    custom_profile, download_bytes, missing, models, or_catalogue, size_profiles, tiers,
 };
 use jarvis_protocol::WantedModels;
 
@@ -498,4 +498,30 @@ fn a_model_the_folder_holds_is_not_missing_and_another_one_counts_for_nothing() 
         needed(dest.path()),
         all - download_bytes(&manifest, "qwen3.5-9b-mmproj").unwrap()
     );
+}
+
+#[test]
+fn every_model_of_the_catalogue_has_its_authors_sampling() {
+    for tier in &TIERS {
+        for thinking in [Thinking::Off, Thinking::Unlimited] {
+            assert!(
+                advised_sampling(tier.name, thinking).is_some(),
+                "{}",
+                tier.name
+            );
+        }
+    }
+    let drawn = |profile, thinking| {
+        let values = advised_sampling(profile, thinking).unwrap();
+        (values.temperature, values.top_k, values.presence_penalty)
+    };
+    assert_eq!(drawn("8gb", Thinking::Off), (0.7, 20, 1.5));
+    assert_eq!(drawn("8gb", Thinking::Unlimited), (1.0, 20, 1.5));
+    assert_eq!(drawn("16gb", Thinking::Unlimited), (1.0, 20, 0.0));
+    assert_eq!(drawn("32gb-glimmer", Thinking::Off), (1.0, 64, 0.0));
+}
+
+#[test]
+fn a_model_the_user_brought_keeps_the_servers_sampling() {
+    assert_eq!(advised_sampling(CUSTOM_PROFILE, Thinking::Off), None);
 }

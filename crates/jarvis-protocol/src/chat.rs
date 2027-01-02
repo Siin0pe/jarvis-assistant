@@ -46,7 +46,7 @@ pub enum ChatMessage {
 }
 
 /// A chat request.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ChatRequest {
     /// Model name sent to the server (llama-server serves one model).
     pub model: String,
@@ -62,12 +62,30 @@ pub struct ChatRequest {
 }
 
 /// How the model chooses each word of its answer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Sampling {
-    /// As the server does for a conversation, with some chance.
+    /// As its author advises for a model of the catalogue, and as the server
+    /// does for any other, with some chance.
     Server,
+    /// With these values.
+    Advised(SamplingValues),
     /// Always the most likely one, for an answer the core reads itself.
     MostLikely,
+}
+
+/// How much chance has its part in each word, in the fields of llama-server.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SamplingValues {
+    /// How much chance: 0 is none.
+    pub temperature: f64,
+    /// The likeliest words kept, by the sum of their chances.
+    pub top_p: f64,
+    /// The likeliest words kept, by their number.
+    pub top_k: u32,
+    /// The least chance of a word kept, as a part of the likeliest one's.
+    pub min_p: f64,
+    /// What a word already written loses.
+    pub presence_penalty: f64,
 }
 
 /// Whether the model thinks before it answers.
