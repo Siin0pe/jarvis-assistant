@@ -18,7 +18,7 @@
 id = "jarvis.study"
 name = { en = "Study", fr = "Révisions" }
 description = { en = "Reads your courses, writes a revision sheet and corrected exercises, quizzes you orally and keeps your question-and-answer cards to review.", fr = "Lit tes cours, écrit une fiche de révision et des exercices corrigés, t'interroge à l'oral et garde tes fiches question-réponse à revoir." }
-version = "0.1.18"
+version = "0.1.19"
 api = "1"
 icon = "icon.svg"
 # The user turns it on: it reads course files and writes documents.
@@ -33,7 +33,7 @@ page = "window/index.html"
 
 [engine]
 mcp = [{ name = "study", bin = "jarvis-study" }]
-# How its tools chain with Bureautique's, read by the model on demand.
+# How its tools chain with other plugins', read by the model on demand.
 skills = "skills"
 tools = [
   { name = "study.read_course", effect = { changes = false, reversible = true, leaves = false, ask = "never" }, label = { en = "Read a course", fr = "Lire un cours" }, untrustedOutput = true, paths = ["/path"], opens = ["pdf"], summary = { en = "Read the course {/path}", fr = "Lire le cours {/path}" } },

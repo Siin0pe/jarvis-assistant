@@ -11,6 +11,7 @@ use std::path::Path;
 mod exercises;
 mod manifest;
 mod quiz;
+mod skills;
 mod stdio;
 mod support;
 
