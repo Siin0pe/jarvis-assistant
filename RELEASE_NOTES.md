@@ -12,6 +12,7 @@ The notes of each release, newest first: the updater shows them in the app, and 
 - Add an MCP server installed on your computer under "Add a connection", including Playwright and Git. It asks you before every step.
 - Tell Jarvis how you do a task and it can remember the steps.
 - Your requests are no longer kept as memories when a conversation ends. Jarvis now brings only your preferences and task steps into a request on its own.
+- Jarvis downloads a small new model (about 120 MB) and runs it on your processor, to have the tools close to your request ready from the start.
 - Study can complete a revision sheet you already have.
 - Jarvis counts days and gives the weekday of a date, knows where your home, Desktop, Documents and Downloads folders are, and searches the web for where a quote or lyrics come from.
 - Jarvis wakes again whenever it hears its name, and takes the whole sentence as your request.
