@@ -121,7 +121,7 @@
     const refused = await choice.choose("memory", on);
     // A success says nothing over the refusal of the press before it.
     if (refused !== null) announced = refused;
-    else if (!on) announced = () => texts.memory.turnedOff;
+    else if (choice.problem === null) announced = on ? null : () => texts.memory.turnedOff;
   }
 
   async function forget(id: MemoryId): Promise<void> {
