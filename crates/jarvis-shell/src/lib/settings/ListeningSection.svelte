@@ -136,7 +136,7 @@
   <div class="live" role="status">
     {#if choice.problem !== null}
       <Message tone="error" class="listening-problem">{choice.problem.text}</Message>
-    {:else if choice.failed}
+    {:else if autoPause === null && choice.failed}
       <Message tone="error" class="listening-problem">{texts.listening.autoPause.loadFailed}</Message>
     {/if}
   </div>
