@@ -1,13 +1,19 @@
-//! The text of a document: a PDF, a Word or `PowerPoint` package, a
+//! The text of a document: a PDF, a Word or `PowerPoint` package, a binary
+//! `.doc`, an `OpenDocument` text, an EPUB book, a Rich Text Format file, a
 //! spreadsheet, or a CSV that is not UTF-8. What is not read as written (a
 //! page with no text, a formula with no current result, a text past the limit)
 //! is said in the text.
+
+mod doc;
+mod epub;
+mod gathered;
+mod odt;
+mod rtf;
 
 use std::io::Cursor;
 use std::path::Path;
 use std::sync::Arc;
 
-use bytesize::ByteSize;
 use calamine::{
     CellType, Data, Range, Reader as _, SheetType, Sheets, Xls, open_workbook_auto_from_rs,
 };
@@ -15,14 +21,11 @@ use jarvis_ooxml::Package;
 use jarvis_ooxml::sheet::{awaits_calculation, cell_text};
 use tokio_util::sync::CancellationToken;
 
+use self::gathered::{Gathered, UNPACKED_MAX_BYTES, unreadable, wanted};
 use crate::error::FilesError;
 
 /// The largest document opened: what one part of an Office file may hold.
 pub(crate) const DOCUMENT_MAX_BYTES: u64 = jarvis_ooxml::MAX_PART_BYTES;
-
-/// The most a workbook's parts may hold together once decompressed
-/// (proposed).
-const UNPACKED_MAX_BYTES: u64 = 4 * jarvis_ooxml::MAX_PART_BYTES;
 
 /// How a compound file starts: an old `.xls`. Anything else is read as a
 /// `ZIP` package, whatever may stand before the archive.
@@ -35,6 +38,10 @@ pub(crate) enum Document {
     Word,
     Slides,
     Workbook,
+    BinaryWord,
+    OpenText,
+    Book,
+    RichText,
 }
 
 impl Document {
@@ -44,6 +51,10 @@ impl Document {
             "docx" | "docm" => Some(Self::Word),
             "pptx" | "pptm" => Some(Self::Slides),
             "xlsx" | "xlsm" | "xls" | "ods" => Some(Self::Workbook),
+            "doc" => Some(Self::BinaryWord),
+            "odt" => Some(Self::OpenText),
+            "epub" => Some(Self::Book),
+            "rtf" => Some(Self::RichText),
             _ => None,
         }
     }
@@ -73,40 +84,6 @@ pub(crate) fn decoded(path: &Path, bytes: &[u8]) -> Result<String, FilesError> {
     Ok(text.into_owned())
 }
 
-/// The text gathered so far, at most `max` bytes of it.
-struct Gathered {
-    text: String,
-    max: usize,
-    full: bool,
-}
-
-impl Gathered {
-    /// Adds a line; `false` once the text is full, and nothing more is read.
-    fn line(&mut self, line: &str) -> bool {
-        if self.full {
-            return false;
-        }
-        let room = self.max.saturating_sub(self.text.len());
-        if line.len() < room {
-            self.text.push_str(line);
-            self.text.push('\n');
-        } else {
-            self.text.push_str(&line[..line.floor_char_boundary(room)]);
-            self.full = true;
-        }
-        !self.full
-    }
-
-    fn done(mut self) -> String {
-        if self.full {
-            let max = ByteSize(self.max as u64);
-            let note = format!("\n[the text stops here: only its first {max} are given]");
-            self.text.push_str(&note);
-        }
-        self.text
-    }
-}
-
 /// The text of the document `bytes`, read at `path`, of at most `max` bytes.
 ///
 /// # Errors
@@ -119,11 +96,7 @@ pub(crate) fn text(
     max: usize,
     cancel: &CancellationToken,
 ) -> Result<String, FilesError> {
-    let mut out = Gathered {
-        text: String::new(),
-        max,
-        full: false,
-    };
+    let mut out = Gathered::new(max);
     // The file is not opened again: what is read is what `path` held when it
     // was checked.
     let package = |bytes: Vec<u8>| Package::from_bytes(path.to_owned(), bytes.into());
@@ -132,22 +105,12 @@ pub(crate) fn text(
         Document::Word => word(&package(bytes), cancel, &mut out)?,
         Document::Slides => slides(&package(bytes), cancel, &mut out)?,
         Document::Workbook => workbook(path, bytes.into(), cancel, &mut out)?,
+        Document::BinaryWord => doc::read(path, bytes.into(), cancel, &mut out)?,
+        Document::OpenText => odt::read(&package(bytes), cancel, &mut out)?,
+        Document::Book => epub::read(path, bytes.into(), cancel, &mut out)?,
+        Document::RichText => rtf::read(path, &bytes, cancel, &mut out)?,
     }
     Ok(out.done())
-}
-
-fn unreadable(path: &Path, error: &impl std::fmt::Display) -> FilesError {
-    FilesError::Document {
-        path: path.to_owned(),
-        reason: error.to_string(),
-    }
-}
-
-fn wanted(cancel: &CancellationToken) -> Result<(), FilesError> {
-    if cancel.is_cancelled() {
-        return Err(FilesError::Cancelled);
-    }
-    Ok(())
 }
 
 fn pdf(

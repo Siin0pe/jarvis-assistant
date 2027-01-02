@@ -136,6 +136,121 @@ fn a_presentation_gives_its_slides() {
 }
 
 #[test]
+fn an_open_document_text_gives_its_paragraphs_without_comments_or_deletions() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let content = concat!(
+        r#"<office:document-content xmlns:office="o" xmlns:text="t"><office:body><office:text>"#,
+        r#"<text:tracked-changes><text:p>Retiré</text:p></text:tracked-changes>"#,
+        r#"<text:h>Titre</text:h>"#,
+        r#"<text:p>Un<text:s text:c="2"/>deux<text:tab/><text:span>trois</text:span>"#,
+        r#"<office:annotation><text:p>À revoir</text:p></office:annotation>"#,
+        r#"<text:note><text:note-body><text:p>en note</text:p></text:note-body></text:note></text:p>"#,
+        r#"<text:list><text:list-item><text:p>Point</text:p></text:list-item></text:list>"#,
+        r#"</office:text></office:body></office:document-content>"#,
+    );
+    let path = package(dir.path(), "lettre.odt", &[("content.xml", content)]);
+    assert_eq!(read_text(&path), "Titre\nUn  deux\ttrois en note\nPoint\n");
+}
+
+#[test]
+fn a_book_gives_its_chapters_in_reading_order() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let chapter = |words: &str| {
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><script src="a.js"/></head><body><p>{words}</p></body></html>"#
+        )
+    };
+    let (first, second) = (chapter("Le&#160;début"), chapter("La fin"));
+    let path = package(
+        dir.path(),
+        "roman.epub",
+        &[
+            ("mimetype", "application/epub+zip"),
+            (
+                "META-INF/container.xml",
+                r#"<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"#,
+            ),
+            (
+                "content.opf",
+                r#"<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">x</dc:identifier><dc:title>Roman</dc:title><dc:language>fr</dc:language></metadata><manifest><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>"#,
+            ),
+            ("b.xhtml", &second),
+            ("a.xhtml", &first),
+        ],
+    );
+    assert_eq!(
+        read_text(&path),
+        "[Chapter 1]\nLe\u{a0}début\n[Chapter 2]\nLa fin\n"
+    );
+}
+
+#[test]
+fn a_rich_text_file_gives_its_text_without_the_markup() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("note.rtf");
+    // All ASCII, so valid UTF-8: the extension must win over the text reader.
+    let source =
+        r"{\rtf1\ansi\ansicpg1252{\fonttbl{\f0 Arial;}}\f0 Caf\'e9 \b fort\b0\par Fin\par}";
+    fs::write(&path, source).expect("written");
+    let text = read_text(&path);
+    assert!(text.starts_with("Café fort\nFin\n"), "{text:?}");
+    assert!(!text.contains("Arial") && !text.contains('\\'), "{text:?}");
+}
+
+/// A Word 97 document holding `text`, one byte per character: the header of
+/// its main stream, then the one-piece table that says where the text is.
+fn binary_word(text: &[u8]) -> Vec<u8> {
+    const TEXT_AT: usize = 0x400;
+    let length = u32::try_from(text.len()).expect("a short text");
+    let mut main = vec![0; TEXT_AT];
+    let mut put = |at: usize, bytes: &[u8]| main[at..at + bytes.len()].copy_from_slice(bytes);
+    put(0x00, &0xA5EC_u16.to_le_bytes());
+    put(0x02, &0x00C1_u16.to_le_bytes());
+    put(0x06, &0x040C_u16.to_le_bytes());
+    // The table stream is "1Table".
+    put(0x0A, &0x0200_u16.to_le_bytes());
+    put(0x4C, &length.to_le_bytes());
+    // The piece table starts the table stream and holds 21 bytes.
+    put(0x01A6, &21_u32.to_le_bytes());
+    main.extend_from_slice(text);
+    let place = 0x4000_0000 | u32::try_from(TEXT_AT * 2).expect("small");
+    let mut table = vec![2];
+    for word in [16, 0, length] {
+        table.extend_from_slice(&word.to_le_bytes());
+    }
+    table.extend_from_slice(&[0, 0]);
+    table.extend_from_slice(&place.to_le_bytes());
+    table.extend_from_slice(&[0, 0]);
+    let mut file = cfb::CompoundFile::create(Cursor::new(Vec::new())).expect("a compound file");
+    for (name, content) in [("WordDocument", main), ("1Table", table)] {
+        let mut stream = file.create_stream(name).expect("a stream");
+        stream.write_all(&content).expect("written");
+    }
+    file.flush().expect("flushed");
+    file.into_inner().into_inner()
+}
+
+#[test]
+fn an_old_word_document_gives_its_text() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("lettre.doc");
+    fs::write(&path, binary_word(b"Caf\xe9\rFin\r")).expect("written");
+    assert_eq!(read_text(&path), "Café\nFin\n");
+}
+
+#[test]
+fn a_damaged_document_of_each_new_kind_is_refused() {
+    let dir = tempfile::tempdir().expect("a folder");
+    for name in ["a.doc", "a.odt", "a.epub", "a.rtf"] {
+        let path = dir.path().join(name);
+        // A `\'` without its two digits: broken RTF, and no other kind.
+        fs::write(&path, r"{\rtf1 \'zz}").expect("written");
+        let refused = read(&path.to_string_lossy(), &CancellationToken::new());
+        assert!(refused.is_err(), "{name}: {refused:?}");
+    }
+}
+
+#[test]
 fn a_workbook_gives_a_formula_with_no_saved_result_as_written() {
     let dir = tempfile::tempdir().expect("a folder");
     let path = dir.path().join("budget.xlsx");
