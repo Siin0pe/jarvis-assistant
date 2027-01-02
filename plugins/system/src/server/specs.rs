@@ -141,8 +141,9 @@ fn when_as_read() -> (&'static str, Value) {
 /// user named.
 fn dates_as_read() -> (&'static str, Value) {
     (
-        "Count the days until a date or since it, from today or from another date, and give its \
-        weekday; or give the date and weekday some days, weeks, months or years away.",
+        "Read the calendar: the weekday a date falls on, a holiday or another well-known date \
+        included, and the days until it or since it, from today or from another date; or the date \
+        and weekday some days, weeks, months or years away.",
         json!({
             "date": {
                 "type": "string",
