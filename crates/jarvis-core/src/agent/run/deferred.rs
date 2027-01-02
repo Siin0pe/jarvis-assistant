@@ -159,6 +159,22 @@ impl Deferred {
         Asked::Loaded
     }
 
+    /// The tools that wait.
+    pub(super) fn waiting(&self) -> &[ToolSpec] {
+        &self.specs
+    }
+
+    /// Adds to `tools` those of `names` that wait, in their order, while
+    /// they fit the room. One too large leaves its place to the next.
+    pub(super) fn preload(&self, names: &[String], tools: &mut Vec<ToolSpec>) {
+        for name in names {
+            self.ask(name);
+        }
+        if self.add_asked(tools) {
+            tracing::info!(tools = ?self.loads.lock().sent, "tools close to the request given");
+        }
+    }
+
     /// Splits the calls of one answer: those that may go to the gate, and,
     /// for each call of a deferred tool not in the request yet, its result:
     /// the tool is asked to load, and the model to call it again once its
@@ -221,8 +237,8 @@ impl Deferred {
 
     /// Re-adds deferred tools that were already sent or asked in `previous`
     /// before the turn's tools were refreshed (e.g. after `plugins.enable`),
-    /// within `share`.
-    pub(super) fn restore_sent(&self, previous: &Self, tools: &mut Vec<ToolSpec>, share: usize) {
+    /// within the room.
+    pub(super) fn restore_sent(&self, previous: &Self, tools: &mut Vec<ToolSpec>) {
         let to_restore: Vec<String> = {
             let loads = previous.loads.lock();
             loads.sent.iter().chain(&loads.asked).cloned().collect()
@@ -230,7 +246,6 @@ impl Deferred {
         if to_restore.is_empty() || self.specs.is_empty() {
             return;
         }
-        self.set_room(share, tools);
         for name in to_restore {
             if self.ask(&name) == Asked::NoRoom {
                 break;

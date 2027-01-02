@@ -13,7 +13,7 @@ use jarvis_core::{
     EventBus, JourneyHost, JourneySelection, LanguageGate, ModelInstaller, ModelReady, Onboarding,
     OnboardingHost, ProfileManager, Profiles, RecognitionChoice, SelectedModels,
 };
-use jarvis_model::{LaunchSpec, ProfileError};
+use jarvis_model::{LaunchSpec, ProfileError, ServerRole};
 use jarvis_protocol::{ModelStore, OnboardingProgress, ScreenReading, SettingsStore};
 use jarvis_storage::ConfigStore;
 use jarvis_voice::VoiceServiceClient;
@@ -83,6 +83,7 @@ impl Journey {
             profile.origin.is_catalogue()
                 && matches!(
                     LaunchSpec::new(
+                        ServerRole::Chat,
                         profile,
                         ScreenReading::default(),
                         &program,
@@ -131,6 +132,7 @@ pub(super) fn check_active_profile(
     let active = profiles.active();
     // The files only: the screen reading changes no file.
     match LaunchSpec::new(
+        ServerRole::Chat,
         &active,
         ScreenReading::default(),
         program,

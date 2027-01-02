@@ -1,7 +1,7 @@
 //! Tests of `LaunchSpec`: the files of a profile, by name or by
 //! `models.lock` id, and the arguments.
 
-use super::{LaunchSpec, ModelProfile, Path, ProfileError};
+use super::{LaunchSpec, ModelProfile, Path, ProfileError, ServerRole};
 use jarvis_protocol::{
     ModelProfileId, PROJECTOR_PLACE, ProfileOrigin, ProjectorPlace, ScreenReading,
 };
@@ -27,6 +27,7 @@ fn models() -> tempfile::TempDir {
 
 fn spec(profile: &ModelProfile, dir: &Path) -> Result<LaunchSpec, ProfileError> {
     LaunchSpec::new(
+        ServerRole::Chat,
         profile,
         ScreenReading::Fast,
         Path::new("llama-server.exe"),
@@ -45,6 +46,32 @@ fn args(spec: &LaunchSpec) -> Vec<String> {
 fn has_pair(args: &[String], flag: &str, value: &str) -> bool {
     args.windows(2)
         .any(|pair| pair[0] == flag && pair[1] == value)
+}
+
+#[test]
+fn a_server_that_reads_texts_takes_no_setting_of_the_answers() {
+    let dir = models();
+    let profile = ModelProfile {
+        mmproj: None,
+        ctx_size: 2_048,
+        ..profile()
+    };
+    let spec = LaunchSpec::new(
+        ServerRole::Embeddings,
+        &profile,
+        ScreenReading::Fast,
+        Path::new("llama-server.exe"),
+        dir.path(),
+        "k3y".into(),
+    )
+    .unwrap();
+    let args = args(&spec);
+    assert!(args.contains(&"--embeddings".to_owned()), "{args:?}");
+    assert!(has_pair(&args, "--host", "127.0.0.1"));
+    for flag in ["--ctx-size", "--batch-size", "--ubatch-size"] {
+        assert!(has_pair(&args, flag, "2048"), "{args:?}");
+    }
+    assert!(!args.contains(&"--jinja".to_owned()), "{args:?}");
 }
 
 #[test]
@@ -95,6 +122,7 @@ fn each_screen_reading_bounds_an_image_by_its_tokens() {
         (ScreenReading::Precise, "1280"),
     ] {
         let spec = LaunchSpec::new(
+            ServerRole::Chat,
             &profile(),
             reading,
             Path::new("llama-server.exe"),

@@ -34,6 +34,7 @@ first-launch-onboarding-parts-language = Language model
 first-launch-onboarding-parts-vision = Vision (to look at the screen)
 first-launch-onboarding-parts-listening = Listening
 first-launch-onboarding-parts-voice = Voice
+first-launch-onboarding-parts-tools = Tool search
 first-launch-onboarding-parts-voice-fr = French voice
 first-launch-onboarding-parts-voice-en = English voice
 journey-precision = High precision

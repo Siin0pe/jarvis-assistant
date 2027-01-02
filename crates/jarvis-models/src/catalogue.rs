@@ -238,6 +238,16 @@ pub fn advised_sampling(profile: &str, thinking: Thinking) -> Option<SamplingVal
     })
 }
 
+/// The model that finds the tools close to a request, and its file; `None`
+/// when `manifest` holds none.
+#[must_use]
+pub fn tool_search_model(manifest: &Manifest) -> Option<(&str, &str)> {
+    let (model, _) = manifest
+        .needed()
+        .find(|(_, part)| *part == ModelPart::Tools)?;
+    Some((&model.id, &model.files.first()?.name))
+}
+
 /// The first file of `id`'s entry, when `manifest` holds it.
 fn first_file(manifest: &Manifest, id: &str) -> Option<String> {
     manifest
@@ -300,10 +310,10 @@ fn download_bytes(manifest: &Manifest, id: &str) -> Option<u64> {
     Some(model.files.iter().map(|file| file.size).sum())
 }
 
-/// The models a first launch downloads for listening and the voices: every
-/// such model of `manifest` but the recognition models other than the light
-/// one, which the user chooses later.
-fn speech_models(manifest: &Manifest) -> impl Iterator<Item = &Model> {
+/// The models every first launch downloads: those of `manifest` for listening,
+/// the voices and the tools' search, but the recognition models other than the
+/// light one, which the user chooses later.
+fn common_models(manifest: &Manifest) -> impl Iterator<Item = &Model> {
     let chosen_later = |id: &str| {
         RecognitionModel::ALL
             .iter()
@@ -311,19 +321,24 @@ fn speech_models(manifest: &Manifest) -> impl Iterator<Item = &Model> {
     };
     manifest
         .needed()
-        .filter(|(_, part)| matches!(part, ModelPart::Listening | ModelPart::Voice))
+        .filter(|(_, part)| {
+            matches!(
+                part,
+                ModelPart::Listening | ModelPart::Voice | ModelPart::Tools
+            )
+        })
         .map(|(model, _)| model)
         .filter(move |model| !chosen_later(&model.id))
 }
 
-/// What the models folder `dest` does not hold yet, for listening, the voices
+/// What the models folder `dest` does not hold yet, for every first launch
 /// and each profile of the catalogue, a retired one included: a recorded
 /// choice may name it. Blocking.
 #[must_use]
 pub fn missing(manifest: &Manifest, dest: &Path) -> MissingModels {
     let entry = |id: &str| Some(bytes_to_download(dest, manifest.model(id).ok()?));
     MissingModels {
-        speech: speech_models(manifest)
+        common: common_models(manifest)
             .map(|model| bytes_to_download(dest, model))
             .sum(),
         recognition: RecognitionModel::ALL

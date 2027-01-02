@@ -60,8 +60,8 @@ impl RecognitionSelection for RecognitionModel {
 
 /// `inner`, with the language models and vision projectors it lists cut
 /// down to the ones `selection` wants, and the speech recognition models
-/// to the light one and the one `recognition` chooses. Voices and the other
-/// listening models pass untouched.
+/// to the light one and the one `recognition` chooses. Voices, the other
+/// listening models and the tools' search pass untouched.
 pub struct SelectedModels {
     inner: Arc<dyn ModelStore>,
     selection: Arc<dyn LanguageSelection>,
@@ -118,7 +118,7 @@ impl ModelStore for SelectedModels {
         needed.retain(|model| match model.part {
             ModelPart::Language | ModelPart::Vision => allowed && wanted.contains(&model.model_id),
             ModelPart::Listening => allowed && !unchosen_recognizer(&model.model_id, chosen),
-            ModelPart::Voice => allowed,
+            ModelPart::Voice | ModelPart::Tools => allowed,
         });
         Ok(needed)
     }

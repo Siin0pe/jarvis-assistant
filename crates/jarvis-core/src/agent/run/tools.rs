@@ -154,13 +154,15 @@ pub(super) async fn prepare(
     // Named in the prompt, so the model never claims one the user lacks.
     let connections = parts.connections_tool.known();
     let budget = PromptBudget::of_ctx_size(context.profile.ctx_size);
-    let (owners, deferred, specs) = build_tools(
+    let (owners, deferred, mut specs) = build_tools(
         parts,
         registered,
         !skills.is_empty(),
         context.profile.ctx_size,
         budget,
     );
+    deferred.set_room(budget.tools_share(), &specs);
+    give_closest(parts, context, &deferred, &mut specs, cancel).await?;
     let linkable = parts.connections_tool.linkable();
     let call_names = parts.call_names.lock().for_history(&context.history);
     let (
@@ -199,6 +201,43 @@ pub(super) async fn prepare(
     })
 }
 
+/// Adds to `specs` the waiting tools close to the request. The request reads
+/// the same way all along the turn, so a refresh finds the same tools.
+async fn give_closest(
+    parts: &Parts,
+    context: &TurnContext,
+    deferred: &Deferred,
+    specs: &mut Vec<ToolSpec>,
+    cancel: &CancellationToken,
+) -> Result<(), Stop> {
+    let Some(closest) = &parts.closest else {
+        return Ok(());
+    };
+    if deferred.waiting().is_empty() {
+        return Ok(());
+    }
+    let names: Vec<String> = {
+        // Those already given take places too: a request they answer needs
+        // no other.
+        let mut offered: Vec<&ToolSpec> = specs.iter().collect();
+        offered.extend(
+            deferred
+                .waiting()
+                .iter()
+                .filter(|waiting| specs.iter().all(|spec| spec.name != waiting.name)),
+        );
+        let previous = context.history.last().map(|turn| turn.input.text());
+        let found = closest.of(&offered, context.turn.input.text(), previous);
+        race(cancel, found)
+            .await?
+            .into_iter()
+            .map(str::to_owned)
+            .collect()
+    };
+    deferred.preload(&names, specs);
+    Ok(())
+}
+
 /// The refreshed tool owners and budget after `plugins.enable` turned a
 /// plugin on (JAR-415) or `connections.link` linked an account (ADR-0238)
 /// mid-turn.
@@ -234,7 +273,10 @@ pub(super) async fn refresh_tools(
         account_tool::CONNECTIONS_LINK.to_owned(),
         PluginId::new(CORE_PLUGIN),
     );
-    refreshed.restore_sent(deferred, &mut specs, budget.tools_share());
+    refreshed.set_room(budget.tools_share(), &specs);
+    refreshed.restore_sent(deferred, &mut specs);
+    // An account just linked brings the tools the request was waiting for.
+    give_closest(parts, context, &refreshed, &mut specs, cancel).await?;
     *deferred = refreshed;
     let with_tools = budget.less_tools(&specs);
     let system = prompt::system_prompt(

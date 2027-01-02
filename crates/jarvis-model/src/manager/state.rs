@@ -66,9 +66,9 @@ impl Inner {
         // where it happened. A `degraded` reason comes from the health check
         // and holds no output of llama-server.
         if let ModelHealth::Degraded { reason } = &health {
-            tracing::info!(state = health.kind(), %reason, "model server state");
+            tracing::info!(role = ?self.config.role, state = health.kind(), %reason, "model server state");
         } else {
-            tracing::info!(state = health.kind(), "model server state");
+            tracing::info!(role = ?self.config.role, state = health.kind(), "model server state");
         }
         self.health.send_replace(health);
     }

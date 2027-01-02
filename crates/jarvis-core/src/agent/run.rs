@@ -16,6 +16,7 @@ use crate::account_tool;
 
 mod action;
 mod answer;
+mod closest;
 mod declined;
 mod deferred;
 mod ending;
@@ -31,6 +32,7 @@ mod tools;
 pub(crate) use execute::TOOL_TIMEOUT;
 
 use answer::{Answer, answer};
+pub(crate) use closest::ClosestTools;
 use deferred::Deferred;
 pub(crate) use parts::Parts;
 use plan::{Within, run_plan};

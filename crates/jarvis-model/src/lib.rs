@@ -27,6 +27,7 @@
 #![forbid(unsafe_code)]
 mod chat;
 mod devices;
+mod embedder;
 mod gpu;
 mod health;
 mod launch;
@@ -36,7 +37,8 @@ mod server_log;
 
 pub use chat::{AdvisedSampling, ChatStream, LlamaClient, LocalModel};
 pub use devices::{Device, DeviceId, DeviceListing, DeviceMemory, Placement};
+pub use embedder::LocalEmbedder;
 pub use gpu::SystemGpu;
-pub use launch::{API_KEY_ENV, LaunchSpec, ProfileError};
+pub use launch::{API_KEY_ENV, LaunchSpec, ProfileError, ServerRole};
 pub use manager::{LlamaServerConfig, LlamaServerManager, RunningServer, Timings};
 pub use process::{Launcher, ProcessExit, ServerProcess, SystemLauncher};

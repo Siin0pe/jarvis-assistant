@@ -15,6 +15,7 @@ use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
 use crate::chat::{ChatError, ChatEvent, ChatRequest};
+use crate::embedding::Embedding;
 use crate::gpu::GraphicsChoice;
 use crate::home::PluginHomeLine;
 use crate::ids::{PluginId, ToolCallId, TurnId};
@@ -446,6 +447,16 @@ pub trait SpeechJudge: Send + Sync {
     /// when the model is not ready or its answer cannot be read: the caller
     /// leaves the running turn alone.
     async fn judge(&self, model: &str, text: &str, lang: Lang) -> Option<SpokenIntent>;
+}
+
+/// Reads what short texts mean, whatever their languages, so the core can
+/// tell which are close.
+#[async_trait]
+pub trait TextEmbedder: Send + Sync {
+    /// What each of `texts` means: as many as them, in their order. `None`
+    /// when the model is not installed, not ready or too slow: the caller goes
+    /// on without, as nothing depends on it. Cancel safe.
+    async fn embed(&self, texts: &[String]) -> Option<Vec<Embedding>>;
 }
 
 /// A streamed answer of the model.

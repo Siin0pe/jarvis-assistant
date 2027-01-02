@@ -3,4 +3,4 @@
 /**
  * What a model is for, as the first start screen lists it.
  */
-export type ModelPart = "language" | "vision" | "listening" | "voice";
+export type ModelPart = "language" | "vision" | "listening" | "voice" | "tools";

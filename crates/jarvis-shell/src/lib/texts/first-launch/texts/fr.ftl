@@ -34,6 +34,7 @@ first-launch-onboarding-parts-language = Modèle de langage
 first-launch-onboarding-parts-vision = Vision (pour regarder l'écran)
 first-launch-onboarding-parts-listening = Écoute
 first-launch-onboarding-parts-voice = Voix
+first-launch-onboarding-parts-tools = Recherche des outils
 first-launch-onboarding-parts-voice-fr = Voix française
 first-launch-onboarding-parts-voice-en = Voix anglaise
 journey-precision = Haute précision

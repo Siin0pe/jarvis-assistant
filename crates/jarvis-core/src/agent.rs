@@ -8,7 +8,8 @@ use futures::StreamExt;
 use futures::stream::{self, BoxStream};
 use jarvis_protocol::{
     AttachedServer, ChatModel, Engine, EngineError, EngineEvent, Lang, PluginEngineSpec, PluginId,
-    PluginNoticeMessage, ProcessExit, RequestedAction, ServerHost, ToolResult, TurnContext,
+    PluginNoticeMessage, ProcessExit, RequestedAction, ServerHost, TextEmbedder, ToolResult,
+    TurnContext,
 };
 use parking_lot::RwLock;
 use tokio::sync::mpsc;
@@ -82,6 +83,7 @@ impl AgentLoop {
                 memory_tool: MemoryLink::default(),
                 plugins_tool: PluginLink::default(),
                 connections_tool: ConnectionLink::default(),
+                closest: None,
             },
         }
     }
@@ -100,6 +102,14 @@ impl AgentLoop {
     #[must_use]
     pub fn with_memory(mut self, memory: Arc<Memory>) -> Self {
         self.parts.memory = Some(memory);
+        self
+    }
+
+    /// The same loop, giving the model from the start the waiting tools that
+    /// `embedder` finds close to the request (ADR-0236).
+    #[must_use]
+    pub fn with_tool_search(mut self, embedder: Arc<dyn TextEmbedder>) -> Self {
+        self.parts.closest = Some(Arc::new(run::ClosestTools::new(embedder)));
         self
     }
 

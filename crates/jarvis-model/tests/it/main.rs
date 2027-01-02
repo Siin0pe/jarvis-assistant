@@ -11,6 +11,7 @@ use std::path::Path;
 mod chat;
 mod chat_errors;
 mod devices;
+mod embedder;
 mod health_checks;
 mod launch_checks;
 mod local_model;

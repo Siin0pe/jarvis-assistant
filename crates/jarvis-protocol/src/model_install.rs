@@ -24,6 +24,8 @@ pub enum ModelPart {
     Listening,
     /// A voice of speech synthesis, in one language.
     Voice,
+    /// The search for the tools close to a request ([`TextEmbedder`](crate::TextEmbedder)).
+    Tools,
 }
 
 /// One model to install, and where it stands.

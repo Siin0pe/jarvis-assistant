@@ -16,4 +16,4 @@ pub const API_KEY_ENV: &str = "LLAMA_API_KEY";
 
 pub use error::ProfileError;
 pub(crate) use key::new_api_key;
-pub use spec::LaunchSpec;
+pub use spec::{LaunchSpec, ServerRole};

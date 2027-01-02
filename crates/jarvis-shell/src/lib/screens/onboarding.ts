@@ -26,7 +26,7 @@ export interface InstallRow {
 }
 
 /** The mockup's order: the language model, its vision part, listening, voices. */
-const PARTS: readonly ModelPart[] = ["language", "vision", "listening", "voice"];
+const PARTS: readonly ModelPart[] = ["language", "vision", "listening", "voice", "tools"];
 
 /** The rows of an installation, empty before the core has listed it. */
 export function installRows(install: ModelInstall | null): InstallRow[] {
@@ -81,6 +81,8 @@ function partLabel(part: ModelPart): string {
       return texts.onboarding.parts.listening;
     case "voice":
       return texts.onboarding.parts.voice;
+    case "tools":
+      return texts.onboarding.parts.tools;
   }
 }
 

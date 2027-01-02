@@ -228,7 +228,8 @@ fn restore_sent_keeps_already_loaded_and_newly_asked_tools_across_a_refresh() {
 
     let (mut owners, specs) = offered(81, 500);
     let (mut refreshed, next) = Deferred::split(&mut owners, specs, 32_768, 12_000);
-    next.restore_sent(&previous, &mut refreshed, 12_000);
+    next.set_room(12_000, &refreshed);
+    next.restore_sent(&previous, &mut refreshed);
     assert!(names(&refreshed).contains(&"linear_3"));
     assert!(names(&refreshed).contains(&"linear_7"));
 }

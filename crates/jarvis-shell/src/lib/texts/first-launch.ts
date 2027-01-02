@@ -84,6 +84,7 @@ export const firstLaunch = {
       get vision() { return msg("first-launch-onboarding-parts-vision"); },
       get listening() { return msg("first-launch-onboarding-parts-listening"); },
       get voice() { return msg("first-launch-onboarding-parts-voice"); },
+      get tools() { return msg("first-launch-onboarding-parts-tools"); },
       voiceOf: (language: Lang) => msg(`first-launch-onboarding-parts-voice-${language}`),
     },
   },
