@@ -88,16 +88,7 @@ fn decode(name: &str) -> Option<String> {
             out.push('&');
         } else {
             let bytes = MUTF7.decode(encoded).ok()?;
-            if bytes.len() % 2 != 0 {
-                return None;
-            }
-            let units: Vec<u16> = bytes
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|pair| u16::from_be_bytes(*pair))
-                .collect();
-            out.push_str(&String::from_utf16(&units).ok()?);
+            out.push_str(&String::from_utf16be(&bytes).ok()?);
         }
         rest = &after[end + 1..];
     }
