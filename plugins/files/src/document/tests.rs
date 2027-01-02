@@ -256,6 +256,18 @@ fn a_rich_text_file_gives_its_text_without_the_markup() {
     assert!(!text.contains("Arial") && !text.contains('\\'), "{text:?}");
 }
 
+#[test]
+fn a_doc_saved_as_text_is_read_in_its_encoding() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("lettre.doc");
+    let page = "<p>L'été coûte 5 €</p>";
+    let (western, _, _) = encoding_rs::WINDOWS_1252.encode(page);
+    for bytes in [page.as_bytes(), &western] {
+        fs::write(&path, bytes).expect("written");
+        assert_eq!(read_text(&path), format!("{page}\n"));
+    }
+}
+
 /// A Word 97 document holding `text`, one byte per character: the header of
 /// its main stream, then the one-piece table that says where the text is.
 fn binary_word(text: &[u8]) -> Vec<u8> {

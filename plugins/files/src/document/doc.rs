@@ -1,6 +1,7 @@
 //! A binary Word document (`.doc`): its text, then its headers, notes and
 //! comments. A `.doc` that is RTF or plain text is read as what it is.
 
+use std::borrow::Cow;
 use std::io::Cursor;
 use std::path::Path;
 use std::sync::Arc;
@@ -8,6 +9,7 @@ use std::sync::Arc;
 use office_oxide::doc::DocDocument;
 use tokio_util::sync::CancellationToken;
 
+use super::decoded;
 use super::gathered::{Gathered, unreadable, wanted};
 use super::rtf;
 use crate::error::FilesError;
@@ -23,9 +25,7 @@ pub(super) fn read(
     if bytes.starts_with(br"{\rtf") {
         return rtf::read(path, &bytes, cancel, out);
     }
-    if let Ok(text) = std::str::from_utf8(&bytes)
-        && !text.contains('\0')
-    {
+    if let Some(text) = plain(path, &bytes) {
         for line in text.lines() {
             if !out.line(line) {
                 break;
@@ -45,4 +45,16 @@ pub(super) fn read(
         }
     }
     Ok(())
+}
+
+/// `bytes` as text, UTF-8 or what [`decoded`] reads; `None` for a document
+/// of Word, which holds a NUL.
+fn plain<'a>(path: &Path, bytes: &'a [u8]) -> Option<Cow<'a, str>> {
+    if bytes.contains(&0) {
+        return None;
+    }
+    match std::str::from_utf8(bytes) {
+        Ok(text) => Some(Cow::Borrowed(text)),
+        Err(_) => decoded(path, bytes).ok().map(Cow::Owned),
+    }
 }
