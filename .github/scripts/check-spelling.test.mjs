@@ -11,7 +11,8 @@ test("Markdown is read without its code", () => {
 });
 
 test("code is read in its comments only, line for line", () => {
-  const text = "let color = 1; // the color\n/// A color.\n/* color\n * color */\nlet x = \"https://color\";\n# [color]";
+  // Joined, so that the check does not read a comment in this line.
+  const text = "let color = 1; /" + "/ the color\n/// A color.\n/* color\n * color */\nlet x = \"https://color\";\n# [color]";
   assert.deepEqual(words("x.rs", text), ["// the color", "A color.", "color", "color */", "", "[color]"]);
   assert.deepEqual(words("x.rs", "#[serde(color)]"), [""]);
 });
