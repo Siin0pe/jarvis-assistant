@@ -289,7 +289,7 @@ impl VoiceSwitch {
         model
             .synthesize(warm_up_sentence(lang))
             .map_err(|error| VoiceSetupError::WarmUp {
-                // A copy: the loaded voice owns its id, the catalogue keeps it.
+                // A copy: the error owns the id, the catalogue keeps its voice.
                 id: voice.id.clone(),
                 reason: error.to_string(),
             })?;

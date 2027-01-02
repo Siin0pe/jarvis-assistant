@@ -340,7 +340,7 @@ impl Profiles for ProfileManager {
                 .iter()
                 .find(|known| &known.name == profile)
                 .ok_or_else(|| CommandError::UnknownProfile {
-                    // A copy: the event owns the name.
+                    // A copy: the error owns the name.
                     profile: profile.clone(),
                 })?
                 .clone();
