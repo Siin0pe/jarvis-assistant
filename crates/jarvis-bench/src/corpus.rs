@@ -36,10 +36,10 @@ pub struct Utterance {
     pub text: String,
 }
 
-/// A word of the reference, normalized, with the time it ends.
+/// A word of the reference, normalised, with the time it ends.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReferenceWord {
-    /// The normalized word.
+    /// The normalised word.
     pub text: String,
     /// End of the word in the file, in seconds. Spread over the utterance
     /// in proportion to the characters of its words: an estimate, but the
@@ -69,7 +69,7 @@ pub struct Recording {
 }
 
 impl Recording {
-    /// Words of the reference, normalized, in the order they are said.
+    /// Words of the reference, normalised, in the order they are said.
     #[must_use]
     pub fn reference_words(&self) -> Vec<ReferenceWord> {
         reference_words(&self.utterances)
@@ -254,7 +254,7 @@ fn check(utterance: &Utterance) -> Result<(), &'static str> {
     Ok(())
 }
 
-/// Normalized words of `utterances`, with their estimated ends.
+/// Normalised words of `utterances`, with their estimated ends.
 #[must_use]
 pub fn reference_words(utterances: &[Utterance]) -> Vec<ReferenceWord> {
     let mut words = Vec::new();

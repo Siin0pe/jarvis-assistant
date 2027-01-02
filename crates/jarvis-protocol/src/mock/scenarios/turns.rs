@@ -37,7 +37,7 @@ pub fn full_turn() -> Vec<EventEnvelope> {
                 state: ListenState::Active,
             },
         )
-        // « Jarvis »: the core tells the wake after the state it caused.
+        // "Jarvis": the core tells the wake after the state it caused.
         .after(
             0,
             Event::ListenWoke {

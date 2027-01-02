@@ -1,10 +1,10 @@
-// The whole local CI of AGENTS.md (« Commands »), in its order: every step
+// The whole local CI of AGENTS.md ("Commands"), in its order: every step
 // must pass with zero warnings before a push. The `pre-push` hook of
 // `.githooks/` runs it (installed by `npm install`, see
 // `install-hooks.mjs`); run it by hand with `node .github/scripts/local-ci.mjs`.
 // It also runs every script check and script test of the CI workflow, so a
-// check the CI runs is not left to GitHub alone (AGENTS.md, « Checks are
-// never bypassed »); `local-ci.test.mjs` fails on one it lacks.
+// check the CI runs is not left to GitHub alone (AGENTS.md, "Checks are
+// never bypassed"); `local-ci.test.mjs` fails on one it lacks.
 // A missing tool fails the run with how to install it: a step is never
 // skipped.
 
@@ -63,6 +63,11 @@ export const STEPS = [
   { name: "file length", cmd: ["node", ".github/scripts/check-file-length.mjs"] },
   { name: "agent files", cmd: ["node", ".github/scripts/check-agent-docs.mjs"] },
   { name: "decision records", cmd: ["node", ".github/scripts/check-adr.mjs"] },
+  {
+    name: "British spelling",
+    cmd: ["node", ".github/scripts/check-spelling.mjs"],
+    install: "python -m pip install --require-hashes -r .github/scripts/check-spelling/requirements.txt",
+  },
   { name: "Tauri versions", cmd: ["node", ".github/scripts/check-tauri-versions.mjs"] },
   { name: "app version", cmd: ["node", ".github/scripts/check-release-version.mjs"] },
   { name: "pre-releases", cmd: ["node", ".github/scripts/check-prereleases.mjs"] },

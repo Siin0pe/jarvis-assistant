@@ -15,7 +15,7 @@ id: string,
  */
 lang: Lang, 
 /**
- * The name to show, from the manifest (« Estelle »).
+ * The name to show, from the manifest ("Estelle").
  */
 name: string, 
 /**

@@ -205,7 +205,7 @@ pub enum Command {
         /// Values by key.
         values: BTreeMap<String, Option<SettingValue>>,
     },
-    /// Use a theme: a plugin's colors or the Jarvis ones, dark or light;
+    /// Use a theme: a plugin's colours or the Jarvis ones, dark or light;
     /// `theme.changed` follows.
     #[serde(rename = "theme.select")]
     ThemeSelect {
@@ -385,7 +385,7 @@ pub enum Command {
     #[serde(rename = "autostart.get")]
     AutostartGet,
     /// Start Jarvis with the computer, hidden in the notification area, or
-    /// stop doing so. A « no » is always remembered, a « yes » once the
+    /// stop doing so. A "no" is always remembered, a "yes" once the
     /// system took it, so the user is not asked again. Answered with the
     /// system's state once changed.
     #[serde(rename = "autostart.set")]
@@ -451,7 +451,7 @@ pub enum Command {
     /// browser opens.
     #[serde(rename = "connection.search")]
     ConnectionSearch {
-        /// The service's name (« Notion »).
+        /// The service's name ("Notion").
         service: ConnectionText,
     },
     /// Stop every `connection.search` under way; each answers `cancelled`.

@@ -386,7 +386,7 @@ fn existing_identical(
             format!("{} differs in size", to.path().display()),
         ));
     }
-    // Two stopped hashes are both `None`, never « identical ».
+    // Two stopped hashes are both `None`, never "identical".
     let (Some(source), Some(found)) = (
         hash_file(from.path(), cancel)?,
         hash_file(to.path(), cancel)?,

@@ -113,7 +113,7 @@ export const panelTexts = {
       get stopped() { return msg("core-activity-state-stopped"); },
       get skipped() { return msg("core-activity-state-skipped"); },
     },
-    /** A step's progress, when its tool counts: « 12/40 ». */
+    /** A step's progress, when its tool counts: "12/40". */
     progress: (done: number, total: number) => msg("core-activity-progress", { done: String(done), total: String(total) }),
   },
   sources: {

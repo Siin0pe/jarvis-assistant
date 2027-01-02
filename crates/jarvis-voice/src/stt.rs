@@ -1,7 +1,7 @@
 //! Speech recognition: the [`SttEngine`] port and its streaming transducer.
 //!
 //! An engine takes 16 kHz mono samples as the microphone gives them and
-//! returns what it recognized since the last call: partial transcripts that
+//! returns what it recognised since the last call: partial transcripts that
 //! replace each other, then a final one that closes the utterance. The
 //! transcription bench chose a streaming transducer run by
 //! sherpa-onnx, Nemotron 3.5 ASR Streaming ([`StreamingTransducer`],

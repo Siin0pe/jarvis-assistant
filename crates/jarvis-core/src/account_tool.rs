@@ -173,7 +173,7 @@ fn not_linkable(linkable: &[LinkableAccount]) -> String {
 /// cannot be.
 pub(crate) struct Started {
     linking: Linking,
-    /// What the model reads beyond « it is linked », from the service.
+    /// What the model reads beyond "it is linked", from the service.
     note: String,
     /// When the turn stops waiting ([`LINK_WAIT`]).
     until: Instant,
@@ -233,7 +233,7 @@ impl Started {
     }
 
     /// What Jarvis shows while the page is open, in `lang`. It is never said
-    /// aloud: his own « stop », heard by the microphone, would end the turn.
+    /// aloud: his own "stop", heard by the microphone, would end the turn.
     pub(crate) fn awaited(&self, lang: Lang) -> String {
         let name = &self.linking.name;
         messages::account_awaited(lang, name.as_str())

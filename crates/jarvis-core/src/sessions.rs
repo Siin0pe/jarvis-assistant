@@ -194,8 +194,8 @@ struct Queue {
     /// One entry per turn, its turn shared with the session. Not bounded,
     /// on purpose: it grows by one turn per request, at the pace of speech,
     /// and only while the store fails; a turn dropped to bound it would be
-    /// lost from the history for good (AGENTS.md, « A background write that
-    /// fails is kept for a retry »).
+    /// lost from the history for good (AGENTS.md, "A background write that
+    /// fails is kept for a retry").
     waiting: VecDeque<Write>,
     /// The deletes under way ([`SessionManager::delete`]), each with the
     /// writes of its session set aside: the ones waiting when it started,

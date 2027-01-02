@@ -193,7 +193,7 @@ if let Err(error) = fs::rename(&kept, path) {
 ```
 
 - A temporary file that is not persisted is deleted by `NamedTempFile`.
-- Windows refuses (access denied) a rename while another one replaces the same file: the owner of the file serializes its saves.
+- Windows refuses (access denied) a rename while another one replaces the same file: the owner of the file serialises its saves.
 
 - No unit test can simulate a power loss, and crash-testing tools (LazyFS, CrashMonkey) only run on Linux: say so in the function's doc instead of writing a test that proves nothing.
 
@@ -369,7 +369,7 @@ let checked = tokio::select! {
 };
 ```
 
-Cancelling a task does not stop the side effects it already has in hand. One delta can complete several sentences, handed to the voice one by one: a cancel that reaches only the engine lets the second sentence be spoken after « stop ».
+Cancelling a task does not stop the side effects it already has in hand. One delta can complete several sentences, handed to the voice one by one: a cancel that reaches only the engine lets the second sentence be spoken after "stop".
 
 ```rust
 // Wrong: the cancel only reaches the engine.

@@ -1,4 +1,4 @@
-//! « stop », the one word that cuts Jarvis without the model, and the
+//! "stop", the one word that cuts Jarvis without the model, and the
 //! helpers that compare a transcript with a phrase.
 //!
 //! Any other way of asking to stop is judged by the short model request
@@ -6,12 +6,12 @@
 
 use crate::spoken_name::is_spoken_name;
 
-/// « stop », the only phrase that cuts Jarvis at once, without the model.
+/// "stop", the only phrase that cuts Jarvis at once, without the model.
 pub const STOP: &str = "stop";
 
 /// Whether `said`, the words of a transcript, is nothing but `phrases`, each
-/// split into words as `said` is, and Jarvis's name, in any order: « stop,
-/// stop », « stop, Jarvis, stop ». True of no word at all.
+/// split into words as `said` is, and Jarvis's name, in any order: "stop,
+/// stop", "stop, Jarvis, stop". True of no word at all.
 #[must_use]
 pub fn nothing_but<'a>(
     said: &[String],
@@ -43,7 +43,7 @@ pub fn nothing_but<'a>(
 }
 
 /// Whether `said` opens on one of `phrases`, Jarvis's name alone before it:
-/// « stop », « Jarvis, stop le minuteur ».
+/// "stop", « Jarvis, stop le minuteur ».
 #[must_use]
 pub fn opens_on<'a>(said: &[String], phrases: impl IntoIterator<Item = &'a Vec<String>>) -> bool {
     let name = said.iter().take_while(|word| is_spoken_name(word)).count();

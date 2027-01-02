@@ -21,7 +21,7 @@ due, and wait until each has slept again or finished before moving on.
 
 ## Candidates
 
-| Crate | Latest | Last release | License | `rust-version` | Verdict |
+| Crate | Latest | Last release | Licence | `rust-version` | Verdict |
 |---|---|---|---|---|---|
 | [`mock_instant`](https://crates.io/crates/mock_instant) | 0.6.1 | 2026-06-08 | 0BSD | none declared | Value only: `MockClock::advance` moves a number; no sleep, no thread wait. |
 | [`fake_instant`](https://crates.io/crates/fake_instant) | 0.5.0 | 2023-04-29 | MIT OR BSD-3-Clause | none declared | Value only, and unmaintained: last release three years ago. |
@@ -32,7 +32,7 @@ due, and wait until each has slept again or finished before moving on.
 | [`shuttle`](https://crates.io/crates/shuttle) | 0.9.11 | 2026-12-02 | Apache-2.0 | — | Randomised concurrency testing, same reason as `loom`. |
 | [`ntest`](https://crates.io/crates/ntest) | 0.10.0 | 2026-09-28 | MIT | — | `#[timeout]` bounds a hanging test; it does not make one deterministic, and nextest already bounds it at 30 s. |
 
-`cargo deny` accepts every license above (`0BSD`, `MIT`, `BSD-3-Clause`
+`cargo deny` accepts every licence above (`0BSD`, `MIT`, `BSD-3-Clause`
 are in `deny.toml`'s `allow`), and `clock` 0.5 and `quanta` 0.13 declare a
 `rust-version` below the workspace's 1.92. The versions are from crates.io's
 API and each crate's docs.rs page, read on 2026-12-09.

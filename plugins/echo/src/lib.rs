@@ -9,10 +9,10 @@
 //! - `echo.account` answers the ids and lengths of the account tokens it got
 //!   in `_meta["jarvis/accounts"]`;
 //! - `echo.wait` waits until the call is cancelled, then sends the notice
-//!   « cancelled »;
+//!   "cancelled";
 //! - `echo.notify { text }` sends a notice with `text`
 //!   (`notifications/jarvis/notice`);
-//! - `echo.crash` writes « echo crashed on request » on its error output and
+//! - `echo.crash` writes "echo crashed on request" on its error output and
 //!   exits with code 3.
 //!
 //! With `JARVIS_ECHO_LINGER_MS` set, it waits that long after the client

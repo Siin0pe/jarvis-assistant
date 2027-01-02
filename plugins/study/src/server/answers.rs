@@ -47,7 +47,7 @@ pub(super) fn course_text(source: &str, course: &Course) -> String {
 /// A document written, as the model is told of it.
 #[derive(Debug)]
 pub(super) struct Written {
-    /// What was written: « the revision sheet ».
+    /// What was written: "the revision sheet".
     pub(super) what: &'static str,
     /// Its title.
     pub(super) title: String,

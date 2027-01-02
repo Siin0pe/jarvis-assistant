@@ -21,7 +21,7 @@ const JUDGE_TIMEOUT: Duration = Duration::from_secs(3);
 impl Orchestrator {
     /// Whether `text`, heard while a turn runs or Jarvis speaks, goes to the
     /// short intent request: not an open card's answer, and not a
-    /// direct command (the single word « stop » still cuts at once without
+    /// direct command (the single word "stop" still cuts at once without
     /// the model).
     pub(super) async fn judged_while_busy(&self, text: &str) -> bool {
         self.listen.busy()

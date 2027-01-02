@@ -2,7 +2,7 @@
 //! trait, whether a session has them, what a press runs, and where its
 //! command goes. A leaf: the service, its bindings, the plugin, the sessions,
 //! the queue and the fake import it, and it imports only the keys
-//! (docs/rules/code.md, « Split by dependency too »).
+//! (docs/rules/code.md, "Split by dependency too").
 
 use std::sync::Arc;
 

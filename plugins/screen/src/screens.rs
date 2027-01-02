@@ -115,7 +115,7 @@ impl Screens {
 }
 
 /// A monitor's name as the model reads it: printable characters only, at
-/// most [`NAME_CHARS`], « unnamed » when nothing is left.
+/// most [`NAME_CHARS`], "unnamed" when nothing is left.
 #[must_use]
 pub(crate) fn shown_name(name: &str) -> String {
     let kept: String = name

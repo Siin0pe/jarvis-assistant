@@ -102,9 +102,9 @@ pub(crate) fn places(body: &[u8]) -> Result<Vec<Place>, serde_json::Error> {
 
 /// The places `city` names, a town and its airport once. When some answers
 /// bear its name, written before any comma, the longer names holding it go
-/// (« Lyons », « Parisot » for « Paris »). A region or country after the comma,
+/// ("Lyons", "Parisot" for "Paris"). A region or country after the comma,
 /// which the geocoding has already applied, leaves that name alone (no
-/// district). Without one, another name stays: « Londres » answers « London ».
+/// district). Without one, another name stays: « Londres » answers "London".
 pub(crate) fn named(mut places: Vec<Place>, city: &str) -> Vec<Place> {
     let (name, qualified) = city
         .split_once(',')
@@ -139,8 +139,8 @@ pub(crate) fn current(body: &[u8]) -> Result<Option<(i16, Sky)>, serde_json::Err
     Ok(sky(current.weather_code).map(|sky| (degrees, sky)))
 }
 
-/// The WMO weather code (<https://open-meteo.com/en/docs>, « WMO Weather
-/// interpretation codes »).
+/// The WMO weather code (<https://open-meteo.com/en/docs>, "WMO Weather
+/// interpretation codes").
 fn sky(code: u8) -> Option<Sky> {
     Some(match code {
         0 | 1 => Sky::Clear,

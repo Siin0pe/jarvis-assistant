@@ -27,7 +27,7 @@ pub const BLANK_PENALTY: f32 = 2.0;
 /// boosted (sherpa-onnx's `max_active_paths`, 4 by default in its C API).
 pub const BEAM_PATHS: i32 = 4;
 
-/// Score added to the log-probability of each piece of « Jarvis » the beam
+/// Score added to the log-probability of each piece of "Jarvis" the beam
 /// search writes (sherpa-onnx's `hotwords_score`, 1.5 by default in its C
 /// API), taken back when the name is left unfinished (ADR-0245).
 pub const NAME_BOOST_SCORE: f32 = 1.5;
@@ -135,13 +135,13 @@ fn pick<'a>(names: &'a [String], part: &str, dir: &Path) -> Result<&'a str, SttE
 pub struct TransducerSettings {
     /// Threads of ONNX Runtime for this model.
     pub threads: u16,
-    /// Silence after recognized speech that ends the utterance (sherpa-onnx's
+    /// Silence after recognised speech that ends the utterance (sherpa-onnx's
     /// rule 2).
     pub end_silence: Duration,
     /// Longest utterance: longer speech is cut (rule 3).
     pub max_utterance: Duration,
     /// Trailing silence that ends an utterance in which nothing was
-    /// recognized (rule 1). Each end found this way can
+    /// recognised (rule 1). Each end found this way can
     /// replay `replay_without_text`.
     pub silence_without_text: Duration,
     /// Language to transcribe, for a model that takes one (Nemotron); `None`
@@ -162,7 +162,7 @@ pub struct TransducerSettings {
     /// 1 s. Each replay is decoded again. At most
     /// 5 s.
     pub replay_without_text: Duration,
-    /// Whether the decoder favours « Jarvis »: a beam search of
+    /// Whether the decoder favours "Jarvis": a beam search of
     /// [`BEAM_PATHS`] hypotheses with the name's pieces as hotwords
     /// ([`NAME_BOOST_SCORE`], ADR-0245), when the model's table holds them;
     /// otherwise the greedy search. The bench compares both.
@@ -186,8 +186,8 @@ impl TransducerSettings {
     ///   6.4 %);
     /// - no language of its own: the listening thread gives the engine the
     ///   user's language setting, never the model's guess;
-    /// - the name boosted (ADR-0245): a recognizer that writes « Travis »
-    ///   for « Jarvis » does not wake Jarvis.
+    /// - the name boosted (ADR-0245): a recognizer that writes "Travis"
+    ///   for "Jarvis" does not wake Jarvis.
     pub const NEMOTRON: Self = Self {
         threads: 2,
         end_silence: Duration::from_millis(800),

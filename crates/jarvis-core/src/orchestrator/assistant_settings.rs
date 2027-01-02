@@ -335,7 +335,7 @@ impl SettingsControl for Orchestrator {
             .into_iter()
             .map(|device| json!({ "id": device.id, "name": device.name }))
             .collect();
-        // Unreadable voices are said so, never shown as « no voice ».
+        // Unreadable voices are said so, never shown as "no voice".
         let voices = match listed {
             Ok(voices) => json!(voices),
             Err(error) => {

@@ -31,7 +31,7 @@ test("the introduction belongs to no release", () => {
 });
 
 test("a version without a section stops the release", () => {
-  assert.throws(() => notesForVersion(FILE, "0.3.0"), /no section « ## 0\.3\.0 »/);
+  assert.throws(() => notesForVersion(FILE, "0.3.0"), /no section "## 0\.3\.0"/);
   assert.throws(() => notesForVersion("# Release notes\n", "0.2.0"), /no section/);
 });
 

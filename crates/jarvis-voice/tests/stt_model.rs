@@ -112,7 +112,7 @@ fn a_french_sentence_is_transcribed() {
 fn an_english_sentence_is_transcribed() {
     let mut engine = transducer();
     let transcripts = replay(&mut engine, &wav("en-weather.wav"), FRAME);
-    // « Jarvis, what is the weather like tomorrow? »
+    // "Jarvis, what is the weather like tomorrow?"
     assert_heard(&transcripts, &["what", "weather", "tomorrow"]);
 }
 

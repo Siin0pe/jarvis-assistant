@@ -247,7 +247,7 @@ describe("the design scale", () => {
     expect(forced).toMatch(/\.frame-glass::before,\s*\.frame-window::before \{[^}]*solid CanvasText;/);
     expect(forced).toMatch(/\.frame-cut::before \{\s*background: CanvasText;/);
     expect(forced).toMatch(/\.frame-cut::after \{\s*background: Canvas;/);
-    // The opaque ground is a gradient, which forced colors keep.
+    // The opaque ground is a gradient, which forced colours keep.
     expect(tokens).toMatch(/@media \(forced-colors: active\) \{[^}]*--panel-solid: Canvas;/);
   });
 

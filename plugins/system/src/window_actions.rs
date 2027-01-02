@@ -64,7 +64,7 @@ impl WindowPlace {
     }
 }
 
-/// Moves, minimizes, maximizes or restores the window `id` from
+/// Moves, minimises, maximizes or restores the window `id` from
 /// `system.programs`.
 ///
 /// # Errors
@@ -76,12 +76,12 @@ pub fn place_window(id: &str, place: WindowPlace) -> Result<String, SystemError>
     place_with(id, place, open_windows, jarvis_desktop::place_window)
 }
 
-/// Minimizes every open window except Jarvis's own, including windows beyond
+/// Minimises every open window except Jarvis's own, including windows beyond
 /// the 30 `system.programs` lists.
 ///
 /// # Errors
 ///
-/// This system has no way to list or minimize windows, or the system refused
+/// This system has no way to list or minimise windows, or the system refused
 /// every window.
 pub fn minimize_all() -> Result<String, SystemError> {
     minimize_all_with(open_windows, jarvis_desktop::minimize_window)

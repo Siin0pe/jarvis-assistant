@@ -26,7 +26,7 @@ name: Localized,
  */
 connectionName: ConnectionText, 
 /**
- * Who publishes the server (« Example »).
+ * Who publishes the server ("Example").
  */
 publisher: ConnectionText, 
 /**

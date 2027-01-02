@@ -78,7 +78,7 @@ async fn wake_ask_hear_follow_up_and_cut() {
     );
     let _listener = s.orchestrator.listen().unwrap();
 
-    // « Jarvis »: the conversation opens, and the HUD is told of the wake.
+    // "Jarvis": the conversation opens, and the HUD is told of the wake.
     s.voice.emit(VoiceEvent::Wake);
     woke(&mut s.events, WakeSource::WakeWord).await;
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   // An on/off switch: a native checkbox with the `switch` role, so Space
-  // toggles it and a screen reader says « on » or « off ». The mockup's 44 × 26
+  // toggles it and a screen reader says "on" or "off". The mockup's 44 × 26
   // track with a 20 px thumb, scaled with the window. Named by `label`, or by a `<label for={id}>`
   // around it (a setting row).
   import type { HTMLInputAttributes } from "svelte/elements";
@@ -55,7 +55,7 @@
   }
 
   /*
-   * The off track's own ring, in the muted text color (4.5:1 on every surface):
+   * The off track's own ring, in the muted text colour (4.5:1 on every surface):
    * the mockup's line alone reads at 1.6:1 in the light theme, under WCAG
    * 1.4.11's 3:1 for a control.
    */

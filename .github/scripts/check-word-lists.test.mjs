@@ -14,7 +14,7 @@ test("an added word fails with its file and line", () => {
   const source = 'pub const WORDS: &[&str] = &[\n    "merci",\n    "salut",\n];\n';
   const found = problems([{ path: FR, source }], LANGUAGES, { [FR]: 1 });
   assert.equal(found.length, 2);
-  assert.match(found[1], /^crates\/jarvis-core\/src\/foo\/fr\.rs:3: « salut » \(2 words in this file, 1 allowed\)/);
+  assert.match(found[1], /^crates\/jarvis-core\/src\/foo\/fr\.rs:3: "salut" \(2 words in this file, 1 allowed\)/);
 });
 
 test("the number of a file can only go down", () => {

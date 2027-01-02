@@ -1,6 +1,6 @@
-//! « Jarvis » as hotwords of sherpa-onnx's beam search: the name, outside
+//! "Jarvis" as hotwords of sherpa-onnx's beam search: the name, outside
 //! the model's vocabulary, written as the model's own pieces, so the
-//! decoder favours it over a nearer word (« Travis », « J'arrive »)
+//! decoder favours it over a nearer word ("Travis", « J'arrive »)
 //! (ADR-0245).
 //!
 //! sherpa-onnx 2.0.3 reads a hotword line that starts with `▁` and whose
@@ -10,7 +10,7 @@
 //! letters. So each spelling is kept only when the model's table holds
 //! all its pieces, and a model without them gets no hotwords.
 
-/// The spellings of « Jarvis » as Nemotron's pieces: capitalized, as the
+/// The spellings of "Jarvis" as Nemotron's pieces: capitalized, as the
 /// model writes a name it punctuates, in its two splits of the end, and
 /// in lower case. Without the model's BPE file the split it prefers is
 /// not known, so each one is boosted.

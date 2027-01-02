@@ -59,7 +59,7 @@ mod tests {
     fn the_length_counts_as_javascript_does() {
         let mut answer = AnswerText::default();
         answer.text("Il fait 20 °C à Paris.".to_owned());
-        // « 🙂 » is two UTF-16 code units, as JavaScript's `length` counts.
+        // "🙂" is two UTF-16 code units, as JavaScript's `length` counts.
         answer.text(" 🙂".to_owned());
         assert_eq!(answer.length(), 22 + 3);
     }

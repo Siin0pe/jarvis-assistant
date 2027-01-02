@@ -1,6 +1,6 @@
 //! [`Orchestrator`]: conducts the turns (spec §6.2): creates them, runs the
 //! engine, relays its events to the [`EventBus`], sends the answer to the
-//! voice, and interrupts a turn on barge-in, « stop » or a new request.
+//! voice, and interrupts a turn on barge-in, "stop" or a new request.
 
 use std::sync::{Arc, OnceLock, Weak};
 use std::time::Instant;
@@ -102,7 +102,7 @@ pub struct Orchestrator {
     /// profile switches, session changes, updates and shutdown wait for them
     /// (ADR-0241).
     draining: TaskTracker,
-    /// Serializes callers waiting for `draining` to empty so one cannot reopen
+    /// Serialises callers waiting for `draining` to empty so one cannot reopen
     /// the tracker while another awaits it.
     drain_wait: tokio::sync::Mutex<()>,
     /// The last turn's hush token, cancelled by `speech.stop`: its wait is
@@ -331,7 +331,7 @@ impl Orchestrator {
         spoken: Option<spoken::SpokenAt>,
         action: Option<RequestedAction>,
     ) -> Result<TurnId, CommandError> {
-        // Serializes turn starts without waiting for the previous turn's task
+        // Serialises turn starts without waiting for the previous turn's task
         // to drain (ADR-0241).
         let running = self.running.lock().await;
         self.start_in(running, input, spoken, action).await

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One theme's colors, each with the value the page actually computes.
+  // One theme's colours, each with the value the page actually computes.
   import { readCssVars } from "./cssVars";
 
   let { theme, title }: { theme: "dark" | "light"; title: string } = $props();
@@ -19,7 +19,7 @@
 
   const names = groups.flatMap((group) => group.tokens.map((token) => `--color-${token}`));
 
-  // A text sample in each text color, on the theme's raised surface.
+  // A text sample in each text colour, on the theme's raised surface.
   const samples: [token: string, label: string][] = [
     ["text", "Texte principal"],
     ["text-soft", "secondaire"],

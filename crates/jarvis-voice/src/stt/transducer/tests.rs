@@ -30,7 +30,7 @@ fn model_with_tokens(tokens: &str) -> (tempfile::TempDir, TransducerFiles) {
     (dir, files)
 }
 
-/// The pieces of « Jarvis » in Nemotron's `tokens.txt`, among others.
+/// The pieces of "Jarvis" in Nemotron's `tokens.txt`, among others.
 const NAME_PIECES: &str =
     "<unk> 0\n▁ 2\ns 40\nr 59\nv 141\nvi 341\nar 422\nis 423\n▁Ja 604\n▁j 1021\n";
 

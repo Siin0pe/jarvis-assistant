@@ -203,7 +203,7 @@ impl ProfileManager {
     }
 
     /// Gives the manager the model's name of each profile of the catalogue
-    /// (`jarvis_models::catalogue::models`), so a notice says « Qwen3.5-9B »,
+    /// (`jarvis_models::catalogue::models`), so a notice says "Qwen3.5-9B",
     /// never the profile's id. Set once, at assembly.
     pub fn catalogue_names(&self, models: &[CatalogueModel]) {
         let names = models

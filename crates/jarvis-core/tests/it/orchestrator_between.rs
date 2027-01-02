@@ -214,7 +214,7 @@ async fn a_spoken_request_during_an_install_is_told_and_a_stop_is_taken() {
     wake(&orchestrator, &mut events).await;
     let held = install(&orchestrator).await;
 
-    // The barge-in and the « stop » are handled before what follows them.
+    // The barge-in and the "stop" are handled before what follows them.
     voice.emit(VoiceEvent::BargeIn);
     voice.emit(said("stop", jarvis_protocol::Lang::Fr));
     voice.emit(VoiceEvent::Wake);

@@ -502,7 +502,7 @@ async fn a_failed_brought_model_does_not_launch_an_uninstalled_previous_profile(
     assert_eq!(notice.level, NoticeLevel::Error);
     assert!(notice.spoken);
     assert_eq!(notice.text, "The model “gros” could not start.");
-    // The health relay stays held: it does not add « the model has stopped ».
+    // The health relay stays held: it does not add "the model has stopped".
     assert!(s.manager.switching());
     assert_eq!(s.server.starts(), [ModelProfileId::new(CUSTOM_PROFILE)]);
     assert_eq!(s.manager.active().name.as_str(), "8gb");

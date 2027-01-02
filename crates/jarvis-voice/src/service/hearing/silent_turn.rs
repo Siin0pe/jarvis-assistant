@@ -75,8 +75,8 @@ impl SilentTurn {
     }
 }
 
-/// Whether `partial` opens on « stop », whatever it becomes: the only stop is
-/// « stop », counted when it opens the text with Jarvis's name before it.
+/// Whether `partial` opens on "stop", whatever it becomes: the only stop is
+/// "stop", counted when it opens the text with Jarvis's name before it.
 pub(super) fn stops_already(partial: &str) -> bool {
     let words = keys(partial);
     let Some((last, before)) = words.split_last() else {

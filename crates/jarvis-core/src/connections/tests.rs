@@ -619,7 +619,7 @@ async fn permission_settings(gate: &PermissionGate) -> PermissionSettings {
     settings
 }
 
-/// Reviews `second` and answers the card it opens with « once ».
+/// Reviews `second` and answers the card it opens with "once".
 async fn review_asks_a_card(setup: &mut Setup, second: ToolCall, id_b: &ConnectionId) {
     assert!(
         setup.gate.unasked(second.clone()).await.is_none(),

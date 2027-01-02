@@ -12,7 +12,7 @@
 //! he spoke. In the window an answer opened, a flow of
 //! speech longer than any reply (a video, a television) is ignored. A barge-in still cuts an
 //! answer being spoken, whatever the state (EF-05, §6.1), and awake,
-//! « stop » cuts the running turn outside a window too: a turn that thinks
+//! "stop" cuts the running turn outside a window too: a turn that thinks
 //! past the window still stops. The same task closes the conversation when its end comes
 //! without an exchange.
 
@@ -258,7 +258,7 @@ impl Orchestrator {
     /// The user speaks over Jarvis (`voice.bargein`): the turn ends, unless
     /// it waits on a card. There the words may be its answer, so only the
     /// voice stops, and their transcript decides: « oui » and « non » answer
-    /// the card, « stop » ends the turn, another request takes its place.
+    /// the card, "stop" ends the turn, another request takes its place.
     async fn cut_by_the_user(&self) {
         if self.open_card().await.is_none() {
             self.interrupt_current().await;
@@ -271,7 +271,7 @@ impl Orchestrator {
     }
 
     /// What `text` is if a window an answer opened hears it: a direct
-    /// command always answers (« stop », « oui », « non »); anything else is
+    /// command always answers ("stop", « oui », « non »); anything else is
     /// read by [`Said::read`].
     pub(super) fn said(text: &str) -> Said {
         if DirectCommand::recognize(text).is_some() {
@@ -281,7 +281,7 @@ impl Orchestrator {
     }
 
     /// Whether `text`, heard awake outside a listening window, is
-    /// « stop » to the turn that runs. In a pause, or with no turn, it is
+    /// "stop" to the turn that runs. In a pause, or with no turn, it is
     /// another voice (EF-25).
     async fn stops_outside_window(&self, text: &str) -> bool {
         self.listen.state() == ListenState::Active

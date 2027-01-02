@@ -165,8 +165,8 @@ pub fn shortcut_list() -> CommandOutcome {
 }
 
 /// `shortcut.set`, answered in order as the shell's `ShortcutService`
-/// answers « pause » given new keys three times: `J` alone types
-/// text, so it is invalid; `Ctrl+Espace` is held by « Jarvis »; then
+/// answers "pause" given new keys three times: `J` alone types
+/// text, so it is invalid; `Ctrl+Espace` is held by "Jarvis"; then
 /// `Ctrl+Maj+J` is accepted (the last answer stands for any later call).
 #[must_use]
 pub fn shortcut_set() -> Vec<CommandOutcome> {

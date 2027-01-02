@@ -32,7 +32,7 @@ pub enum PermissionReason {
     /// A path in a protected folder (ADR-0240), or a change to a
     /// folder that holds one (ADR-0240): asked whatever the tool's
     /// permission and the rules allow, and for this access only. The card
-    /// offers no « always »:
+    /// offers no "always":
     /// lasting access is given by taking the folder off the list, in the
     /// settings.
     ProtectedFolder,
@@ -45,14 +45,14 @@ pub enum PermissionReason {
     SensitiveSetting,
     /// A change acting on an object by an identifier read only in an earlier
     /// request (ADR-0239): asked each time, whatever the tool's permission,
-    /// with no « always », so the user confirms which object is changed.
+    /// with no "always", so the user confirms which object is changed.
     EarlierId,
 }
 
 impl PermissionReason {
     /// Whether the call is asked each time and the user's « oui » holds for
     /// it only: every guard of the core is asked whatever the tool's
-    /// permission and the rules allow, the card offers no « always » and the
+    /// permission and the rules allow, the card offers no "always" and the
     /// gate adds no rule.
     #[must_use]
     pub const fn this_time_only(self) -> bool {

@@ -4,7 +4,7 @@
  * Values come from the validated mockup (docs/design/README.md). Components use
  * these variables, never a literal.
  *
- * Colors come in two themes, dark (default) and light. Every text color of both
+ * Colours come in two themes, dark (default) and light. Every text colour of both
  * keeps a contrast of at least 4.5:1 (ENF-07) on every surface, the full
  * screen's glow included; `contrast.test.mjs` checks it.
  */
@@ -107,7 +107,7 @@
   --focus-ring: 1px solid var(--color-accent);
 }
 
-/* A forced-colors mode replaces the colors and keeps the gradients: the
+/* A forced-colors mode replaces the colours and keeps the gradients: the
    theme's veil would stay over the system's ground. */
 @media (forced-colors: active) {
   :root,

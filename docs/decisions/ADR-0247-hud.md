@@ -2,7 +2,7 @@
 
 ## Decision
 
-Tauri and Svelte, display only: the HUD receives events and sends commands. Types are written once in Rust and the TypeScript ones are generated. Full state at the start and after falling behind. Closing the window brings back the orb; only « Quit » stops Jarvis. No window opens by itself.
+Tauri and Svelte, display only: the HUD receives events and sends commands. Types are written once in Rust and the TypeScript ones are generated. Full state at the start and after falling behind. Closing the window brings back the orb; only "Quit" stops Jarvis. No window opens by itself.
 
 ## Why
 

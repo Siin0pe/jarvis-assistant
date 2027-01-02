@@ -43,7 +43,7 @@ impl From<Lang> for jarvis_protocol::Lang {
     }
 }
 
-/// Normalizes `text` into words: lower case, no punctuation, apostrophes and
+/// Normalises `text` into words: lower case, no punctuation, apostrophes and
 /// hyphens as separators, numbers spelled out in `lang`.
 ///
 /// « Jarvis, mets 3 minutes. » and « jarvis mets trois minutes » give the

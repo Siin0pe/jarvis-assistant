@@ -223,7 +223,7 @@ impl Inner {
         };
         let large = size > CATALOGUE_CONTEXT;
         // A brought model may not fit this machine at all: its failure is
-        // named by the caller, never only « the model has stopped ».
+        // named by the caller, never only "the model has stopped".
         let said = large || profile.origin.brought_path().is_some();
         self.says_failure.store(said, Ordering::Release);
         if !large {

@@ -10,7 +10,7 @@ export type ToolLevel = "always" | "ask" | "never";
 /** What a tool does, read from its manifest. */
 export type ToolRisk = "read" | "change" | "delete";
 
-/** « A », « A et B », « A, B et C », as the current language joins a list. */
+/** "A", « A et B », « A, B et C », as the current language joins a list. */
 function names(list: readonly string[]): string {
   return new Intl.ListFormat(locale(), { type: "conjunction" }).format(list);
 }

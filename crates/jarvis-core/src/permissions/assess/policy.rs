@@ -53,7 +53,7 @@ fn template(words: fn(Lang, &str) -> String, pointer: &str) -> Localized {
 /// The policy of the core's own tools: they only read or show, except
 /// `settings.set`, `memory.remember`, `plugins.enable`, `connections.add`
 /// and `connections.link`, steps like any other; `connections.find` reads
-/// the registry and gives text from outside. « Always » covers one
+/// the registry and gives text from outside. "Always" covers one
 /// setting only (ADR-0239), and nothing for a preference: each one is the
 /// user's words.
 /// A name that is no core tool has no policy, so its call never runs, as
@@ -115,7 +115,7 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolRules> {
             ..reads(name)
         },
         // `listen.pause` and `turn.stop` only take a capability away, as
-        // the short intent request's pause and « stop » do with no card:
+        // the short intent request's pause and "stop" do with no card:
         // nothing to announce or confirm, even after text from outside
         // asked for it.
         CoreToolName::UiShow

@@ -291,7 +291,7 @@ describe("Header's help", () => {
     expect(terms.map((dt) => [...dt.querySelectorAll("kbd")].map((k) => k.textContent))).toEqual(
       hints.map((h) => h.keys),
     );
-    // A screen reader hears the keys once, joined, not each drawn key and its « + ».
+    // A screen reader hears the keys once, joined, not each drawn key and its "+".
     expect(terms.map((dt) => dt.querySelector(".visually-hidden")?.textContent)).toEqual([
       "Ctrl + Maj + Espace",
       "A…Z",

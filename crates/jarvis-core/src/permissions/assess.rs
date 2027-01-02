@@ -242,7 +242,7 @@ pub(super) fn assess(
         Decision::Allow
     });
     let mut shown = shown(&call, policy, needs_validation, asked_once);
-    // The rule « always » would add counts for nothing beside the user's
+    // The rule "always" would add counts for nothing beside the user's
     // « Demander ».
     if asked_by_rule {
         shown.always = AlwaysOffer::Never;

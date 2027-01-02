@@ -103,7 +103,7 @@ fn the_theme_is_recorded_and_read_back() {
     );
     assert_eq!(Config::load(&path).unwrap().theme, mail);
 
-    // Back to the Jarvis colors: `pluginId` goes.
+    // Back to the Jarvis colours: `pluginId` goes.
     store.save_theme(&Theme::default()).unwrap();
     let text = read(&path);
     assert!(!text.contains("pluginId"), "{text}");

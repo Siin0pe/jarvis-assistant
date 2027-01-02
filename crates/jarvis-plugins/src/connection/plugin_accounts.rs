@@ -190,7 +190,7 @@ fn of_an_organization(account: &AccountDecl) -> bool {
 }
 
 /// What a sign-in that came back without a code is to `account`: a consent
-/// missing on an organization's account is its administrator's to give.
+/// missing on an organisation's account is its administrator's to give.
 fn sign_in_failed(account: &AccountDecl, err: CallbackError) -> ConnectError {
     match err {
         CallbackError::ConsentMissing if of_an_organization(account) => ConnectError::Failed {

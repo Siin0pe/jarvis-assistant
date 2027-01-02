@@ -52,7 +52,7 @@ impl Unit {
 }
 
 /// Each symbol and its unit. A symbol is matched whole, case included:
-/// « m » is a metre, « M » nothing.
+/// "m" is a metre, "M" nothing.
 static SYMBOLS: &[(&str, Unit)] = &[
     ("%", Unit::Percent),
     ("°C", Unit::Celsius),

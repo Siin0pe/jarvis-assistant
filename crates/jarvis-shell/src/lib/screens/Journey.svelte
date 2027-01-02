@@ -78,7 +78,7 @@
      * step: the user's own, never written in the HUD.
      */
     shortcuts?: ShortcutStatus[] | null;
-    /** How long the microphone step waits for « Jarvis »; 8 s by default. */
+    /** How long the microphone step waits for "Jarvis"; 8 s by default. */
     waitMs?: number;
     /** The settings as the core last published them, for the steps that edit them. */
     settings?: CoreSettings | null;
@@ -117,17 +117,17 @@
   let problem = $state<Sentence | null>(null);
   /** The model the user picked in the model step, before it is sent. */
   let modelChoice = $state<ModelProfileId | null>(null);
-  /** The microphone step heard one « Jarvis ». */
+  /** The microphone step heard one "Jarvis". */
   let heard = $state(false);
   /** The microphone step was opened in this mount. */
   let visitedMicrophone = $state(false);
   /**
-   * The microphone step was opened and left without one « Jarvis »: the
+   * The microphone step was opened and left without one "Jarvis": the
    * ready step says the wake word was not tried. A
    * journey reopened at a later step claims nothing.
    */
   const wakeSkipped = $derived(visitedMicrophone && !heard);
-  /** The microphone step may be passed until it heard a « Jarvis ». */
+  /** The microphone step may be passed until it heard a "Jarvis". */
   const nextLabel = $derived(journey.step === "microphone" && !heard ? texts.journey.pass : texts.journey.next);
 
   $effect(() => {

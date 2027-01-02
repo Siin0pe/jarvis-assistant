@@ -233,7 +233,7 @@ export const onboardingTexts = {
     get choose() { return msg("journey-microphone-choose"); },
     /** The level meter's visible and accessible name. */
     get level() { return msg("journey-microphone-level"); },
-    /** The step waits for one « Jarvis ». */
+    /** The step waits for one "Jarvis". */
     get waiting() { return msg("journey-microphone-waiting"); },
     /** The wake word was heard. */
     get heard() { return msg("journey-microphone-heard"); },
@@ -261,7 +261,7 @@ export const onboardingTexts = {
     /** The sentence the user says or types. */
     get example() { return msg("journey-ready-example"); },
     /**
-     * The microphone step was passed without one « Jarvis »
+     * The microphone step was passed without one "Jarvis"
      * (ADR-0247): the step says so instead of hiding it.
      */
     get notTested() { return msg("journey-ready-notTested"); },

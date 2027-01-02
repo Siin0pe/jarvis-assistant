@@ -1,6 +1,6 @@
 //! The model file the user brings (`profile.add`), as the core reads
-//! it: a port, so the disk stays in an adapter (« Ports and
-//! adapters »). The core keeps the rules (an absolute path, a GGUF header of
+//! it: a port, so the disk stays in an adapter ("Ports and
+//! adapters"). The core keeps the rules (an absolute path, a GGUF header of
 //! a version llama.cpp reads, one file); the adapter
 //! only resolves and reads.
 

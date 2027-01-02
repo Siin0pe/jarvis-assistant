@@ -53,7 +53,7 @@ async fn each_sentence_heard_gives_where_it_ends_in_the_answer() {
     until_ended(&mut s.events, &turn_id).await;
     assert_eq!(s.voice.spoken().len(), 3);
 
-    // « Bonjour. » ends at 8, « … Paris. » at 31, « À bientôt. » at 42.
+    // « Bonjour. » ends at 8, "… Paris." at 31, « À bientôt. » at 42.
     for (index, end) in [(0, 8), (1, 31), (2, 42)] {
         let heard = sentence(&s.voice, &mut s.events, &turn_id, index).await;
         assert_eq!(heard.event, Event::SpeechSentence { end: Some(end) });

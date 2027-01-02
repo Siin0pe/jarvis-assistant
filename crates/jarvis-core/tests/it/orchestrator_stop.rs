@@ -1,4 +1,4 @@
-//! « stop » ends the turn it is said over, and only that one: the next
+//! "stop" ends the turn it is said over, and only that one: the next
 //! request, typed or said, runs to its end and is spoken, and a stop whose
 //! transcript comes once the next turn runs leaves that turn alone.
 
@@ -16,7 +16,7 @@ use jarvis_protocol::{
 };
 use support::{NOW_MS, Setup, ask, next, said, setup, until, until_ended, wake};
 
-/// A conversation whose first turn is cut by « stop » while it answers,
+/// A conversation whose first turn is cut by "stop" while it answers,
 /// the next turn answering `then`.
 async fn stopped_first(then: Answer) -> (Setup, TurnId) {
     let mut s = setup(

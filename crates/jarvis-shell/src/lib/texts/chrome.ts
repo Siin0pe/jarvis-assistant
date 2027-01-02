@@ -105,7 +105,7 @@ export const chrome = {
   notices: {
     /** The live region's name, read by a screen reader. */
     get region() { return msg("chrome-notices-region"); },
-    /** The word of a level that asks for attention, so it is not told by its color alone. */
+    /** The word of a level that asks for attention, so it is not told by its colour alone. */
     level: {
       get warning() { return msg("chrome-notices-level-warning"); },
       get error() { return msg("chrome-notices-level-error"); },

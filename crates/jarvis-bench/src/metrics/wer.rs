@@ -12,7 +12,7 @@ pub struct WerCounts {
     pub reference_words: usize,
     /// Words of the hypothesis.
     pub hypothesis_words: usize,
-    /// Reference words recognized as another word.
+    /// Reference words recognised as another word.
     pub substitutions: usize,
     /// Reference words missing from the hypothesis.
     pub deletions: usize,
@@ -138,7 +138,7 @@ pub fn align<R: AsRef<str>, H: AsRef<str>>(reference: &[R], hypothesis: &[H]) ->
     steps
 }
 
-/// Counts the errors between two sequences of normalized words.
+/// Counts the errors between two sequences of normalised words.
 #[must_use]
 pub fn word_errors<R: AsRef<str>, H: AsRef<str>>(reference: &[R], hypothesis: &[H]) -> WerCounts {
     let mut counts = WerCounts {

@@ -14,7 +14,7 @@ use crate::direct_command::{accepting, without_hesitations, words};
 pub(super) const RINGS_FOR: Duration = Duration::from_millis(500);
 
 /// Accepting phrases he did not say that make an answer the user's: the
-/// recognizer may write one of his words « oui » or « yes » (« Louis »),
+/// recognizer may write one of his words « oui » or "yes" ("Louis"),
 /// hardly two in a row.
 const NEW_PHRASES: usize = 2;
 

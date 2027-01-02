@@ -1,5 +1,5 @@
 // Fails when the modules of a crate's library or binary import each other in
-// a cycle, even through a third (docs/rules/code.md, « Split by dependency too »), and
+// a cycle, even through a third (docs/rules/code.md, "Split by dependency too"), and
 // when an accepted cycle of `ALLOWED` is no longer found: an exception that
 // no longer applies is removed, as `#[expect]` reports a lint that no longer
 // fires.
@@ -9,7 +9,7 @@
 // it checks the graph before the filters, where a type and its method
 // always form a cycle (the type owns the method, the method returns
 // `Self`), so every crate fails (cargo-modules 0.28.0). This script keeps
-// the modules and their « uses » edges, leaves out the crate root (it only
+// the modules and their "uses" edges, leaves out the crate root (it only
 // declares and re-exports), and looks for cycles itself.
 
 import { execFile, execFileSync } from "node:child_process";
@@ -179,7 +179,7 @@ export async function checkCycles(targets, graphOf, report = console) {
   }
   if (failed) {
     report.error(
-      "Put the vocabulary they share in a leaf module both import (docs/rules/code.md, « Split by dependency too »).",
+      "Put the vocabulary they share in a leaf module both import (docs/rules/code.md, \"Split by dependency too\").",
     );
   }
   for (const { modules } of unusedAllowed(found)) {

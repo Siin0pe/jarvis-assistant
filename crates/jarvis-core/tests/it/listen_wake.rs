@@ -93,7 +93,7 @@ async fn a_call_heard_with_its_request_during_a_conversation_is_heard() {
     let mut s = listening();
     let listen = Arc::clone(&s.listen);
     listen.wake(WakeSource::WakeWord).await;
-    // Three requests without « Jarvis »: the last closes the window, and
+    // Three requests without "Jarvis": the last closes the window, and
     // Jarvis speaks its answer.
     for i in 0..4 {
         listen.on_speech_start().await;
@@ -104,7 +104,7 @@ async fn a_call_heard_with_its_request_during_a_conversation_is_heard() {
         listen.on_turn_ended(&turn).await;
     }
     assert!(!listen.hears_requests());
-    // « Jarvis, … » over his voice: the voice sends the wake, then the
+    // "Jarvis, …" over his voice: the voice sends the wake, then the
     // transcript, the same millisecond.
     listen.on_speech_start().await;
     listen.wake(WakeSource::WakeWord).await;

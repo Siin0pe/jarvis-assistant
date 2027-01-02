@@ -1,4 +1,4 @@
-// Checks the text colors and the full screen's corner icons of both
+// Checks the text colours and the full screen's corner icons of both
 // themes of tokens.css against WCAG 2.2's contrast minimum (1.4.3, 4.5:1 for
 // normal text; 1.4.11, 3:1 for an icon at rest; ENF-07), on every surface.
 // Run: node --test crates/jarvis-shell/src/lib/design/contrast.test.mjs
@@ -29,20 +29,20 @@ function themeColorNames(selector) {
   return [...themeBlock(selector).matchAll(/--color-([a-z-]+):/gi)].map(([, name]) => name);
 }
 
-/** WCAG 2.2 relative luminance of a `#rrggbb` color. */
+/** WCAG 2.2 relative luminance of a `#rrggbb` colour. */
 function luminance(hex) {
   const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
   const [r, g, b] = channels.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** WCAG 2.2 contrast ratio of two `#rrggbb` colors. */
+/** WCAG 2.2 contrast ratio of two `#rrggbb` colours. */
 function contrast(a, b) {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (light + 0.05) / (dark + 0.05);
 }
 
-/** The channels of a `#rrggbb` color. */
+/** The channels of a `#rrggbb` colour. */
 function channels(hex) {
   return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 }
@@ -64,7 +64,7 @@ const THEMES = {
   light: '[data-theme="light"]',
 };
 
-/** A `rgb(r g b / alpha)` declaration of a theme, as a hex color and its alpha. */
+/** A `rgb(r g b / alpha)` declaration of a theme, as a hex colour and its alpha. */
 function veil(selector, name) {
   const found = new RegExp(`--color-${name}:\\s*rgb\\((\\d+) (\\d+) (\\d+) / ([0-9.]+)\\)\\s*;`).exec(themeBlock(selector));
   assert.ok(found, `${selector} lacks --color-${name}`);
@@ -142,7 +142,7 @@ for (const [theme, selector] of Object.entries(THEMES)) {
 }
 
 test("the onboarding journey draws both themes from the tokens, never a colour of its own", () => {
-  // Every text color it names is one of `TEXTS`, checked on every surface
+  // Every text colour it names is one of `TEXTS`, checked on every surface
   // above in both themes; a literal here would escape that check.
   const source = readFileSync(new URL("../screens/Journey.svelte", import.meta.url), "utf8");
   const style = /<style>([\s\S]*?)<\/style>/.exec(source)?.[1] ?? "";

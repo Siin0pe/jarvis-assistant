@@ -98,7 +98,7 @@ fn a_record_keeps_a_comment_inside_a_rule() {
 
 #[test]
 fn a_rule_added_keeps_the_comments_of_the_ones_before_it() {
-    // « Always allow » appends a rule and saves the whole list.
+    // "Always allow" appends a rule and saves the whole list.
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("permissions.toml");
     let store = ConfigPermissions::new(&path);
@@ -291,7 +291,7 @@ fn a_deny_on_a_value_never_loosens_the_tool_s_own_permission() {
 #[test]
 fn a_deny_on_a_value_of_a_mistyped_tool_still_stops_the_start() {
     // Converted as written: the gate refuses a rule that names no tool,
-    // where a « Jamais » on « mail.send » followed by a space matches nothing.
+    // where a « Jamais » on "mail.send" followed by a space matches nothing.
     let read = read_rules(&table("mail.send ", "deny", ON_A_VALUE[0])).unwrap();
     assert_eq!(read.settings.rules, [never("mail.send ")]);
     assert!(read.settings.rules[0].check().is_err());
@@ -299,7 +299,7 @@ fn a_deny_on_a_value_of_a_mistyped_tool_still_stops_the_start() {
 
 #[test]
 fn a_mistyped_key_of_a_rule_is_still_an_error() {
-    // Read as a rule on the whole tool, an « allow » would get wider.
+    // Read as a rule on the whole tool, an "allow" would get wider.
     for effect in ["allow", "deny"] {
         let typed = table("mail.send", effect, "argumnet = \"/to\"");
         let err = read_rules(&typed).unwrap_err();

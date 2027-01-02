@@ -67,7 +67,7 @@ The notes of each release, newest first: the updater shows them in the app, and 
 - Adding a connection takes one field: search a service by its name or paste an address. Its rights are shown first, a failure is explained, and an example to try is offered once it is ready.
 - Ask for your mail or your calendar with no account linked: Jarvis offers to link it, then goes on with your request.
 - Notes: a new function keeps your notes, with its own window.
-- On Windows, place, minimize or close an open window by voice.
+- On Windows, place, minimise or close an open window by voice.
 - Calculations are worked out by a real calculator instead of by the model, and "3.500" or "2,500" is read as you mean it.
 - Full screen: a large clock, your next reminder, your next Google Agenda event if you always allow its reading, and your latest exchanges on the right.
 - A "Parler" button starts listening, even while Jarvis speaks. You can also cut the microphone or Jarvis's voice in one click, or choose to hold a key to talk.

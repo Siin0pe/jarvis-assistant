@@ -51,7 +51,7 @@ export function timeLabel(ms: number): string {
   const parts = time().formatToParts(ms);
   const hour = parts.find((p) => p.type === "hour")?.value ?? "";
   const minute = parts.find((p) => p.type === "minute")?.value ?? "";
-  // `Intl` writes « 09 » in French; the mockup writes « 9 h 42 ».
+  // `Intl` writes "09" in French; the mockup writes « 9 h 42 ».
   return texts.history.time(String(Number(hour)), minute);
 }
 

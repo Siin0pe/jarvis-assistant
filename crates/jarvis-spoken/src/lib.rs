@@ -6,7 +6,7 @@ use unicode_normalization::UnicodeNormalization as _;
 use unicode_normalization::char::is_combining_mark;
 
 /// `name` as it is heard: lower case, no accent however it is written
-/// (macOS and some archives keep it apart from its letter), « œ » as « oe »,
+/// (macOS and some archives keep it apart from its letter), « œ » as "oe",
 /// and one space for any run of spaces, hyphens and underscores, which
 /// speech does not tell apart (`Jarvis assistant` for `jarvis-assistant`).
 #[must_use]

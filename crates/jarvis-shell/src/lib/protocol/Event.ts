@@ -164,7 +164,7 @@ gpuName: string | null,
 cpuPercent: number | null, 
 /**
  * Whether the system says the computer reaches the internet.
- * `None` when it does not say, which is not « offline ».
+ * `None` when it does not say, which is not "offline".
  */
 online: boolean | null, 
 /**

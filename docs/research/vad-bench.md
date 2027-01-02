@@ -16,10 +16,10 @@ JAR-84, question 6 of JAR-42, measured on 2026-12-06. Decision: [ADR-0244](../de
 |---|---|---|
 | `fr` | 5 excerpts of real French meetings (SUMM-RE, utterances joined by 2.8 s of silence, reference bounds from its annotation) and 1 synthetic French dialogue (Piper, bounds exact to 30 ms): 54 utterances | 416 s |
 | `en` | 1 synthetic English dialogue (Piper): 22 utterances | 154 s |
-| Noise | `keyboard-computer` (84 s), `keyboard-laptop` (64 s), `music-orchestra` (Brahms, 120 s), `music-vocal` (a sung anthem, 120 s), `tv-newsreel` (Voice of America narration and music, 120 s); Wikimedia Commons, public domain, normalized to -23 LUFS, about the speech's level | 528 s |
+| Noise | `keyboard-computer` (84 s), `keyboard-laptop` (64 s), `music-orchestra` (Brahms, 120 s), `music-vocal` (a sung anthem, 120 s), `tv-newsreel` (Voice of America narration and music, 120 s); Wikimedia Commons, public domain, normalised to -23 LUFS, about the speech's level | 528 s |
 | Mixed | Each speech set with each noise looped under it, at 10 dB and 0 dB below the speech's power over its utterances | 5,690 s |
 
-The corpora stay outside the repository (`/root/.local/share/jarvis-bench/`); the noise folder holds a `SOURCES.md` with each file's page, license and SHA-1.
+The corpora stay outside the repository (`/root/.local/share/jarvis-bench/`); the noise folder holds a `SOURCES.md` with each file's page, licence and SHA-1.
 
 ### What is counted
 

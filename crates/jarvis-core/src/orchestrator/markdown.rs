@@ -85,7 +85,7 @@ impl Markdown {
                 Some(open) if open.closed_by(mark, count) && c.is_whitespace() => Line::Closing,
                 Some(_) => Line::Text,
             },
-            // « ```ui.show``` » is code within a line, no fence.
+            // "```ui.show```" is code within a line, no fence.
             Line::Opening('`', _) if c == '`' => Line::Text,
             Line::Opening(mark, count) => Line::Opening(mark, count),
             Line::Closing if c.is_whitespace() => Line::Closing,

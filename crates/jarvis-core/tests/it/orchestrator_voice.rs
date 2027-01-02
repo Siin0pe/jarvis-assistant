@@ -1,4 +1,4 @@
-//! The orchestrator and the voice: a spoken request starts a turn, « stop »
+//! The orchestrator and the voice: a spoken request starts a turn, "stop"
 //! and a barge-in end it, the speech state and the first word heard
 //! (ENF-01) come from `tts.started` / `tts.ended`, and nothing is spoken
 //! once a turn is interrupted.
@@ -172,7 +172,7 @@ async fn stop_while_thinking(stop: &str, window_open: bool) {
         is_ended(&ended.last().unwrap().event, TurnStatus::Interrupted),
         "{stop}"
     );
-    // No new turn: « stop » never reaches the model, and nothing is said.
+    // No new turn: "stop" never reaches the model, and nothing is said.
     assert_eq!(s.model.requests().len(), 1, "{stop}");
     assert_eq!(s.orchestrator.session().turns.len(), 1, "{stop}");
     assert!(s.voice.spoken().is_empty(), "{stop}");

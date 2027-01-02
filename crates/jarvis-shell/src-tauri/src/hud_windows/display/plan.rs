@@ -36,7 +36,7 @@ enum Place {
 /// One change to the main window.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Step {
-    /// Leave full screen, and a window maximized by the user.
+    /// Leave full screen, and a window maximised by the user.
     LeaveFullScreen,
     /// Show the window's frame, or take it away.
     Frame(bool),

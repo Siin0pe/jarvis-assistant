@@ -22,14 +22,14 @@ use crate::wake::keys;
 /// [stt-models.md]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/research/stt-models.md
 pub(super) const SECOND_PASS_LONGEST: Duration = Duration::from_secs(8);
 
-/// Whether `text` is nothing but « stop » and Jarvis's name, one stop at
-/// least: « Jarvis, stop, stop ».
+/// Whether `text` is nothing but "stop" and Jarvis's name, one stop at
+/// least: "Jarvis, stop, stop".
 fn only_stops(text: &str) -> bool {
     let said = keys(text);
     said.iter().any(|word| word == STOP) && nothing_but(&said, [&vec![STOP.to_owned()]])
 }
 
-/// Whether `text` opens on « stop », Jarvis's name alone before it:
+/// Whether `text` opens on "stop", Jarvis's name alone before it:
 /// « Jarvis, stop le minuteur ».
 #[must_use]
 pub fn opens_on_stop(text: &str) -> bool {

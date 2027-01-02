@@ -4,9 +4,9 @@ Measured on 2026-12-14. The decision is [ADR-0244](../decisions/ADR-0244-voice.m
 
 ## Candidates
 
-Searched among the models sherpa-onnx 2.0.3 reads (its `asr-models` release and the exports on Hugging Face), for French and English, on the processor alone, under a license that allows any use.
+Searched among the models sherpa-onnx 2.0.3 reads (its `asr-models` release and the exports on Hugging Face), for French and English, on the processor alone, under a licence that allows any use.
 
-| Model | Kind | Languages | License | Download | Kept |
+| Model | Kind | Languages | Licence | Download | Kept |
 |---|---|---|---|--:|---|
 | Nemotron 3.5 ASR Streaming 0.6B, 1.12 s, int8 | streaming transducer | 25, French and English among them | OpenMDW-1.1 | 475 MB | light, and the stream of all three |
 | Nemotron 3.5 ASR Streaming 0.6B, 1.12 s, fp32 (csukuangfj2's export) | streaming transducer | the same | OpenMDW-1.1 | 2.6 GB | no: no gain over int8 |
@@ -44,4 +44,4 @@ No other streaming model sherpa-onnx reads speaks both languages: a more accurat
 
 ## Acceptance data
 
-The acceptance test's log and database held one wake and one spoken turn, correctly transcribed, and no « stop »: too little to judge a threshold, so none was changed.
+The acceptance test's log and database held one wake and one spoken turn, correctly transcribed, and no "stop": too little to judge a threshold, so none was changed.

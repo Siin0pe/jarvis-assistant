@@ -132,7 +132,7 @@ impl fmt::Display for ConnectionText {
     }
 }
 
-/// The address of a connection's MCP endpoint, normalized as the WHATWG URL
+/// The address of a connection's MCP endpoint, normalised as the WHATWG URL
 /// standard writes it: `https`, or `http` on the loopback only (the MCP
 /// specification's authorization asks HTTPS of every endpoint but a local
 /// one), with no user name, password or fragment, at most
@@ -143,7 +143,7 @@ impl fmt::Display for ConnectionText {
 pub struct ConnectionUrl(String);
 
 impl ConnectionUrl {
-    /// `text` parsed and normalized, when it is an address a connection may
+    /// `text` parsed and normalised, when it is an address a connection may
     /// have.
     ///
     /// # Errors

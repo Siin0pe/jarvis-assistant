@@ -21,7 +21,7 @@ Type a request, send it, read the answer, stop it, answer a confirmation card: p
 | Full screen: read the answer, open it large, close it | passed, but no focus ring on the answer box, fixed since | JAR-622 |
 | Full screen: long request | no focus ring on the request box, fixed since | JAR-622 |
 | Full screen: answer under way, no word said yet | a click opened the answer box, no key did; fixed since | JAR-627 |
-| Full screen: « Arrêter », a failed turn, panels, header, notices (`typed_stop`, `failed_turn`, `activity_turn`, `edges`, `notices_fullscreen`) | passed; the answer box of `typed_stop`, shown since and replayed on 2026-12-25, as in « read the answer » above | JAR-622 |
+| Full screen: « Arrêter », a failed turn, panels, header, notices (`typed_stop`, `failed_turn`, `activity_turn`, `edges`, `notices_fullscreen`) | passed; the answer box of `typed_stop`, shown since and replayed on 2026-12-25, as in "read the answer" above | JAR-622 |
 | Small bubble (`reduced_notices`): the orb, its menu with Shift+F10, Escape back to the orb | passed | |
 | Small bubble (`reduced_answer`): the reply box and « Fermer » | added to `bench/keyboard.list.mjs`, **to try by hand** | JAR-623 |
 | Between the windows (`nav`): settings, history, the orb and back | passed; Escape out of the settings or the history puts the focus on the full screen's heading, not on the button that opened it, as every screen change does (`nav/focus.ts`) | |
@@ -34,7 +34,7 @@ Type a request, send it, read the answer, stop it, answer a confirmation card: p
 
 ## Sound off, by what Jarvis says
 
-« Voice off » is the setting « Réponses à voix haute »; « PC muted » leaves it on. The small bubble shows the orb, the card and the notices.
+"Voice off" is the setting « Réponses à voix haute »; "PC muted" leaves it on. The small bubble shows the orb, the card and the notices.
 
 | What is said | Full screen, voice off | Full screen, PC muted | Small bubble | Ticket |
 |---|---|---|---|---|
@@ -44,7 +44,7 @@ Type a request, send it, read the answer, stop it, answer a confirmation card: p
 | « répète » | the answer again, as a notice | the answer is already on screen, nothing new | voice off: notice; PC muted: reopens the reply box when spoken aloud | JAR-623 |
 | Ready-made phrases (pause, goodbye, « je suis là »…), model down, a plugin's notices and reminders | notice (saying them aloud is [planned](../architecture/core.md)) | notice | notice | |
 | Voice test (« Tester la voix », « Écouter un essai ») | « Essai lancé : Jarvis dit une phrase avec cette voix. » (added by #600 after this reading, which found nothing shown: JAR-625); the sentence itself is not written | same | not there | |
-| « Jarvis » heard (no sound) | ripple, then « Je t'écoute » | same | ripple and the orb's listening state, no text | |
+| "Jarvis" heard (no sound) | ripple, then « Je t'écoute » | same | ripple and the orb's listening state, no text | |
 
 In the settings and the history, the card, the answer and the notices are not mounted until the full screen is back: the card, the answer and a slow tool's sentence are heard and not seen; any other notice, which nothing says aloud, is neither (JAR-624).
 

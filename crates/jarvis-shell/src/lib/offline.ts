@@ -9,7 +9,7 @@ import { isOnThisComputer } from "./settings/connections";
 import { goesOnline } from "./settings/rights";
 import type { HudState } from "./stores/hud";
 
-/** Only a « no » from the system: an unknown network is not offline. */
+/** Only a "no" from the system: an unknown network is not offline. */
 export function isOffline(state: Pick<HudState, "telemetry"> | null): boolean {
   return state?.telemetry?.online === false;
 }

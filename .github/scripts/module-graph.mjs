@@ -23,7 +23,7 @@ export const ANALYSES = Math.min(4, availableParallelism());
 /** The cargo-modules release CI installs, whose DOT the checks read. */
 export const MODULES_VERSION = "0.28.0";
 
-/** The « uses » edges of a cargo-modules DOT graph, as [from, to] pairs. */
+/** The "uses" edges of a cargo-modules DOT graph, as [from, to] pairs. */
 export function parseUses(dot) {
   const edges = [];
   for (const line of dot.split("\n")) {
@@ -60,8 +60,8 @@ export function versionGap(output) {
 /**
  * What is wrong with a target's `dot` graph: `null` when it was read, else a
  * message. A graph without a `digraph`, cut before its closing line, with
- * neither module nor edge, or with several modules and no « uses » edge at all, is not « no
- * cycle »: it is a graph the check could not read, and the check fails closed.
+ * neither module nor edge, or with several modules and no "uses" edge at all, is not "no
+ * cycle": it is a graph the check could not read, and the check fails closed.
  */
 export function graphGap(dot, root) {
   if (!DIGRAPH.test(dot)) {

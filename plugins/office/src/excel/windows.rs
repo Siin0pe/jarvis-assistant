@@ -4,7 +4,7 @@
 //! or `Formula`, which keeps its formatting.
 //!
 //! Every call runs on the blocking pool of the `MCP` server, so its `COM`
-//! apartment is initialized and released on that same thread, as
+//! apartment is initialised and released on that same thread, as
 //! Word's is.
 
 use tokio_util::sync::CancellationToken;

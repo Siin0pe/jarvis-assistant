@@ -39,7 +39,7 @@ fn planned(needs_validation: bool, always: AlwaysOffer) -> PlannedCall {
     }
 }
 
-/// « Always » on a card would be silently partial if one call to
+/// "Always" on a card would be silently partial if one call to
 /// validate could not keep it: the card then offers it to none.
 #[test]
 fn a_card_offers_always_only_when_every_asked_call_does() {

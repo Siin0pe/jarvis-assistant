@@ -387,8 +387,8 @@ fn what_became_of_a_folder_is_read_on_the_disk_not_in_the_bins_answer() {
         assert!(error.to_string().contains("is still there"), "{error}");
     }
 
-    // Moved, then an error or a path that holds nothing: neither « not
-    // deleted » nor « can be restored ».
+    // Moved, then an error or a path that holds nothing: neither "not
+    // deleted" nor "can be restored".
     fs::rename(&folder, &binned).expect("moved");
     for answer in [failed(), Ok(missing)] {
         let seen = bin::outcome(&folder, answer).expect("moved");

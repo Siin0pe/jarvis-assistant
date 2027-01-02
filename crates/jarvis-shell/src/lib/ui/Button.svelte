@@ -7,7 +7,7 @@
 
 <script lang="ts">
   // A button of the HUD: primary (cyan, filled), secondary (outlined) or danger
-  // (outlined in the error color), with chamfered corners; quiet is a word in
+  // (outlined in the error colour), with chamfered corners; quiet is a word in
   // the accent, with no outline; link is a word of the text around it, in its
   // face and colour. It holds no state:
   // it shows what it is given and calls `onclick`. Its face is the condensed

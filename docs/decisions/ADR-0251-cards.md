@@ -2,7 +2,7 @@
 
 ## Decision
 
-One card groups the steps of a plan to validate, and says who an action goes to. It is answered by its buttons, or aloud by the exact « oui », « yes », « non » or « no ». Any other sentence is a request: the card closes with nothing run.
+One card groups the steps of a plan to validate, and says who an action goes to. It is answered by its buttons, or aloud by the exact « oui », "yes", « non » or "no". Any other sentence is a request: the card closes with nothing run.
 
 ## Why
 

@@ -119,7 +119,7 @@
     const { connection, state } = view.info;
     return states[connection.id] ?? connections.find((info) => info.connection.id === connection.id)?.state ?? state;
   });
-  // The removal publishes « disconnected » before it answers, which reads as a wait.
+  // The removal publishes "disconnected" before it answers, which reads as a wait.
   const shown = $derived(held ?? (followed === null ? null : following(followed, before, reopening)));
   const step = $derived(
     view.kind === "rights" ? 1 : view.kind === "unsupported" ? 2 : shown === null ? 0 : shown.kind === "connected" ? 3 : 2,

@@ -90,7 +90,7 @@ async fn a_flow_of_speech_is_neither_heard_nor_counted() {
     }
     assert!(s.listen.hears_requests());
     assert!(s.events.try_recv().is_err(), "no state changed");
-    // The three replies without « Jarvis » are still to come: the third
+    // The three replies without "Jarvis" are still to come: the third
     // closes the window, and its answer takes Jarvis back to rest.
     for reply in 1..=3 {
         assert!(
@@ -130,7 +130,7 @@ async fn a_flow_of_speech_after_the_window_ended_takes_jarvis_back_to_rest() {
 #[tokio::test(start_paused = true)]
 async fn in_the_window_a_wake_opened_every_transcript_is_heard() {
     let mut s = answered().await;
-    // « Jarvis » again in the conversation: the request said with it is
+    // "Jarvis" again in the conversation: the request said with it is
     // heard however long it is.
     s.listen.wake(WakeSource::WakeWord).await;
     while s.events.try_recv().is_ok() {}
@@ -188,7 +188,7 @@ async fn an_interruption_past_200_characters_is_heard() {
 #[tokio::test(start_paused = true)]
 async fn a_question_past_the_bound_hears_its_answer_and_nothing_else() {
     let mut s = answered().await;
-    // Three requests without « Jarvis »: the third asks on a card.
+    // Three requests without "Jarvis": the third asks on a card.
     for _ in 0..3 {
         assert!(s.listen.hears_final(said(FollowUp::Reply)).await);
         s.listen.on_turn_started(TurnId::new("asks")).await;

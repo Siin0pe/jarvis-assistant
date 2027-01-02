@@ -125,13 +125,13 @@ docs/                 setup, architecture, decisions, research and the HUD mocku
 | [TODO.md](TODO.md) | What the repository carries for now, and when to remove it |
 | [docs/rules/](docs/rules/) | The rules by theme (concurrency, tests, security, …) and the numbers of the specification; a crate's rules are in its own `AGENTS.md` ([ADR-0250](docs/decisions/ADR-0250-development-and-ci.md)) |
 
-## License and credits
+## Licence and credits
 
-Jarvis is under the [MIT license](LICENSE). The code copied into `vendor/` keeps its own licenses ([vendor/README.md](vendor/README.md)).
+Jarvis is under the [MIT licence](LICENSE). The code copied into `vendor/` keeps its own licences ([vendor/README.md](vendor/README.md)).
 
-Models are downloaded from their publishers, not stored in this repository; [models.lock](models.lock) gives the exact files and the license of each:
+Models are downloaded from their publishers, not stored in this repository; [models.lock](models.lock) gives the exact files and the licence of each:
 
-| Model | Used for | License |
+| Model | Used for | Licence |
 |---|---|---|
 | [Qwen](https://huggingface.co/Qwen) 3.5, 3.8 and 4 | language and vision | Apache-2.0 |
 | [Muse-Glimmer](https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF) 1.5 30B | language and vision | Apache-2.0 |
@@ -140,4 +140,4 @@ Models are downloaded from their publishers, not stored in this repository; [mod
 | [Canary 180M Flash](https://huggingface.co/nvidia/canary-180m-flash), [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) | optional second recognition pass | CC-BY-4.0 |
 | [Pocket TTS](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning) | the voices | CC-BY-4.0 (weights); each voice CC0 or CC-BY-4.0 |
 
-Main libraries and programs: [llama.cpp](https://github.com/ggml-org/llama.cpp), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [Pocket TTS](https://github.com/kyutai-labs/pocket-tts), [sonora](https://crates.io/crates/sonora) (echo cancellation), [cpal](https://github.com/RustAudio/cpal), [Tauri](https://tauri.app/), [Svelte](https://svelte.dev/), [Tokio](https://tokio.rs/), [the MCP Rust SDK](https://github.com/modelcontextprotocol/rust-sdk) and [SQLite](https://sqlite.org/). The licenses allowed for dependencies are listed in [deny.toml](deny.toml).
+Main libraries and programs: [llama.cpp](https://github.com/ggml-org/llama.cpp), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [Pocket TTS](https://github.com/kyutai-labs/pocket-tts), [sonora](https://crates.io/crates/sonora) (echo cancellation), [cpal](https://github.com/RustAudio/cpal), [Tauri](https://tauri.app/), [Svelte](https://svelte.dev/), [Tokio](https://tokio.rs/), [the MCP Rust SDK](https://github.com/modelcontextprotocol/rust-sdk) and [SQLite](https://sqlite.org/). The licences allowed for dependencies are listed in [deny.toml](deny.toml).

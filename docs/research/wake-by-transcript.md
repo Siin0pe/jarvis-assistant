@@ -1,6 +1,6 @@
 # The wake by the name in the transcript (JAR-91)
 
-How Jarvis wakes on « Jarvis » read in Nemotron's transcript, and how it is measured. The decisions are [ADR-0245](../decisions/ADR-0245-listening.md); the numbers they set are in [numbers.md](../rules/numbers.md).
+How Jarvis wakes on "Jarvis" read in Nemotron's transcript, and how it is measured. The decisions are [ADR-0245](../decisions/ADR-0245-listening.md); the numbers they set are in [numbers.md](../rules/numbers.md).
 
 ## `blank_penalty`
 
@@ -8,11 +8,11 @@ sherpa-onnx 2.0.3 applies the setting to Nemotron, a NeMo transducer: `online-re
 
 ## The name as hotwords
 
-sherpa-onnx 2.0.3's NeMo transducer reads hotwords in its beam search only (`modified_beam_search`, `online-recognizer-transducer-nemo-impl.h`): a context graph adds `hotwords_score` to each piece of a hotword the decoder writes and takes it back from one left unfinished (`online-transducer-modified-beam-search-nemo-decoder.cc`), and the beam decoder applies `blank_penalty` too. A hotword line that starts with `▁` and whose pieces are all in `tokens.txt` is taken as given (`EncodeHotwords`, `utils.cc`), so Nemotron, packaged without its BPE model, takes « Jarvis » as its own pieces: `▁Ja r v is`, `▁Ja r vi s` and `▁j ar v is`, every one boosted since the split the model prefers is not known without the BPE model. `name_boost::hotwords` keeps only the spellings whose pieces the table holds, and `recognizer_config` gives them with the `cjkchar` unit, 4 hypotheses and a score of 1.5 (sherpa-onnx's C API defaults); unit tests check the lines and the settings (`nemotron_searches_a_beam_that_favours_the_name`).
+sherpa-onnx 2.0.3's NeMo transducer reads hotwords in its beam search only (`modified_beam_search`, `online-recognizer-transducer-nemo-impl.h`): a context graph adds `hotwords_score` to each piece of a hotword the decoder writes and takes it back from one left unfinished (`online-transducer-modified-beam-search-nemo-decoder.cc`), and the beam decoder applies `blank_penalty` too. A hotword line that starts with `▁` and whose pieces are all in `tokens.txt` is taken as given (`EncodeHotwords`, `utils.cc`), so Nemotron, packaged without its BPE model, takes "Jarvis" as its own pieces: `▁Ja r v is`, `▁Ja r vi s` and `▁j ar v is`, every one boosted since the split the model prefers is not known without the BPE model. `name_boost::hotwords` keeps only the spellings whose pieces the table holds, and `recognizer_config` gives them with the `cjkchar` unit, 4 hypotheses and a score of 1.5 (sherpa-onnx's C API defaults); unit tests check the lines and the settings (`nemotron_searches_a_beam_that_favours_the_name`).
 
 ## The chain
 
-At rest, in the `Listen` mode with `wakeWord` on, the listening thread feeds Nemotron from each speech start Silero finds, with the audio kept before it, to the end of the utterance (the `Endpointer`'s 800 ms). The final text goes through the `EchoFilter` (Jarvis's own voice is dropped), then `Addressing::read`, the call rule of JAR-95: the name is a call when punctuation sets it apart, after interjections or a comma on the left and before punctuation or the end on the right ([ADR-0245](../decisions/ADR-0245-listening.md)); a call sends `voice.wake` and its request, anything else opens nothing. The spellings of the name are `Addressing`'s: `j`/`dj` + `arv` + an ending of `NAME_ENDINGS` (Jarvis, Jarvisse, Jarvi, Jarviz, Jarvy, Jarvist, Jarves…), the other spellings Nemotron writes in French (`SPELLINGS`: Javis, J'avvis, Jardis, Janvis), and a `j'` read with the rest of the name (J'arvis, J'arvice, J'arviste). A word heard with another first sound (« Travis », « Charvis ») or a short word glued before the name (« Heyjarvis ») is not the name (ADR-0245). « J'arrive », « Jervis », « Gervais » and « Davis » are not the name either.
+At rest, in the `Listen` mode with `wakeWord` on, the listening thread feeds Nemotron from each speech start Silero finds, with the audio kept before it, to the end of the utterance (the `Endpointer`'s 800 ms). The final text goes through the `EchoFilter` (Jarvis's own voice is dropped), then `Addressing::read`, the call rule of JAR-95: the name is a call when punctuation sets it apart, after interjections or a comma on the left and before punctuation or the end on the right ([ADR-0245](../decisions/ADR-0245-listening.md)); a call sends `voice.wake` and its request, anything else opens nothing. The spellings of the name are `Addressing`'s: `j`/`dj` + `arv` + an ending of `NAME_ENDINGS` (Jarvis, Jarvisse, Jarvi, Jarviz, Jarvy, Jarvist, Jarves…), the other spellings Nemotron writes in French (`SPELLINGS`: Javis, J'avvis, Jardis, Janvis), and a `j'` read with the rest of the name (J'arvis, J'arvice, J'arviste). A word heard with another first sound ("Travis", "Charvis") or a short word glued before the name ("Heyjarvis") is not the name (ADR-0245). « J'arrive », "Jervis", "Gervais" and "Davis" are not the name either.
 
 ## How it is measured
 
@@ -38,7 +38,7 @@ The delay to the wake is the endpointer's 800 ms after the last word plus Nemotr
 
 ## The name boosted, with and without (JAR-618)
 
-The boost of ADR-0245 is **kept**. Measured on 2026-12-28 and 2026-12-29 on free GitHub runners (4 vCPU): `corpus.tsv` spoken by the eight Pocket TTS voices of `models.lock` (4 French, told « Jarvisse », 4 English), 324 clips, clean only; « without » is `name_boost` off. Speech only, one pass each.
+The boost of ADR-0245 is **kept**. Measured on 2026-12-28 and 2026-12-29 on free GitHub runners (4 vCPU): `corpus.tsv` spoken by the eight Pocket TTS voices of `models.lock` (4 French, told "Jarvisse", 4 English), 324 clips, clean only; "without" is `name_boost` off. Speech only, one pass each.
 
 | | With the boost | Without |
 |---|---|---|

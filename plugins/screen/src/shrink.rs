@@ -10,8 +10,8 @@
 //!
 //! Sources: Qwen3.5's and Qwen3-VL's `preprocessor_config.json`
 //! (`patch_size` 16, `merge_size` 2: one token per 32x32 pixels), and the
-//! Qwen3-VL README, « the number of visual tokens of a single image to
-//! 256-1280 (32× spatial compression) », with
+//! Qwen3-VL README, "the number of visual tokens of a single image to
+//! 256-1280 (32× spatial compression)", with
 //! `size = {"longest_edge": 1280*32*32, "shortest_edge": 256*32*32}`.
 
 use crate::frame::{CaptureError, Frame};

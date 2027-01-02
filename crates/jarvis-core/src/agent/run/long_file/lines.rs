@@ -42,15 +42,15 @@ FILE if it also needs the rest of the file. Write nothing else.
 /// has the file read too: nothing asked for is left out.
 pub(super) const LINES_ONLY: &str = "LINES";
 
-/// The most of the model's answer that is read: the longest one is « LINES
-/// 10000 20000 ».
+/// The most of the model's answer that is read: the longest one is "LINES
+/// 10000 20000".
 pub(super) const ANSWER_MAX_BYTES: usize = 40;
 
 /// Said when not one of the lines fits, after the notes on the whole file.
 pub(super) const TOO_LONG: &str = "[The request also names lines of the file by their place: they \
 are too long to be given. Nothing above is those lines.]\n";
 
-/// Whether `request` holds a number that can be read two ways: « 1 200 » is
+/// Whether `request` holds a number that can be read two ways: "1 200" is
 /// one thousand two hundred or 1, then 200. No line is taken from a guess.
 pub(super) fn is_ambiguous(request: &str) -> bool {
     request.char_indices().any(|(at, c)| {
@@ -97,7 +97,7 @@ impl Named {
     /// What the model `answered` to [`WHICH_LINES`]: `None` when the request
     /// names no line, or for anything else than the lines asked for. `FIRST 1
     /// 200` may be a number in two: it is a range only when `request`, with the
-    /// earlier ones it comes with, writes both and not « 1200 », or when it is
+    /// earlier ones it comes with, writes both and not "1200", or when it is
     /// one line named twice.
     pub(super) fn parse(answered: &str, request: &str) -> Option<Self> {
         let number = |word: &str| word.parse().ok().filter(|number| *number > 0);
@@ -115,7 +115,7 @@ impl Named {
                 let line = number(line)?;
                 Some(Self::Between(line, line))
             }
-            // « les lignes 80 à 90 » gave « FIRST 80 90 » too.
+            // « les lignes 80 à 90 » gave "FIRST 80 90" too.
             ["LINES" | "FIRST", from, to]
                 if to.len() != 3
                     || (from == to || written(from) && written(to))

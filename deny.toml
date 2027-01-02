@@ -24,7 +24,7 @@ allow = [
 ]
 # Build dependencies of `sherpa-onnx-sys`, which downloads its
 # libraries over HTTPS (`ureq`, `rustls`) and unpacks them (`zip`, `bzip2`).
-# Their licenses are permissive; each is allowed for its crate only.
+# Their licences are permissive; each is allowed for its crate only.
 exceptions = [
     # The writing plugin's clipboard (`clipboard-win`, the Windows clipboard
     # `arboard` itself uses) and its error type: the Boost Software License,
@@ -36,14 +36,14 @@ exceptions = [
     { crate = "untrusted", allow = ["ISC"] },
     { crate = "webpki-roots", allow = ["CDLA-Permissive-2.0"] },
     # The system's certificate store of `reqwest` 0.13, which the updater
-    # reads the release endpoint with: the same license as
+    # reads the release endpoint with: the same licence as
     # `webpki-roots`.
     { crate = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] },
     { crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] },
     { crate = "zstd-sys", allow = ["BSD-2-Clause"] },
     # `libappindicator-sys` (the tray on Linux) and `nvml-wrapper` (the
     # graphics memory) load their system libraries at run time with
-    # `libloading`, under the permissive ISC license.
+    # `libloading`, under the permissive ISC licence.
     { crate = "libloading", allow = ["ISC"] },
 ]
 

@@ -4,11 +4,11 @@
   // (`audio.devices`, `settings.update`), the level in real time while the
   // step is shown (`voice.level`, §6.7: the core measures it only while the
   // HUD is visible, from the moment a microphone is chosen), and one
-  // « Jarvis » said: the step waits for a `listen.woke`, which comes from the
+  // "Jarvis" said: the step waits for a `listen.woke`, which comes from the
   // name found in the recognizer's transcript (ADR-0245), and says
   // « entendu »; after 8 s it offers to retry or pass. Before the listening
   // models are installed (`models.state`) nothing can hear the name: the
-  // step shows the level, asks for no « Jarvis » and can be passed; the
+  // step shows the level, asks for no "Jarvis" and can be passed; the
   // frame says under its download bar when it will. Under the level, the
   // recognition model (`RecognitionRow`, ADR-0244). Each field has its label
   // above it, at one width. A microphone whose noise suppressor reshapes the
@@ -59,7 +59,7 @@
      * from it (« Passer » until then).
      */
     heard?: boolean;
-    /** How long to wait for « Jarvis »; 8 s (`WAKE_WAIT_MS`). */
+    /** How long to wait for "Jarvis"; 8 s (`WAKE_WAIT_MS`). */
     waitMs?: number;
     /** The core's `reducedMotion` setting; the system's is read too. */
     reducedMotion?: boolean;
@@ -179,7 +179,7 @@
     void load();
   }
 
-  /** Waits for « Jarvis » again; the button that asked is gone, so the focus stays in the step. */
+  /** Waits for "Jarvis" again; the button that asked is gone, so the focus stays in the step. */
   function waitAgain(): void {
     attempt += 1;
     column?.focus();

@@ -37,7 +37,7 @@ const SHORT_WORD: RangeInclusive<Duration> =
 const LOUD: f32 = 0.02;
 
 /// Audio kept on each side of the loud part: its soft start and end (the
-/// « s » of « stop », a nasal « n »). Cut at the loud part alone,
+/// "s" of "stop", a nasal "n"). Cut at the loud part alone,
 /// Nemotron gives no text for most French words of the short-word clips;
 /// with 100 ms it hears 21 Supertonic clips of 24 instead of 8.
 const MARGIN: Duration = Duration::from_millis(100);
@@ -101,7 +101,7 @@ impl ShortTake {
 /// Pieces of a take decoded in the block that starts it while Jarvis speaks:
 /// a short word's first try is 3 chunks of the model. His echo gives the
 /// stream text a moment later, which ends the utterance and drops a take
-/// still under way, and at a piece per block the « stop » came after the end
+/// still under way, and at a piece per block the "stop" came after the end
 /// of the answer. The microphone's ring holds 4 s meanwhile: a
 /// take longer than a short word, or a loaded machine, can pass that and
 /// lose audio. A « oui » or « non » decoded while the voice ends is read as
@@ -114,7 +114,7 @@ pub enum ShortWord {
     /// A word said while Jarvis's voice is as it says: its short take is read
     /// as heard, and the lone-answer rule and the core decide what it is.
     Answer(JarvisVoice),
-    /// His name, at rest: « Jarvis » said alone wakes him.
+    /// His name, at rest: "Jarvis" said alone wakes him.
     Name,
 }
 

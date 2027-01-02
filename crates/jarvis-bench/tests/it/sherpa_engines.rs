@@ -61,7 +61,7 @@ fn the_streaming_transducer_transcribes_french() {
         Streaming::open(&models().join("zipformer-streaming-fr-int8"), &settings).unwrap();
     let recordings = french();
     let summary = measure(&mut engine, &recordings);
-    // 33 words: the model hears « Jarvis » as « Jarvi » and a few more.
+    // 33 words: the model hears "Jarvis" as "Jarvi" and a few more.
     assert!(summary.wer_rate < 0.3, "{:?}", summary.wer);
     assert_eq!(summary.early_finals, 0);
     assert!(summary.language.finals >= recordings.len());

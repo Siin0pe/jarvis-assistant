@@ -1,13 +1,13 @@
 // Fails when a module uses an outside crate that is not its responsibility
-// (docs/rules/code.md, « Edges hold the outside »: `rusqlite` only under `database/`,
+// (docs/rules/code.md, "Edges hold the outside": `rusqlite` only under `database/`,
 // `sherpa-onnx` in the voice's engine modules, `tauri` in the shell's plugin
 // modules), and when an entry of `RESPONSIBILITIES` no longer applies: an exception that no longer applies is removed, as `#[expect]`
 // reports a lint that no longer fires (ADR-0250).
 //
 // The graph comes from cargo-modules 0.28.0, already installed for
 // check-module-cycles.mjs: `cargo modules dependencies` keeps external items
-// unless `--no-externs` is given (its `--help`: « Filter out extern items
-// from extern crates from graph »), and a module or item it keeps has a
+// unless `--no-externs` is given (its `--help`: "Filter out extern items
+// from extern crates from graph"), and a module or item it keeps has a
 // `uses` edge to the external type, trait, function or macro it names. This
 // script attributes each edge to the nearest module that holds the item, so
 // `rusqlite::Connection` in `database::history::load` counts against
@@ -33,7 +33,7 @@
 //
 // The map is not every dependency: `serde`, `tokio` and the other vocabulary
 // and format crates name no outside world and are free everywhere (AGENTS.md,
-// « Edges hold the outside »). A crate that reaches outside (network, disk,
+// "Edges hold the outside"). A crate that reaches outside (network, disk,
 // database, sound, GPU, OS, window) is listed with the modules that own it;
 // the first use of one anywhere else fails this check, in every package.
 //
@@ -132,7 +132,7 @@ export function violations(uses, responsibilities = RESPONSIBILITIES) {
       .map((entry) => entry.module);
     if (owners.length > 0) {
       found.push(
-        `${use.pkg}: ${use.module} uses ${use.crate}, which belongs to ${owners.join(", ")}: move the use there (docs/rules/code.md, « Edges hold the outside »)`,
+        `${use.pkg}: ${use.module} uses ${use.crate}, which belongs to ${owners.join(", ")}: move the use there (docs/rules/code.md, \"Edges hold the outside\")`,
       );
     } else {
       found.push(
@@ -299,7 +299,7 @@ export async function checkResponsibilities(
   }
   if (failed) {
     report.error(
-      "Keep an outside crate in the module that owns it (docs/rules/code.md, « Edges hold the outside »).",
+      "Keep an outside crate in the module that owns it (docs/rules/code.md, \"Edges hold the outside\").",
     );
   }
   return failed;

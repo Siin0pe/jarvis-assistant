@@ -18,7 +18,7 @@ pub(crate) async fn handle(orchestrator: &Orchestrator, command: Command) -> Com
 
 /// Says `text`, its speech ended one second before the clock's time, and
 /// waits for the turn's end: its first word is heard exactly 1,000 ms after.
-/// Says « Jarvis » first when Jarvis is not listening: a transcript counts
+/// Says "Jarvis" first when Jarvis is not listening: a transcript counts
 /// only then (EF-25).
 pub(crate) async fn spoken(s: &mut support::Setup, text: &str) -> TurnId {
     if s.orchestrator.listen_state() != ListenState::Active {

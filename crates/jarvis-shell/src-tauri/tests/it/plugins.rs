@@ -44,7 +44,7 @@ fn install() -> Installed {
         .find(|path| path.is_file())
         .unwrap_or_else(|| panic!("{name} not built above {}", test.display()));
     // Beside the build, so that a hard link works: writing a copy and running
-    // it at once can fail as « text file busy ».
+    // it at once can fail as "text file busy".
     let temp = tempfile::tempdir_in(built.parent().unwrap()).unwrap();
     let programs = temp.path().join("bin");
     let folder = temp.path().join("plugins").join("echo");

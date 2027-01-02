@@ -2,7 +2,7 @@
   // The question of the first launch: shown while the core says
   // to ask (`autostart.get`), until the user answers. Not a dialog: Jarvis
   // is usable with the question left there, and nothing changes without an
-  // answer. A « no » is remembered by the core.
+  // answer. A "no" is remembered by the core.
   import type { Send } from "../bridge/send";
   import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
@@ -31,7 +31,7 @@
     const outcome = await askAutostart(send, { type: "autostart.set", enabled });
     busy = false;
     if (outcome.kind === "unreachable") problem = () => texts.autostart.unreachable;
-    // The core keeps a « no » even when the system then fails: only a « yes »
+    // The core keeps a "no" even when the system then fails: only a "yes"
     // that did not take stays asked.
     else if (enabled && !(outcome.kind === "ready" && outcome.autostart.enabled)) problem = () => texts.autostart.changeFailed;
     else {

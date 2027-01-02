@@ -1,6 +1,6 @@
 //! The voices of speech synthesis the manifest lists: a model
 //! Jarvis speaks with says so in a `[models.voice]` table, with its
-//! language. `jarvis-voice` builds its catalog of voices from them, so a
+//! language. `jarvis-voice` builds its catalogue of voices from them, so a
 //! new voice is a manifest entry, never code.
 //!
 //! ```toml
@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Voice {
-    /// The name the settings show, as « Estelle » (`voice.list`):
+    /// The name the settings show, as "Estelle" (`voice.list`):
     /// written in the manifest, never made from the model's id.
     pub name: String,
     /// The language the voice reads. A voice reads one language.

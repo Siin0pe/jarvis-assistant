@@ -85,7 +85,7 @@ pub(crate) fn picture(path: &Path, bytes: Vec<u8>) -> Result<Picture, FilesError
     decoded(bytes, format)
         .and_then(|image| encoded(&image))
         .map_err(|source| match (source, format) {
-            // A BMP is told by its first two letters, « BM »: a text in an
+            // A BMP is told by its first two letters, "BM": a text in an
             // old encoding may start with them.
             (_, ImageFormat::Bmp) => FilesError::NotText(path.to_owned()),
             (ImageError::Limits(_), _) => FilesError::TooManyPixels(path.to_owned()),
@@ -295,7 +295,7 @@ mod tests {
     #[test]
     fn a_phone_s_photo_is_upright() {
         let mut jpeg = file(&plain(40, 20, [255; 3]), ImageFormat::Jpeg);
-        // An Exif segment that says « turn a quarter », right after the start.
+        // An Exif segment that says "turn a quarter", right after the start.
         let exif = b"\xff\xe1\0\x22Exif\0\0MM\0\x2a\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0";
         jpeg.splice(2..2, exif.iter().copied());
         assert_eq!(shown(jpeg).dimensions(), (20, 40));

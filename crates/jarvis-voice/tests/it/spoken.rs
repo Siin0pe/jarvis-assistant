@@ -10,7 +10,7 @@ use crate::support::service as fakes;
 use fakes::{FakeParts, Start, next};
 
 /// The voice reads numbers and Roman numerals in words: a voice that reads
-/// letters only would skip « XIV » and « 14h30 ».
+/// letters only would skip "XIV" and « 14h30 ».
 #[tokio::test]
 async fn the_voice_reads_numbers_and_roman_numerals_in_words() {
     let parts = FakeParts::new(Start::Works, Start::Works);

@@ -96,7 +96,7 @@ pub struct RequestedAction {
 
 /// Defined with the chat types, which report it; the engine's events carry
 /// it too. Imported from `chat`, never the other way: `chat` imports no
-/// trait (docs/rules/code.md, « Split by dependency too »).
+/// trait (docs/rules/code.md, "Split by dependency too").
 pub use crate::chat::TokenUsage;
 
 /// What an engine streams while it runs a turn (spec §6.2, step 3).
@@ -461,7 +461,7 @@ pub trait AnswerStream: Send {
 
 /// Where to send chat requests once the model server is ready.
 ///
-/// It never leaves the core process, so it is not serialized. Its `Debug`
+/// It never leaves the core process, so it is not serialised. Its `Debug`
 /// output hides the key: it must never reach a log.
 #[derive(Clone, PartialEq, Eq)]
 pub struct ModelEndpoint {

@@ -228,7 +228,7 @@ folder: JarvisFolder, } | { "type": "connection.list" } | { "type": "connection.
  */
 url: ConnectionUrl, } | { "type": "connection.search", 
 /**
- * The service's name (« Notion »).
+ * The service's name ("Notion").
  */
 service: ConnectionText, } | { "type": "connection.search_cancel" } | { "type": "connection.add", 
 /**

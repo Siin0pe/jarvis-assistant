@@ -36,7 +36,7 @@ pub enum OnboardingStep {
     Model,
     /// The language, the voice of that language, a test listen.
     Voice,
-    /// The microphone, its level, one « Jarvis » said.
+    /// The microphone, its level, one "Jarvis" said.
     Microphone,
     /// The progress of `models.state`.
     Download,
@@ -116,7 +116,7 @@ pub struct Processor {
     pub avx2: Option<bool>,
 }
 
-/// What the core found of the machine, for the journey's « The machine »
+/// What the core found of the machine, for the journey's "The machine"
 /// step. The core decides it; the HUD only draws it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

@@ -2,7 +2,7 @@
 
 ## Decision
 
-Every request goes to the model with the tools and the useful facts. The core never guesses an intention, a promise or a correction from words, and never judges an answer by its words. Three closed exceptions: the name « Jarvis », « stop » alone, and the exact yes or no of a card.
+Every request goes to the model with the tools and the useful facts. The core never guesses an intention, a promise or a correction from words, and never judges an answer by its words. Three closed exceptions: the name "Jarvis", "stop" alone, and the exact yes or no of a card.
 
 The agent loop is ours: twelve tool steps at most, a bounded time, a stop on repeated calls, adjacent reads in parallel, changes one at a time, tools loaded on demand when they take too much room. A missing or ambiguous choice is listed or asked, never picked by code.
 

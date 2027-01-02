@@ -716,7 +716,7 @@ describe("the suggestions at rest", () => {
     expect(buttonNames(root)).toContain("Quels sont mes rappels ?");
     expect(lines()).toEqual(["jarvis.reminders"]);
 
-    // A network the system says nothing about is not « offline ».
+    // A network the system says nothing about is not "offline".
     tick(3, null);
     expect(buttonNames(root)).toEqual(all);
     expect(lines()).toEqual(["jarvis.weather", "jarvis.reminders"]);

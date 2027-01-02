@@ -1,6 +1,6 @@
 //! Whether the user can see the HUD. A window is seen while its
 //! page says so (`hud.visibility`) and the shell finds it on screen: neither
-//! hidden nor minimized, which a page may not know (ADR-0247).
+//! hidden nor minimised, which a page may not know (ADR-0247).
 //! The HUD is visible while one window is seen. The core's telemetry ticks
 //! and sound levels (§ 6.7) follow it ([`tell_core`]).
 
@@ -27,7 +27,7 @@ pub struct HudPresence {
 struct Seen {
     /// Its page's last `hud.visibility`; `false` until it sends one.
     page: bool,
-    /// Whether the shell last found it neither hidden nor minimized; `true`
+    /// Whether the shell last found it neither hidden nor minimised; `true`
     /// until it looks, the page alone deciding meanwhile.
     on_screen: bool,
 }
@@ -63,7 +63,7 @@ impl HudPresence {
     }
 
     /// Records whether the shell finds the window `label` on screen: a
-    /// hidden or minimized one is not seen, whatever its page says (§ 6.7,
+    /// hidden or minimised one is not seen, whatever its page says (§ 6.7,
     /// ENF-02).
     pub fn set_on_screen(&self, label: &str, on_screen: bool) {
         self.update(label, |seen| seen.on_screen = on_screen);
@@ -138,7 +138,7 @@ impl Handler for FromWindow<'_> {
 
 /// Gives `core` whether the HUD is seen, now and at each change of `seen`,
 /// until the [`HudPresence`] is gone: the one place that tells it, so a
-/// change the shell finds (a window closed or minimized) and a page's report
+/// change the shell finds (a window closed or minimised) and a page's report
 /// reach it in order. A `watch` channel keeps the latest value only, which
 /// is all the telemetry needs.
 pub(crate) async fn tell_core(mut seen: watch::Receiver<bool>, core: &dyn Handler) {

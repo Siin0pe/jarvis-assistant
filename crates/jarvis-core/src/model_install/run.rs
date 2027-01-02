@@ -261,8 +261,8 @@ fn item(model: NeededModel) -> ModelItem {
 /// Time after which a speed sample weighs a tenth of a new one: the time
 /// left follows the speed of the last seconds, not of the whole run, which
 /// counted the short files, the connections and the unpacking of an
-/// archive before the big model. indicatif's estimator, « a constant value
-/// of 15 seconds for 90% weighting » (`EXPONENTIAL_WEIGHTING_SECONDS`,
+/// archive before the big model. indicatif's estimator, "a constant value
+/// of 15 seconds for 90% weighting" (`EXPONENTIAL_WEIGHTING_SECONDS`,
 /// console-rs/indicatif `src/state.rs`). Proposed.
 const SPEED_WEIGHTING: std::time::Duration = std::time::Duration::from_secs(15);
 

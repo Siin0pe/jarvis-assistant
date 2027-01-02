@@ -118,7 +118,7 @@ describe("the main window's full screen", () => {
   it("lets both windows ask for it, as the switch does", () => {
     for (const granted of [capabilities.permissions, orbCapabilities.permissions]) {
       expect(granted).toContain("core:window:allow-set-simple-fullscreen");
-      // Showing a minimized window leaves it in the task bar.
+      // Showing a minimised window leaves it in the task bar.
       expect(granted).toContain("core:window:allow-unminimize");
     }
   });

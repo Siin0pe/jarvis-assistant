@@ -1,4 +1,4 @@
-//! A « stop » heard while Jarvis thinks (`voice.stop_heard`) ends that turn
+//! A "stop" heard while Jarvis thinks (`voice.stop_heard`) ends that turn
 //! ahead of its transcript, which is still heard whole (ADR-0244).
 
 #![expect(

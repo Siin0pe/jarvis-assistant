@@ -106,7 +106,7 @@ export default [
       tickets: ["JAR-264", "JAR-434"],
     },
   ]),
-  // « Prêt » when the microphone step was passed without one « Jarvis »:
+  // « Prêt » when the microphone step was passed without one "Jarvis":
   // the step says the wake word was not tried.
   ...[
     ["", "le mot-clé non essayé"],
@@ -120,8 +120,8 @@ export default [
     tickets: ["JAR-269"],
   })),
   // The microphone step's own states, in both themes: the system
-  // default with its level (« journey-microphone » above), a USB headset the
-  // core recorded, one « Jarvis » heard, the 8 s wait elapsed, and a machine
+  // default with its level ("journey-microphone" above), a USB headset the
+  // core recorded, one "Jarvis" heard, the 8 s wait elapsed, and a machine
   // with no microphone.
   ...[
     ["chosen", "le casque USB choisi"],
@@ -852,7 +852,7 @@ export default [
   },
   {
     // `theme.changed` turns the light theme on at 1 s and off at 4 s: the
-    // whole window changes its colors, the theme's choice follows.
+    // whole window changes its colours, the theme's choice follows.
     name: "settings-theme",
     title: "Réglages · Thème clair puis sombre, le choix du thème suit (?demo=settings_theme)",
     demo: "settings_theme",
@@ -878,7 +878,7 @@ export default [
     tickets: ["JAR-156"],
   },
   {
-    // The list scrolls down and loads the older pages, then « build » is typed.
+    // The list scrolls down and loads the older pages, then "build" is typed.
     name: "history-scroll-search",
     title: "Historique : défilement puis recherche (?demo=history)",
     demo: "history",

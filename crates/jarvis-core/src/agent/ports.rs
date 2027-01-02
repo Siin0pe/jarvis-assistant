@@ -130,7 +130,7 @@ pub struct PlanFacts<'a> {
     pub named: &'a HashMap<ToolCallId, String>,
     /// The calls that modify an object by an identifier read only in an
     /// earlier request: the gate asks a confirmation card naming the object
-    /// with no « always », whatever the tool's permission (ADR-0239).
+    /// with no "always", whatever the tool's permission (ADR-0239).
     pub earlier_ids: &'a [ToolCallId],
     /// The servers a search of this turn found, with the service searched:
     /// the card of a `connections.add` takes its fields from these, never

@@ -6,7 +6,7 @@ name: Voice samples
 # Opus, one `<id>.ogg` per voice. The release calls this workflow and ships
 # the files in the HUD (`crates/jarvis-shell/public/voice-samples/`); a pull
 # request that changes the voices or how they are spoken runs it too, and
-# its artifact is there to listen to. Every voice's license allows sharing
+# its artifact is there to listen to. Every voice's licence allows sharing
 # speech made with it (`models.lock`, each voice's `license`); no user
 # recording is ever part of it.
 

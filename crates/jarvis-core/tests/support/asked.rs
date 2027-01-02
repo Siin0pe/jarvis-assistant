@@ -95,7 +95,7 @@ impl Asked {
         Self::after_requests(0, voice_output).await
     }
 
-    /// The same, after `earlier` requests, the first said with « Jarvis ».
+    /// The same, after `earlier` requests, the first said with "Jarvis".
     pub(crate) async fn after_requests(earlier: usize, voice_output: bool) -> Self {
         let bus = EventBus::new();
         let mut events = bus.subscribe();

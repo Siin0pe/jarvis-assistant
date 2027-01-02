@@ -64,7 +64,7 @@ impl CallbackError {
 }
 
 /// The Microsoft Entra codes of a consent that is missing: not given (65001),
-/// declined (65004, which the « need admin approval » page sends back), an
+/// declined (65004, which the "need admin approval" page sends back), an
 /// administrator's to give (90093, 90094) or to ask one for (90095).
 const CONSENT_CODES: [&str; 5] = [
     "AADSTS65001",

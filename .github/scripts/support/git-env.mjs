@@ -4,7 +4,7 @@
 // `GIT_DIR` and sibling `GIT_*` variables pointing at the caller's repository.
 // Without clearing them, `git init` / `git add` / `git commit` / `git config`
 // inside a temporary directory operate on the caller's real worktree instead.
-// Shared leaf for the CI script tests (docs/rules/code.md, « Module layout »).
+// Shared leaf for the CI script tests (docs/rules/code.md, "Module layout").
 
 /**
  * Returns a copy of `base` with every `GIT_*` variable removed, plus `extra`.

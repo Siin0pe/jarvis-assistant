@@ -11,8 +11,8 @@ use parking_lot::Mutex;
 
 use crate::events::EventBus;
 
-/// The latest time a date holds, in milliseconds (ECMA-262, « Time Values
-/// and Time Range »): past it, the HUD cannot write the time.
+/// The latest time a date holds, in milliseconds (ECMA-262, "Time Values
+/// and Time Range"): past it, the HUD cannot write the time.
 pub(crate) const LATEST_MS: u64 = 8_640_000_000_000_000;
 
 /// What a source declared in its manifest or by its connector: it has a

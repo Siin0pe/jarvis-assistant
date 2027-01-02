@@ -27,7 +27,7 @@ pub(crate) struct Setting {
     /// The path that applies it.
     pub(crate) target: Target,
     /// Privacy, data sent online, or listening and stopping: a card each
-    /// time, never « always ».
+    /// time, never "always".
     pub(crate) needs_card: bool,
     /// What kind of value it takes and how its values read in words.
     value: ValueKind,

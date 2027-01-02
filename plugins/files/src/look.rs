@@ -135,7 +135,7 @@ pub enum Content {
 /// The text of the file at `path`, or the image there: the core knows what the
 /// model can take, and reads a long text in parts (ADR-0236). A document is
 /// told by its extension and gives its text. Anything else is told by its
-/// bytes: what is valid UTF-8 is text, whatever its first letters (« BMW »
+/// bytes: what is valid UTF-8 is text, whatever its first letters ("BMW"
 /// starts as a BMP image does), and a CSV may be in another encoding.
 ///
 /// # Errors

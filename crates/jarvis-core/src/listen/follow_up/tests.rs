@@ -30,7 +30,7 @@ fn a_flow_of_speech_is_no_reply_whatever_it_says() {
 }
 
 /// Whether `said` holds only sounds, read with the words the rule reads:
-/// folded, accents dropped, so « àh » is the sound « ah ».
+/// folded, accents dropped, so « àh » is the sound "ah".
 fn sounds_only(said: &str) -> bool {
     words(said)
         .iter()
@@ -99,7 +99,7 @@ fn a_transcript_is_read_with_its_length() {
 
 #[test]
 fn a_short_word_that_answers_is_never_empty() {
-    // « ok » may answer a question of Jarvis; a word with a sound is a word.
+    // "ok" may answer a question of Jarvis; a word with a sound is a word.
     for said in [
         "Ok.",
         "D'accord.",

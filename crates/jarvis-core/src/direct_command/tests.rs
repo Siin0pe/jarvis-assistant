@@ -303,7 +303,7 @@ fn marks() -> impl Strategy<Value = String> {
     prop::collection::vec(mark, 0..4).prop_map(|marks| marks.concat())
 }
 
-/// The name the user may say: « Jarvis », or nothing.
+/// The name the user may say: "Jarvis", or nothing.
 fn name() -> impl Strategy<Value = String> {
     prop_oneof![
         Just(String::new()),

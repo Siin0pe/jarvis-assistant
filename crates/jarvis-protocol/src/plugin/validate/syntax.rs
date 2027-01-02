@@ -34,7 +34,7 @@ pub(super) fn is_slug(s: &str) -> bool {
 /// labels of letters, digits and inner hyphens, 63 bytes each, 253 in all.
 /// No scheme, port, path or IP literal: the settings show it as written.
 /// A name whose last label is a number is read as an IPv4 address (WHATWG
-/// URL, « ends in a number »: `127.1`, `0x7f000001`); IPv6 has colons.
+/// URL, "ends in a number": `127.1`, `0x7f000001`); IPv6 has colons.
 pub(super) fn is_host(s: &str) -> bool {
     let last = s.rsplit('.').next().unwrap_or(s);
     let number = match last.strip_prefix("0x") {

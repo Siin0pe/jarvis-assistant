@@ -4,7 +4,7 @@
 //!
 //! The test sentence is spoken under an id of its own, never a turn's: a
 //! turn's id would make its `tts.started` count as that turn's first word
-//! heard (ENF-01), and a « stop » that cut the turn keeps its id silent. It
+//! heard (ENF-01), and a "stop" that cut the turn keeps its id silent. It
 //! is refused while a turn runs, and stops nothing: it waits behind what
 //! the voice is saying, so the end of an answer is never cut. Nor is it an
 //! answer: its speech neither pauses nor opens the listening timers (no

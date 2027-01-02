@@ -17,7 +17,7 @@
 <script lang="ts">
   // The frame of the answer's window: its place, its heading, the close button
   // and the privacy line at the bottom that says where the data went. It is a
-  // `ui/Dialog`, modal only at the center. What it holds is a surface
+  // `ui/Dialog`, modal only at the centre. What it holds is a surface
   // component that receives typed data only; the frame never renders HTML from
   // a plugin or the model.
   //
@@ -56,7 +56,7 @@
     /** Drawn before the heading (`PopupWeb`'s small core). */
     badge?: Snippet;
     /**
-     * A panel beside the content, at the center only (the answer's
+     * A panel beside the content, at the centre only (the answer's
      * « Sources »): it takes its own heading, the close button and the
      * privacy line, as the mockup draws them.
      */
@@ -171,7 +171,7 @@
     height: min(var(--height-page), calc(100vh - 2 * var(--edge-y)));
   }
 
-  /* The center popup's ground, or its main panel's when it has an aside. */
+  /* The centre popup's ground, or its main panel's when it has an aside. */
   :global(dialog.popup.center),
   .main {
     gap: var(--space-12);

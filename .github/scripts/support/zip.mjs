@@ -4,7 +4,7 @@
 //
 // `llama-server.test.mjs` builds its archives with it; a test helper lives in
 // `support/`, once, for every test file that needs it (docs/rules/code.md,
-// « Module layout »: test helpers shared by several test files).
+// "Module layout": test helpers shared by several test files).
 
 import { crc32 } from "node:zlib";
 

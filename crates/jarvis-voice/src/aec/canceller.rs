@@ -339,7 +339,7 @@ mod tests {
             .collect()
     }
 
-    /// Normalized correlation of `a` with `b` shifted `lag` samples later.
+    /// Normalised correlation of `a` with `b` shifted `lag` samples later.
     fn correlation(a: &[f32], b: &[f32], lag: usize) -> f32 {
         let a = &a[..b.len() - lag];
         let b = &b[lag..];

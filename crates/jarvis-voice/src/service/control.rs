@@ -27,7 +27,7 @@ pub(super) enum Command {
     Listen(ListenState),
     /// `push_to_talk`.
     PushToTalk(Key),
-    /// `CoreSettings::wake_word`: whether saying « Jarvis » wakes him.
+    /// `CoreSettings::wake_word`: whether saying "Jarvis" wakes him.
     WakeWord(bool),
     /// Another microphone (`CoreSettings::input_device`).
     Device(Option<String>),

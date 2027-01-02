@@ -13,7 +13,7 @@ const WOKE_AT = 5_000;
 
 const events: EventEnvelope[] = [
   { seq: 1, tsMs: 1_000, turnId: null, event: { type: "listen.state", state: "active" } },
-  // A second « Jarvis » in the same conversation: no new state.
+  // A second "Jarvis" in the same conversation: no new state.
   { seq: 2, tsMs: WOKE_AT, turnId: null, event: { type: "listen.woke", source: "wake_word" } },
 ];
 

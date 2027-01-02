@@ -16,8 +16,8 @@ pub use jarvis_process::ProcessExit;
 
 /// Makes CUDA number the cards by their place on the PCI bus, so `CUDA1` is
 /// the same card in the listing, in the server and for NVML; its default
-/// puts the fastest first (CUDA C++ Programming Guide, « Environment
-/// Variables »).
+/// puts the fastest first (CUDA C++ Programming Guide, "Environment
+/// Variables").
 const CUDA_ORDER: (&str, &str) = ("CUDA_DEVICE_ORDER", "PCI_BUS_ID");
 
 /// Starts the server process described by a [`LaunchSpec`].

@@ -50,7 +50,7 @@ pub enum ReportError {
         #[source]
         source: std::io::Error,
     },
-    /// The report cannot be serialized.
+    /// The report cannot be serialised.
     #[error("report json")]
     Json(#[from] serde_json::Error),
 }
@@ -179,7 +179,7 @@ pub(crate) fn write_both(
     Ok((json, markdown_path))
 }
 
-/// The « Machine » line of a report.
+/// The "Machine" line of a report.
 pub(crate) fn machine_line(machine: &Machine) -> String {
     format!(
         "- Machine: {}, {} logical cores ({}), {:.1} GiB, {}, kernel {}",
@@ -192,7 +192,7 @@ pub(crate) fn machine_line(machine: &Machine) -> String {
     )
 }
 
-/// The « Background load » line of a report.
+/// The "Background load" line of a report.
 pub(crate) fn load_line(load: &Load, machine: &Machine, resources: &ResourceStats) -> String {
     let [one, five, fifteen] = machine.load_average;
     format!(

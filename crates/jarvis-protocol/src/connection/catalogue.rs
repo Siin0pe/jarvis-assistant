@@ -205,7 +205,7 @@ pub struct CatalogueEntry {
     pub name: Localized,
     /// Its name as the connection records it (« Agenda »).
     pub connection_name: ConnectionText,
-    /// Who publishes the server (« Example »).
+    /// Who publishes the server ("Example").
     pub publisher: ConnectionText,
     /// The address of its MCP endpoint.
     pub url: ConnectionUrl,

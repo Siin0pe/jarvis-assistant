@@ -7,7 +7,7 @@ use jarvis_protocol::{ChatMessage, ScreenReading, ToolContent, ToolSpec, link_li
 pub(crate) const CONTEXT_TOKENS: usize = jarvis_protocol::CATALOGUE_CONTEXT as usize;
 
 /// The part of the context kept for the conversation, the rest left for the
-/// answer (spec §6.3: the history is summarized past 24,000 of 32,768
+/// answer (spec §6.3: the history is summarised past 24,000 of 32,768
 /// tokens).
 pub(crate) const PROMPT_TOKENS: usize = 24_000;
 
@@ -111,7 +111,7 @@ fn estimated_bytes(bytes: usize) -> usize {
 }
 
 /// The tokens a tool's input schema is estimated to take, counted as it is
-/// serialized: the same bytes as `schema.to_string()`, without the `String`.
+/// serialised: the same bytes as `schema.to_string()`, without the `String`.
 fn schema_tokens(schema: &serde_json::Value) -> usize {
     /// Adds up the bytes written, and keeps nothing.
     struct Count(usize);
@@ -127,7 +127,7 @@ fn schema_tokens(schema: &serde_json::Value) -> usize {
     }
     let mut count = Count(0);
     if serde_json::to_writer(&mut count, schema).is_err() {
-        // A JSON value always serializes; count its text if it ever does not.
+        // A JSON value always serialises; count its text if it ever does not.
         return estimated_tokens(&schema.to_string());
     }
     estimated_bytes(count.0)

@@ -136,7 +136,7 @@ async fn a_key_held_listens_for_as_long_as_it_is() {
 }
 
 /// Neither push to talk turned on nor the bound on the requests without
-/// « Jarvis » closes a listening the user holds open.
+/// "Jarvis" closes a listening the user holds open.
 #[tokio::test]
 async fn nothing_set_closes_the_listening_of_a_key_held() {
     let answers = std::iter::repeat_with(|| says(&["Oui."])).take(6).collect();

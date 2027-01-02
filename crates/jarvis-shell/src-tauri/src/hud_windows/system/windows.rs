@@ -1,6 +1,6 @@
 //! Tells a window's page whether its window is seen. Microsoft
-//! documents that `WebView2` « does not get window messages when the top
-//! window is minimized or restored » and asks the host to set
+//! documents that `WebView2` "does not get window messages when the top
+//! window is minimised or restored" and asks the host to set
 //! `ICoreWebView2Controller::IsVisible` itself; wry 0.58.2 does not
 //! (ADR-0247). A hidden page would keep drawing, against § 6.5 and ENF-02's
 //! budgets. macOS and Linux tell the page its window is hidden on their own,

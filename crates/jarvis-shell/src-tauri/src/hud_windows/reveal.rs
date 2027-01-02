@@ -2,7 +2,7 @@
 //! page has loaded and the start has decided to show it, whichever comes
 //! last. Shown before its page, `WebView2` paints its own white background
 //! over the screen, then the HUD's dark one replaces it. Tauri's guide does
-//! the same (« Splashscreen »: the main window is created hidden and Rust
+//! the same ("Splashscreen": the main window is created hidden and Rust
 //! shows it when the application is ready).
 //!
 //! A leaf: what to do, not how; the application calls

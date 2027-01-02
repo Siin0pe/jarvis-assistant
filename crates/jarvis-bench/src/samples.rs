@@ -3,7 +3,7 @@
 //! with, one WAV file per voice named `<id>.wav`. The release encodes them
 //! into the samples the HUD plays while a voice is not downloaded
 //! (`.github/workflows/voice-samples.yml`), with [`NOTICE_FILE`], the
-//! license of each voice.
+//! licence of each voice.
 //!
 //! ```text
 //! jarvis-models fetch --dest <models> $(jarvis-bench samples --list)
@@ -63,10 +63,10 @@ pub fn run(args: &SamplesArgs) -> anyhow::Result<()> {
 }
 
 /// The file beside the samples that names, for each one, the voice that
-/// speaks it and that voice's license: the attribution goes with the files.
+/// speaks it and that voice's licence: the attribution goes with the files.
 pub const NOTICE_FILE: &str = "NOTICE.txt";
 
-/// The text of [`NOTICE_FILE`]: each voice's sample, its name, its license
+/// The text of [`NOTICE_FILE`]: each voice's sample, its name, its licence
 /// and where its model comes from, as `models.lock` gives them.
 #[must_use]
 pub fn notice(manifest: &Manifest) -> String {

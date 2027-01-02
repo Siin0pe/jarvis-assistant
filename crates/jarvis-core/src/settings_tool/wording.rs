@@ -42,7 +42,7 @@ pub(crate) fn said(lang: Lang, setting: &Setting, value: &Value) -> String {
     worded(lang, setting, value)
 }
 
-/// The step of a change as Jarvis says it, after « Je vais » or « I will »:
+/// The step of a change as Jarvis says it, after « Je vais » or "I will":
 /// the setting's name and its new value; the card shows the one before.
 pub(crate) fn step(lang: Lang, change: &Change) -> String {
     let name = name(lang, change.setting);
@@ -65,8 +65,8 @@ pub(crate) fn from(lang: Lang, value: &str) -> String {
 }
 
 /// What a card asks about: the setting of `change` becoming its new value,
-/// and what it was before when that is known (« before », not « now »: the
-/// history keeps the sentence). The gate puts « Je vais » or « I will »
+/// and what it was before when that is known ("before", not "now": the
+/// history keeps the sentence). The gate puts « Je vais » or "I will"
 /// before it.
 pub(crate) fn question(lang: Lang, change: &Change, now: Option<&Value>) -> String {
     let setting = change.setting;
@@ -104,7 +104,7 @@ fn seconds(lang: Lang, ms: u64) -> String {
     format!("{number} s")
 }
 
-/// `ms` in words: « 30 secondes », « 1,5 seconde », « 2 seconds ».
+/// `ms` in words: « 30 secondes », « 1,5 seconde », "2 seconds".
 fn seconds_said(lang: Lang, ms: u64) -> String {
     let number = seconds(lang, ms);
     let number = number.trim_end_matches(" s");

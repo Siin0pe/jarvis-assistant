@@ -95,7 +95,7 @@ export const conversation = {
     remove: (name: string) => msg("conversation-files-remove", { name }),
   },
   entry: {
-    /** « + », read by a screen reader and shown under the pointer. */
+    /** "+", read by a screen reader and shown under the pointer. */
     get attach() { return msg("conversation-entry-attach"); },
     get pasteFailed() { return msg("conversation-entry-pasteFailed"); },
     get pasteNothing() { return msg("conversation-entry-pasteNothing"); },

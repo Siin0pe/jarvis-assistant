@@ -27,8 +27,8 @@ tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tokio-util.workspace = true
 tracing.workspace = true
 # The base URL's parser, not the HTTP client (`reqwest` re-exports it): the
-# launch checks a URL without reaching the network (AGENTS.md, « Edges hold
-# the outside », JAR-281).
+# launch checks a URL without reaching the network (AGENTS.md, "Edges hold
+# the outside", JAR-281).
 url.workspace = true
 
 [target.'cfg(windows)'.dependencies]

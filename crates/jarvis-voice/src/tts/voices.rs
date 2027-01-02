@@ -1,8 +1,8 @@
-//! The catalog of voices: the models of `models.lock` that are
+//! The catalogue of voices: the models of `models.lock` that are
 //! voices, each with its language, and the choice of one voice per
 //! language from `CoreSettings.voices`.
 //!
-//! The catalog holds no voice of its own: a language is spoken only when
+//! The catalogue holds no voice of its own: a language is spoken only when
 //! the manifest lists a voice for it. A language without one gets
 //! [`TtsError::NoVoice`](crate::TtsError::NoVoice) at synthesis, never
 //! another language's voice.
@@ -12,7 +12,7 @@ use std::path::PathBuf;
 
 use jarvis_protocol::{Lang, VoiceEngine, VoiceModelSpec};
 
-/// One voice of the catalog.
+/// One voice of the catalogue.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CatalogVoice {
     /// Its id: the model's id in `models.lock`, the value of
@@ -124,7 +124,7 @@ impl VoiceCatalog {
         }
     }
 
-    /// A catalog of these voices, in this order: a voice declared outside
+    /// A catalogue of these voices, in this order: a voice declared outside
     /// `models.lock`, such as a test's.
     #[must_use]
     pub fn new(voices: Vec<CatalogVoice>) -> Self {
@@ -136,10 +136,10 @@ impl VoiceCatalog {
     }
 
     /// The voice of each language: the one `choices` names, else the
-    /// language's first voice. A choice that names no voice of the catalog
+    /// language's first voice. A choice that names no voice of the catalogue
     /// (a voice `models.lock` does not list, kept in `config.toml`) gets
     /// the language's first voice too: the user hears the default voice,
-    /// never silence. A language the catalog has no voice for is left out.
+    /// never silence. A language the catalogue has no voice for is left out.
     ///
     /// # Errors
     ///

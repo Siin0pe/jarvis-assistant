@@ -2,7 +2,7 @@
 //! an answer opens, is: a direct command, a reply, a flow of speech longer
 //! than any reply, or nothing but sounds.
 //!
-//! Without « Jarvis », nothing tells the user's voice from another but the
+//! Without "Jarvis", nothing tells the user's voice from another but the
 //! words themselves, and a word list misses the user's real replies: only a
 //! flow of speech and a text without words are dropped. What guards a
 //! conversation from a television is the bound of requests without the
@@ -22,7 +22,7 @@ pub(crate) const FLOW_CHARS: usize = 200;
 /// What a transcript heard in a follow-up window is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FollowUp {
-    /// A direct command (« stop », « oui », « non »), which includes an
+    /// A direct command ("stop", « oui », « non »), which includes an
     /// answer to an open card.
     Command,
     /// A reply to Jarvis: a request.
@@ -30,7 +30,7 @@ pub enum FollowUp {
     /// A flow of speech longer than any reply (200 characters,
     /// `FLOW_CHARS`): ignored.
     Flow,
-    /// No word of a request: nothing but sounds (« euh », « hmm »), or no
+    /// No word of a request: nothing but sounds (« euh », "hmm"), or no
     /// word at all. Never a request, in any window, and the window keeps its
     /// end.
     Empty,
@@ -68,7 +68,7 @@ impl FollowUp {
     /// What `said`, heard in a follow-up window, is.
     ///
     /// A flow of speech is never a reply, nor a text with no word but
-    /// sounds; anything else is a reply. Direct commands (« oui », « stop »)
+    /// sounds; anything else is a reply. Direct commands (« oui », "stop")
     /// are read by the orchestrator ahead of this rule.
     pub(crate) fn read(said: &str) -> Self {
         if said.chars().count() > FLOW_CHARS {

@@ -125,7 +125,7 @@ pub fn open_windows() -> Result<Vec<Window>, DesktopError> {
 }
 
 /// Brings `window`, one of [`open_windows`], to the front, restored when it
-/// is minimized, and says whether it came.
+/// is minimised, and says whether it came.
 ///
 /// # Errors
 ///
@@ -145,11 +145,11 @@ pub fn place_window(window: &Window, arrangement: Arrangement) -> Result<(), Des
     system::SystemWindows.place(window, arrangement)
 }
 
-/// Minimizes `window`, one of [`open_windows`], to the taskbar (ADR-0235).
+/// Minimises `window`, one of [`open_windows`], to the taskbar (ADR-0235).
 ///
 /// # Errors
 ///
-/// The system has no way to minimize windows here yet, the window was closed,
+/// The system has no way to minimise windows here yet, the window was closed,
 /// or the system refuses.
 pub fn minimize_window(window: &Window) -> Result<(), DesktopError> {
     place_window(window, Arrangement::Minimized)

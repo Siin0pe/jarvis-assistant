@@ -4,7 +4,7 @@
 use super::pieces::{Number, Piece};
 use super::units::Unit;
 
-/// The fewest digits of a run that starts with 0 or « + » and is read as a
+/// The fewest digits of a run that starts with 0 or "+" and is read as a
 /// phone number or a reference, not as an amount.
 pub(super) const PHONE_DIGITS: usize = 9;
 

@@ -8,7 +8,7 @@ use jarvis_protocol::{
 use super::Database;
 use crate::error::Result;
 
-/// A turn of `session` asking `text`, started at `at`, answered « ok ».
+/// A turn of `session` asking `text`, started at `at`, answered "ok".
 pub(super) fn turn(session: &str, id: &str, text: &str, at: u64) -> Turn {
     Turn {
         id: TurnId::new(id),

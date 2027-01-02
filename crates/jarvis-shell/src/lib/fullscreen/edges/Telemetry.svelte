@@ -2,7 +2,7 @@
   // The footer's telemetry (EF-13): the processor, the
   // graphics card and the speed with the curve of their last minute, from
   // `telemetry.tick`, in tabular figures. Only these three. A value the core
-  // does not know reads « — ». The names of the processor and of the card
+  // does not know reads "—". The names of the processor and of the card
   // measured show over their loads while the pointer or the keyboard is there.
   import type { Lang } from "../../protocol/Lang";
   import type { Reading, Telemetry } from "../../stores/hud";

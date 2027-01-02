@@ -65,7 +65,7 @@ pub struct CoreSettings {
     /// answered in the language it was said in (EF-03).
     pub language: Lang,
     /// Silence after a wake by the shortcut or on screen before listening
-    /// goes back to rest (§6.1), 8 000 by default. A wake by « Jarvis »
+    /// goes back to rest (§6.1), 8 000 by default. A wake by "Jarvis"
     /// comes with its request (ADR-0245).
     pub idle_timeout_ms: crate::Millis,
     /// Silence before an active conversation pauses by itself (EF-28),
@@ -74,7 +74,7 @@ pub struct CoreSettings {
     /// After Jarvis spoke (an answer, "Je continue ?", a reminder), how long
     /// it keeps listening without the wake word, 20 000 by default.
     pub follow_up_ms: crate::Millis,
-    /// Saying « Jarvis » wakes Jarvis, `true` by default: his
+    /// Saying "Jarvis" wakes Jarvis, `true` by default: his
     /// name is looked for in the transcript at rest (ADR-0245). When off,
     /// only the shortcut and the HUD wake him, and nothing is transcribed
     /// at rest.

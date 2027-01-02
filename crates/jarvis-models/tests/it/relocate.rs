@@ -350,7 +350,7 @@ async fn a_previous_folder_overlapping_the_current_one_is_refused() {
     assert_eq!(fs::read(previous.join("same.gguf")).unwrap(), b"same");
 }
 
-/// Windows marks « Documents » or the desktop so, and anyone writes there.
+/// Windows marks "Documents" or the desktop so, and anyone writes there.
 #[cfg(windows)]
 #[tokio::test]
 async fn a_folder_windows_marks_read_only_is_taken_when_it_can_be_written() {

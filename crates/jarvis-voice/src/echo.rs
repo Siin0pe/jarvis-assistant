@@ -2,8 +2,8 @@
 //!
 //! The text of a transcript is not compared with what Jarvis said: a phrase
 //! heard over him arrives whole. Only a single exact word answer is still
-//! told apart: « stop » alone is always the user's; « oui », « non »,
-//! « yes » and « no » alone are his echo while his voice plays and the
+//! told apart: "stop" alone is always the user's; « oui », « non »,
+//! "yes" and "no" alone are his echo while his voice plays and the
 //! user's once it has stopped.
 
 use jarvis_protocol::TurnId;
@@ -57,7 +57,7 @@ impl EchoFilter {
     }
 
     /// What the transcript `text` is: a lone short answer while Jarvis
-    /// speaks is his echo except « stop »; any text of more than one word
+    /// speaks is his echo except "stop"; any text of more than one word
     /// is the user's.
     #[must_use]
     pub fn judge(&self, text: &str) -> Heard {

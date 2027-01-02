@@ -221,7 +221,7 @@ pub trait UpdateNotes: Send + Sync {
     /// # Errors
     ///
     /// The reason the notes kept could not be read or forgotten: a stored
-    /// value Jarvis cannot read is an error, never « no notes ».
+    /// value Jarvis cannot read is an error, never "no notes".
     fn take(&self, running: &str) -> Result<Option<String>, String>;
 }
 

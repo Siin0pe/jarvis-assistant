@@ -31,7 +31,7 @@ pub(crate) trait Capturer: fmt::Debug + Send + Sync {
     /// window behind Jarvis's when Jarvis hides that screen.
     ///
     /// `cancel` is the call's token: a capture that waits for a frame stops
-    /// and returns `CaptureError::Cancelled` once it fires, so a « stop »
+    /// and returns `CaptureError::Cancelled` once it fires, so a "stop"
     /// does not leave a blocked capture running for its whole limit.
     ///
     /// # Errors

@@ -131,7 +131,7 @@ impl<'a> Folders<'a> {
             (self.installation, "Jarvis's installation folder"),
             (self.forbidden, "a folder the user forbids"),
         ];
-        // Every « inside » check comes before every « holds » check: a path
+        // Every "inside" check comes before every "holds" check: a path
         // inside a refused folder is refused for that folder even when it
         // also holds another.
         if let Some(&(_, name)) = refused
@@ -243,7 +243,7 @@ mod tests {
 
     #[test]
     fn an_accent_composed_or_not_is_the_same_name() {
-        // `Café` written with « é » (U+00E9), or with « e » and a combining
+        // `Café` written with « é » (U+00E9), or with "e" and a combining
         // acute accent (U+0301): macOS takes both for one name.
         let folders = Folders {
             data: &FolderKey::new(Path::new("/data/jarvis")),

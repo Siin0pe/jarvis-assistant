@@ -69,7 +69,7 @@ async fn at_rest_only_the_wake_word_counts() {
 
 #[tokio::test]
 async fn jarvis_pause_then_jarvis_finds_the_same_conversation() {
-    // A pause keeps the conversation: « Jarvis » resumes the same one.
+    // A pause keeps the conversation: "Jarvis" resumes the same one.
     let mut s = setup(
         vec![says(&["Un."]), says(&["Deux."])],
         FakeTools::new(&[]),
@@ -231,7 +231,7 @@ async fn in_a_pause_a_transcript_never_cuts_the_answer_a_barge_in_does() {
         .unwrap();
     now(&mut s, ListenState::Paused).await;
 
-    // « stop » transcribed in a pause is another voice (EF-25).
+    // "stop" transcribed in a pause is another voice (EF-25).
     s.voice.emit(said("stop", Lang::Fr));
     s.voice.emit(VoiceEvent::Wake);
     now(&mut s, ListenState::Active).await;
@@ -267,7 +267,7 @@ async fn push_to_talk_opens_a_turn_without_the_wake_word() {
     assert_eq!(s.orchestrator.listen_state(), ListenState::Idle);
 
     // The key goes down: the microphone is in `Ptt` mode, and the
-    // conversation opens as a shortcut does, without « Jarvis ».
+    // conversation opens as a shortcut does, without "Jarvis".
     assert_eq!(
         s.orchestrator
             .try_handle(Command::VoicePtt { pressed: true })

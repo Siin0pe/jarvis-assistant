@@ -1,4 +1,4 @@
-//! The HUD's theme (`theme.select`, `theme.changed`): a plugin's colors
+//! The HUD's theme (`theme.select`, `theme.changed`): a plugin's colours
 //! over the Jarvis ones, and dark or light.
 
 use jarvis_protocol_derive::WireName;
@@ -7,7 +7,7 @@ use ts_rs::TS;
 
 use crate::ids::PluginId;
 
-/// Dark or light: which of the HUD's two sets of colors applies.
+/// Dark or light: which of the HUD's two sets of colours applies.
 #[derive(
     Debug,
     Clone,
@@ -27,7 +27,7 @@ use crate::ids::PluginId;
 #[wire_name(all = "ALL")]
 #[ts(export)]
 pub enum Appearance {
-    /// The mockups' colors, the default.
+    /// The mockups' colours, the default.
     #[default]
     Dark,
     /// The light set of the same tokens (« Thème clair »).
@@ -40,8 +40,8 @@ pub enum Appearance {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct Theme {
-    /// The plugin whose colors apply over the Jarvis ones, `None` for the
-    /// Jarvis colors alone.
+    /// The plugin whose colours apply over the Jarvis ones, `None` for the
+    /// Jarvis colours alone.
     #[serde(deserialize_with = "crate::required::option")]
     pub plugin_id: Option<PluginId>,
     /// Dark or light.

@@ -153,7 +153,7 @@ impl OfficeServer {
             }
         };
         // Every Office call blocks on COM: it runs on the blocking pool, never
-        // on an async thread. The token goes with it, so a « stop » still
+        // on an async thread. The token goes with it, so a "stop" still
         // reaches a change not made yet.
         let office = self.clone();
         let token = cancel.clone();

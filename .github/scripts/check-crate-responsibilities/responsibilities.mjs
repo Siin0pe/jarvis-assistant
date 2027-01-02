@@ -17,7 +17,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-storage",
     crate: "rusqlite",
     module: "jarvis_storage::database",
-    reason: "docs/rules/code.md, « Edges hold the outside »: `rusqlite` only under `database/`",
+    reason: "docs/rules/code.md, \"Edges hold the outside\": `rusqlite` only under `database/`",
   },
   {
     pkg: "jarvis-storage",

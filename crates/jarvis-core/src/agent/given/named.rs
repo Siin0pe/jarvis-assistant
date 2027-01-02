@@ -1,8 +1,8 @@
 //! How a message names an address: a leaf the host of a connection and the
 //! address of a person both read.
 
-/// Whether `text` names `name` whole, in any case: « example.com » is
-/// neither in « mcp.example.com » nor in « example.com.evil.net ».
+/// Whether `text` names `name` whole, in any case: "example.com" is
+/// neither in "mcp.example.com" nor in "example.com.evil.net".
 pub(super) fn names_whole(text: &str, name: &str) -> bool {
     if name.is_empty() {
         return false;

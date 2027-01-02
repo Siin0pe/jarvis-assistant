@@ -326,7 +326,7 @@ impl Relay {
     /// Shows and records a call the engine runs: `ui.show` opens its view,
     /// `listen.pause` silences the voice and pauses listening as the short
     /// intent request's `pause` does, the turn left to end, and `turn.stop`
-    /// cuts the voice as « stop » does.
+    /// cuts the voice as "stop" does.
     async fn on_tool_use(&self, wait: &mut WaitAnnouncer, call: ToolCall) {
         let log = &self.log;
         if self.cancel.is_cancelled() {

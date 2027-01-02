@@ -67,7 +67,7 @@ async fn the_lines_a_request_names_are_given_as_they_are_with_no_note() {
 
 #[tokio::test]
 async fn a_request_that_asks_more_than_lines_has_the_file_read_too() {
-    // Anything but « LINES » does, not « FILE » alone.
+    // Anything but "LINES" does, not "FILE" alone.
     let mut answers = vec![says(&["FIRST 3"]), says(&["FILE."])];
     answers.extend(found_in(5));
     answers.push(says(&["Voilà."]));
@@ -141,7 +141,7 @@ async fn cells_and_shapes_are_never_given_as_lines() {
     }
 }
 
-/// « 1 200 » is one number or two, in the request or in the model's answer: the
+/// "1 200" is one number or two, in the request or in the model's answer: the
 /// file is read whole rather than 200 lines called all those asked for.
 #[tokio::test]
 async fn a_number_read_two_ways_gives_no_line() {

@@ -20,7 +20,7 @@ impl Room {
     /// The room's impulse response at 16 kHz: silence for the delay, the
     /// direct sound, then a tail of noise decaying by 60 dB over the
     /// reverberation time, Polack's statistical model of a room (J.-D.
-    /// Polack, « Playing billiards in the concert hall », Applied Acoustics
+    /// Polack, "Playing billiards in the concert hall", Applied Acoustics
     /// 38, 1993). The tail starts 12 dB below the direct sound. Always the
     /// same response for the same room: the noise is a fixed xorshift.
     #[must_use]

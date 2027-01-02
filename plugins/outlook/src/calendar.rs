@@ -358,7 +358,7 @@ fn attendees(given: &[String]) -> Result<Vec<Attendee>, Refusal> {
         .collect()
 }
 
-/// One person, as an address or as « Alex <alex@example.com> ».
+/// One person, as an address or as "Alex <alex@example.com>".
 fn attendee(text: &str) -> Option<Attendee> {
     let text = text.trim();
     let (name, address) = match text

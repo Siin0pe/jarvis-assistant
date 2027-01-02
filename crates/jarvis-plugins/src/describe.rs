@@ -27,7 +27,7 @@ pub(crate) fn for_the_model(err: &ServiceError) -> String {
     }
 }
 
-/// An MCP initialization that failed.
+/// An MCP initialisation that failed.
 pub(crate) fn initialization(err: &ClientInitializeError) -> String {
     match err {
         ClientInitializeError::JsonRpcError(error) => {

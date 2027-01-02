@@ -27,7 +27,7 @@ fn hex(field: &str) -> Option<u32> {
 }
 
 /// Whether a route with these flags is in use and lets through what it is
-/// given: an « unreachable » or « prohibit » default does not.
+/// given: an "unreachable" or "prohibit" default does not.
 fn leads_out(flags: u32) -> bool {
     flags & (RTF_UP | RTF_REJECT) == RTF_UP
 }

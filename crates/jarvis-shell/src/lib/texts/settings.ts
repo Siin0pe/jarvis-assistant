@@ -260,7 +260,7 @@ export const settings = {
         get help() { return msg("settings-contextSize-choices-256k-help"); },
       },
     } satisfies Record<ContextSize, { title: string; help: string }>,
-    /** The size the running model was launched with, in thousands of tokens (« 128k »). */
+    /** The size the running model was launched with, in thousands of tokens ("128k"). */
     used: (tokens: number) => msg("settings-contextSize-used", { thousands: String(Math.round(tokens / 1024)) }),
     /** A model the user brought is not sized by this setting. */
     get brought() { return msg("settings-contextSize-brought"); },

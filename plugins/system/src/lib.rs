@@ -2,7 +2,7 @@
 //! reads the time, the disks, the processor, memory and battery, the open
 //! programs and windows, and the volume; it works out a calculation, a
 //! duration or a date, opens an application among those the system's menu shows or a folder
-//! the gate checked, sets the volume, and places, minimizes or asks to close
+//! the gate checked, sets the volume, and places, minimises or asks to close
 //! an open window. No argument is ever run as a command.
 //!
 //! ```

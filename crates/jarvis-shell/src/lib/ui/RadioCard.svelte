@@ -78,7 +78,7 @@
   }
 
   /*
-   * The chosen card: a 2 px border in the text color, the second pixel inside.
+   * The chosen card: a 2 px border in the text colour, the second pixel inside.
    * Read from the radio itself, so a screen that passes `group` without
    * binding it never shows two chosen cards while the core answers.
    */

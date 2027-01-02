@@ -2,7 +2,7 @@
 
 ## Decision
 
-Jarvis wakes when a transcript says its name, and the whole sentence is the request. A bad transcription is fixed in the recognizer, never by a list of sounds. After an answer, speech is a request without the name, three in a row at most. « Stop » said over Jarvis cuts it; another sentence heard while it thinks or speaks is judged by a short request to the model: stop, pause, nothing or a new request. A pause silences Jarvis at once; the answer under way goes on in writing. Each sentence is its own request. The conversation closes after five minutes.
+Jarvis wakes when a transcript says its name, and the whole sentence is the request. A bad transcription is fixed in the recognizer, never by a list of sounds. After an answer, speech is a request without the name, three in a row at most. "Stop" said over Jarvis cuts it; another sentence heard while it thinks or speaks is judged by a short request to the model: stop, pause, nothing or a new request. A pause silences Jarvis at once; the answer under way goes on in writing. Each sentence is its own request. The conversation closes after five minutes.
 
 ## Why
 

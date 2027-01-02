@@ -71,7 +71,7 @@ struct RunCtx<'a> {
     events: &'a mpsc::Sender<EngineEvent>,
     /// What the turn last called the object a call names by its id alone.
     named: &'a HashMap<ToolCallId, String>,
-    /// The plugin that « plugins.enable » turns on, by call.
+    /// The plugin that "plugins.enable" turns on, by call.
     plugins_off: &'a HashMap<ToolCallId, String>,
 }
 

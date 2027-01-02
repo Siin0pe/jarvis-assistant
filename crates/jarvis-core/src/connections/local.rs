@@ -65,7 +65,7 @@ impl ConnectionHost {
             .get()
             .cloned()
             .ok_or_else(not_confirmed)?;
-        // The dialog waits for the user, out of the lock that serializes the
+        // The dialog waits for the user, out of the lock that serialises the
         // connection records.
         if !consent.confirm_local(&command, &args).await {
             return Err(not_confirmed());

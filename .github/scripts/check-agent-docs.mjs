@@ -1,5 +1,5 @@
 // Keeps the files that agents read short, paired and free of duplicates
-// (AGENTS.md, « Where the rules are »; ADR-0250):
+// (AGENTS.md, "Where the rules are"; ADR-0250):
 //
 // - every rule file stays within its byte ceiling in `MAX_BYTES`, set at the
 //   file's size, lowered as the file shrinks and moved to the new size when
@@ -289,7 +289,7 @@ export function duplicateProblems(files) {
   }
   return [...places.entries()]
     .filter(([, where]) => where.length > 1)
-    .map(([key, where]) => `rule « ${key.startsWith("line:") ? `${key.slice(5, 70)}…` : key} » is written ${where.length} times (${where.join(", ")}): keep one`);
+    .map(([key, where]) => `rule \"${key.startsWith("line:") ? `${key.slice(5, 70)}…` : key}\" is written ${where.length} times (${where.join(", ")}): keep one`);
 }
 
 /** The relative links of `text` that point at a file missing from `exists`. */
@@ -311,15 +311,16 @@ export function brokenLinks(path, text, exists) {
 }
 
 /**
- * The references of `text` that name a rule file and a title between guillemets
- * whose title is not the start of a heading or a rule title of `known`.
+ * The references of `text` that name a rule file and a quoted title that is not
+ * the start of a heading or a rule title of `known`.
  */
 export function brokenReferences(path, text, known) {
   const found = [];
   text.split("\n").forEach((line, index) => {
-    for (const match of line.matchAll(/(?:AGENTS|docs\/rules\/[a-z-]+)\.md[`']?s?,?\s*\(?«\s*([^»]+?)\s*»/g)) {
-      const wanted = match[1].toLowerCase();
-      if (![...known].some((title) => title.startsWith(wanted))) found.push(`${path}:${index + 1}: « ${match[1]} » names no heading or rule of the rule files`);
+    for (const match of line.matchAll(/(?:AGENTS|docs\/rules\/[a-z-]+)\.md[`']?s?,?(?:\s*\(?«\s*([^»]+?)\s*»|(?:,\s*|\s+)\(?\\?"(\w[^"\\]*)\\?")/g)) {
+      const title = match[1] ?? match[2];
+      const wanted = title.toLowerCase();
+      if (![...known].some((heading) => heading.startsWith(wanted))) found.push(`${path}:${index + 1}: "${title}" names no heading or rule of the rule files`);
     }
   });
   return found;
@@ -514,7 +515,7 @@ export function commandProblems(agentsText, { exists, npmPackages, allFiles = []
   const lines = agentsText.split(/\r?\n/);
   const headingIndex = lines.findIndex((line) => /^##\s+Commands\s*$/.test(line));
   if (headingIndex === -1) {
-    return ["AGENTS.md: missing « ## Commands » section"];
+    return ["AGENTS.md: missing \"## Commands\" section"];
   }
 
   let inFence = false;
@@ -538,10 +539,10 @@ export function commandProblems(agentsText, { exists, npmPackages, allFiles = []
   }
 
   if (!foundFence || inFence) {
-    return ["AGENTS.md: missing or unclosed code block under « ## Commands »"];
+    return ["AGENTS.md: missing or unclosed code block under \"## Commands\""];
   }
   if (entries.length === 0) {
-    return ["AGENTS.md: empty code block under « ## Commands »"];
+    return ["AGENTS.md: empty code block under \"## Commands\""];
   }
 
   const found = [];

@@ -309,7 +309,7 @@ fn found(servers: Vec<FoundServer>) -> ConnectionSearch {
 }
 
 /// `text` as a registry name writes it: lowercase, words joined by a
-/// hyphen (« Example Drive » is `example-drive`).
+/// hyphen ("Example Drive" is `example-drive`).
 fn name_shaped(text: &str) -> String {
     text.to_lowercase()
         .split([' ', '_', '-'])

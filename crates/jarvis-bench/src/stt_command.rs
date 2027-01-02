@@ -68,7 +68,7 @@ pub(crate) struct SttArgs {
     /// text, in milliseconds.
     #[arg(long, default_value_t = 1_000)]
     replay_without_text_ms: u64,
-    /// Transducer: decode greedily, without « Jarvis » as hotwords of a
+    /// Transducer: decode greedily, without "Jarvis" as hotwords of a
     /// beam search, to compare with the name boosted.
     #[arg(long)]
     no_name_boost: bool,

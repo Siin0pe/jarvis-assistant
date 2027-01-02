@@ -24,7 +24,7 @@ use crate::turn::{Turn, UserInput};
 use crate::voice::Lang;
 use pasts::PASTS;
 
-/// The demo's « now »: Monday 7 December 2026, 10:15 in Paris (09:15 UTC),
+/// The demo's "now": Monday 7 December 2026, 10:15 in Paris (09:15 UTC),
 /// in milliseconds since the Unix epoch. The demo's today and yesterday are
 /// read from it, never from the machine's clock.
 pub const DEMO_NOW_MS: u64 = 1_796_634_900_000;
@@ -40,7 +40,7 @@ const DEMO_PAGE: PageSize = match PageSize::new(DEMO_PAGE_SIZE) {
     None => panic!("DEMO_PAGE_SIZE is not a page size"),
 };
 
-/// The searches the demo answers: each prefix of « build », as the history
+/// The searches the demo answers: each prefix of "build", as the history
 /// GIF types it, and a text no request contains.
 pub const DEMO_QUERIES: [&str; 6] = ["b", "bu", "bui", "buil", "build", "xyz"];
 
@@ -59,7 +59,7 @@ pub struct Exchange {
     pub outcome: CommandOutcome,
 }
 
-/// A demo history: its « now » and every exchange it answers.
+/// A demo history: its "now" and every exchange it answers.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Exchanges {

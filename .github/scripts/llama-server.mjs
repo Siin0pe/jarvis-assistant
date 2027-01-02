@@ -5,7 +5,7 @@
 //
 // Each archive is checked by the SHA-256 its release publishes. Then:
 //   <src-tauri-folder>/binaries/llama-server-x86_64-pc-windows-msvc.exe  the sidecar (`externalBin`)
-//   <src-tauri-folder>/resources/llama-server/*                          its DLLs and the OpenMP license
+//   <src-tauri-folder>/resources/llama-server/*                          its DLLs and the OpenMP licence
 // and, when `config-file` is given (the release's `--config` file), its
 // `bundle.externalBin` and `bundle.resources` are added so Tauri puts the
 // DLLs next to the executable, where Windows finds them. `tauri.conf.json`

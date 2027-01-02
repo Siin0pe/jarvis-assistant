@@ -1,7 +1,7 @@
 // The orb's state, read from what the core said (ADR-0247): the HUD decides
 // nothing, it picks which of the core's states to draw when several hold.
 //
-// Priority, from the order the core sends (docs/architecture.md, « A turn »;
+// Priority, from the order the core sends (docs/architecture.md, "A turn";
 // `jarvis-core`'s `orchestrator/voice.rs` and `orchestrator/turn.rs`):
 // 1. waiting: a permission card is open; the turn waits for the user, even
 //    while « Je continue ? » is read aloud, and whatever the listening state

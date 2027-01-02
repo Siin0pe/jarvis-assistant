@@ -41,7 +41,7 @@ fn env_dir(name: &str) -> PathBuf {
     std::env::var_os(name).map_or_else(|| panic!("set {name}"), PathBuf::from)
 }
 
-/// What a clip says, from its name, normalized as the bench reads a
+/// What a clip says, from its name, normalised as the bench reads a
 /// transcript: `None` for a noise.
 fn expected(path: &Path) -> Option<String> {
     let stem = path
@@ -86,7 +86,7 @@ struct Outcome {
 }
 
 impl Outcome {
-    /// The text the listening loop acts on, normalized: the stream's else
+    /// The text the listening loop acts on, normalised: the stream's else
     /// the recovered one.
     fn answer(&self, lang: Lang) -> Option<String> {
         let text = self.stream.as_deref().or(self.recovered.as_deref())?;
@@ -171,7 +171,7 @@ fn transducer() -> StreamingTransducer {
 /// Every clip is replayed: a clip read as another word fails the test; a
 /// word heard as nothing is only counted, since synthetic voices say some
 /// words badly (the Coqui CSS10 voice's lone words are mostly unheard, by
-/// the stream too). Each word must be recognized at least once. A noise
+/// the stream too). Each word must be recognised at least once. A noise
 /// transcribed as a word is counted, not a failure.
 #[test]
 #[ignore = "needs the speech recognition model and the clips"]

@@ -99,7 +99,7 @@ async fn a_cancelled_call_asks_no_player() {
     assert_eq!(desk.asked(), []);
 }
 
-/// « Stop » while a player hangs does not wait for it.
+/// "Stop" while a player hangs does not wait for it.
 #[tokio::test(start_paused = true)]
 async fn a_call_cancelled_while_a_player_hangs_ends_at_once() {
     let desk = Desk::playing(&[song("One"), song("Two")], 0).that(Takes::Hangs);

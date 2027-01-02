@@ -101,7 +101,7 @@ async fn a_sentence_said_before_any_answer_is_a_request_of_its_own() {
 
 #[tokio::test]
 async fn a_sentence_outside_the_window_starts_nothing_while_a_turn_runs() {
-    // The request that follows « Jarvis », then the 3 heard without it: the
+    // The request that follows "Jarvis", then the 3 heard without it: the
     // last one closes the window, and its turn still runs.
     let (mut rig, _) = Rig::started().await;
     for _ in 0..3 {

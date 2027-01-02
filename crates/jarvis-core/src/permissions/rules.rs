@@ -1,5 +1,5 @@
 //! The rules of `permissions.toml` (spec §6.6): each tool's permission
-//! (ADR-0239). What « always allow » adds is in `always`.
+//! (ADR-0239). What "always allow" adds is in `always`.
 
 use jarvis_protocol::{Decision, PermissionRule, RuleError, ToolCall};
 

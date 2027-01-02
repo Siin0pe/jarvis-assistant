@@ -18,7 +18,7 @@ fn saving_a_turn_again_updates_it_in_place() {
     for turn in &saved.turns {
         db.save_turn(&head(&saved), turn).unwrap();
     }
-    // The first word of « a » was heard after its end.
+    // The first word of "a" was heard after its end.
     saved.turns[0].latency = Some(LatencyStats {
         first_token_ms: Some(jarvis_protocol::Millis::new(5)),
         first_word_ms: Some(jarvis_protocol::Millis::new(900)),

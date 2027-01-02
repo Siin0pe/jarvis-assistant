@@ -6,7 +6,7 @@ import type { Processor } from "./Processor";
 import type { RecognitionModel } from "./RecognitionModel";
 
 /**
- * What the core found of the machine, for the journey's « The machine »
+ * What the core found of the machine, for the journey's "The machine"
  * step. The core decides it; the HUD only draws it.
  */
 export type MachineState = { 

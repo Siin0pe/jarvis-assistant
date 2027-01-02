@@ -21,7 +21,7 @@ use crate::names::{CREATE_DRAFT, GET_MESSAGE, OutlookTool, SEARCH_MESSAGES, SEND
 const PAGE_MESSAGES: u8 = 10;
 
 /// The most a sending waits for Microsoft: a tool's time (30 s, spec §6.2)
-/// less a margin, so that « may have been sent » arrives before the core gives
+/// less a margin, so that "may have been sent" arrives before the core gives
 /// up on the call, as the mail plugin does.
 pub(crate) const SEND_LIMIT: Duration = Duration::from_secs(27);
 
@@ -188,7 +188,7 @@ fn recipients(field: &str, given: &[String]) -> Result<Vec<Recipient>, Refusal> 
         .collect()
 }
 
-/// One person, as an address or as « Alex <alex@example.com> », the form the
+/// One person, as an address or as "Alex <alex@example.com>", the form the
 /// results give.
 fn recipient(text: &str) -> Option<Recipient> {
     let text = text.trim();

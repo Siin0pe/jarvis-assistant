@@ -1,7 +1,7 @@
 // The full screen's keyboard hints: only keys that work. A
 // global shortcut is named only while `shortcuts.state` says it is active;
 // push to talk is held in the window, never a global shortcut.
-// They are listed in the help behind the header's « ? », never on the
+// They are listed in the help behind the header's "?", never on the
 // screen itself, each as its
 // keys and its action, so the help draws the keys.
 

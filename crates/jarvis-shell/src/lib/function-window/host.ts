@@ -458,7 +458,7 @@ export interface PageFont {
  *
  * The page's root takes the scheme of the frame: when the two differ, the
  * browser paints the page's canvas opaque instead of transparent
- * (CSS Color Adjustment 1, `color-scheme`), a dark square on the window.
+ * (CSS Colour Adjustment 1, `color-scheme`), a dark square on the window.
  */
 export interface Look {
   theme: Record<string, string>;

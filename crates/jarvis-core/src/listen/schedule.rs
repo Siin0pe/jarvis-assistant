@@ -57,7 +57,7 @@ pub(super) struct Timers {
     /// release it applied.
     pub(super) presses: u32,
     /// Transcripts heard as requests since the last wake, the one that
-    /// follows « Jarvis » included: past [`FOLLOW_UPS_WITHOUT_WAKE`] more,
+    /// follows "Jarvis" included: past [`FOLLOW_UPS_WITHOUT_WAKE`] more,
     /// an answer opens no follow-up window.
     pub(super) heard_since_wake: u8,
 }
@@ -94,7 +94,7 @@ impl Utterance {
 /// What opened a window without the wake word.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Opener {
-    /// « Jarvis », or a wake from the HUD: any request is heard.
+    /// "Jarvis", or a wake from the HUD: any request is heard.
     #[default]
     Wake,
     /// Jarvis's answer: only a reply to the conversation is heard.
@@ -119,7 +119,7 @@ pub(super) enum Key {
 }
 
 /// How many requests in a row Jarvis hears without the wake word, after the
-/// one that followed it, before « Jarvis » must be said again: 3.
+/// one that followed it, before "Jarvis" must be said again: 3.
 /// A television that talks in each follow-up window starts 3 turns at
 /// most, then Jarvis goes back to rest.
 pub(super) const FOLLOW_UPS_WITHOUT_WAKE: u8 = 3;
@@ -240,7 +240,7 @@ mod tests {
     #[test]
     fn an_answer_follows_up_until_three_requests_without_the_wake_word() {
         let mut timers = Timers::default();
-        // The request said with « Jarvis », then three without it.
+        // The request said with "Jarvis", then three without it.
         for heard in 0..=4 {
             timers.heard_since_wake = heard;
             assert_eq!(timers.follows_up(), heard <= 3, "{heard} heard");

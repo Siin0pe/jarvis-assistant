@@ -98,7 +98,7 @@ async fn a_spoken_exchange_publishes_every_state_the_hud_draws() {
     );
     let _listener = s.orchestrator.listen().unwrap();
 
-    // « Jarvis »: the state, then the wake itself.
+    // "Jarvis": the state, then the wake itself.
     s.voice.emit(VoiceEvent::Wake);
     let mut seen = woke(&mut s.events, WakeSource::WakeWord).await;
 

@@ -62,7 +62,7 @@ pub(crate) struct SectionArgs {
     /// Its code examples.
     #[serde(default)]
     examples: Vec<ExampleArgs>,
-    /// The course's pages it comes from: « page 3 ».
+    /// The course's pages it comes from: "page 3".
     #[serde(default)]
     pages: Option<String>,
 }

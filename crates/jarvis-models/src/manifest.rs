@@ -45,9 +45,9 @@ pub struct Model {
     pub id: String,
     /// What the model is and what uses it.
     pub description: String,
-    /// The model's license, as its publisher states it.
+    /// The model's licence, as its publisher states it.
     pub license: String,
-    /// The model's home page, where the license can be checked.
+    /// The model's home page, where the licence can be checked.
     pub homepage: String,
     /// The files to download. An archive is the model's only file.
     pub files: Vec<ModelFile>,

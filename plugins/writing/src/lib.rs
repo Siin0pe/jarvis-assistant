@@ -7,7 +7,7 @@
 //! anything itself: it only reaches the selection of the application that has
 //! the focus, through UI Automation on Windows and through the clipboard as a
 //! fallback, which it saves and puts back afterwards. Linux and macOS answer
-//! « unavailable on this system » until their port exists.
+//! "unavailable on this system" until their port exists.
 //!
 //! ```
 //! let _server = jarvis_writing::WritingServer::system();

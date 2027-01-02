@@ -1,6 +1,6 @@
 <script lang="ts">
   // The main window: one of four screens, moved by the user and
-  // by the core's `ui.show`; Escape reduces the full screen. Its colors are
+  // by the core's `ui.show`; Escape reduces the full screen. Its colours are
   // the theme the core says is in use. The full screen asks, at the
   // first launch, whether Jarvis starts with the computer. The
   // journey opens when the core's `onboarding.state` says so, and only then.

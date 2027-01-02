@@ -47,7 +47,7 @@ fn the_day_is_written_today_included_with_another_years_year() {
     ] {
         let said = recorded(&once(at), now).expect("written");
         assert_eq!(said.get(Lang::Fr), fr);
-        // CLDR puts a narrow space before « PM ».
+        // CLDR puts a narrow space before "PM".
         assert_eq!(said.get(Lang::En).replace('\u{202f}', " "), en);
     }
 }

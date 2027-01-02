@@ -46,7 +46,7 @@ function literals(node: ts.Node): (ts.StringLiteralLike | ts.TemplateExpression)
   return found;
 }
 
-/** The written text of a literal, a template's holes drawn as « … ». */
+/** The written text of a literal, a template's holes drawn as "…". */
 function written(node: ts.StringLiteralLike | ts.TemplateExpression): string {
   return ts.isStringLiteralLike(node)
     ? node.text
@@ -202,7 +202,7 @@ describe("the HUD's texts", () => {
     const words = new Set([...names].flatMap((name) => name[1].split("-")));
     expect(words.size).toBeGreaterThan(0);
     for (const [file, source] of Object.entries({ ...french, ...english })) {
-      // A version may follow the word, as in « Qwen4 »; a letter may not.
+      // A version may follow the word, as in "Qwen4"; a letter may not.
       for (const word of words) expect(source, file).not.toMatch(new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, "iu"));
     }
   });

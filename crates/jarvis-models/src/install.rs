@@ -177,8 +177,8 @@ impl Installer {
         // Checked before every side effect: a pause asked before this run
         // does nothing at all, and one that arrives between two files leaves
         // those already done (and their records) and starts nothing for the
-        // next one (AGENTS.md, « A cancelled task checks its token before
-        // every side effect »).
+        // next one (AGENTS.md, "A cancelled task checks its token before
+        // every side effect").
         if cancel.is_cancelled() {
             return Ok(Outcome::Stopped);
         }

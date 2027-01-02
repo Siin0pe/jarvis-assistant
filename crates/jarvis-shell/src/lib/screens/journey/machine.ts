@@ -11,7 +11,7 @@ import { texts } from "../../texts";
 /** The three parts of the machine the step shows, in its order. */
 export type MachinePartKey = "card" | "processor" | "memory";
 
-/** A number shown large, with its unit beside it: « 16 » « cœurs ». */
+/** A number shown large, with its unit beside it: "16" « cœurs ». */
 export interface MachineFigure {
   value: string;
   unit: string;
@@ -49,7 +49,7 @@ export function gigabytes(mib: number): string {
 
 /**
  * The processor's name as a person reads it: the system's string without
- * its trademark signs, its « 16-Core Processor » and its « CPU @ 3.60GHz »,
+ * its trademark signs, its "16-Core Processor" and its "CPU @ 3.60GHz",
  * which the figures beside it already say. `null` when nothing is left.
  */
 export function processorName(raw: string): string | null {

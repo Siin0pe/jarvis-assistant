@@ -11,7 +11,7 @@ use crate::error::FilesError;
 mod contract;
 
 // One module per system (ADR-0234). Named, not `not(windows)`: see
-// docs/rules/code.md, « A per-system seam ».
+// docs/rules/code.md, "A per-system seam".
 #[cfg(unix)]
 mod unix;
 #[cfg(windows)]

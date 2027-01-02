@@ -1,4 +1,4 @@
-//! The name « Jarvis » as speech recognition writes it: the one list of its
+//! The name "Jarvis" as speech recognition writes it: the one list of its
 //! spellings, read by the wake in `jarvis-voice` and by the
 //! direct commands in `jarvis-core`, so both hear the same name.
 //!
@@ -6,10 +6,10 @@
 //! case folded and without accents.
 
 /// The endings of the name, once repeated letters are reduced
-/// (« Jarvisse » is `jarvise`), after `j` or `dj` and `arv`:
-/// « Jarvis », « Jarvise » and « Jarvisse » (French spellings of the name),
-/// « Jarvi » (how the French voices say « Jarvis »),
-/// « Jarvys », « Jarviz », « Jarvie », « Jarvist », « Jarves », « Jarvez ».
+/// ("Jarvisse" is `jarvise`), after `j` or `dj` and `arv`:
+/// "Jarvis", "Jarvise" and "Jarvisse" (French spellings of the name),
+/// "Jarvi" (how the French voices say "Jarvis"),
+/// "Jarvys", "Jarviz", "Jarvie", "Jarvist", "Jarves", "Jarvez".
 const NAME_ENDINGS: &[&str] = &[
     "i", "is", "ise", "iz", "y", "ys", "ie", "ix", "ice", "ist", "iste", "es", "ez",
 ];
@@ -20,7 +20,7 @@ const NAME_ENDINGS: &[&str] = &[
 const SPELLINGS: &[&str] = &["javis", "jardis", "janvis"];
 
 /// Whether `word`, case folded and without accents, is a sure spelling of
-/// « Jarvis »: `j` or `dj`, `arv`, and an ending of the name, or
+/// "Jarvis": `j` or `dj`, `arv`, and an ending of the name, or
 /// another spelling the recognizer writes; repeated letters and a straight
 /// apostrophe do not count.
 ///
@@ -47,7 +47,7 @@ pub fn is_spoken_name(word: &str) -> bool {
 }
 
 /// `word` without its apostrophes, each run of one letter reduced to one
-/// (« jarvisse » is `jarvise`), as [`NAME_ENDINGS`] is written.
+/// ("jarvisse" is `jarvise`), as [`NAME_ENDINGS`] is written.
 fn without_repeats(word: &str) -> String {
     let mut letters: Vec<char> = word.chars().filter(|c| *c != '\'').collect();
     letters.dedup();

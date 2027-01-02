@@ -116,7 +116,7 @@ async fn a_judged_pause_silences_the_answer_which_goes_on_in_writing() {
         "a stop heard is still for this turn"
     );
 
-    // « Jarvis » takes the conversation up again; the turn stays silent.
+    // "Jarvis" takes the conversation up again; the turn stays silent.
     assert_eq!(
         t.orchestrator.try_handle(Command::ListenWake).await,
         Ok(CommandOutcome::Accepted)

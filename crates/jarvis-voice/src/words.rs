@@ -20,7 +20,7 @@ use self::digit::digits_at as count_digits;
 use self::number::{decimal_words as number_decimal_words, integer_words, percent_word};
 use self::token::{Token, split_words, tokenize};
 
-/// Normalizes `text` into words: lower case, no punctuation, apostrophes and
+/// Normalises `text` into words: lower case, no punctuation, apostrophes and
 /// hyphens as separators, numbers spelled out in `lang`.
 ///
 /// « Jarvis, mets 3 minutes. » and « jarvis mets trois minutes » give the
@@ -57,7 +57,7 @@ pub(crate) fn read_number(chars: &[char], i: usize, lang: Lang) -> (String, Opti
 }
 
 /// A decimal spelled out in `lang`: « 3,05 » is « trois virgule zéro cinq »
-/// in French, « 3.05 » is « three point zero five » in English.
+/// in French, "3.05" is "three point zero five" in English.
 pub(crate) fn decimal_words(int: &str, frac: &str, lang: Lang) -> String {
     number_decimal_words(int, frac, lang)
 }
@@ -130,14 +130,14 @@ mod tests {
 
     #[test]
     fn a_group_of_two_digits_is_not_thousands() {
-        // « 10 00 » with a narrow no-break space is two numbers, not a
+        // "10 00" with a narrow no-break space is two numbers, not a
         // thousand: « dix » and « zéro ».
         assert_eq!(norm("10\u{202f}00", Lang::Fr), "dix zéro");
     }
 
     #[test]
     fn a_french_thousands_group_needs_a_first_group_of_three_digits() {
-        // « 1234.567 » is a whole number, then another one.
+        // "1234.567" is a whole number, then another one.
         assert_eq!(
             norm("1234.567", Lang::Fr),
             "mille deux cent trente quatre cinq cent soixante sept"

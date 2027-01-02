@@ -2,8 +2,8 @@
 //! core's state, then the bus's events, over a channel it opened.
 //!
 //! A `tauri::ipc::Channel`, not Tauri events: Tauri's guide says its event
-//! system « is not designed for low latency or high throughput situations »,
-//! and that channels are « designed to be fast and deliver ordered data »,
+//! system "is not designed for low latency or high throughput situations",
+//! and that channels are "designed to be fast and deliver ordered data",
 //! used inside Tauri for streams such as a download's progress or a child
 //! process's output (<https://v2.tauri.app/develop/calling-frontend/#channels>).
 //! The bus publishes up to 30 events a second while Jarvis answers, and

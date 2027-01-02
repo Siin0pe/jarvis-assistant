@@ -46,17 +46,17 @@ export function parseNotes(text) {
 export function notesForVersion(text, version) {
   const notes = parseNotes(text).get(version);
   if (notes === undefined) {
-    throw new Error(`RELEASE_NOTES.md has no section « ## ${version} »: write its notes first`);
+    throw new Error(`RELEASE_NOTES.md has no section "## ${version}": write its notes first`);
   }
   if (notes === "") {
-    throw new Error(`RELEASE_NOTES.md: the section « ## ${version} » is empty`);
+    throw new Error(`RELEASE_NOTES.md: the section "## ${version}" is empty`);
   }
   return notes;
 }
 
 /**
  * `notes` as a multiline step output, between delimiters it cannot contain
- * (GitHub Actions, « Multiline strings »).
+ * (GitHub Actions, "Multiline strings").
  */
 export function stepOutput(name, value, delimiter = `EOF_${randomBytes(16).toString("hex")}`) {
   if (value.split("\n").includes(delimiter)) {

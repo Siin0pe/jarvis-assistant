@@ -95,7 +95,7 @@ impl VoiceLink for HeldVoice {
 
 #[tokio::test]
 async fn no_sentence_is_spoken_after_the_interruption() {
-    // Two sentences arrive in one delta; « stop » comes while the first one
+    // Two sentences arrive in one delta; "stop" comes while the first one
     // is handed to the voice.
     let mut s = setup_with(
         vec![Answer::Hang(text(&[

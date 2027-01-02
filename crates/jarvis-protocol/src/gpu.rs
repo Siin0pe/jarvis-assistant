@@ -4,7 +4,7 @@
 //! tick's own fields.
 //!
 //! The card itself, its memory and its driver are read once, for the
-//! first-launch journey's « The machine » step: [`GraphicsCard`]. The user
+//! first-launch journey's "The machine" step: [`GraphicsCard`]. The user
 //! chooses what the language model runs on with [`GraphicsChoice`]
 //! (ADR-0242).
 

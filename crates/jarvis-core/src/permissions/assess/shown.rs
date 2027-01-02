@@ -1,6 +1,6 @@
 //! What the card shows of one call besides its summary: the exact
-//! value the user approves, the folder it acts in, and whether « always
-//! allow » is offered, so the HUD offers it only when the gate would add a
+//! value the user approves, the folder it acts in, and whether "always
+//! allow" is offered, so the HUD offers it only when the gate would add a
 //! rule.
 
 use jarvis_protocol::{AlwaysOffer, ToolCall, ToolRules};
@@ -14,7 +14,7 @@ pub(super) struct Shown {
     pub(super) value: Option<String>,
     /// The folder it acts in.
     pub(super) folder: Option<String>,
-    /// Whether « always allow » is offered.
+    /// Whether "always allow" is offered.
     pub(super) always: AlwaysOffer,
 }
 

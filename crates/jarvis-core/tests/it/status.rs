@@ -233,7 +233,7 @@ async fn notice_dismiss_closes_the_notice_for_every_client() {
     assert!(events.try_recv().is_err());
 }
 
-/// The mail plugin's colors, light.
+/// The mail plugin's colours, light.
 fn mail_theme() -> Theme {
     Theme {
         plugin_id: Some(PluginId::new("jarvis.mail")),
