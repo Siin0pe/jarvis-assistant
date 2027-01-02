@@ -155,7 +155,8 @@
 
   async function change(change: VoiceChange): Promise<void> {
     outputRefusal = null;
-    await choice.choose("voice", change);
+    // The newest refusal is the one shown.
+    if ((await choice.choose("voice", change)) !== null) outputRefusal = null;
   }
 
   async function setVoiceOutput(enabled: boolean): Promise<void> {

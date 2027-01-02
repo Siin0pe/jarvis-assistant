@@ -119,7 +119,9 @@
   async function setMemory(on: boolean): Promise<void> {
     announced = null;
     const refused = await choice.choose("memory", on);
-    announced = refused ?? (on ? null : () => texts.memory.turnedOff);
+    // A success says nothing over the refusal of the press before it.
+    if (refused !== null) announced = refused;
+    else if (!on) announced = () => texts.memory.turnedOff;
   }
 
   async function forget(id: MemoryId): Promise<void> {

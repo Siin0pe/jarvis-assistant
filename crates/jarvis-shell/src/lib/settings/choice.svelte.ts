@@ -96,9 +96,11 @@ export class SettingChoice<Field extends string, Change> {
 
   /**
    * Sends `change`, made on the row of `field`; changes close together follow
-   * one another. Answers why this change was not taken, or `null`.
+   * one another. Answers why this change was not taken, or `null`. A change
+   * queued behind another keeps that one's refusal shown.
    */
   choose(field: Field, change: Change): Promise<Sentence | null> {
+    if (!this.#draining) this.#problem = null;
     this.busy = true;
     return new Promise((finish) => {
       this.#pending.push({ field, change, finish });
@@ -112,7 +114,6 @@ export class SettingChoice<Field extends string, Change> {
       while (this.#pending.length > 0) {
         const next = this.#pending.shift();
         if (next === undefined) break;
-        this.#problem = null;
         let refusal: Sentence | null = null;
         try {
           refusal = await this.#sendOne(next.field, next.change);
