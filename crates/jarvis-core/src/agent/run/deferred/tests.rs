@@ -234,6 +234,63 @@ fn restore_sent_keeps_already_loaded_and_newly_asked_tools_across_a_refresh() {
     assert!(names(&refreshed).contains(&"linear_7"));
 }
 
+/// Four tools of 500 tokens given for the request, which fill the room.
+fn given() -> (Vec<ToolSpec>, Deferred) {
+    let (mut owners, specs) = offered(81, 500);
+    let (mut kept, deferred) = Deferred::split(&mut owners, specs, 32_768, 12_000);
+    deferred.loads.lock().room = 2_200;
+    let close = ["linear_1", "linear_2", "linear_3", "linear_4"].map(str::to_owned);
+    deferred.preload(&close, &mut kept);
+    assert!(close.iter().all(|name| names(&kept).contains(&&**name)));
+    (kept, deferred)
+}
+
+#[test]
+fn a_tool_the_model_asks_takes_the_place_of_the_farthest_one_given() {
+    let (mut kept, deferred) = given();
+    let result = deferred.load(&load_call(&["linear_9"]));
+    assert!(text(&result).starts_with("Loaded: linear_9"), "{result:?}");
+    assert!(deferred.add_asked(&mut kept));
+    let names = names(&kept);
+    assert!(names.contains(&"linear_9") && !names.contains(&"linear_4"));
+    assert!(names.contains(&"linear_1") && names.contains(&"linear_3"));
+    // The one that left can be asked again.
+    deferred.load(&load_call(&["linear_4"]));
+    assert!(deferred.add_asked(&mut kept));
+    assert_eq!(
+        kept.iter().filter(|tool| tool.name == "linear_4").count(),
+        1
+    );
+}
+
+#[test]
+fn a_tool_given_and_used_keeps_its_place() {
+    let (mut kept, deferred) = given();
+    let call = ToolCall {
+        tool: "linear_4".to_owned(),
+        ..load_call(&[])
+    };
+    assert_eq!(deferred.hold(vec![("m".to_owned(), call)]).0.len(), 1);
+    deferred.load(&load_call(&["linear_9"]));
+    assert!(deferred.add_asked(&mut kept));
+    let names = names(&kept);
+    assert!(names.contains(&"linear_4") && !names.contains(&"linear_3"));
+}
+
+#[test]
+fn no_tool_leaves_for_one_that_would_not_fit_anyway() {
+    let (mut owners, mut specs) = offered(81, 500);
+    owners.insert("linear_big".to_owned(), PluginId::new("mcp:linear"));
+    specs.push(spec("linear_big", 9_000));
+    let (mut kept, deferred) = Deferred::split(&mut owners, specs, 32_768, 12_000);
+    deferred.loads.lock().room = 2_200;
+    deferred.preload(&["linear_1".to_owned()], &mut kept);
+    let result = deferred.load(&load_call(&["linear_big"]));
+    assert!(text(&result).contains("no room left"), "{result:?}");
+    assert!(!deferred.add_asked(&mut kept));
+    assert!(names(&kept).contains(&"linear_1"));
+}
+
 /// The tools of `owners`, each with one tool of about that many tokens, and
 /// the core's `ui.show`.
 fn owned(owned: &[(&str, usize)]) -> (HashMap<String, PluginId>, Vec<ToolSpec>) {

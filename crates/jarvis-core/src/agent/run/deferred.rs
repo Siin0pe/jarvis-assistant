@@ -49,6 +49,11 @@ struct Loads {
     asked: Vec<String>,
     /// In the request already.
     sent: Vec<String>,
+    /// Those of `sent` the search gave and the model has not used, the closest
+    /// to the request first: they leave their place to a tool it asks.
+    given: Vec<String>,
+    /// Those that left since the loop last added tools.
+    left: Vec<String>,
     /// The estimated tokens the tools' definitions may still take.
     room: usize,
 }
@@ -135,12 +140,14 @@ impl Deferred {
         text_result(&call.id, text)
     }
 
-    /// Asks `name` to load, when it is deferred, not sent, and fits the room.
+    /// Asks `name` to load, when it is deferred, not sent, and fits the room,
+    /// which the tools given and not used leave if it must.
     fn ask(&self, name: &str) -> Asked {
         let Some(spec) = self.specs.iter().find(|spec| spec.name == name) else {
             return Asked::Unknown;
         };
         let mut loads = self.loads.lock();
+        loads.given.retain(|given| given != name);
         if loads
             .sent
             .iter()
@@ -150,13 +157,35 @@ impl Deferred {
             return Asked::Loaded;
         }
         let tokens = tool_tokens(spec);
-        if tokens > loads.room {
+        if !self.make_room(&mut loads, tokens) {
             return Asked::NoRoom;
         }
         loads.room -= tokens;
         // A copy: the caller lists the name it asked too.
         loads.asked.push(name.to_owned());
         Asked::Loaded
+    }
+
+    /// Whether `tokens` fit the room, once the tools given and not used have
+    /// left as needed, the farthest from the request first. None leaves when
+    /// all of them would not be enough.
+    fn make_room(&self, loads: &mut Loads, tokens: usize) -> bool {
+        let size = |name: &String| {
+            let spec = self.specs.iter().find(|spec| spec.name == *name);
+            spec.map_or(0, tool_tokens)
+        };
+        if tokens > loads.room + loads.given.iter().map(size).sum::<usize>() {
+            return false;
+        }
+        while tokens > loads.room {
+            let Some(name) = loads.given.pop() else {
+                return false;
+            };
+            loads.room += size(&name);
+            loads.sent.retain(|sent| *sent != name);
+            loads.left.push(name);
+        }
+        true
     }
 
     /// The tools that wait.
@@ -170,8 +199,10 @@ impl Deferred {
         for name in names {
             self.ask(name);
         }
+        let given = self.loads.lock().asked.clone();
         if self.add_asked(tools) {
-            tracing::info!(tools = ?self.loads.lock().sent, "tools close to the request given");
+            tracing::info!(tools = ?given, "tools close to the request given");
+            self.loads.lock().given = given;
         }
     }
 
@@ -194,6 +225,7 @@ impl Deferred {
             let waiting = self.specs.iter().any(|spec| spec.name == call.tool)
                 && !self.loads.lock().sent.contains(&call.tool);
             if !waiting {
+                self.loads.lock().given.retain(|given| *given != call.tool);
                 run.push((model_id, call));
                 continue;
             }
@@ -220,11 +252,13 @@ impl Deferred {
         (run, held, loading)
     }
 
-    /// Adds the tools asked since the last step to `tools`, marked sent;
-    /// whether any is added.
+    /// Adds the tools asked since the last step to `tools`, marked sent, in
+    /// place of those that left for them; whether any is added.
     pub(super) fn add_asked(&self, tools: &mut Vec<ToolSpec>) -> bool {
         let mut loads = self.loads.lock();
         let asked = std::mem::take(&mut loads.asked);
+        let left = std::mem::take(&mut loads.left);
+        tools.retain(|tool| !left.contains(&tool.name));
         let before = tools.len();
         for name in asked {
             if let Some(spec) = self.specs.iter().find(|spec| spec.name == name) {
@@ -237,11 +271,13 @@ impl Deferred {
 
     /// Re-adds deferred tools that were already sent or asked in `previous`
     /// before the turn's tools were refreshed (e.g. after `plugins.enable`),
-    /// within the room.
+    /// within the room. Those the search gave and the model has not used are
+    /// left to the next search.
     pub(super) fn restore_sent(&self, previous: &Self, tools: &mut Vec<ToolSpec>) {
         let to_restore: Vec<String> = {
             let loads = previous.loads.lock();
-            loads.sent.iter().chain(&loads.asked).cloned().collect()
+            let chosen = loads.sent.iter().filter(|sent| !loads.given.contains(sent));
+            chosen.chain(&loads.asked).cloned().collect()
         };
         if to_restore.is_empty() || self.specs.is_empty() {
             return;
