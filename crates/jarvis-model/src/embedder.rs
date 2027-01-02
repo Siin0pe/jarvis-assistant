@@ -18,6 +18,7 @@ use crate::chat::LlamaClient;
 use crate::launch::ServerRole;
 use crate::manager::{LlamaServerConfig, LlamaServerManager};
 use crate::process::Launcher;
+use tokio::sync::Mutex;
 
 /// The model's whole context, which a text and its batch fit: 512 tokens for
 /// each of the four slots llama-server shares it between.
@@ -30,18 +31,26 @@ const ANSWER_LIMIT: Duration = Duration::from_secs(2);
 
 /// Reads texts with the embedding model at `models_dir/<model_id>/<file>`.
 ///
-/// The server starts once its model is installed, which may be while Jarvis
-/// runs; until it answers, and once it is down, [`embed`](TextEmbedder::embed)
-/// gives nothing.
+/// Off until [`switch`](Self::switch) turns it on. The server then starts once
+/// its model is installed, which may be while Jarvis runs; until it answers,
+/// and once it is down, [`embed`](TextEmbedder::embed) gives nothing.
 #[derive(Debug)]
 pub struct LocalEmbedder {
-    server: Arc<LlamaServerManager>,
     client: LlamaClient,
+    search: Arc<Search>,
+}
+
+/// The server and whether it is wanted.
+#[derive(Debug)]
+struct Search {
+    server: LlamaServerManager,
     model_id: String,
     file: String,
     path: PathBuf,
+    on: AtomicBool,
     /// Whether the server was asked to start: it restarts by itself then.
-    started: AtomicBool,
+    /// Held while it starts or stops, so that the last choice wins.
+    started: Mutex<bool>,
 }
 
 impl LocalEmbedder {
@@ -65,34 +74,28 @@ impl LocalEmbedder {
         });
         let client = LlamaClient::new().map_err(|err| ModelError::Start(err.to_string()))?;
         Ok(Self {
-            server: Arc::new(server),
             client,
-            model_id: model_id.to_owned(),
-            file: file.to_owned(),
-            path,
-            started: AtomicBool::new(false),
+            search: Arc::new(Search {
+                server,
+                model_id: model_id.to_owned(),
+                file: file.to_owned(),
+                path,
+                on: AtomicBool::new(false),
+                started: Mutex::new(false),
+            }),
         })
     }
 
-    /// Starts the server on its own task, once, when its model is installed.
-    /// Returns at once.
-    pub fn start(&self) {
-        // The installer puts a file at this path only once it is checked.
-        if !self.path.is_file() || self.started.swap(true, Ordering::AcqRel) {
-            return;
-        }
-        let server = Arc::clone(&self.server);
-        let (model_id, file) = (self.model_id.clone(), self.file.clone());
-        tokio::spawn(async move {
-            let started = match free_port() {
-                Ok(port) => server.start(&profile(model_id, file, port)).await,
-                Err(err) => Err(ModelError::Start(format!("no free port: {err}"))),
-            };
-            match started {
-                Ok(()) | Err(ModelError::Cancelled) => {}
-                Err(error) => tracing::warn!(%error, "the tools' search did not start"),
-            }
-        });
+    /// Turns the search on or off: its server starts, when its model is
+    /// installed, or stops, on a task of its own. Returns at once.
+    pub fn switch(&self, on: bool) {
+        self.search.on.store(on, Ordering::Release);
+        self.follow();
+    }
+
+    fn follow(&self) {
+        let search = Arc::clone(&self.search);
+        tokio::spawn(async move { search.follow().await });
     }
 
     /// Stops the server for good.
@@ -101,15 +104,43 @@ impl LocalEmbedder {
     ///
     /// Those of [`LlamaServerManager::close`].
     pub async fn close(&self) -> Result<(), ModelError> {
-        self.server.close().await
+        self.search.server.close().await
+    }
+}
+
+impl Search {
+    /// Brings the server to what is wanted now.
+    async fn follow(&self) {
+        let mut started = self.started.lock().await;
+        let on = self.on.load(Ordering::Acquire);
+        // The installer puts a file at this path only once it is checked.
+        if on == *started || (on && !self.path.is_file()) {
+            return;
+        }
+        *started = on;
+        let followed = if on {
+            self.start().await
+        } else {
+            self.server.stop().await
+        };
+        match followed {
+            Ok(()) | Err(ModelError::Cancelled) => {}
+            Err(error) => tracing::warn!(%error, on, "the tools' search did not follow its switch"),
+        }
+    }
+
+    async fn start(&self) -> Result<(), ModelError> {
+        let port = free_port().map_err(|err| ModelError::Start(format!("no free port: {err}")))?;
+        let profile = profile(self.model_id.clone(), self.file.clone(), port);
+        self.server.start(&profile).await
     }
 }
 
 #[async_trait]
 impl TextEmbedder for LocalEmbedder {
     async fn embed(&self, texts: &[String]) -> Option<Vec<Embedding>> {
-        let Some(endpoint) = self.server.endpoint().await else {
-            self.start();
+        let Some(endpoint) = self.search.server.endpoint().await else {
+            self.follow();
             return None;
         };
         let asked = self.client.embeddings(&endpoint, texts);
@@ -127,7 +158,7 @@ impl TextEmbedder for LocalEmbedder {
             Err(_elapsed) => {
                 tracing::warn!("the tools' search is stuck");
                 // Its health check may go on answering meanwhile.
-                self.server.restart_silent(&endpoint);
+                self.search.server.restart_silent(&endpoint);
                 None
             }
         }

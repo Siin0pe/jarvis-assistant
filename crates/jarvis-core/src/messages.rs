@@ -224,6 +224,7 @@ messages! {
     setting_screen_reading() => "setting-screen-reading";
     setting_context_size() => "setting-context-size";
     setting_graphics() => "setting-graphics";
+    setting_tool_search() => "setting-tool-search";
     setting_wake_word() => "setting-wake-word";
     setting_push_to_talk() => "setting-push-to-talk";
     setting_idle_timeout_ms() => "setting-idle-timeout-ms";

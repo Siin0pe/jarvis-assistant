@@ -268,6 +268,7 @@
     screenReading: "fast",
     contextSize: "automatic",
     graphics: "automatic",
+    toolSearch: true,
     shortcuts: {
       wake: "Control+Space",
       pause: "Control+Shift+KeyP",

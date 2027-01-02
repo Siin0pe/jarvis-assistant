@@ -62,6 +62,7 @@ pub(super) fn context() -> TurnContext {
         os: "freebsd".to_owned(),
         folders: Arc::default(),
         thinking: false,
+        tool_search: true,
         action: None,
     }
 }

@@ -63,6 +63,9 @@ pub struct TurnContext {
     pub folders: Arc<UserFolders>,
     /// Thinking mode (`CoreSettings::thinking`).
     pub thinking: bool,
+    /// The tools close to the request are looked for
+    /// (`CoreSettings::tool_search`).
+    pub tool_search: bool,
     /// A plugin's tool the user ran (`tool.run`, from its window or a
     /// button): the turn runs this one call, reviewed by the gate like any
     /// other, and asks the model nothing.

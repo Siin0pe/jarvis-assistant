@@ -4,7 +4,8 @@
   // core: `models.state` for a catalogue profile's download, `model.health`
   // for loading or server failures, and « Actif » only once both the files
   // and the server are ready. Below the profiles, « Contexte », « Carte graphique » and
-  // « Lecture de l'écran » restart the server too. The HUD decides nothing: a refusal puts the
+  // « Lecture de l'écran » restart the server too;
+  // « Recherche des outils » does not. The HUD decides nothing: a refusal puts the
   // choice back where the core says it is.
   import type { Send } from "../bridge/send";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
@@ -22,6 +23,7 @@
   import { cardState, modelStatus, profileCard, profileFiles, refusalText } from "./model";
   import GraphicsRow from "./GraphicsRow.svelte";
   import ScreenReadingRow from "./ScreenReadingRow.svelte";
+  import ToolSearchRow from "./ToolSearchRow.svelte";
   import Message from "../ui/Message.svelte";
 
   let { hud, send }: { hud: HudState; send: Send } = $props();
@@ -248,6 +250,7 @@
   <ContextSizeRow settings={hud.settings} {send} used={contextUsed} {brought} />
   <GraphicsRow settings={hud.settings} {send} />
   <ScreenReadingRow settings={hud.settings} {send} />
+  <ToolSearchRow settings={hud.settings} {send} />
 
   <div class="live" role="status">
     <p class="visually-hidden">{announcement}</p>

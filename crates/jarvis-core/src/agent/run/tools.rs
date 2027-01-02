@@ -215,7 +215,7 @@ async fn give_closest(
     let Some(closest) = &parts.closest else {
         return Ok(());
     };
-    if deferred.waiting().is_empty() {
+    if !context.tool_search || deferred.waiting().is_empty() {
         return Ok(());
     }
     let names: Vec<String> = {

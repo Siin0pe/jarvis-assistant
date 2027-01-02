@@ -59,7 +59,7 @@ async fn a_model_installed_while_jarvis_runs_starts_its_server_once() {
     let embedder = embedder(models.path(), &fake);
     let texts = ["un".to_owned(), "deux".to_owned()];
 
-    embedder.start();
+    embedder.switch(true);
     assert_eq!(embedder.embed(&texts).await, None);
     assert_eq!(fake.launches(), 0, "no model, no server");
 
@@ -89,6 +89,7 @@ async fn a_server_that_refuses_or_gives_another_number_of_texts_gives_nothing() 
     let fake = FakeLauncher::new();
     fake.state().answer = Answer::Embeddings;
     let embedder = embedder(models.path(), &fake);
+    embedder.switch(true);
     let two = ["un".to_owned(), "deux".to_owned()];
     assert_eq!(meanings(&embedder, &two).await, 2);
 
@@ -106,6 +107,7 @@ async fn a_frozen_server_does_not_hold_the_turn_and_starts_again() {
     let fake = FakeLauncher::new();
     fake.state().answer = Answer::Embeddings;
     let embedder = embedder(models.path(), &fake);
+    embedder.switch(true);
     let two = ["un".to_owned(), "deux".to_owned()];
     meanings(&embedder, &two).await;
 
@@ -125,7 +127,42 @@ async fn nothing_starts_after_the_close() {
     let fake = FakeLauncher::new();
     let embedder = embedder(models.path(), &fake);
     embedder.close().await.unwrap();
+    embedder.switch(true);
     assert_eq!(embedder.embed(&["un".to_owned()]).await, None);
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert_eq!(fake.launches(), 0);
+}
+
+#[tokio::test]
+async fn switched_off_its_server_stops_until_it_is_switched_on_again() {
+    let models = tempfile::tempdir().unwrap();
+    install(models.path());
+    let fake = FakeLauncher::new();
+    fake.state().answer = Answer::Embeddings;
+    let embedder = embedder(models.path(), &fake);
+    let two = ["un".to_owned(), "deux".to_owned()];
+    assert_eq!(embedder.embed(&two).await, None);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(fake.launches(), 0, "off until it is switched on");
+
+    embedder.switch(true);
+    meanings(&embedder, &two).await;
+    embedder.switch(false);
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while embedder.embed(&two).await.is_some() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the server never stopped");
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(embedder.embed(&two).await, None);
+    assert_eq!(fake.launches(), 1, "a request does not start it again");
+
+    // The last of quick changes wins.
+    embedder.switch(true);
+    embedder.switch(false);
+    embedder.switch(true);
+    assert_eq!(meanings(&embedder, &two).await, 2);
+    embedder.close().await.unwrap();
 }

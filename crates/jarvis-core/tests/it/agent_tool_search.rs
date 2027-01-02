@@ -11,7 +11,7 @@ use fakes::{
 };
 use jarvis_core::RegisteredTool;
 use jarvis_protocol::mock::MockTextEmbedder;
-use jarvis_protocol::{PluginId, ToolSpec, TurnStatus, UserInput};
+use jarvis_protocol::{PluginId, ToolSpec, TurnContext, TurnStatus, UserInput};
 use serde_json::json;
 
 /// `files.read`, then a connection of `rain` tools of about `words` words
@@ -135,6 +135,24 @@ async fn only_what_fits_the_room_is_given() {
         .count();
     let most = 15_000 / 2_700;
     assert!((1..=most).contains(&given), "{given} tools given");
+}
+
+#[tokio::test]
+async fn a_search_the_user_turned_off_gives_nothing_and_the_tools_still_load() {
+    let tools = tools(100, 200);
+    let model = fakes::model(vec![says(&["Voilà."])]);
+    let gate = FakeGate::allowing();
+    let engine = agent(&model, &tools, &gate).with_tool_search(knows_quiz());
+    let off = TurnContext {
+        tool_search: false,
+        ..context("lance un quiz", vec![])
+    };
+    run(&engine, off).await;
+
+    let requests = model.requests();
+    let names = tool_names(&requests[0]);
+    assert!(!names.contains(&"linear_quiz"), "{names:?}");
+    assert!(names.contains(&"tools.load"), "{names:?}");
 }
 
 #[tokio::test]

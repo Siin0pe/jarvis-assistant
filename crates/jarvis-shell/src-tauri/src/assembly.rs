@@ -65,6 +65,7 @@ mod plugins;
 mod sidecar;
 mod stop;
 mod telemetry;
+mod tool_search;
 mod updates;
 
 /// Jarvis assembled: the orchestrator that runs the turns, the bus of its
@@ -543,7 +544,7 @@ impl Jarvis {
         self.models.start().await;
         // Returns at once; not installed yet, a later request starts it.
         if let Some(tool_search) = &self.tool_search {
-            tool_search.start();
+            tool_search::follow(Arc::clone(tool_search), &self.bus, &self.orchestrator);
         }
         // The installer follows the profile once the journey lets the
         // language model download.

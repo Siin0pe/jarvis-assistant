@@ -154,6 +154,7 @@ setting-recognition-model = modèle de reconnaissance
 setting-screen-reading = lecture de l'écran
 setting-context-size = taille du contexte
 setting-graphics = carte graphique du modèle
+setting-tool-search = recherche des outils
 setting-wake-word = mot-clé « Jarvis »
 setting-push-to-talk = appuyer pour parler
 setting-idle-timeout-ms = attente après un réveil au raccourci ou à l'écran

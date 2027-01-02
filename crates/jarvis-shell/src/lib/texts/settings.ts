@@ -297,6 +297,14 @@ export const settings = {
     get other() { return msg("settings-graphics-other"); },
     get unreachable() { return msg("settings-graphics-unreachable"); },
   },
+  /** « Recherche des outils » (`CoreSettings::toolSearch`, ADR-0236). */
+  toolSearch: {
+    get title() { return msg("settings-toolSearch-title"); },
+    get help() { return msg("settings-toolSearch-help"); },
+    get conflict() { return msg("settings-toolSearch-conflict"); },
+    get other() { return msg("settings-toolSearch-other"); },
+    get unreachable() { return msg("settings-toolSearch-unreachable"); },
+  },
   voice: {
     get title() { return msg("settings-voice-title"); },
     get wakeWord() { return msg("settings-voice-wakeWord"); },
