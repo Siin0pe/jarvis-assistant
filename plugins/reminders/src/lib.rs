@@ -6,8 +6,8 @@
 //! same hour comes back across a daylight-saving change; a repeat is daily,
 //! every weekday, chosen weekdays, a day of the month (the last day when the
 //! month is shorter) or a year. The missed ones ring together when the
-//! server starts, each as a spoken notice with « C'est fait » and "Plus
-//! tard" and a tag of its own; the plugin closes it with
+//! server starts, each as a spoken notice with « C'est fait » and « Plus
+//! tard » and a tag of its own; the plugin closes it with
 //! `notifications/jarvis/notice_clear` once the user answers.
 //!
 //! The data is the plugin's own: `reminders.json` under

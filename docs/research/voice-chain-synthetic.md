@@ -30,7 +30,7 @@ cargo nextest run -p jarvis-shell --test voice_chain --run-ignored only \
 ## Speech
 
 - **Requests**: 20 French and 20 English (`scripts/voice-chain/requests-{fr,en}.jsonl`), each opened by the name: « Jarvis ! Quelle heure est-il ? », "Jarvis, what time is it?"; a follow-up per language and two "stop" each. Synthesized by `jarvis-bench tts --engine kyutai-pocket` with the voices estelle (French) and azelma (English), then turned to 16 kHz clips trimmed to their speech (`scripts/voice-chain/clips.py`). No recording of a real person is used.
-- **The scenario's take**: Pocket says "Jarvis" differently at each run. Of 15 takes of the scenario's request, `scripts/voice-chain/score.py` (the wake word model offline) and `jarvis-bench stt` (Nemotron alone) both heard the name in a few only; the scenario uses one that both hear, so it tests the chain and not one take's recall. Written "Jarvisse", estelle's takes scored 0.01 to 0.98 and Nemotron wrote "Javis", « J'avais », "Gervi Skeller"; "Jarvis !" first in the sentence did best.
+- **The scenario's take**: Pocket says "Jarvis" differently at each run. Of 15 takes of the scenario's request, `scripts/voice-chain/score.py` (the wake word model offline) and `jarvis-bench stt` (Nemotron alone) both heard the name in a few only; the scenario uses one that both hear, so it tests the chain and not one take's recall. Written "Jarvisse", estelle's takes scored 0.01 to 0.98 and Nemotron wrote "Javis", « J'avais », "Gervi Skeller"; « Jarvis ! » first in the sentence did best.
 - **Background**: 30.1 min of read speech without "Jarvis" (FLEURS French dev and mini-LibriSpeech, `clips.py background`).
 
 ## Measures
@@ -70,7 +70,7 @@ Two runs of the 40 requests (`a_synthetic_corpus_goes_through_the_real_chain`), 
 | | en | 18 of 20 | 18 | 11.6 % (11/95) | 2.04 / 3.15 | 2.22 / 3.43 | 4 of 5 | 0.73 / 1.11 |
 
 - **First sound and "stop" in English** count only the English requests Nemotron wrote as French: the turn takes the transcript's language, and English has no voice in this build, so an English answer is silent (`NoVoice`) until Pocket TTS (#106) is merged. With the fake model the first sound is the first word heard of ENF-01 minus the model; its median, 1.4 to 2.2 s, is an estimate for the i5 under load, not a measure of ENF-01.
-- **WER** counts only the requests that woke Jarvis, against the request without the name. The errors are cut ends (« baisse le volume de la », "turn off the living", "add milk to the shot") and Nemotron's own (« met un minute heure », "rappelle-mod"); the cut ends come with dropped microphone audio (below).
+- **WER** counts only the requests that woke Jarvis, against the request without the name. The errors are cut ends (« baisse le volume de la », "turn off the living", "add milk to the shot") and Nemotron's own (« met un minute heure », « rappelle-mod »); the cut ends come with dropped microphone audio (below).
 - **Woke** depends on the run more than on the clip: the same clip woke Jarvis in one run and not in the other (fr-04, fr-07, fr-13, fr-14, fr-19 in run 1; fr-02, fr-13, en-15 in run 2). Two clips under 0.5 offline woke Jarvis in the chain (fr-08 at 0.477, en-13 at 0.243): the chain hears them after the echo canceller and Silero, not alone. The call rule refused 2 of the 39 wake word firings of run 2 (`the wake word fired, no call heard`).
 
 ### Background speech

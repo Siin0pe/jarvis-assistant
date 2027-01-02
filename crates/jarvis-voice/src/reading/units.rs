@@ -45,7 +45,7 @@ pub(super) enum Unit {
 }
 
 impl Unit {
-    /// A currency: « 12,50 € » is "douze euros cinquante".
+    /// A currency: « 12,50 € » is « douze euros cinquante ».
     pub(super) const fn money(self) -> bool {
         matches!(self, Self::Euro | Self::Dollar | Self::Pound)
     }

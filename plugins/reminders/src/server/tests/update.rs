@@ -79,7 +79,7 @@ async fn a_new_duration_closes_the_notice_the_timer_rang() {
     assert!(closed);
 }
 
-/// "Rajoute cinq minutes" gave 4.0 to 4.7: the model read the end to the
+/// « Rajoute cinq minutes » gave 4.0 to 4.7: the model read the end to the
 /// minute. The plugin counts from the end the timer had.
 #[tokio::test]
 async fn time_added_or_taken_off_is_counted_from_the_end_the_timer_had() {

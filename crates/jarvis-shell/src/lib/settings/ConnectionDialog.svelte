@@ -4,8 +4,8 @@
   // and how it ended. A name the catalogue does not hold is searched for
   // (`connection.search`, ADR-0238), and the server chosen is read before it
   // is shown. Connected, a known service offers a request
-  // that « Essayer » sends. Nothing is recorded before "Se
-  // connecter" (`connection.add`, then `connection.connect`). After a failure
+  // that « Essayer » sends. Nothing is recorded before « Se
+  // connecter » (`connection.add`, then `connection.connect`). After a failure
   // « Réessayer » only connects; after a refused command it repeats that one.
   // « Annuler » and « Rouvrir la page » sign out first. A program installed on
   // the computer has its own form (`connection.add_local`, ADR-0238), which a

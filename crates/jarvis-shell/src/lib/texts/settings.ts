@@ -361,7 +361,7 @@ export const settings = {
         get help() { return msg("settings-listening-commands-stop-help"); }
       },
     } satisfies Record<ShortcutAction, { say: string; help: string }>,
-    /** The keys of a command, read by a screen reader: "Raccourci : Ctrl + Espace". */
+    /** The keys of a command, read by a screen reader: « Raccourci : Ctrl + Espace ». */
     keys: (keys: string) => msg("settings-listening-keys", { keys }),
     get noKeys() { return msg("settings-listening-noKeys"); },
     get edit() { return msg("settings-listening-edit"); },
@@ -428,9 +428,9 @@ export const settings = {
   },
   memory: {
     get title() { return msg("settings-memory-title"); },
-    /** "Retenir tes demandes" (`CoreSettings::memory`, EF-29). */
+    /** « Retenir tes demandes » (`CoreSettings::memory`, EF-29). */
     get remember() { return msg("settings-memory-remember"); },
-    /** Said once "Retenir tes demandes" is turned off. */
+    /** Said once « Retenir tes demandes » is turned off. */
     get turnedOff() { return msg("settings-memory-turnedOff"); },
     /** When an item was remembered: « Retenu le 28 novembre ». */
     remembered: (day: string) => msg("settings-memory-remembered", { day }),

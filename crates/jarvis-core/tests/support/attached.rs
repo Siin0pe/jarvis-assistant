@@ -33,7 +33,7 @@ pub(crate) fn with_files(request: &str, paths: &[&str]) -> TurnContext {
     context
 }
 
-/// "Fichiers" on: an image and a text, each opened by a tool of its own so
+/// « Fichiers » on: an image and a text, each opened by a tool of its own so
 /// that one double answers each.
 pub(crate) fn files() -> Arc<FakeTools> {
     FakeTools::new(&[

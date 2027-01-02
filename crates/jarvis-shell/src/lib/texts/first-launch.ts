@@ -37,7 +37,7 @@ export const firstLaunch = {
     /** « 8,1 Go sur 13,4 Go »; each size already carries its unit. */
     size: (done: string, total: string) => msg("first-launch-onboarding-size", { done, total }),
     /**
-     * The core's time left, in words: "environ 3 minutes". Rounded to the
+     * The core's time left, in words: « environ 3 minutes ». Rounded to the
      * minute past one, so a short wait reads as one; the core omits it until
      * its speed is measured.
      */

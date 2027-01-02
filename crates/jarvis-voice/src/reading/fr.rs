@@ -323,7 +323,7 @@ fn after_plus_sign(p: &[Piece], i: usize) -> bool {
 
 /// A Roman numeral in its French context. Only I, V and X make a sovereign's
 /// or a century's numeral, so "Washington DC" stays letters; a single one of
-/// them follows only a reigning first name ("Charles X", not « Génération
+/// them follows only a reigning first name (« Charles X », not « Génération
 /// X »).
 fn roman_in_context(p: &[Piece], i: usize, w: &str) -> Option<String> {
     use super::roman;

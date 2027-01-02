@@ -165,7 +165,7 @@ fn word_at(p: &[Piece], i: usize, w: &str, lang: Lang) -> Option<(String, usize)
 }
 
 /// A Roman numeral with an ordinal suffix: `XXe`, `Ier`, `IIIrd`.
-/// A lone L, C, D or M is a word (« Le », "Ces", « Des »).
+/// A lone L, C, D or M is a word (« Le », « Ces », « Des »).
 fn roman_with_suffix(w: &str, lang: Lang) -> Option<String> {
     let end = w.find(|c: char| !matches!(c, 'I' | 'V' | 'X' | 'L' | 'C' | 'D' | 'M'))?;
     let (numeral, suffix) = w.split_at(end);

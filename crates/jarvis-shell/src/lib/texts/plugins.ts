@@ -39,7 +39,7 @@ export const pluginTexts = {
     get missing() { return msg("functions-functions-missing"); },
     get none() { return msg("functions-functions-none"); },
     tools: (n: number) => msg("functions-functions-tools", { count: n }),
-    /** A function's state, after "N outils ·" and "Version … ·". */
+    /** A function's state, after « N outils · » and « Version … · ». */
     get on() { return msg("functions-functions-on"); },
     get off() { return msg("functions-functions-off"); },
     get needsSettings() { return msg("functions-functions-needsSettings"); },

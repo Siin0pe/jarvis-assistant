@@ -20,7 +20,7 @@ pub(crate) fn name(lang: Lang, setting: &Setting) -> String {
 }
 
 /// A value of `setting`, as the tools write it, shown to the user. Keys as
-/// the HUD writes them ("Ctrl+Maj+S"); one with no wording of its own (a
+/// the HUD writes them (« Ctrl+Maj+S »); one with no wording of its own (a
 /// voice, a custom profile) stays as it is.
 pub(crate) fn value(lang: Lang, setting: &Setting, value: &Value) -> String {
     if setting.is_delay()
