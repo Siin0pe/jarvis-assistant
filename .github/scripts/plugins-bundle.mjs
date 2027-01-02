@@ -22,7 +22,7 @@ import { existsSync } from "node:fs";
 import { cp, copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import {
   exeSuffix,
@@ -36,6 +36,7 @@ import {
 } from "./plugins-bundle/plan.mjs";
 import { HELD, SHIPPED } from "./plugins-bundle/shipped.mjs";
 import { copyWindowScripts } from "./plugins-bundle/window-script.mjs";
+import { isEntry } from "./support/entry.mjs";
 
 export { HELD, SHIPPED };
 
@@ -184,7 +185,7 @@ async function main() {
   );
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isEntry(import.meta.url)) {
   main().catch((error) => {
     console.error(error.message);
     process.exitCode = 1;

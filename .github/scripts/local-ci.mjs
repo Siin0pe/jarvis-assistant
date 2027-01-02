@@ -9,9 +9,9 @@
 // skipped.
 
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 
 import { MODULES_VERSION } from "./module-graph.mjs";
+import { isEntry } from "./support/entry.mjs";
 
 /** Clippy and rustdoc deny every warning, as CI does. */
 const DENY_WARNINGS = { RUSTFLAGS: "-D warnings", RUSTDOCFLAGS: "-D warnings" };
@@ -152,6 +152,6 @@ function main() {
   console.log("\n✓ local CI passed");
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   main();
 }

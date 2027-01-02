@@ -17,10 +17,10 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 
 import { excluded, maskNonCode, stripTestCode } from "./check-core-names.mjs";
 import { EXCEPTIONS } from "./check-word-lists/exceptions.mjs";
+import { isEntry } from "./support/entry.mjs";
 
 export { EXCEPTIONS };
 
@@ -181,4 +181,4 @@ function main() {
   process.exitCode = 1;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (isEntry(import.meta.url)) main();

@@ -9,9 +9,10 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import { execGit } from "./ci-changes.mjs";
+import { isEntry } from "./support/entry.mjs";
 
 const WORDS = fileURLToPath(new URL("./check-spelling/british.txt", import.meta.url));
 
@@ -135,6 +136,6 @@ function readSource(path) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isEntry(import.meta.url)) {
   main();
 }

@@ -11,11 +11,12 @@
 // app's, `X.Y.Z-beta.N` on the beta channel (ADR-0249), and this check leaves
 // them alone.
 import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { cargoMetadata } from "./cargo-metadata.mjs";
 import { readNpmManifests } from "./support/npm-workspaces.mjs";
+import { isEntry } from "./support/entry.mjs";
 
 const NPM_DEPENDENCY_SECTIONS = [
   "dependencies",
@@ -150,8 +151,7 @@ function main() {
   console.log(`no pre-release (Cargo or direct npm) but those of ADR-0244: ${[...ALLOWED].map(([n, v]) => `${n} ${v}`).join(", ")}`);
 }
 
-const isDirectRun =
-  process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+const isDirectRun = isEntry(import.meta.url);
 if (isDirectRun) {
   try {
     main();

@@ -10,7 +10,8 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+
+import { isEntry } from "./support/entry.mjs";
 
 /** The most decision records the folder may hold. */
 export const MAX_DECISIONS = 20;
@@ -100,6 +101,6 @@ function main() {
   );
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   main();
 }

@@ -7,11 +7,11 @@
 // and publishes both together.
 
 import { readFileSync, writeFileSync } from "node:fs";
-import { basename, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { basename } from "node:path";
 import { parseArgs } from "node:util";
 
 import { channelForTag } from "./release-channel.mjs";
+import { isEntry } from "./support/entry.mjs";
 
 export const REPO_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
@@ -150,7 +150,7 @@ function main(argv) {
   });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isEntry(import.meta.url)) {
   try {
     main(process.argv.slice(2));
   } catch (error) {

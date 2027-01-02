@@ -7,10 +7,9 @@
 // A warning fails: `build.warnings` does it without rebuilding the
 // dependencies, as `RUSTFLAGS` would.
 import { spawnSync } from "node:child_process";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 
 import { cargoMetadata } from "./cargo-metadata.mjs";
+import { isEntry } from "./support/entry.mjs";
 
 /** The workspace's crates that declare a feature, so a new one needs no list. */
 export function cratesWithFeatures(packages) {
@@ -37,8 +36,7 @@ function main() {
   }
 }
 
-const isDirectRun =
-  process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+const isDirectRun = isEntry(import.meta.url);
 if (isDirectRun) {
   try {
     main();

@@ -8,7 +8,8 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+
+import { isEntry } from "./support/entry.mjs";
 
 /** The most lines a source file may have (ADR-0250). */
 export const MAX_LINES = 800;
@@ -91,6 +92,6 @@ function main() {
   console.log(`${files.length} source files (Rust and HUD), none past ${MAX_LINES} lines`);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   main();
 }

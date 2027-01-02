@@ -14,6 +14,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
+import { isEntry } from "../../../.github/scripts/support/entry.mjs";
+
 export const HEADER = { width: 150, height: 57 };
 export const SIDEBAR = { width: 164, height: 314 };
 
@@ -193,7 +195,7 @@ export function sidebarImage(icon) {
   return encodeBmp(compose(SIDEBAR, gradient, scaled, left, 56));
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   const icons = new URL('../src-tauri/icons/', import.meta.url);
   const icon = decodePng(readFileSync(new URL('icon.png', icons)));
   writeFileSync(new URL('installer-header.bmp', icons), headerImage(icon));

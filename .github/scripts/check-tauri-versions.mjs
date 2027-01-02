@@ -8,10 +8,10 @@
 // `cargo metadata --locked`, the npm side from `package-lock.json`.
 
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import { cargoMetadata } from "./cargo-metadata.mjs";
+import { isEntry } from "./support/entry.mjs";
 
 const STABLE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
@@ -110,8 +110,7 @@ function main() {
   console.log(`Tauri versions aligned: ${checked.join(", ")}`);
 }
 
-const isDirectRun =
-  process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+const isDirectRun = isEntry(import.meta.url);
 if (isDirectRun) {
   try {
     main();
