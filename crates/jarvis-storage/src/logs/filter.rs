@@ -70,10 +70,9 @@ pub(super) fn turn_span() -> FilterFn<fn(&Metadata<'_>) -> bool> {
 }
 
 /// Lets through only the errors of `rmcp`, the plugins' MCP library,
-/// whatever [`LEVEL_ENV`] says. rmcp 3.12 logs every notification it
-/// receives at `info` (`?notification`, a plugin notice's text included),
-/// its peer's error messages at `warn` and each request and response at
-/// `debug`: a plugin's output, which may hold user content, never reaches
+/// whatever [`LEVEL_ENV`] says. rmcp 3.17 logs its peer's error
+/// messages at `warn`, and each request and notification with its content
+/// at `trace`: a plugin's output, which may hold user content, never reaches
 /// the logs (ADR-0242, ADR-0237). Its `error` lines name its own failures
 /// (a closed sink, a join error).
 pub(super) fn quiet_mcp() -> FilterFn<fn(&Metadata<'_>) -> bool> {
