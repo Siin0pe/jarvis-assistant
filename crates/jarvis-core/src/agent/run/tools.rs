@@ -13,6 +13,7 @@ use super::super::earlier_ids::ReplayedNames;
 use super::super::ports::RegisteredTool;
 use super::super::prompt::{self, PromptBudget};
 use super::super::skills::{LOAD_SKILL, load_skill_schema};
+use super::closest::DECISIVE;
 use super::deferred::Deferred;
 use super::long_file::Reading;
 use super::parts::Parts;
@@ -201,7 +202,8 @@ pub(super) async fn prepare(
     })
 }
 
-/// Adds to `specs` the waiting tools close to the request. The request reads
+/// Adds to `specs` the waiting tools close to the request, when one of the
+/// closest waits. The request reads
 /// the same way all along the turn, so a refresh finds the same tools.
 async fn give_closest(
     parts: &Parts,
@@ -228,11 +230,12 @@ async fn give_closest(
         );
         let previous = context.history.last().map(|turn| turn.input.text());
         let found = closest.of(&offered, context.turn.input.text(), previous);
-        race(cancel, found)
-            .await?
-            .into_iter()
-            .map(str::to_owned)
-            .collect()
+        let found = race(cancel, found).await?;
+        let given = |name: &&str| specs.iter().any(|spec| spec.name == **name);
+        if found.iter().take(DECISIVE).all(given) {
+            return Ok(());
+        }
+        found.into_iter().map(str::to_owned).collect()
     };
     deferred.preload(&names, specs);
     Ok(())

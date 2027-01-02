@@ -14,6 +14,11 @@ use parking_lot::Mutex;
 /// included (measure: `docs/architecture/core.md`).
 const CLOSEST: usize = 16;
 
+/// Tools are added only when one of this many closest waits: any change in
+/// the tools makes the model read its whole context again, which a request the
+/// tools at hand answer must not pay (measure: `docs/architecture/core.md`).
+pub(super) const DECISIVE: usize = 2;
+
 /// The longest text of a request or of a tool compared, in characters: the
 /// model reads 512 tokens, and a character takes one at most.
 const LONGEST: usize = 400;

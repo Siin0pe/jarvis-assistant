@@ -68,6 +68,37 @@ async fn a_waiting_tool_close_to_the_request_is_called_at_once() {
 }
 
 #[tokio::test]
+async fn a_request_the_tools_at_hand_answer_changes_no_tool() {
+    let gate = FakeGate::allowing();
+    let mut asked = Vec::new();
+    for knows in [&["contenu", "quiz"][..], &[][..]] {
+        let tools = tools(100, 200);
+        for name in ["files.read", "files.list"] {
+            tools.tools.lock().push((
+                RegisteredTool {
+                    plugin_id: PluginId::new("jarvis.files"),
+                    spec: ToolSpec {
+                        name: format!("{name}_contenu"),
+                        description: "Gives the contenu.".to_owned(),
+                        input_schema: json!({ "type": "object" }),
+                    },
+                },
+                returns("le contenu"),
+            ));
+        }
+        let model = fakes::model(vec![says(&["Voilà."])]);
+        let search = Arc::new(MockTextEmbedder::new(knows));
+        let mut engine = agent(&model, &tools, &gate);
+        if !knows.is_empty() {
+            engine = engine.with_tool_search(search);
+        }
+        run(&engine, context("donne le contenu", vec![])).await;
+        asked.push(format!("{:?}", tool_names(&model.requests()[0])));
+    }
+    assert_eq!(asked[0], asked[1]);
+}
+
+#[tokio::test]
 async fn a_follow_up_finds_the_tool_of_the_request_before() {
     let before = turn(
         "t1",
