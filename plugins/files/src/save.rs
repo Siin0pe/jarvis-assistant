@@ -14,16 +14,19 @@ use crate::bin::Recycled;
 use crate::error::FilesError;
 use crate::path::text;
 
+mod contract;
+
 // One module per system (ADR-0234): the rights a new file gets.
 #[cfg(unix)]
 mod unix;
-#[cfg(unix)]
-use self::unix as system;
+#[cfg(windows)]
+mod windows;
 
-#[cfg(not(unix))]
-mod other;
-#[cfg(not(unix))]
-use self::other as system;
+use contract::NewFile as _;
+#[cfg(unix)]
+use unix::SystemNewFile;
+#[cfg(windows)]
+use windows::SystemNewFile;
 
 /// What a write or an edit changed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -136,7 +139,7 @@ fn ready(
     let Some(folder) = target.parent() else {
         return Err(FilesError::NotAFile(target.to_owned()));
     };
-    let mut file = system::temporary(folder).map_err(FilesError::io(folder))?;
+    let mut file = SystemNewFile::temporary(folder).map_err(FilesError::io(folder))?;
     file.write_all(content.as_bytes())
         .map_err(FilesError::io(target))?;
     if let Some(mode) = mode {
